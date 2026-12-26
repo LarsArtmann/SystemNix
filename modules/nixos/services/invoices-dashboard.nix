@@ -135,6 +135,16 @@
                 group = "Finance";
                 path = "/health";
                 interval = "30s";
+                # A switch that restarts the unit kept it down from 01:55:26
+                # to 01:58:05 on 2026-12-26 (generation 1088: stopped with
+                # 22 other units, started after the activation, serving
+                # again at 01:58:12). The default threshold of 3 paged at
+                # 01:56:33, 99 seconds before it served again, and the page
+                # minted an incident task for a dashboard that was coming
+                # back. Eight failed probes tell a restart from a breakage:
+                # a switch may keep the unit down for 3.5 minutes, and a
+                # real breakage pages 3.5 to 4 minutes after the event.
+                alertFailureThreshold = 8;
                 conditions = [
                   "[STATUS] == 200"
                   # Honest health: /health aggregates the database +
