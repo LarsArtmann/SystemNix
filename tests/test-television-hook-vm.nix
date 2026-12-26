@@ -44,6 +44,21 @@
 #      run. That the hook makes no directory of the browser under /tmp: the
 #      launcher makes its own, and one made by root first stopped the browser
 #      (2026-12-25).
+#   20. to 22. The apply path: the real apply script against this stand-in,
+#      over ssh, as the watch on evo-x2 runs it. Until 2026-12-26 its only
+#      proofs were the two live applies. The compare names what a stale
+#      stand-in lacks and writes nothing; the apply puts the files of the tree
+#      there, starts the hook the way the boot does and reads a set that
+#      carries what the tree carries; after it the compare is quiet and a
+#      second apply changes nothing. The script pins the host key of the real
+#      set, so the node presents a key made for the test and the legs run a
+#      second build of the package whose pin is that key (the script takes its
+#      files from a path its package exports). A session runs through a clean
+#      environment with the PATH of the set, over its BusyBox tools: with the
+#      PATH this system gives a session, every remote part ran on the tools of
+#      this system and the service client was not found (2026-12-26). The same
+#      run found the script reading two equal certificates as different on a
+#      set whose openssl spells the label of a fingerprint in lower case.
 {
   pkgs,
   ...
@@ -63,11 +78,31 @@ let
     television = (import ../platforms/common/dns-local.nix).hostRecords.television;
     localNetworkModule = ../platforms/nixos/system/local-network.nix;
   };
+
+  # The host key of the stand-in, made once: the ssh server of the node presents it, and a second build of the
+  # package reads its fingerprint where the tree reads the real set's. The apply script takes its files from a path
+  # its package exports, so nothing a caller sets can point it elsewhere.
+  standinHostKey = pkgs.runCommand "television-standin-host-key" { nativeBuildInputs = [ pkgs.openssh ]; }
+    ''
+      ssh-keygen -q -t ed25519 -N "" -C standin -f key
+      mkdir -p $out
+      cp key key.pub $out/
+      ssh-keygen -lf key.pub -E sha256 | awk '{print $2}' > $out/fingerprint
+    '';
+  televisionStandin = pkgs.callPackage ../pkgs/television.nix {
+    src = pkgs.runCommand "television-standin-src" { } ''
+      cp -r ${../pkgs/television} $out
+      chmod -R u+w $out
+      cp ${standinHostKey}/fingerprint $out/host-key.sha256
+    '';
+    television = (import ../platforms/common/dns-local.nix).hostRecords.television;
+    localNetworkModule = ../platforms/nixos/system/local-network.nix;
+  };
 in
 {
   name = "television-hook-vm";
 
-  nodes.machine = _: {
+  nodes.machine = { lib, ... }: {
     imports = [ hookModule ];
     services.television-hook = {
       enable = true;
@@ -85,7 +120,31 @@ in
       busybox
       nssTools
       openssl
+      dropbear
     ];
+    # The stand-in answers ssh from the apply legs (20 to 22) alone: the unit
+    # is not wanted at boot, so leg 2 keeps its line for a set that does not
+    # answer, and those legs start it. The key of root lies where the apply script writes it. Its host key is the one
+    # made for the stand-in (standinHostKey), which the apply script compares against the pin of its files. The key
+    # lies in the store, readable by all, and the server refuses such a file: the unit copies it to a place of its own
+    # before it starts.
+    #
+    # A session runs as one on the set does: through a clean environment with the PATH of the set, where the legs
+    # link its BusyBox tools and write its service client. The server forces it, because the PATH this system gives a
+    # session wins over the one the configuration names (read in the stand-in test of 2026-12-26): with it every
+    # remote part of the script ran on the tools of this system, and the client was not found.
+    services.openssh = {
+      enable = true;
+      hostKeys = [ { path = "/etc/ssh/standin_host_ed25519_key"; type = "ed25519"; } ];
+      settings = {
+        AuthorizedKeysFile = "/home/root/.ssh/authorized_keys";
+        ForceCommand = "/run/current-system/sw/bin/env -i PATH=/usr/bin:/bin HOME=/home/root /run/current-system/sw/bin/busybox sh -c \"\$SSH_ORIGINAL_COMMAND\"";
+      };
+    };
+    systemd.services.sshd = {
+      wantedBy = lib.mkForce [ ];
+      preStart = "install -m 600 ${standinHostKey}/key /etc/ssh/standin_host_ed25519_key";
+    };
   };
 
   testScript = ''
@@ -443,6 +502,119 @@ in
         start_hook("sh")
         machine.succeed("sleep 24")
         assert launches_now() == 1, "a run by hand asked for the dashboard again"
+        assert_log_clean()
+
+    # The apply path, legs 20 to 22. The script pins the host key of the real set, and a stand-in cannot present it. So
+    # the ssh server of this node presents a key made for the test, and the legs run a second build of the package
+    # whose host-key.sha256 is that key's fingerprint: the same script and the same files, one pin replaced. (The
+    # first run of 2026-12-26 handed the script the pin in an environment variable and the script compared against
+    # the real pin and sent nothing, as it should.)
+    machine.succeed("systemctl stop television-hook.timer")
+    machine.succeed("systemctl start sshd")
+    pinned = machine.succeed("cat ${standinHostKey}/fingerprint").strip()
+    assert pinned.startswith("SHA256:"), pinned
+    apply_standin = "${televisionStandin}/bin/television-apply"
+    # The tools of a session, the set's: every BusyBox tool linked into /usr/bin that the hook legs have not linked
+    # there (their links stay), as the set keeps them there.
+    machine.succeed("for tool in $(busybox --list); do [ -e /usr/bin/$tool ] || ln -s \"$(command -v busybox)\" /usr/bin/$tool; done")
+    # The hosts file of this system is a link into the store; the set's is a file its services write.
+    machine.succeed("rm /etc/hosts && cp /etc/static/hosts /etc/hosts")
+    # The client of the set's services, with what the Homebrew Channel does on the set with the call that blocks the
+    # updates of LG: the preference the script reads and the lines of the hosts file. The install call stays as above.
+    machine.succeed(
+        "cat > /usr/bin/luna-send <<'STANDIN'\n#!/bin/sh\nprintf '%s\\n' \"$*\" >> " + luna_log + "\ncase \"$*\" in\n"
+        "  *com.webos.appInstallService/dev/install*)\n"
+        "    package=$(printf '%s' \"$*\" | sed -n 's/.*\"ipkUrl\":\"\([^\"]*\)\".*/\\1/p')\n"
+        "    mkdir -p /media/developer/apps && cd /media/developer/apps && ${pkgs.binutils}/bin/ar p \"$package\" fake-data.tar.gz | tar xzf - ;;\n"
+        "  *org.webosbrew.hbchannel*setConfiguration*blockUpdates*)\n"
+        "    mkdir -p /var/luna/preferences && touch /var/luna/preferences/webosbrew_block_updates\n"
+        "    printf '127.0.0.1 snu.lge.com\\n127.0.0.1 su.lge.com\\n' >> /etc/hosts ;;\nesac\nSTANDIN"
+    )
+    machine.succeed("chmod 755 /usr/bin/luna-send")
+    # The ssh server of the set, as the hook starts it there (the name of the process and the -s of its command line are
+    # what the hook reads), on a port of its own so that it does not take the one of this system's server, and in the
+    # foreground: the server puts itself into the background unless told otherwise, and the unit ends with its first
+    # process. The real server, not a script of that name: this system's pidof reads the executable behind a process,
+    # the shell of a script, and found none (two runs of 2026-12-26).
+    machine.succeed("systemd-run --quiet --unit=dropbear-standin \"$(command -v dropbear)\" -F -R -s -p 127.0.0.1:2222 -P /var/run/dropbear-standin.pid")
+    machine.succeed("sleep 1")
+    assert machine.succeed("pidof dropbear | wc -w").strip() == "1", machine.succeed("pidof dropbear; true")
+    hook_file = hook_dir + "/50-systemnix"
+    authorized = "/home/root/.ssh/authorized_keys"
+    machine.succeed("mkdir -p /home/root/.ssh && chmod 700 /home/root/.ssh")
+    # The first session enters with this key: the script writes the file itself only in the apply, after it has read the set.
+    machine.succeed("cp " + key + ".pub " + authorized + " && chmod 600 " + authorized)
+    # The version of the second browser the tree pins, as the script names it: a set that carries it is not asked to
+    # install (the real package is the set's alone; legs 16 and 17 run that step against a package of their own). The
+    # file of the package is a wrapper of four lines around the script; the script is the path it execs (the dots
+    # stand for the quote and the dollar sign of the wrapper's line, which need no quoting here).
+    wrapped = machine.succeed("sed -n 's/^exec .\\(.*\\).  ..@./\\1/p' " + apply_standin).strip()
+    assert wrapped, "the wrapper of the apply script names no script: " + apply_standin
+    pinned_version = machine.succeed("sed -n \"s/^browser_version='\\(.*\\)'$/\\1/p\" " + wrapped).strip()
+    assert re.fullmatch(r"[0-9.]+", pinned_version), "the version read from the script: " + repr(pinned_version)
+    machine.succeed("mkdir -p " + browser2)
+    machine.succeed("printf '{\\\"id\\\": \\\"%s\\\", \\\"version\\\": \\\"%s\\\"}\\n' " + app_id + " " + pinned_version + " > " + browser2 + "/appinfo.json")
+
+    def run_apply(mode):
+        # The apply script of the second build, as root on this host, traced and bounded: its exit code and its words.
+        # The words are the script's own; the trace is joined to them when the script does not end as a leg expects,
+        # and a hang reads as 124 with the last lines of the trace, which name its step.
+        status, text = machine.execute(
+            "env SHELLOPTS=xtrace timeout 150 " + apply_standin + " " + mode + " --host 127.0.0.1 --identity " + key + " 2>&1"
+        )
+        words = "\n".join(line for line in text.splitlines() if not line.startswith("+")) + "\n"
+        if status not in (0, 1):
+            words += "\n--- trace, last lines:\n" + "\n".join(text.splitlines()[-60:]) + "\n"
+        return status, words
+
+    with subtest("20. the compare names what a stale stand-in lacks and writes nothing"):
+        machine.succeed("echo stale > " + hook_file + " && echo stale > " + ca_file)
+        # A key given by hand: the file holds one more than the tree names, and the session still enters with the first.
+        machine.succeed("mkdir -p /var/lib/television-apply-test && ssh-keygen -q -t ed25519 -N \"\" -f /var/lib/television-apply-test/foreign")
+        machine.succeed("cat /var/lib/television-apply-test/foreign.pub >> " + authorized)
+        machine.succeed("rm -f /var/lib/webosbrew/systemnix-boot-stamp")
+        status, words = run_apply("--check")
+        assert status == 1, words
+        for line in ("DIFF  hook", "DIFF  ca", "DIFF  keys"):
+            assert line in words, line + " not named in: " + words
+        assert machine.succeed("cat " + hook_file).strip() == "stale", "the compare wrote"
+        assert machine.succeed("wc -l < " + authorized).strip() == "2", "the compare wrote the keys"
+
+    with subtest("21. the apply puts the files of the tree on the stand-in, starts the hook as the boot does, and reads a set that carries what the tree carries"):
+        status, words = run_apply("")
+        assert status == 0, words
+        assert "DIFF" not in words, words
+        assert "carries what the tree carries (apply)" in words, words
+        for line in (
+            "ok    hook ran",
+            "ok    updates",
+            "ok    update_hosts",
+            "ok    rules",
+            "ok    keys",
+            "ok    browser ca",
+            "ok    browser2 ca",
+            "ok    insecure",
+        ):
+            assert line in words, line + " not in the words of the apply:\n" + words
+        assert machine.succeed("sha256sum " + hook_file + " " + share + "/50-systemnix | cut -c1-64 | uniq | wc -l").strip() == "1"
+        assert machine.succeed("cmp -s " + ca_file + " " + share + "/dnsblockd-ca.pem && echo same").strip() == "same"
+        assert machine.succeed("cat " + authorized) == machine.succeed("cat " + key + ".pub")
+        assert machine.succeed("iptables -S | grep -c '^-A SYSTEMNIX'").strip() == "6"
+        assert machine.succeed("test -f /var/luna/preferences/webosbrew_block_updates && echo blocked").strip() == "blocked"
+        # The apply started the hook once more, without start_hook: the count of the log check follows.
+        starts[0] += 1
+        assert_log_clean()
+
+    with subtest("22. after an apply the compare is quiet and a second apply changes nothing"):
+        status, words = run_apply("--check")
+        assert status == 0, words
+        kept = hook_file + " " + ca_file + " " + authorized + " " + flags_file
+        before = machine.succeed("sha256sum " + kept)
+        status, words = run_apply("")
+        assert status == 0 and "DIFF" not in words, words
+        assert machine.succeed("sha256sum " + kept) == before, "a second apply wrote a file"
+        # The second apply started the hook once more.
+        starts[0] += 1
         assert_log_clean()
   '';
 }
