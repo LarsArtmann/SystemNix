@@ -27,6 +27,13 @@ writes the age of the kernel into `/tmp` of the set when it runs, `/tmp` is empt
 reads that file back. `television-hook.service` on evo-x2 runs the same comparison every ten minutes
 ([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "Kept true from evo-x2").
 
+When something does not work, the script says what: a session the set did not run is named with the words that
+were sent, a set that cannot be read is named as that (not as facts that read as missing), and the label of a
+fingerprint is read whatever its spelling (it is the tool's, not the set's: `sha256 Fingerprint=` from OpenSSL 3.5
+on, `SHA256 Fingerprint=` before). Legs 20 to 24 of `tests/test-television-hook-vm.nix` run this script over ssh
+against a stand-in of the set: the compare from a difference, the apply, the compare after it, a set that is off,
+an apply that fails halfway, and one whose hook does not run.
+
 ## The hook's first line
 
 The hook keeps `#!/bin/sh`, and the build fails on anything else. The stdenv's fixup phase rewrites every shebang
