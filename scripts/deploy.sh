@@ -1359,6 +1359,22 @@ if nix run .#pre-deploy-check; then
     sudo systemctl restart hydra-notify.service 2>/dev/null || true
   fi
 
+  # CI View's Forgejo token, same indirect-unit class as hydra-forgejo-token
+  # above (found by the deploy-restart-audit eval guard 2026-12-26):
+  # forgejo-ciview-token is only wantedBy=forgejo.service, so the
+  # provisioner loop's is-enabled gate skips it. A re-run revalidates the
+  # read-only token and re-installs it for the viewer; the viewer reads the
+  # token at its start only, so it restarts when the re-run changed it.
+  if systemctl is-active --quiet forgejo-ciview-token.service 2>/dev/null; then
+    ciview_token_before=$(sudo cat /run/ciview-forgejo-token 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+    sudo systemctl restart forgejo-ciview-token.service 2>/dev/null || true
+    ciview_token_after=$(sudo cat /run/ciview-forgejo-token 2>/dev/null | sha256sum | cut -d' ' -f1 || true)
+    if [ -n "$ciview_token_before" ] && [ "$ciview_token_before" != "$ciview_token_after" ]; then
+      echo "Restarting ciview.service (its Forgejo token changed)"
+      deploy_restart ciview
+    fi
+  fi
+
   # Kith CRM's Pocket ID bridge, same indirect-unit class as cv-oidc-env
   # (found by the deploy-restart-audit eval guard 2026-10-10): crm-oidc-env
   # is only wantedBy=crm-server.service (the provisioner loop's is-enabled
