@@ -184,11 +184,23 @@
             # the mint and pulls it in; whether that re-runs the Django shell
             # is the mint's own RemainAfterExit decision in
             # journal-documents.nix, not this unit's.
+            #
+            # The dashboard links into the archive (a receipt's
+            # "open in Paperless"): journal.yaml's paperless.url is the
+            # loopback the CLIs talk to, no address for a browser, so the
+            # public vHost rides in as paperless.public.url. Pinned by the
+            # journal's config test: its loader maps JOURNAL_A_B_C onto
+            # a.b.c, which is why that key is one word per level.
             (lib.mkIf documentsEnabled {
               systemd.services.journal-serve = {
                 after = [ "journal-paperless-token.service" ];
                 wants = [ "journal-paperless-token.service" ];
-                serviceConfig.EnvironmentFile = [ "-/run/journal-paperless/env" ];
+                serviceConfig = {
+                  Environment = [
+                    "JOURNAL_PAPERLESS_PUBLIC_URL=${config.services.journal-documents.archivePublicUrl}"
+                  ];
+                  EnvironmentFile = [ "-/run/journal-paperless/env" ];
+                };
               };
             })
 
