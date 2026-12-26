@@ -1129,6 +1129,17 @@
               touch $out
             '';
 
+        # pocket-id mail send failures (2026-12-26): the collector against a
+        # fake journalctl that answers with real-shaped Pocket ID 2.19.3
+        # lines and honours --since.
+        pocket-id-mail-failures-selftest = pkgs.runCommand "pocket-id-mail-failures-selftest" { } ''
+          scratch=$(mktemp -d)
+          cp ${root}/scripts/pocket-id-mail-failures-collector.sh "$scratch/pocket-id-mail-failures-collector.sh"
+          cp ${root}/scripts/test-pocket-id-mail-failures-collector.sh "$scratch/test-pocket-id-mail-failures-collector.sh"
+          ${pkgs.bash}/bin/bash "$scratch/test-pocket-id-mail-failures-collector.sh"
+          touch $out
+        '';
+
         # mail-relay-verdicts collector fixture selftest (2026-11-12, R5 of
         # the send-hardening residue plan): counters, rolling-window
         # pruning, rejection-class mapping, held-queue counting, resume

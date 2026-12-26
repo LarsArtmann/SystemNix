@@ -3153,6 +3153,11 @@ in
       # services.mail-relay's queue/credential collector (different prom
       # file + unit). Pages via SigNoz "Outbound Mail Bounced at Relay".
       mail-relay-verdicts.enable = true;
+      # Pocket ID mail SEND failures (2026-12-26): Pocket ID sends straight
+      # to Resend on :465, outside the relay, so the bounce rule never sees
+      # its failures (2026-08-18 to 09-06: broken, zero alerts). Pages via
+      # SigNoz "Pocket ID Mail Send Failed"; Gatus "Pocket ID Mail".
+      pocket-id-mail-failures.enable = true;
 
       # Scoped polkit rule (freeze-7 diagnosing-agent class): members of
       # wheel may stop/start/restart the allowlisted storm/convergence units

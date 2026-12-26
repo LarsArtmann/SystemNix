@@ -526,6 +526,24 @@ _: {
                   alerts = discordAlert "Pocket ID down — SSO broken, no service login works";
                 })
                 (mkHttpCheck {
+                  # Pocket ID's mail path (2026-12-26): it sends straight to
+                  # Resend on :465, outside the relay, so the relay's bounce
+                  # rule never sees its failures. The pocket-id-mail-failures
+                  # collector owns the lines (line-anchored, phantom-green
+                  # doctrine): a send failure inside the last hour fails the
+                  # check, and so does a collector that stopped writing.
+                  name = "Pocket ID Mail";
+                  group = "Monitoring";
+                  url = "http://localhost:${toString nodePort}/metrics";
+                  interval = "5m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\nnode_pocket_id_mail_scrape_errors 0\n*)"
+                    "[BODY] == pat(*\nnode_pocket_id_mail_failures_last_window 0\n*)"
+                  ];
+                  alerts = discordAlert "Pocket ID could not send mail, or its failure collector stopped writing. Check: journalctl -u pocket-id --grep 'failed to' --no-pager -n 20, journalctl -u pocket-id-mail-failures -n 20, then docs/services/pocket-id.md (the SMTP bullet)";
+                })
+                (mkHttpCheck {
                   name = "oauth2-proxy";
                   group = "Infrastructure";
                   url = "http://localhost:${toString config.services.oauth2-proxy-config.port}/ping";

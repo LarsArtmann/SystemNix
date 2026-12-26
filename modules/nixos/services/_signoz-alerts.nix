@@ -1150,6 +1150,18 @@ in
       interval = "5m";
       severity = "critical";
     };
+    # Pocket ID's mail (2026-12-26): it sends straight to Resend on :465,
+    # outside the relay, so the rule above never sees its failures
+    # (2026-08-18 to 09-06: a broken SMTP path, zero alerts). The collector
+    # counts the two error fragments every failed send carries.
+    "signoz/rules/pocket-id-mail-failed.json".source = mkRule {
+      name = "Pocket ID Mail Send Failed";
+      description = "Pocket ID could not send mail (its journal logged failed to send email or failed to configure emailer): login codes by mail, API-key expiry notices and the test mail fail. The relay's bounce rule cannot see this path; triage: docs/services/pocket-id.md";
+      query = "increase(node_pocket_id_mail_failed_total[10m])";
+      target = 1;
+      interval = "5m";
+      severity = "critical";
+    };
     # Monitor365 audio capture (2026-11-27): the agent's audio_stream
     # collector recorded nothing for its first five days (parecord has no
     # --duration; every capture exited at once without a log line) while
