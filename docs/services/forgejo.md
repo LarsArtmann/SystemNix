@@ -569,6 +569,12 @@ Research chain complete (source-level, live-probe-backed; full evidence in
 `docs/status/2026-10-16_07-05_forgejo-actions-dashboard-research-complete.md`).
 Do NOT re-research — the verified facts:
 
+- **2026-12-26: the overview exists, as a viewer beside the forge.** [ciview.md](./ciview.md):
+  CI View (github:danielfrg/ciview, Apache-2.0, archived) reads this Forgejo with a
+  read-only token of the owner (`forgejo-ciview-token.service`) and shows the workflows
+  of every repository whose Actions unit is on, behind `ciview.home.lan`. The native
+  gap below stands; the candidates considered and the reason for this one are the last
+  section of the runbook.
 - **NO native instance-wide Actions overview** — web routes AND API both lack it
   (only repo/org-scoped history; the one cross-repo API query returns
   waiting/running jobs only). No implementing PR anywhere: gitea#31692 +
