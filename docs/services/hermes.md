@@ -161,10 +161,20 @@ grep workspace/projects /proc/<pid>/mountinfo   # verify the ro bind
 - `MemoryMax=24G` / `CPUQuota=400%`: ordinary RAM and CPU for the gateway
   and the processes it spawns (browser, language servers, tools). An
   earlier note here named PyTorch and ROCm mappings; the closure carries
-  neither (365 store paths scanned 2026-12-20, onnxruntime only) and the
-  cgroup peaked at 5.9 GB. The values wait on the re-sizing row in
-  `docs/todo/services.md` ("hermes: re-size MemoryMax"); do not cut them
-  from one reading.
+  neither (365 store paths scanned 2026-12-20, onnxruntime only). The values
+  were re-read over 30 days (2026-11-26 to 12-26, SigNoz
+  `system_service_memory_bytes` and `system_service_cpu_percent` of the
+  system-health collector) and stand: the unit held 16 GB or more for one
+  episode of 3 h 45 m on 2026-12-02 and peaked at 17.0 GiB (18.2 GB; p99
+  9.9 GB, median 1.85 GB) against a cap of 24 GiB, with no `memory.events`
+  `high` or `max` count in the whole window, so the throttle line
+  (`MemoryHigh`, 19.2 GiB) was never reached. CPU sat at 390 percent or
+  more for 2 minutes and at 300 percent or more for 14 minutes of the 30
+  days (p99 203, median 3.9): four cores carry every burst but those two
+  minutes. A lower cap would throttle or kill the December 2 class of run,
+  and a higher quota buys two minutes a month. Read such peaks from the
+  30-day series, never from one cgroup since its last start (a fresh start
+  reads 2.5 GiB).
 - Startup deps: `network-online`, `sops-nix`, `dnsblockd` (upstream does
   networked startup). Secrets: sops template `hermes-env` → EnvironmentFile.
 - Known-benign journal noise: `TERMINAL_CWD … deprecated` (see above);
