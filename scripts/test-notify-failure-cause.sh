@@ -22,6 +22,8 @@
 #   what the stop steps print after the run -> never the cause
 #   the run before the last one             -> never read
 #   a line that says abort or gave up       -> a cause (a guard's stop)
+#   a fault that counts nothing ("errors=0") -> not a cause; a fault named
+#                                              elsewhere on the line still is
 #   a journal without a line that says why -> its last line
 #   a journal that cannot be read          -> empty
 #   a secret in the line                   -> masked (the value never printed)
@@ -32,11 +34,11 @@
 #                   before the main command, running, auto-restart, nothing
 # Wiring pins: the call sites, the body, the redaction program's path, the
 # dry run, and the two runtime inputs in the toast's own list.
-# Six mutation legs prove the fixture can fail: reading past the exit line
+# Seven mutation legs prove the fixture can fail: reading past the exit line
 # into the stop steps, the run before the last one read instead of the last,
 # systemd's Finished line taken for the cause, the first line taken instead
 # of the last, the missing program not failing closed, the cut widened past
-# the toast.
+# the toast, a count of zero taken for a cause.
 #
 # usage: test-notify-failure-cause.sh <scheduled-tasks.nix> <redact.sed>
 set -uo pipefail
@@ -233,6 +235,28 @@ BTRFS GUARD: ABORT — device-unallocated at 0%, below the floor
   out="$(run_strict "$funcs" 'failure_cause nix-build-cleanup.service')" || bad "leg 12: the function did not end well"
   check "a line that says abort is a cause" 'BTRFS GUARD: ABORT — device-unallocated at 0%, below the floor' "$out"
 
+  # a run that counts its faults (read on the host 2026-12-26: the last line
+  # of the sync is "errors=0" on a good run, and it was offered as the cause)
+  FIX_JOURNAL='Starting x, the description of the unit...
+ERROR: the token refresh answered invalid_grant
+OUT: google sync (incremental): created=0 updated=0 errors=0
+x[5]: Main process exited, code=exited, status=1/n/a'
+  out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 13: the function did not end well"
+  check "a line that counts nothing is not a cause" 'ERROR: the token refresh answered invalid_grant' "$out"
+
+  # a count of zero does not hide a fault named elsewhere on the line
+  FIX_JOURNAL='Starting x, the description of the unit...
+sync done: 0 errors, but the upload was refused by the server'
+  out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 14: the function did not end well"
+  check "a fault beside a zero count is a cause" 'sync done: 0 errors, but the upload was refused by the server' "$out"
+
+  # a line that counts nothing and says nothing else leaves the last line
+  FIX_JOURNAL='Starting x, the description of the unit...
+the run compared 12 facts
+OUT: google sync (incremental): created=0 updated=0 errors=0'
+  out="$(run_strict "$funcs" 'failure_cause x.service')" || bad "leg 15: the function did not end well"
+  check "a line that counts nothing alone is the last line, not a cause" 'OUT: google sync (incremental): created=0 updated=0 errors=0' "$out"
+
   # a journal that cannot be read
   FIX_JOURNAL='ERROR: never seen'
   FIX_JOURNAL_RC=1
@@ -360,6 +384,8 @@ mutate "read-past-the-exit-line" 's/^ *break$/  continue/' "a stop step's line i
 mutate "earlier-run" 's/^ *start = i$/  start = 1/' "the last run of the unit is read, not the one before"
 mutate "finished-line" 's/|Finished |Failed with result/|Failed with result/' "a unit that ended well: empty"
 mutate "first-line" '0,/tail -n 1 || true)"/s//head -n 1 || true)"/' "the last of two lines that say why"
+# The three blanking passes: each commented out, the count of a run is a cause again.
+mutate "zero-count-is-a-cause" 's/^ *gsub(/  #gsub(/' "a line that counts nothing is not a cause"
 # The guard is the whole if block: five lines from the test of the program.
 mutate "no-fail-closed" '/if \[ -z "..\${REDACT_PROGRAM:-}" \]; then/,+4d' "leg 9"
 mutate "wide-cut" 's/cut -c1-200/cut -c1-400/' "200 characters at most"
