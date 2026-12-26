@@ -655,3 +655,20 @@ Knowledge below moved verbatim from the root AGENTS.md restructure — it is the
 ## Related
 
 - `docs/services/cvagent.md` — the daily scan+mesh engine whose exports land in this checkout's `data/projects-v2/` (its read-only dashboard at `cvagent.home.lan` reads the same store the export writes)
+
+## Mail-path canary (activated by the next cv-server deploy, 2026-12-26)
+
+`pipeline.mailcheck {enabled=true; interval_seconds=21600;}` is in cv.nix
+(carrier f628343e1): the server mails a self-addressed probe through the SAME
+transport the applications use and watches it to ARRIVAL in the polled Stalwart
+inbox, so the Resend relay outage is observable daily instead of rediscovered
+per probe. Surfaces after the switch lands: one `mailcheck:` journal line per
+probe (first at boot+30s), the `mailcheck` key on `/api/pipeline/sse-stats`,
+and the "CV Mail-Path Canary" Gatus check (hourly, `X-API-Key` from the
+existing gatus-env `CV_API_KEY`). The check is RED BY DESIGN until the owner's
+Resend-verification leg heals the relay (`delivered:false` is the alert
+contract); its `alert` stays deliberately empty under the KNOWN-RED doctrine —
+replace it with the page text only after a probe has read `delivered:true`.
+Diagnose: `journalctl -u cv-server | grep mailcheck`, postfix `status=` lines,
+`dig CNAME send.artmann.tech`. The same restart consumes the cv-be794ef
+generation (Oct-26 fail-closed rehydration + the north-star strip).
