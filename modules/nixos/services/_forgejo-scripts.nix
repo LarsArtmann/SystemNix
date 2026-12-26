@@ -2540,6 +2540,7 @@ in
   # hermesCfg (defined in the let binding above) falls back to {} when the
   # hermes module is absent, so this script still builds for standalone forgejo.
   inherit hermesCfg;
+  inherit civiewCfg;
   hermesForgejoTokenDeliver = pkgs.writeShellApplication {
     name = "forgejo-hermes-token-deliver";
     runtimeInputs = [ pkgs.coreutils ];
