@@ -59,6 +59,12 @@
 #      this system and the service client was not found (2026-12-26). The same
 #      run found the script reading two equal certificates as different on a
 #      set whose openssl spells the label of a fingerprint in lower case.
+#   23. and 24. The two ends of the apply path: a set that is off is named
+#      as such and nothing is written; an apply that fails halfway names the
+#      step and writes nothing past it, and one whose hook does not run is
+#      not read as done. Before these legs a write that could not land ended
+#      the script on an exit code with no word, and a set that could not be
+#      read turned into twenty facts that read as missing.
 {
   pkgs,
   ...
@@ -614,6 +620,42 @@ in
         assert status == 0 and "DIFF" not in words, words
         assert machine.succeed("sha256sum " + kept) == before, "a second apply wrote a file"
         # The second apply started the hook once more.
+        starts[0] += 1
+        assert_log_clean()
+
+    with subtest("23. a set that is off is named as such, and nothing is written"):
+        machine.succeed("systemctl stop sshd")
+        before = machine.succeed("sha256sum " + kept)
+        for mode in ("--check", ""):
+            status, words = run_apply(mode)
+            assert status == 1, words
+            assert "television-apply: no SSH answer from 127.0.0.1" in words, words
+        assert machine.succeed("sha256sum " + kept) == before, "a run against a set that is off wrote here"
+        machine.succeed("systemctl start sshd")
+
+    with subtest("24. an apply that fails halfway names the step and writes nothing past it, and one whose hook does not run is not read as done"):
+        # The certificate cannot land: a directory lies where its file goes. A key given by hand is in the file of
+        # the keys, which a complete apply trims.
+        machine.succeed("rm " + ca_file + " && mkdir " + ca_file)
+        machine.succeed("cat /var/lib/television-apply-test/foreign.pub >> " + authorized)
+        status, words = run_apply("")
+        assert status != 0, words
+        assert "the set did not run this" in words and "dnsblockd-ca.pem" in words, words
+        assert "applied to" not in words, words
+        assert machine.succeed("cat " + hook_file) == machine.succeed("cat " + share + "/50-systemnix"), "the hook was written past the failure"
+        assert machine.succeed("wc -l < " + authorized).strip() == "2", "the keys were trimmed past the failure"
+        machine.succeed("rmdir " + ca_file)
+        # The files land and the hook does not run: the runner of the set runs nothing.
+        machine.succeed("mv /usr/bin/run-parts /usr/bin/run-parts.kept && printf '#!/bin/sh\\n' > /usr/bin/run-parts && chmod 755 /usr/bin/run-parts")
+        status, words = run_apply("")
+        machine.succeed("mv /usr/bin/run-parts.kept /usr/bin/run-parts")
+        assert status == 1, words
+        assert "DIFF  hook ran" in words and "the stamp did not move" in words, words
+        assert "carries what the tree carries" not in words, words
+        assert machine.succeed("wc -l < " + authorized).strip() == "1", "the key given by hand stayed"
+        # The next complete apply is read as done again.
+        status, words = run_apply("")
+        assert status == 0 and "DIFF" not in words, words
         starts[0] += 1
         assert_log_clean()
   '';
