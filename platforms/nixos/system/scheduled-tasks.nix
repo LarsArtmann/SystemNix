@@ -377,9 +377,24 @@ in
                             }
                           }'
                     }
+                    # The line is chosen on a lower-case copy of itself in
+                    # which a fault that counts nothing is blanked first
+                    # ("errors=0", "0 failed", "no warnings"): the summary
+                    # line of a run is not a cause when it says nothing
+                    # else (read on the host 2026-12-26: the line offered
+                    # for the sync was its own "errors=0"). A line that
+                    # names a fault anywhere else stays a cause, whole.
                     line="$(read_journal |
                       grep -v -E "$noise" |
-                      grep -E -i '(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?|abort(ed)?|enospc|no space|out of memory|gave up|forbidden|unauthorized|not permitted|killed)' |
+                      awk '
+                        {
+                          t = tolower($0)
+                          gsub(/(errors?|failures?|failed|warnings?|panics?|problems?)([(][a-z]+[)])?[ =:]+0([^0-9]|$)/, " ", t)
+                          gsub(/(^|[^a-z0-9])0 (errors?|failures?|failed|warnings?|panics?)([^a-z]|$)/, " ", t)
+                          gsub(/no (errors?|failures?|failed|warnings?|panics?)([^a-z]|$)/, " ", t)
+                          if (t ~ /(^|[^a-z])(error|fatal|panic|fail(ailed|ure|s)?|cannot|unable|refused|denied|timeout|timed out|no such|not found|unreachable|deadline|invalid|warn(ing)?|abort(ed)?|enospc|no space|out of memory|gave up|forbidden|unauthorized|not permitted|killed)/)
+                            print $0
+                        }' |
                       tail -n 1 || true)"
                     if [ -z "$line" ]; then
                       line="$(read_journal |
