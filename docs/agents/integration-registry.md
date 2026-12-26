@@ -202,6 +202,7 @@ drift red. Regenerate after any registry change:
 | btrfs-balance-watch | — | — | none | btrfs-balance-watch | 1 | — |
 | buildcache | — | — | none | buildcache | 5 | — |
 | caddy | — | — | none | caddy | — | — |
+| ciview | ciview | 8128 | protected | ciview | 2 | — |
 | crm | crm | 8091 | — | — | — | — |
 | crm-server | crm | 8091 | plain | crm-server | 1 | /mnt/pool/backups/crm |
 | crowdsec | — | 8082 | none | crowdsec | 1 | — |
