@@ -86,6 +86,8 @@
       "vendorHash validated against upstream's own locked nixpkgs (go_1_27 toolchain, baked upstream; first-hand eval probe at input declaration 2026-12-03); following would re-tool the go-modules FOD on every root-nixpkgs bump — the invoices wave class";
     "storbi.nixpkgs" =
       "vendorHash validated against upstream's own locked nixpkgs (baked upstream via go-standard deps FOD; first-hand probe 2026-12-15 built green through its own pins); following would re-tool the go-modules FOD on every root-nixpkgs bump — the journal wave class";
+    "lead-engine.nixpkgs" =
+      "vendorHash validated against upstream's own locked nixpkgs (baked upstream, go-standard with go_1_27; first-hand probe 2026-12-26 at 900dc9a7 built the package green under its own lock); following would re-tool the go-modules FOD on every root-nixpkgs bump (the journal wave class)";
     "hermes-agent.home-manager" =
       "hermes-agent's graph is held as one set with the rev-pinned nixpkgs-hermes (the gen-992/997-proven graph); its home-manager is identity-equal to the root's today, and a follow would pair it with whatever nixpkgs the root floats to";
     "hermes-agent.pyproject-build-systems" =
