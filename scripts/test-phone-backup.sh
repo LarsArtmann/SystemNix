@@ -1732,7 +1732,7 @@ run_mutations() {
   mutate 's/^    one_phone_on_transports "\$listing" ||$/    false ||/' two_transports "one phone on two transports counted once" "exit code 0"
   # shellcheck disable=SC2016
   mutate 's/^    mv -- "\$README" "\$META\/README-before-\$RUN_ID.md" || die .*$/    :/' resume "moving the README of the earlier run aside" "and carries the earlier run's state no more (the latest run's README is the file)"
-  mutate 's/^  --no-records) RECORDS=0; shift ;;$/  --no-records) RECORDS=1; shift ;;/' records_off "the --no-records option" "no records/ was made"
+  mutate 's/^    RECORDS=0$/    RECORDS=1/' records_off "the --no-records option" "no records/ was made"
   # shellcheck disable=SC2016
   mutate 's/^        record_state_line unreadable 0 0 - "\$name" "\${reason:-adb said nothing (exit code \$status)}"$/        RECORD_NOT_READ_N=$((RECORD_NOT_READ_N + 1))/' records "counting a table Android keeps from adb as a failed column, which is the phone's rule and not a gap" "exit code 0"
   # shellcheck disable=SC2016
@@ -1758,7 +1758,7 @@ run_mutations() {
   # shellcheck disable=SC2016
   mutate 's/^  if \[ "\$missing" -gt 0 \]; then RECORD_SHORT+=.*$/  :/' records_changed "naming a column that held fewer rows than the table" "the list of tables says the table changed and which column lost a row"
   # shellcheck disable=SC2016
-  mutate 's/^      if \[ "\$rows" -lt "\${#RECORD_ORDER\[@\]}" \]; then RECORD_CHANGED=\$((RECORD_CHANGED + 1)); whole_short=1; fi$/      :/' records_whole_cut "counting a whole answer with fewer rows than the table's ids as a table that changed" "exit code 2"
+  mutate 's/^      if \[ "\$rows" -lt "\${#RECORD_ORDER\[@\]}" \]; then$/      if false; then/' records_whole_cut "counting a whole answer with fewer rows than the table's ids as a table that changed" "exit code 2"
   # shellcheck disable=SC2016
   mutate 's/^      if \[ "\$whole_short" = 1 \]; then notes+=.*$/      :/' records_whole_cut "saying how many rows a short whole answer held" "the list of tables says how many rows the whole answer held"
   # shellcheck disable=SC2016
