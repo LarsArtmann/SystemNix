@@ -476,6 +476,13 @@
         # proxies ciview.<domain> to it.
         ciview = 8128;
 
+        # business-networking: the read-only web dashboard of the
+        # birthday-driven networking CLI (`bn web`,
+        # services.business-networking), loopback-only; Caddy proxies
+        # bn.<domain> to it. Not upstream's 7337: the loopback services of
+        # this host sit in this block.
+        business-networking = 8129;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (

@@ -84,6 +84,10 @@ lib.filterAttrs (_: v: v != null) {
   buildflow =
     flakePkgShim inputs.buildflow "default"
       "sha256-VJ798pfUiJK+ke/G1pZstf0WbeJvYtYMQvvSgqRF+ew=";
+  # The birthday-driven networking CLI (`bn`), and `bn web`, which
+  # modules/nixos/services/business-networking.nix serves on loopback behind
+  # the protected bn.<domain> vHost (runbook docs/services/business-networking.md).
+  business-networking = flakePkg inputs.business-networking;
   # git-history → CV-facts CLI (scan/mesh), plus the cvagent.nix timer.
   cvagent = flakePkg inputs.cvagent;
   # NOT flakePkg: go-cqrs-lite's packages.default is a deliberate no-op
@@ -227,6 +231,12 @@ lib.filterAttrs (_: v: v != null) {
   # Restore when upstream regenerates bun.lock under nixpkgs' current bun,
   # re-pins depsHash, and the input re-locks past it.
   todo-list-ai = null;
+  # The outbound touchpoint daemon (`touchbase`), which
+  # modules/nixos/services/touchbase.nix also takes from this input (one
+  # package on both surfaces, so there is no twin vendorHash). Its upload
+  # step execs pingen-spike, which stays with the module: it is a credential
+  # tool of that unit, not a tool for a shell.
+  touchbase = flakePkg inputs.touchbase;
   # Upstream's checkPhase shells out to git (TestDoctorTreeGofmt runs
   # `git init -q`), which the go sandbox does not ship, hence git in
   # nativeBuildInputs. doCheck = false: upstream's own TestAgentsDocSizeGuard

@@ -725,6 +725,29 @@ in
                   borg_ssh_key_raw = "borg_ssh_key";
                 }
               )
+            )
+            // lib.optionalAttrs (svcEnabled "touchbase") (
+              # touchbase (modules/nixos/services/touchbase.nix): the sender
+              # block of its letters and the three Pingen credentials, all
+              # five read by the daemon through the touchbase-env template
+              # below. PLACEHOLDER until the owner fills them: the unit's
+              # ExecCondition keeps it skipped in dryRun = false while a
+              # value is one. Owned by the service account; a change restarts
+              # the daemon (runbook docs/services/touchbase.md).
+              mkSecrets "touchbase.yaml"
+                {
+                  owner = "touchbase";
+                  group = "touchbase";
+                  mode = "0400";
+                  restartUnits = [ "touchbase.service" ];
+                }
+                [
+                  "touchbase_sender_name"
+                  "touchbase_sender_lines"
+                  "touchbase_pingen_client_id"
+                  "touchbase_pingen_client_secret"
+                  "touchbase_pingen_organisation_id"
+                ]
             );
 
           templates =
@@ -1239,6 +1262,27 @@ in
                 mode = "0400";
                 restartUnits = [ "borgbackup-job-hetzner.service" ];
                 content = "${config.sops.placeholder.borg_ssh_key_raw}\n";
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "touchbase") {
+              # The one environment file of touchbase.service (its
+              # EnvironmentFile; upstream's option carries the path). The
+              # sender lines are ONE comma-separated line, the form the
+              # daemon splits (TOUCHBASE_SENDER_LINES): an environment file
+              # has one value per line, so a postal address cannot be stored
+              # with line breaks here.
+              "touchbase-env" = {
+                owner = "touchbase";
+                group = "touchbase";
+                mode = "0400";
+                restartUnits = [ "touchbase.service" ];
+                content = lib.generators.toKeyValue { } {
+                  TOUCHBASE_SENDER_NAME = config.sops.placeholder.touchbase_sender_name;
+                  TOUCHBASE_SENDER_LINES = config.sops.placeholder.touchbase_sender_lines;
+                  PINGEN2_CLIENT_ID = config.sops.placeholder.touchbase_pingen_client_id;
+                  PINGEN2_CLIENT_SECRET = config.sops.placeholder.touchbase_pingen_client_secret;
+                  PINGEN2_ORGANISATION_ID = config.sops.placeholder.touchbase_pingen_organisation_id;
+                };
               };
             };
         };

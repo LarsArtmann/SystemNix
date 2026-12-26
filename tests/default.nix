@@ -207,6 +207,15 @@ in
   infra-health-vm = makeTest (import ./test-infra-health-vm.nix { inherit pkgs inputs; });
   knowledge-graph = import ./test-knowledge-graph.nix { inherit pkgs inputs system; };
   overview = import ./test-overview.nix { inherit pkgs inputs system; };
+  touchbase = import ./test-touchbase.nix { inherit pkgs inputs system; };
+  business-networking = import ./test-business-networking.nix { inherit pkgs inputs system; };
+  # The two services under their real units: the daemon's dry run, its
+  # arming gate, its nightly copy; the dashboard's real start out of the
+  # checkout and its restart on a changed CSV.
+  touchbase-vm = makeTest (import ./test-touchbase-vm.nix { inherit pkgs inputs; });
+  business-networking-vm = makeTest (
+    import ./test-business-networking-vm.nix { inherit pkgs inputs; }
+  );
   # Realises dotgen through the locked input's own pins (its go-modules
   # vendorHash and toolchain), so a lock float that re-stales the vendorHash
   # fails `nix flake check` here instead of the deploy. It runs the binary

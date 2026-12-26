@@ -42,6 +42,7 @@
     "map"
     "timesheets"
     "invoices"
+    "bn"
     "cvagent"
     "audiblesync"
     "discover"

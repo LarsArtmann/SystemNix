@@ -537,6 +537,31 @@
         "url": "ssh://git@github.com/LarsArtmann/BuildFlow"
       }
     },
+    "business-networking": {
+      "inputs": {
+        "go-birthday": "go-birthday",
+        "go-nix-helpers": [
+          "go-nix-helpers"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798117784,
+        "narHash": "sha256-mk48Cu717WudF8BxFvUlcpZAIhKLyjpIHZjD7ot2K/s=",
+        "ref": "refs/heads/master",
+        "rev": "d075f3120bd34f127f02fead5b335e0150097f49",
+        "revCount": 379,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/business-networking"
+      },
+      "original": {
+        "ref": "refs/heads/master",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/business-networking"
+      }
+    },
     "clipboard-monitor": {
       "flake": false,
       "locked": {
@@ -950,7 +975,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "go-birthday": "go-birthday",
+        "go-birthday": "go-birthday_2",
         "go-cqrs-lite": "go-cqrs-lite_3",
         "go-datastar": "go-datastar",
         "go-error-family": "go-error-family_5",
@@ -1859,6 +1884,23 @@
         "url": "ssh://git@github.com/LarsArtmann/go-aichat"
       }
     },
+    "go-aichat_5": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793835671,
+        "narHash": "sha256-OqwPtFlEx7C1QTutVdc5SgolBiSjUw13dYWSh0eR0/w=",
+        "ref": "refs/heads/master",
+        "rev": "ccd722892f254c274aa068511b1d2b5ed462660a",
+        "revCount": 398,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-aichat"
+      },
+      "original": {
+        "rev": "ccd722892f254c274aa068511b1d2b5ed462660a",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-aichat"
+      }
+    },
     "go-appkit-security": {
       "flake": false,
       "locked": {
@@ -2039,6 +2081,40 @@
       }
     },
     "go-birthday": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797694956,
+        "narHash": "sha256-zJ6amaj2SgPXdarAIqsOQax2FMh2aQBaBdqGfVUxfVA=",
+        "ref": "refs/heads/master",
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "revCount": 154,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
+      },
+      "original": {
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
+      }
+    },
+    "go-birthday_2": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797694956,
+        "narHash": "sha256-zJ6amaj2SgPXdarAIqsOQax2FMh2aQBaBdqGfVUxfVA=",
+        "ref": "refs/heads/master",
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "revCount": 154,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
+      },
+      "original": {
+        "rev": "030383fb41a098c937caa4b80c960aebec024ac9",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/go-birthday"
+      }
+    },
+    "go-birthday_3": {
       "flake": false,
       "locked": {
         "lastModified": 1797694956,
@@ -7746,6 +7822,28 @@
         "url": "ssh://git@github.com/LarsArtmann/pim-sync"
       }
     },
+    "pingen-spike": {
+      "inputs": {
+        "nixpkgs": [
+          "discordsync",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797455668,
+        "narHash": "sha256-KI8hwI4A96M+oGqbtsQAuLXNaE1QF8VpVZdvL+vPcHE=",
+        "ref": "refs/heads/master",
+        "rev": "3b4193c95ec470bad3f733e650a7570033f68ec4",
+        "revCount": 152,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/pingen-spike"
+      },
+      "original": {
+        "ref": "refs/heads/master",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/pingen-spike"
+      }
+    },
     "pink-ribbon": {
       "inputs": {
         "docs-gates": [
@@ -8428,6 +8526,7 @@
         "brandid-lint": "brandid-lint",
         "browser-history": "browser-history",
         "buildflow": "buildflow",
+        "business-networking": "business-networking",
         "cmdguard": "cmdguard_2",
         "crm": "crm",
         "crush-config": "crush-config",
@@ -8505,6 +8604,7 @@
         "paperless-facts": "paperless-facts",
         "paperless-gpt-src": "paperless-gpt-src",
         "pim-sync": "pim-sync",
+        "pingen-spike": "pingen-spike",
         "pink-ribbon": "pink-ribbon",
         "project-dependency-graph": "project-dependency-graph",
         "project-discovery-daemon": "project-discovery-daemon_3",
@@ -8529,6 +8629,7 @@
         "templ": "templ_7",
         "timesheets": "timesheets",
         "todo-list-ai": "todo-list-ai",
+        "touchbase": "touchbase",
         "tracking-papers": "tracking-papers",
         "treefmt-full-flake": "treefmt-full-flake",
         "treefmt-nix": "treefmt-nix",
@@ -9482,6 +9583,38 @@
         "ref": "refs/heads/master",
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/todo-list-ai"
+      }
+    },
+    "touchbase": {
+      "inputs": {
+        "docs-gates": [
+          "docs-gates"
+        ],
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "go-aichat": "go-aichat_5",
+        "go-birthday": "go-birthday_3",
+        "go-nix-helpers": [
+          "go-nix-helpers"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797972252,
+        "narHash": "sha256-S+fovoHvemnMqBRq1aTNgaK6nNvfH30mvv6WQ5Q+TEo=",
+        "ref": "refs/heads/master",
+        "rev": "2777104544ef760f3e1272387c5b5fc580f5d4c8",
+        "revCount": 149,
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/touchbase"
+      },
+      "original": {
+        "ref": "refs/heads/master",
+        "type": "git",
+        "url": "ssh://git@github.com/LarsArtmann/touchbase"
       }
     },
     "tracking-papers": {

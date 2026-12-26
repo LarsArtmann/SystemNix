@@ -467,6 +467,44 @@
     paperless-facts = {
       url = "git+ssh://git@github.com/LarsArtmann/paperless-facts?ref=refs/heads/master";
     };
+    # touchbase: the outbound-touchpoint engine (github:LarsArtmann/
+    # touchbase): a daily scan plans birthday postcards and meeting-request
+    # letters for the owner's contacts, an LLM researches and drafts each
+    # one behind a hard gate (no verified address, no birthday, no money
+    # signal, or an opt-out means zero tokens), the PDF is staged as a
+    # DRAFT at Pingen, and sending stays a human act. Consumed for its
+    # `packages.<system>.default` (the daemon) AND its
+    # `nixosModules.default` (services.touchbase: the options, the unit and
+    # its hardening, after the invoices-dashboard thin-layer pattern; this
+    # repo adds the host facts in modules/nixos/services/touchbase.nix). PRIVATE
+    # repo (Forgejo-primary with a GitHub twin), so git+ssh like
+    # paperless-facts. Its two private Go dependencies (go-aichat,
+    # go-birthday) are the upstream's own `?rev=` pins: they stay its lock
+    # nodes (the lock audit never follows a pin).
+    touchbase = {
+      url = "git+ssh://git@github.com/LarsArtmann/touchbase?ref=refs/heads/master";
+    };
+    # pingen-spike: the CLI the touchbase daemon runs for the Pingen draft
+    # upload (`create-batch --json --dir <staging dir>`; its credentials
+    # reach it only through PINGEN2_* in the environment). Consumed for its
+    # `packages.<system>.default`, which the touchbase unit names by store
+    # path (`--pingen-cli`): the PATH of a unit is not the system's.
+    # PRIVATE repo, git+ssh like touchbase.
+    pingen-spike = {
+      url = "git+ssh://git@github.com/LarsArtmann/pingen-spike?ref=refs/heads/master";
+    };
+    # business-networking: the `bn` CLI (birthday-driven networking, the
+    # owner's working list of contacts and Wikidata businesspeople in target
+    # birth windows) and `bn web`, its read-only dashboard. Consumed for its
+    # `packages.<system>.default` (bin/bn) ONLY: on the PATH through
+    # lib/lars-packages.nix and served by the business-networking unit
+    # behind bn.<domain> (the NixOS module, the vHost, the checks and the
+    # VM test stay in this repo). PRIVATE repo (Forgejo-primary with a
+    # GitHub twin), so git+ssh. Its license is proprietary: the package is
+    # built with allowUnfree inside the upstream flake, never here.
+    business-networking = {
+      url = "git+ssh://git@github.com/LarsArtmann/business-networking?ref=refs/heads/master";
+    };
 
     quotaboard = {
       # LOCK REVERTED 2026-11-06 (0161f384 → 61801b11, unproven-float
@@ -2024,6 +2062,21 @@
     pink-ribbon.inputs.docs-gates.inputs.git-hooks.follows = "git-hooks";
     pink-ribbon.inputs.docs-gates.inputs.git-hooks.inputs.flake-compat.follows = "flake-compat";
     buildflow.inputs.erraudit.follows = "erraudit";
+    # The three inputs of 2026-12-24 (touchbase, pingen-spike,
+    # business-networking): the lines the audit printed at their locking.
+    # touchbase and business-networking lock the root nixpkgs rev, so those
+    # are identity merges. pingen-spike's own lock is older (0e38b80e), so
+    # its nixpkgs follows the twin that holds that content (discordsync's,
+    # a deliberate row): the package keeps the nixpkgs it was built with.
+    # Nested lines under go-nix-helpers and docs-gates are not written: a
+    # follow removes the nested inputs it would have overridden.
+    business-networking.inputs.nixpkgs.follows = "nixpkgs";
+    business-networking.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    pingen-spike.inputs.nixpkgs.follows = "discordsync/nixpkgs";
+    touchbase.inputs.flake-parts.follows = "flake-parts";
+    touchbase.inputs.nixpkgs.follows = "nixpkgs";
+    touchbase.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    touchbase.inputs.docs-gates.follows = "docs-gates";
   };
 
   outputs =
@@ -2198,6 +2251,7 @@
         ./flake/parts/checks/ai-meter-guards.nix
         ./flake/parts/checks/paperless-facts-guards.nix
         ./flake/parts/checks/ciview-guards.nix
+        ./flake/parts/checks/touchbase-guards.nix
         ./flake/parts/checks/browser-policy-guards.nix
         ./flake/parts/checks/dms-lock-pam-guards.nix
         ./flake/parts/checks/nix-import-lint.nix

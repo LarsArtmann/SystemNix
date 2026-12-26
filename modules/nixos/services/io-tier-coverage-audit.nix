@@ -147,6 +147,9 @@
             "tq-bootstrap"
             "tq-storage-dir"
             "timesheets-backup-dir"
+            # touchbase-backup-dir: mkPoolDirUnit mkdir + chown leaf creator
+            # on the HDD pool (home-assistant-backup-dir class).
+            "touchbase-backup-dir"
             # ── repo one-shot system tweaks: trivial writes at boot.
             "btrfs-emergency-reserve"
             "mglru-thrash-protection"

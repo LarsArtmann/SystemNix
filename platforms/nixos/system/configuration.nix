@@ -1013,6 +1013,15 @@ in
       # The roster is the company master data checkout, bound read-only
       # into the sync unit. Runbook: docs/services/paperless-facts.md.
       paperless-facts.enable = true;
+      # touchbase: the outbound touchpoint daemon, in a DRY RUN (it plans
+      # and gates; no research, no draft, no upload) until the owner fills
+      # the five keys of the sops file and sets dryRun = false. Its AI calls
+      # ride ai-meter, as the client its module declares; the nightly copy
+      # of its event store goes onto the pool. Runbook: docs/services/touchbase.md.
+      touchbase = {
+        enable = true;
+        backup.enable = true;
+      };
       # ai-meter — transparent metering proxy for every OpenAI-compatible
       # AI call (tokens, cost, latency, per-client attribution → SigNoz +
       # /var/lib/ai-meter/usage.jsonl). Clients: crush (crushrc extraRc),
@@ -2734,6 +2743,15 @@ in
       # upstream design behind the protected registry vHost
       # invoices.home.lan. Runbook: docs/services/invoices-dashboard.md.
       invoices-dashboard = {
+        enable = true;
+      };
+
+      # bn web dashboard (business-networking): the read-only page over
+      # the owner's contacts and prospects CSVs in ~/projects/business-
+      # networking, loopback behind the protected registry vHost bn.<domain>,
+      # restarted by a path unit when one of the two files changes.
+      # Runbook: docs/services/business-networking.md.
+      business-networking = {
         enable = true;
       };
 
