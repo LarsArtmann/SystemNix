@@ -39,11 +39,11 @@ Read: the compare from a difference names the hook, the certificate and a key gi
 
 ### Three defects of `pkgs/television/apply.sh`, found by the legs and fixed with them
 
-| Where | What was wrong | Since |
-| --- | --- | --- |
-| `fingerprint()`, line 232 | The label of a fingerprint was stripped in one spelling; every openssl from 3.5 on prints `sha256 Fingerprint=` and read two equal certificates as different | the label is stripped whatever its case |
-| `on_television()`, line 85 | A session that failed ended the script on an exit code with no word | the step and the words sent are named |
-| `load_state()`, line 157 | A set that could not be read turned into twenty facts reading as missing | the script says that the set could not be read |
+| Where                      | What was wrong                                                                                                                                               | Since                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `fingerprint()`, line 232  | The label of a fingerprint was stripped in one spelling; every openssl from 3.5 on prints `sha256 Fingerprint=` and read two equal certificates as different | the label is stripped whatever its case        |
+| `on_television()`, line 85 | A session that failed ended the script on an exit code with no word                                                                                          | the step and the words sent are named          |
+| `load_state()`, line 157   | A set that could not be read turned into twenty facts reading as missing                                                                                     | the script says that the set could not be read |
 
 ### Everything else the session built is live
 
