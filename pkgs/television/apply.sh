@@ -220,12 +220,20 @@ function check_bundle() {
   fi
 }
 
+function fingerprint() {
+  # The line of a fingerprint as the openssl of the set prints it, without its label. The label is the tool's
+  # spelling, not the set's answer: "SHA256 Fingerprint=" up to OpenSSL 3.4, "sha256 Fingerprint=" from 3.5 on (read
+  # in the stand-in test of 2026-12-26), the bytes the same.
+  local value="${1-}"
+  printf '%s\n' "${value#*[Ff]ingerprint=}"
+}
+
 function browser_trust() {
   # The entry of the authority in the database of the set's browser against the certificate this tree carries.
   # A set whose browser made no database yet is no difference: the hook adds the entry at its next run.
   local got="${state[browser_ca]-<not read>}" want
   want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2>/dev/null | sed 's/^.*=//')"
-  case "${got#SHA256 Fingerprint=}" in
+  case "$(fingerprint "$got")" in
   "$want")
     printf 'ok    %-13s the browser of the set trusts the authority the tree carries\n' "browser ca"
     ;;
@@ -237,7 +245,7 @@ function browser_trust() {
     differences=1
     ;;
   *)
-    printf 'DIFF  %-13s television: %s, tree: %s\n' "browser ca" "${got#SHA256 Fingerprint=}" "$want"
+    printf 'DIFF  %-13s television: %s, tree: %s\n' "browser ca" "$(fingerprint "$got")" "$want"
     differences=1
     ;;
   esac
@@ -273,7 +281,7 @@ function second_browser() {
   want="$(openssl x509 -noout -fingerprint -sha256 -in "$files/dnsblockd-ca.pem" 2>/dev/null | sed 's/^.*=//')"
   flags_want="--neva-certificates-path=/media/developer/apps/usr/palm/applications/io.github.sarahahzub.chromium/data/.pki/nssdb @browserFlags@"
   flags_want="${flags_want% }"
-  case "${got#SHA256 Fingerprint=}" in
+  case "$(fingerprint "$got")" in
   "$want")
     printf 'ok    %-13s WebOS Chromium trusts the authority the tree carries\n' "browser2 ca"
     ;;
@@ -289,7 +297,7 @@ function second_browser() {
     differences=1
     ;;
   *)
-    printf 'DIFF  %-13s television: %s, tree: %s\n' "browser2 ca" "${got#SHA256 Fingerprint=}" "$want"
+    printf 'DIFF  %-13s television: %s, tree: %s\n' "browser2 ca" "$(fingerprint "$got")" "$want"
     differences=1
     ;;
   esac
