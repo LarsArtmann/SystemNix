@@ -424,6 +424,7 @@
   function listen() {
     var stream = new EventSource("/events");
     streamBegan = Date.now();
+    lastSnapshot = Date.now();
     stream.addEventListener("snapshot", function (event) {
       lastSnapshot = Date.now();
       render(JSON.parse(event.data));
