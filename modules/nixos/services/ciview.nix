@@ -51,7 +51,8 @@
       # has one; anywhere else the forge is reached through loopback.
       lanIP = if options ? networking.local.lanIP then config.networking.local.lanIP else null;
 
-      historyInRange = cfg.historyRuns >= 1 && cfg.historyRuns <= 100 && cfg.historyPages >= 1 && cfg.historyPages <= 20;
+      historyInRange =
+        cfg.historyRuns >= 1 && cfg.historyRuns <= 100 && cfg.historyPages >= 1 && cfg.historyPages <= 20;
 
       # Renders the configuration file from the forge itself. The
       # organizations of the owner are what the token is allowed to list, so
