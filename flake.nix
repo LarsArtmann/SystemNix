@@ -1390,6 +1390,31 @@
       url = "git+ssh://git@github.com/LarsArtmann/hardware-identity?ref=refs/heads/master";
     };
 
+    # lead-engine: the sales-lead engine (github:LarsArtmann/lead-engine),
+    # an event-sourced Go CLI that turns google-domain-detector findings
+    # into qualified CRM leads. PRIVATE repo (git+ssh); floats on upstream
+    # master, never pinned (owner doctrine 2026-11-14). Input only for now:
+    # no module, package list or registry entry consumes it yet. Upstream
+    # declares flake-parts, go-nix-helpers, buildflow, nixpkgs and
+    # stack-selection (github:LarsArtmann/SKILLS, flake = false; no root
+    # input here, so it keeps a node of its own). The build infra root
+    # holds follows root: flake-parts (eval-only), go-nix-helpers (same rev
+    # and narHash as root's node at declaration) and buildflow (onto the
+    # newer root rev; its overlay adds two lazy attributes and the binary
+    # is devShell-only). nixpkgs deliberately NOT followed (summit-planner,
+    # storbi, reports-system precedent): go-standard bakes the vendorHash
+    # under upstream's own locked nixpkgs, and following would re-tool the
+    # go-modules FOD on every root-nixpkgs bump; see the
+    # lead-engine.nixpkgs deliberate row in lib/lock-audit.nix. Probe at
+    # declaration (2026-12-26): the package builds green at 900dc9a7 under
+    # its own lock.
+    lead-engine = {
+      url = "git+ssh://git@github.com/LarsArtmann/lead-engine?ref=refs/heads/master";
+      inputs.flake-parts.follows = "flake-parts";
+      inputs.go-nix-helpers.follows = "go-nix-helpers";
+      inputs.buildflow.follows = "buildflow";
+    };
+
     # git-hooks.nix + flake-compat — root inputs declared SOLELY to own the
     # shared pin for the infra-follows group (2026-10-08 collapse of 5×
     # git-hooks + 7× flake-compat duplicate lock nodes; rust-overlay
