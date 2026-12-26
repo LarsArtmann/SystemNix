@@ -41,9 +41,6 @@ if [ -z "${PHONE_BACKUP_SELFTEST_KEEP:-}" ]; then
 fi
 
 TEST_FAILURES=0
-# The columns of the table whose batch the fake is answering, counted per
-# command of the phone.
-COLUMN_N=0
 
 fail() {
   echo "  FAIL $*"
@@ -575,6 +572,8 @@ shell | exec-out)
     if is_listed "$cfg/dirs-noise.txt" "$unit"; then echo "error: closed" >&2; fi
     ;;
   esac
+  # The columns of the table whose batch the fake is answering, counted per
+  # command of the phone.
   COLUMN_N=0
   printf '%s\n' "$*" >>"$cfg/shell-commands.log"
   run_phone "$*"
@@ -1316,7 +1315,9 @@ case_records() {
   (cd -- "$DEST" && sha256sum -c records/SHA256SUMS) >"$CASE_DIR/records-sha256-check.txt" 2>&1
   expect_eq "$(count_ok "$CASE_DIR/records-sha256-check.txt")" 7 "records/SHA256SUMS checks its seven files"
   file_has '## Records read through Android' "$DEST/README.md" "the README has the section"
+  # shellcheck disable=SC2016
   file_has '| `sms` | 4 | 3 | read |' "$DEST/README.md" "and the row of a table that was read"
+  # shellcheck disable=SC2016
   file_has '| `mms` | 0 | 0 | unreadable | Error while accessing provider:mms' "$DEST/README.md" "and the row of one Android keeps from adb"
   out_has "records: 2 table(s) of the phone read, 6 row(s) in records/ (7 column(s))" "the summary counts the records"
   out_has "0 table(s) of the phone were empty and 11 were kept from adb by Android" "and the tables kept from adb"
@@ -1333,6 +1334,7 @@ case_records_off() {
   expect_dest || return 0
   expect_no_file "$DEST/records" "no records/ was made"
   expect_no_file "$DEST/_meta/records.tsv" "and no list of tables"
+  # shellcheck disable=SC2016
   file_has 'started with `--no-records`' "$DEST/README.md" "the README says the run read no table"
   out_lacks "records:" "and the summary counts none"
 }
@@ -1349,6 +1351,7 @@ case_records_column() {
   file_has $'_id\taddress\tdate' "$DEST/records/sms.tsv" "the TSV holds the two columns that were read"
   out_has "1 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
   out_has "PARTIAL:" "the summary says PARTIAL"
+  # shellcheck disable=SC2016
   file_has '| `sms` | 4 | 2 of 3 | partial |' "$DEST/README.md" "and the README row counts the columns"
   expect_eq "$(count_starting copied "$DEST/_meta/verdict.tsv")" "${#BASE_FILES[@]}" "the shared storage is complete as well"
 }
@@ -1413,7 +1416,7 @@ TABLE
   file_has $'partial\t3\t1\t1\tcalls\tcolumn(s) the phone would not read: number: a line that looks like the start of a row 2 names id 11 where the table\'s ids name 13' "$DEST/_meta/records.tsv" "the list of tables names the line and the column"
   file_has $'_id\tdate' "$DEST/records/calls.tsv" "the TSV holds the column that was read and not the one that met the line"
   file_has $'11\t1700000100000' "$DEST/records/calls.tsv" "and the rows keep their own values"
-  expect_eq "$(ls "$DEST/_meta" | grep -c '^records-calls-columns-.*\.txt$')" 1 "the phone's answers of that table are kept beside the list"
+  expect_eq "$(compgen -G "$DEST/_meta/records-calls-columns-*.txt" | wc -l)" 1 "the phone's answers of that table are kept beside the list"
   out_has "calls: its rows came or went while its columns were read, or a value looks like the start of a row; the table is read again" "the table was read again"
   out_has "1 column(s) of the records were not read (_meta/records.tsv says which tables)" "the reason is in the summary"
   out_lacks "changed while they were read" "and the table is not one that changed"
@@ -1451,7 +1454,7 @@ case_records_whole_cut() {
   file_lacks 'Row: 2 _id=3, ' "$DEST/records/sms.txt" "and without the rows the phone did not answer"
   file_has 'Error while accessing provider:sms' "$DEST/records/sms.txt" "and the phone's error text at its end"
   expect_eq "$(tail -n +2 "$DEST/records/sms.tsv" | wc -l)" 4 "the TSV holds the four rows the ids named"
-  expect_eq "$(ls "$DEST"/_meta/records-sms-columns-*.txt | wc -l)" 1 "the column answers are kept beside the list"
+  expect_eq "$(compgen -G "$DEST/_meta/records-sms-columns-*.txt" | wc -l)" 1 "the column answers are kept beside the list"
 }
 
 case_records_vote() {
@@ -1481,6 +1484,7 @@ case_records_empty() {
   expect_eq "$CASE_RC" 0 "exit code 0"
   expect_dest || return 0
   file_has $'empty\t0\t0\t-\tcalls\t' "$DEST/_meta/records.tsv" "the list of tables says the table is empty"
+  # shellcheck disable=SC2016
   file_has '| `calls` | 0 | 0 | empty |  |' "$DEST/README.md" "and the README names it empty, with no reason"
   expect_no_file "$DEST/records/calls.tsv" "an empty table has no TSV"
   expect_no_file "$DEST/records/calls.txt" "and its one line is not kept as an answer"

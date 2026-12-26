@@ -1621,6 +1621,7 @@ record_columns_command() {
   local -a projections=()
   shift
   for key in "$@"; do projections+=("_id:$key"); done
+  # shellcheck disable=SC2016
   printf 'for p in %s; do echo "%s $p"; content query --uri %s --projection "$p" 2>&1; done' "${projections[*]}" "$RECORD_MARK" "$(sq "$uri")"
 }
 
@@ -1890,7 +1891,7 @@ record_provider() {
     break
   done
   mv -- "$RECORD_ANSWER_FILE" "$RECORDS_DIR/$name.txt" || die "cannot keep the answer of $name: $RECORDS_DIR/$name.txt"
-  state=read
+  state="read"
   notes=()
   shown_rows=${#RECORD_ORDER[@]}
   if [ -n "$RECORD_IDS_WHY" ]; then
