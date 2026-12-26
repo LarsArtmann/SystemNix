@@ -362,6 +362,18 @@
                   group = "Finance";
                   path = "/healthz";
                   interval = "30s";
+                  # A switch that restarts the unit kept it down from 01:55:31
+                  # to 01:58:09 on 2026-12-26 (generation 1088, switched by a
+                  # raw nixos-rebuild: stopped with 22 other units, started
+                  # after the activation). The default threshold of 3 paged at
+                  # 01:56:42, 87 seconds before the unit served again, and the
+                  # page minted an incident task for a service that was coming
+                  # back. Eight failed probes at 30s tell a restart from a
+                  # breakage: the switch above kept this unit down for 2 min
+                  # 38s, a restart may keep it down for about 3.5 minutes
+                  # before this pages, and a real breakage pages 3.5 to 4
+                  # minutes after the event.
+                  alertFailureThreshold = 8;
                   conditions = [
                     "[STATUS] == 200"
                     "[RESPONSE_TIME] < 500"
