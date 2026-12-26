@@ -111,16 +111,18 @@
           {
             printf '%s\n' '# Rendered by ciview.service at every start: do not edit.'
             printf '\n%s\n' '[viewer]'
-            printf 'refresh_interval = %s\n' ${lib.escapeShellArg cfg.refreshInterval}
-            printf 'discovery_interval = %s\n' ${lib.escapeShellArg cfg.discoveryInterval}
+            printf 'refresh_interval = %s
+' ${lib.escapeShellArg (builtins.toJSON cfg.refreshInterval)}
+            printf 'discovery_interval = %s
+' ${lib.escapeShellArg (builtins.toJSON cfg.discoveryInterval)}
             printf 'history_runs = %d\n' ${toString cfg.historyRuns}
             printf 'history_pages = %d\n' ${toString cfg.historyPages}
-            printf 'branch = %s\n' ${lib.escapeShellArg cfg.branch}
+            printf 'branch = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.branch)}
             printf '\n%s\n' '[[sources]]'
             printf 'name = %s\n' '"forgejo"'
             printf 'provider = %s\n' '"forgejo"'
-            printf 'base_url = %s\n' ${lib.escapeShellArg cfg.forgejoUrl}
-            printf 'token_file = %s\n' ${lib.escapeShellArg cfg.tokenFile}
+            printf 'base_url = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.forgejoUrl)}
+            printf 'token_file = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.tokenFile)}
             printf 'users = [ %s ]\n' ${lib.escapeShellArg (builtins.toJSON primaryUser)}
             printf 'orgs = [ %s ]\n' "$orgs_list"
           } > "$rendered"
