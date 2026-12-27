@@ -352,6 +352,12 @@
             mv "$work/token.kept" "$token"
 
             # 4. The real binary starts on what the script wrote.
+            #    First: the stand-in the configuration names still answers the
+            #    runners endpoint (the app's outbound requests are the only
+            #    ones this leg cannot attribute otherwise).
+            curl -fsS --max-time 2 -H "Authorization: token $(cat "$token")" \
+              "$forge_url/api/v1/admin/actions/runners" > "$work/forge-probe.json" \
+              || { cat "$work/forge-probe.json" 2>/dev/null; echo "forge_url=$forge_url"; fail "the stand-in forge does not answer the runners endpoint before the app starts"; }
             (
               cd "${cfg.package}/opt/ciview"
               CIVIEW_CONFIG="$conf" SERVER_HOST=127.0.0.1 SERVER_PORT="${toString cfg.port}" \
