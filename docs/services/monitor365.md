@@ -124,7 +124,7 @@ Measured 2026-12-27 on a reflink copy with a scratch server on loopback (product
 
 The 2GB limit is the upstream default (valid `<digits>(KB|MB|GB|TB)`; `memory_limit.rs` silently falls back on `2G`-style shapes). 1GB is too small for the concurrent fast loop + hourly cleanup; 4GB was only ever the schema-init workaround. Remaining heavy reads are upstream query shapes that scan the 15 GB `payload` column: the boot `device_tunnel_state` backfill (empty table -> runs every boot; perf shows `duckdb_execute_prepared` + overflow-string reads) and the hourly `verify_event_checksums` + 5-min `app_usage_refresh` seq scans. Those are queued in `docs/todo/upstream.md`; they explain the ~149 GB read per 1h50m and are why the cleanup/fast loops still need ~2GB to run concurrently without OOM.
 
-The production unit has been `failed` since the owner's 04:50 2026-12-27 stop (6-unit stop line; watchdog timer inactive). This change is in tree and verified on the scratch copy only — it takes effect on the next deploy/start.
+At authoring time the production unit had been `failed` since the owner's 04:50 2026-12-27 stop (6-unit stop line; watchdog timer inactive); it was restarted at 13:34:05 and is running on deployed generation 1094, which still carries the old 4GB / 6G / 8G budget (live probe 2026-12-27 19:07: MemoryCurrent 6.43 GB, RssAnon 4.06 GB, VmSwap 31 MB). This change is in tree (module commit dc6702a1c) and verified on the scratch copy only; it takes effect on the next deploy that builds from a revision at or after that commit and restarts the unit.
 
 ## Index desync + boot-rebuild OOM incident (2026-10-25)
 
