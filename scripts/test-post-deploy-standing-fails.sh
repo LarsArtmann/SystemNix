@@ -102,7 +102,11 @@ grep -qxF $'Check A\t5' "$STREAKS" || fail "leg 9: A should continue at 5"
 
 # 10. the default state directory follows XDG_STATE_HOME
 names "Check A"
-( export XDG_STATE_HOME="$scratch/xdg" HOME="$scratch/home"; smoke_fail_streaks_update "$NAMES" > /dev/null )
+(
+  # shellcheck disable=SC2030
+  export XDG_STATE_HOME="$scratch/xdg" HOME="$scratch/home"
+  smoke_fail_streaks_update "$NAMES" > /dev/null
+)
 [ -f "$scratch/xdg/systemnix/smoke-fail-streaks.txt" ] || fail "leg 10: the default state directory ignored XDG_STATE_HOME"
 
 # --- the battery's wiring (static pins on scripts/post-deploy-check.sh) ---
@@ -132,17 +136,12 @@ rm -rf "$scratch/real"
 run_block() { # run_block <fail-count> -> RC, OUT (the battery's own summary block, under its own flags)
   (
     set -euo pipefail
-    # The block reads these names from its caller; a static reader cannot
-    # see that, and the sandbox's HOME and XDG_STATE_HOME must stay here.
-    # shellcheck disable=SC2030,SC2031,SC2034
-    PASS=240
-    FAIL="$1"
-    SKIP=3
-    WARN=19
-    STORM_SUSPECT=0
-    STORM_IO_AVG60=0
-    GREEN='' RED='' YELLOW='' NC=''
+    # The block reads these from its caller; a static reader cannot see that.
+    # shellcheck disable=SC2034
+    declare PASS=240 FAIL="$1" SKIP=3 WARN=19 STORM_SUSPECT=0 STORM_IO_AVG60=0 GREEN='' RED='' YELLOW='' NC=''
     SMOKE_FAIL_NAMES="$NAMES"
+    # The sandbox: these must not leave the subshell.
+    # shellcheck disable=SC2031
     export HOME="$scratch/real/home" XDG_STATE_HOME="$scratch/real/state"
     # shellcheck source=/dev/null
     source "$LIB"

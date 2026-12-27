@@ -78,7 +78,8 @@ smoke_fail_streaks_report() {
     case "${name:-}" in '' | '#'*) continue ;; esac
     case "${count:-}" in '' | *[!0-9]*) continue ;; esac
     [ "$count" -ge "$min" ] || continue
-    lines+="$(printf '  %3d batteries   %s\n' "$count" "$name")"
+    # a command substitution strips the newline: it goes on outside
+    lines+="$(printf '  %3d batteries   %s' "$count" "$name")"$'\n'
   done < <(sort -t $'\t' -k2,2nr "$streak_file")
   [ -n "$lines" ] || return 0
   echo ""
