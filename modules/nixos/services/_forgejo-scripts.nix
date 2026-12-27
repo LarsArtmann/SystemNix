@@ -2594,10 +2594,12 @@ in
       # The validity probe MUST need every scope category the viewer uses:
       # GET /api/v1/user/repos requires the user AND the repository category
       # (the group middleware composes AND-style; the hermesForgejoToken
-      # note above reads the same), so a token that lost one of them re-mints.
-      # The scope marker beside the staged token makes a changed WANT_SCOPE
-      # regenerate a token that is still cryptographically valid.
-      WANT_SCOPE=read:repository,read:user,read:organization
+      # note above reads the same), so a token that lost one of them re-mints,
+      # and GET /api/v1/admin/actions/runners requires the admin category
+      # (the /runners page of the viewer reads the instance's own runners
+      # there). The scope marker beside the staged token makes a changed
+      # WANT_SCOPE regenerate a token that is still cryptographically valid.
+      WANT_SCOPE=read:repository,read:user,read:organization,read:admin
       SCOPE_MARKER=${stateDir}/ciview.token.scope
       MARKER_SCOPE=""
       if [ -f "$SCOPE_MARKER" ]; then
@@ -2617,7 +2619,10 @@ in
           echo "Existing token scope is ''${MARKER_SCOPE:-UNSET}, want '$WANT_SCOPE'; regenerating"
         elif curl -fs --connect-timeout 3 --max-time 10 \
           -H @"$PROBE_HEADER" \
-          "${forgejoUrl}/api/v1/user/repos?limit=1" >/dev/null 2>&1; then
+          "${forgejoUrl}/api/v1/user/repos?limit=1" >/dev/null 2>&1 \
+          && curl -fs --connect-timeout 3 --max-time 10 \
+          -H @"$PROBE_HEADER" \
+          "${forgejoUrl}/api/v1/admin/actions/runners?limit=1&page=1" >/dev/null 2>&1; then
           echo "Existing ciview token still valid ($WANT_SCOPE)"
           NEED_MINT=0
         else
