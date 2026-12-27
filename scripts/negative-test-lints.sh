@@ -1508,10 +1508,10 @@ run_case smokestanding report-call-dropped post-deploy-standing-fails-selftest f
 run_case smokestanding clear-call-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: the clear must sit in the all-passed branch' \
   'sed:scripts/post-deploy-check.sh:/^  smoke_fail_streaks_clear /d'
 run_case smokestanding summary-field-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: the summary line no longer carries STANDING' \
-  'sed:scripts/post-deploy-check.sh:s/  [${]YELLOW[}]STANDING: [$]STANDING[${]NC[}]//'
+  'sed:scripts/post-deploy-check.sh:s/  ${YELLOW}STANDING: [$]STANDING${NC}//'
 # A command substitution strips the newline: without the one appended
 # outside it two standing failures print as ONE line (leg 6 of the selftest).
-run_case smokestanding count-never-grows post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 2: A was not seeded from the baseline' \
+run_case smokestanding count-never-grows post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 3: expected 1 standing, got 0' \
   'sed:scripts/lib/smoke-fail-streaks.sh:s/^      count=$((.*$/      count=1/'
 run_case smokestanding report-joins-without-newline post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 6: the oldest failure was not listed first' \
   'sed:scripts/lib/smoke-fail-streaks.sh:s/^    lines+="\$(printf .  %3d batteries   %s. "\$count" "\$name")".*$/    lines+="$(printf "  %3d batteries   %s" "$count" "$name")"/'
