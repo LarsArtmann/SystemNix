@@ -5,10 +5,15 @@
 #
 #   llama-embeddings  127.0.0.1:8848  bge-m3          --embedding
 #   llama-reranker    127.0.0.1:8849  bge-reranker-v2-m3  --reranking --pooling rank
-#     (reranker leg OFF by default since 2026-10-02: zero consumers exist —
-#      paperless has NO rerank support upstream, and no other candidate in
-#      the ecosystem calls /v1/rerank. Owner-default decision D-rerank,
-#      AI-max plan A13; flip services.llama-rag.reranker.enable to revive)
+#     (reranker leg: module default off, ON on evo-x2 since 2026-12-27. Its
+#      consumer is hermes's Mnemosyne memory, which reranks through :8849.
+#      It was switched off on 2026-10-02 as consumerless — that audit never
+#      looked at hermes's runtime config — and hermes's nightly reindex job
+#      spawned its OWN reranker (and, whenever the embeddings unit was
+#      wedged, its own bge-m3) as the hermes user from then on: uncapped,
+#      unwatched, holding this module's ports. Owner decision 2026-12-27:
+#      NixOS serves both servers, hermes starts none; the leak collector's
+#      rogue gauge and the Gatus check "llama.cpp Rogue Servers" watch it)
 #
 # Both models are ~568M params: cold load ~1s, VRAM ~1-2 GB each. No socket
 # activation needed (unlike FastFlowLM's 13.6 GB NPU model) - always-on is
@@ -450,14 +455,15 @@ _: {
           default = false;
           description = ''
             Serve the reranking leg (bge-reranker-v2-m3 on rerankerPort).
-            OFF since 2026-10-02 (AI-max plan A13, owner-default decision
-            D-rerank): ZERO consumers exist — paperless-ngx has no rerank
-            support in any version (no PAPERLESS_AI_LLM_RERANKER_* env), and
-            the 2026-10-02 deep-dive audit found no consumer in the entire
-            candidate ecosystem. Serving + monitoring + smoke-checking a
-            consumerless endpoint is a phantom path. Flip to true only once
-            an actual /v1/rerank consumer exists (re-add the Gatus check,
-            the signoz rule and the post-deploy functional probe with it).
+            ON on evo-x2 since 2026-12-27: its consumer is hermes's Mnemosyne
+            memory, which reranks through :8849 (/v1/rerank) in its nightly
+            reindex and in every memory search. The leg was OFF from
+            2026-10-02 as "consumerless" (AI-max plan A13; paperless has no
+            rerank support) — and for all that time hermes's cron job spawned
+            its own reranker as the hermes user. With the leg on, the unit,
+            the Gatus checks (liveness and a functional /v1/rerank probe), the
+            signoz rule and the post-deploy probe all follow this switch. Turn
+            it off only together with hermes's rerank consumer.
           '';
         };
 
