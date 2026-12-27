@@ -14,6 +14,12 @@
   # caller that says nothing ships them as before, and the query lint,
   # which reads this file as text, still sees them.
   hydraRules ? true,
+  # The llama-reranker-down rule watches a unit that only exists when the
+  # reranking leg is on (services.llama-rag.reranker.enable, on for hermes's
+  # Mnemosyne memory since 2026-12-27). The SigNoz module passes the leg; the
+  # default is on, so a caller that says nothing and the query lint, which
+  # reads this file as text, still see the rule.
+  rerankerRules ? true,
 }:
 let
   aiMeterDashboardSource =
@@ -615,10 +621,9 @@ in
       interval = "1m";
       severity = "warning";
     };
-    # "llama-reranker-down" rule REMOVED 2026-10-02 (AI-max plan A13): the
-    # consumerless :8849 reranker leg is dropped (services.llama-rag.reranker
-    # defaults false — see llama-rag.nix). If the leg is ever revived, restore
-    # this rule alongside the Gatus check and post-deploy probe.
+    # "llama-reranker-down" was removed 2026-10-02 with the consumerless
+    # :8849 leg and is restored at the end of this attrset, behind
+    # `rerankerRules` (2026-12-27: the leg is on again, for hermes).
     "signoz/rules/cv-server-down.json".source = mkRule {
       name = "CV Server Down";
       description = "cv-server unit is not active — resume site and PDF export at cv.home.lan unreachable";
@@ -1240,6 +1245,21 @@ in
       step = 60;
       target = 1;
       interval = "1m";
+    };
+  }
+  // lib.optionalAttrs rerankerRules {
+    # Restored 2026-12-27 with the reranking leg: the leg was off from
+    # 2026-10-02 to 2026-12-26 and hermes's nightly job spawned its own
+    # reranker meanwhile (modules/nixos/services/llama-rag.nix).
+    "signoz/rules/llama-reranker-down.json".source = mkRule {
+      name = "llama.cpp Reranker Down";
+      description = "llama.cpp reranking server is not active — Mnemosyne (hermes memory) reranks nothing and its nightly reindex gate fails";
+      query = ''node_systemd_unit_state{name="llama-reranker.service",state="active"}'';
+      step = 60;
+      op = "below";
+      target = 1;
+      interval = "1m";
+      severity = "warning";
     };
   }
   // lib.optionalAttrs hydraRules {
