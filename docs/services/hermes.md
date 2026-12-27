@@ -203,12 +203,12 @@ on `:8849`), hermes starts none. The module side, the detector and the
 story: [llama-rag.md](./llama-rag.md), the bullets of 2026-12-27. The four
 files were replaced by hand on that day, each old one kept beside it:
 
-| File under `/home/hermes/`                                        | Before                                              | Now                                                                                                         |
-| ----------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `scripts/mnemosyne_reindex.sh` (cron 05:40)                       | waited, then spawned its own bge-m3 and reranker   | waits up to 300 s for real work from both units, then exits 1 with `MNEMOSYNE REINDEX FAILED`; starts nothing |
-| `scripts/eval_regression.py` (cron Monday 06:15)                  | walked to clones on 8850 to 8856, restarted `:8848` | probes both units first and stops with `MNEMOSYNE EVAL SKIPPED`; a timed-out eval retries once, nothing else  |
-| `scripts/restart-llama-server.sh`                                 | killed and respawned a hermes-owned server          | probes both units with a real request and reports; exit 1 when one fails                                     |
-| `scripts/respawn_8849_once.sh`                                    | respawned the reranker on `:8849`                   | retired: prints why and exits 1                                                                             |
+| File under `/home/hermes/`                       | Before                                              | Now                                                                                                           |
+| ------------------------------------------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `scripts/mnemosyne_reindex.sh` (cron 05:40)      | waited, then spawned its own bge-m3 and reranker    | waits up to 300 s for real work from both units, then exits 1 with `MNEMOSYNE REINDEX FAILED`; starts nothing |
+| `scripts/eval_regression.py` (cron Monday 06:15) | walked to clones on 8850 to 8856, restarted `:8848` | probes both units first and stops with `MNEMOSYNE EVAL SKIPPED`; a timed-out eval retries once, nothing else  |
+| `scripts/restart-llama-server.sh`                | killed and respawned a hermes-owned server          | probes both units with a real request and reports; exit 1 when one fails                                      |
+| `scripts/respawn_8849_once.sh`                   | respawned the reranker on `:8849`                   | retired: prints why and exits 1                                                                               |
 
 The backups are the same names with `.bak-20261227`. `embed.env` and
 `rerank.env` still name the two NixOS ports. `MNEMO_GATE_SECONDS`,
