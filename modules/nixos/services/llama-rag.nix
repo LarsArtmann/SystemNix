@@ -293,7 +293,7 @@ _: {
         # llama-vlm) and of the owner's own ad-hoc servers. An unresolvable
         # name is a scrape error (fail-closed: the rogue gauge is withheld
         # and the Gatus check goes red).
-        module_uid="$(id -u ${cfg.user} 2>/dev/null || true)"
+        module_uid="$(${pkgs.coreutils}/bin/id -u ${cfg.user} 2>/dev/null || true)"
         if ss_out="$(timeout 10 ${pkgs.iproute2}/bin/ss -tlnp 2>/dev/null)" && [ -n "$module_uid" ]; then
           scrape_errors=0
           leaks=0
