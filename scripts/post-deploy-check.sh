@@ -46,6 +46,9 @@ record_fail() {
 # function contract lives there).
 # shellcheck source=scripts/lib/unit-enabled-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/unit-enabled-probe.sh"
+# Standing failures: the summary's count (scripts/lib/smoke-fail-streaks.sh).
+# shellcheck source=scripts/lib/smoke-fail-streaks.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-fail-streaks.sh"
 
 # Colors
 RED='\033[0;31m'
@@ -3904,8 +3907,18 @@ wanted_timers_section
 
 # --- Summary ---
 echo ""
+# Standing failures of the battery (2026-12-27, scripts/lib/smoke-fail-streaks.sh):
+# the fail baseline below is loud ONCE per failure, so a service that stays
+# broken leaves the regression signal after one deploy (llama-embeddings
+# failed eleven batteries in a row from 2026-12-22 to 2026-12-27). The
+# streak file counts, per FAIL name, the consecutive batteries it has
+# failed; the summary line carries the number that are at least
+# SMOKE_STANDING_MIN (3) old, and the FAIL block below lists them with
+# their age. Print-only: verdicts and exit codes stay the baseline's.
+state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/systemnix"
+STANDING="$(smoke_fail_streaks_update "$SMOKE_FAIL_NAMES" "$state_dir" "$state_dir/smoke-fail-baseline.txt" 2>/dev/null || printf '0\n')"
 echo "=== Summary ==="
-echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}  ${YELLOW}STORM-SUSPECT: $STORM_SUSPECT${NC}"
+echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}  ${YELLOW}STORM-SUSPECT: $STORM_SUSPECT${NC}  ${YELLOW}STANDING: $STANDING${NC}"
 if [ "$STORM_SUSPECT" -gt 0 ]; then
   echo -e "${YELLOW}Storm mode was active (io PSI some avg60=${STORM_IO_AVG60}% > 20%): $STORM_SUSPECT load-sensitive check(s) downgraded from FAIL to STORM-SUSPECT - treat those as UNVERIFIED and re-run when the box is calm${NC}"
 fi
@@ -3936,6 +3949,9 @@ if [ "$FAIL" -gt 0 ]; then
     new_fails="$(LC_ALL=C comm -13 <(LC_ALL=C sort -u "$baseline_file") "$SMOKE_FAIL_NAMES" || true)"
   fi
   cp "$SMOKE_FAIL_NAMES" "$baseline_file"
+  # Before the NEW-failure verdict, so every failing run prints it: the
+  # block names the failures the verdict below does not.
+  smoke_fail_streaks_report "$state_dir" || true
 
   if [ -n "$new_fails" ]; then
     echo ""
@@ -3952,5 +3968,6 @@ if [ "$FAIL" -gt 0 ]; then
 else
   echo ""
   echo -e "${GREEN}✅ All checks passed${NC}"
+  smoke_fail_streaks_clear "$state_dir" || true
   exit 0
 fi
