@@ -108,6 +108,22 @@ _: {
         TimeoutStopSec = "2min";
       };
 
+      # Start contract (2026-12-27, llama-chat's doctrine): "started" means
+      # /health serves 200, not that execve succeeded. llama-server binds and
+      # answers 503 while the model loads, and a load that wedges stays 503
+      # forever: 15 consecutive starts from 2026-12-22 17:49 spun at one core
+      # in ROCr's code-object load (`hsa_executable_freeze` ->
+      # `InvalidateCodeCaches` -> a PM4 that never completes) while the unit
+      # read "active" and nothing failed anywhere for five days. `-f` with
+      # `--retry-all-errors` retries through a real load (18 s calm, 2 min
+      # 32 s under IO pressure, 2026-12-21); 140 retries at 2 s stay inside
+      # the 5 min TimeoutStartSec, so a wedge FAILS the unit and the
+      # RestartSteps backoff retries it instead of active-but-dead.
+      startContract = port: {
+        TimeoutStartSec = "5min";
+        ExecStartPost = "${lib.getExe pkgs.curl} -sf --max-time 3 --retry 140 --retry-delay 2 --retry-all-errors http://${cfg.host}:${toString port}/health";
+      };
+
       # Deterministic per-model download specs. The fetch oneShot installs
       # each file into modelDir (same filesystem → atomic rename from .part),
       # verifies the GGUF magic, and stamps the source URL next to the model
@@ -583,6 +599,7 @@ _: {
                 ExecStart = embeddingsExecStart;
                 ExecStartPre = "+${portGuardScript} ${toString cfg.embeddingsPort}";
               }
+              (startContract cfg.embeddingsPort)
               (lib.mkIf onIgpu rocm.deviceCgroup)
               # MemoryMax flows INTO harden so the MemoryHigh throttle
               # watermark derives from it (80%); a bare outside merge leaves
@@ -617,6 +634,7 @@ _: {
                 ExecStart = rerankerExecStart;
                 ExecStartPre = "+${portGuardScript} ${toString cfg.rerankerPort}";
               }
+              (startContract cfg.rerankerPort)
               (lib.mkIf onIgpu rocm.deviceCgroup)
               (harden { MemoryMax = cfg.memoryMax; })
               ioTier.background
