@@ -4998,6 +4998,50 @@
             ''
           );
 
+        # Start contract of the llama.cpp RAG servers (2026-12-27): a unit is
+        # started only once /health answers 200 on its own port, under a
+        # bounded TimeoutStartSec, so a wedged model load FAILS the unit
+        # (Restart backoff, a failed unit in every probe) instead of reading
+        # active with /health 503 for days (15 starts from 2026-12-22 17:49 to
+        # 2026-12-27, silent: the server spun in ROCr's code-object load).
+        # Same never-touches-the-tree force-enable for the reranker leg.
+        # Negative-proven by scripts/negative-test-lints.sh (ragstart group).
+        llama-rag-start-contract =
+          let
+            evo = inputs.self.nixosConfigurations.evo-x2.config;
+            rag = evo.services.llama-rag;
+            forceEnabled = inputs.self.nixosConfigurations.evo-x2.extendModules {
+              modules = [
+                { services.llama-rag.reranker.enable = lib.mkOverride 50 true; }
+              ];
+            };
+            cfgs = {
+              llama-embeddings = evo.systemd.services.llama-embeddings.serviceConfig;
+              llama-reranker = forceEnabled.config.systemd.services.llama-reranker.serviceConfig;
+            };
+            check =
+              unit: port:
+              lib.throwIfNot (cfgs.${unit}.TimeoutStartSec or null == "5min")
+                "llama-rag-start-contract: ${unit} lost serviceConfig.TimeoutStartSec = 5min — a wedged model load outlives the start budget and the unit reads active (2026-12-22..27)"
+                (
+                  lib.throwIfNot (
+                    lib.hasInfix "http://${rag.host}:${toString port}/health" (cfgs.${unit}.ExecStartPost or "")
+                    && lib.hasInfix "--retry-all-errors" (cfgs.${unit}.ExecStartPost or "")
+                  )
+                    "llama-rag-start-contract: ${unit} ExecStartPost does not judge /health on its own port ${toString port} with --retry-all-errors — a 503 during the load would fail the unit at once, or nothing judges the load at all"
+                    true
+                );
+          in
+          builtins.deepSeq [
+            rag.host
+            (check "llama-embeddings" rag.embeddingsPort)
+            (check "llama-reranker" rag.rerankerPort)
+          ] (
+            pkgs.runCommand "llama-rag-start-contract-check" { } ''
+              echo "llama-rag start contract OK (TimeoutStartSec=5min + ExecStartPost judges /health on llama-embeddings, llama-reranker)" > $out
+            ''
+          );
+
         # Gitleaks positive-coverage selftest (2026-09-15, closes the
         # 40-hex saga): turns the retracted TODO rows 357/361 claims
         # into tested invariants. CORRECTED ATTRIBUTION (the harvested
