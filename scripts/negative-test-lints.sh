@@ -1493,6 +1493,29 @@ run_case ragstart rag-health-judge-dropped llama-rag-start-contract fail 'llama-
 run_case ragstart vlm-health-judge-dropped llama-rag-start-contract fail 'llama-rag-start-contract: llama-vlm-[^ ]+ ExecStartPost does not judge' \
   'sed:modules/nixos/services/llama-vlm.nix:s|^                    ExecStartPost = "\${lib.getExe pkgs.curl} -sf --max-time 3 --retry 60 --retry-delay 10 --retry-all-errors http://127.0.0.1:\${toString s.backendPort}/health";$||'
 
+# ── smokestanding: the battery's standing-failure count (2026-12-27 deploy
+# triage: the fail baseline is loud ONCE per failure, so llama-embeddings
+# read "matches the previous run's baseline" for ten batteries in a row) ──
+# selftests.nix post-deploy-standing-fails-selftest runs the SAME
+# scripts/lib/smoke-fail-streaks.sh post-deploy-check.sh sources and the
+# battery's real summary block through four batteries. These legs drop each
+# call, the summary field, the count and the line join so the selftest's own
+# pins must FAIL. run_case (check build), not eval_case.
+run_case smokestanding update-call-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: .*streak update must run before the summary' \
+  'sed:scripts/post-deploy-check.sh:/^STANDING="\$(smoke_fail_streaks_update /d'
+run_case smokestanding report-call-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: the report must sit between' \
+  'sed:scripts/post-deploy-check.sh:/^  smoke_fail_streaks_report /d'
+run_case smokestanding clear-call-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: the clear must sit in the all-passed branch' \
+  'sed:scripts/post-deploy-check.sh:/^  smoke_fail_streaks_clear /d'
+run_case smokestanding summary-field-dropped post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: wiring: the summary line no longer carries STANDING' \
+  'sed:scripts/post-deploy-check.sh:s/  [${]YELLOW[}]STANDING: [$]STANDING[${]NC[}]//'
+# A command substitution strips the newline: without the one appended
+# outside it two standing failures print as ONE line (leg 6 of the selftest).
+run_case smokestanding count-never-grows post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 2: A was not seeded from the baseline' \
+  'sed:scripts/lib/smoke-fail-streaks.sh:s/^      count=$((.*$/      count=1/'
+run_case smokestanding report-joins-without-newline post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 6: the oldest failure was not listed first' \
+  'sed:scripts/lib/smoke-fail-streaks.sh:s/^    lines+="\$(printf .  %3d batteries   %s. "\$count" "\$name")".*$/    lines+="$(printf "  %3d batteries   %s" "$count" "$name")"/'
+
 # ── bootmetrics: transaction_open OPEN-path fixture nets (2026-10-17 TODO
 # row + the 2026-10-18 status=127 regression the fixture is built around) ──
 # checks.bootmetrics-openpath-selftest runs the REAL rendered boot-metrics-emit
