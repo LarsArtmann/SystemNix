@@ -65,6 +65,29 @@ VERDICTS=()
 SANITY_JOURNAL_CMD="cat $scratch/calm.jsonl" systemnix_service_sanity_sweep "$scratch/exempt" 1 100 300
 expect_kinds "PASS Service Sanity CPU"
 
+# 3b. a HIP llama unit busy-polling one core (the 2026-12-27 shape:
+#     llama-chat.service=102%CPU with the brain serving) -> CPU PASS, the
+#     posture of a HIP llama-server, judged by its own probes elsewhere.
+mk_unit "$scratch/hip" llama-chat.service 0
+(
+  sleep 0.3
+  printf 'usage_usec 1020000\nnr_periods 0\nnr_throttled 0\n' >"$scratch/hip/llama-chat.service/cpu.stat"
+) &
+VERDICTS=()
+SANITY_JOURNAL_CMD="cat $scratch/calm.jsonl" systemnix_service_sanity_sweep "$scratch/hip" 1 100 300
+expect_kinds "PASS Service Sanity CPU"
+
+# 3c. control for the regex: a unit that merely STARTS with "llama" and has
+#     no dash is not a llama unit, so its hotloop is still a finding.
+mk_unit "$scratch/lookalike" llamalike.service 0
+(
+  sleep 0.3
+  printf 'usage_usec 1500000\nnr_periods 0\nnr_throttled 0\n' >"$scratch/lookalike/llamalike.service/cpu.stat"
+) &
+VERDICTS=()
+SANITY_JOURNAL_CMD="cat $scratch/calm.jsonl" systemnix_service_sanity_sweep "$scratch/lookalike" 1 100 300
+expect_kinds "FAIL.*llamalike\.service=150%CPU"
+
 # 4. journal hot (DiscordSync 640 lines/min over 10m = 6400 lines) -> journal FAIL with rate
 mk_unit "$scratch/jhot" discordsync.service 1000
 : >"$scratch/hot.jsonl"
