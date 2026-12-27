@@ -62,6 +62,10 @@ in
         # The Hydra rules read the hydra-metrics collector's gauges and
         # fire for good on a host that has no Hydra.
         hydraRules = config.services.hydra-ci.enable;
+        # The reranker-down rule watches llama-reranker.service, a unit that
+        # exists only with the reranking leg (on for hermes's Mnemosyne
+        # memory since 2026-12-27).
+        rerankerRules = config.services.llama-rag.reranker.enable or false;
       };
       signozScripts = import ./_signoz-scripts.nix { inherit pkgs cfg config; };
       signozMetrics = import ./_signoz-metrics.nix {
