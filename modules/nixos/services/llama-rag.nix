@@ -782,6 +782,25 @@ _: {
                   ];
                   alert = "llama.cpp reranker down - RAG reranking unavailable, search quality degraded";
                 }
+                {
+                  # Functional probe, the embeddings one's sibling: /health is
+                  # 200 while the server is wedged (2026-11-25 class).
+                  name = "llama.cpp Reranker Inference";
+                  group = "AI";
+                  url = "http://localhost:${toString cfg.rerankerPort}/v1/rerank";
+                  method = "POST";
+                  headers = {
+                    Content-Type = "application/json";
+                  };
+                  body = ''{"model":"${cfg.rerankerAlias}","query":"gatus probe","documents":["probe one","gatus probe text"]}";
+                  interval = "2m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[RESPONSE_TIME] < 5000"
+                    ''[BODY] == pat(*"results":*)''
+                  ];
+                  alert = "llama.cpp rerank inference hung - server accepts requests but never ranks (wedge class: check /slots n_prompt_tokens_processed, then restart llama-reranker)";
+                }
               ]
               ++ [
                 {
@@ -799,6 +818,25 @@ _: {
                     "[BODY] != pat(*\nllama_rag_scrape_errors 1*)"
                   ];
                   alert = "llama.cpp leaked server instances detected (llama-server procs holding no :${activePortRegex} listener) - the restart-under-IO-saturation D-state leak class. Check: pgrep -ax llama-server, journalctl -u llama-embeddings -u llama-reranker -n 50; a clean reboot unwinds D-state corpses";
+                }
+                {
+                  # Metric-based (node-exporter textfile): a llama-server owned
+                  # by an account other than the module's user - undeclared,
+                  # outside every unit. The class is hermes's nightly mnemosyne
+                  # reindex, which spawned its own bge-m3 and reranker as the
+                  # hermes user whenever this module's pair did not answer
+                  # (2026-10-02 to 2026-12-26). Fail-closed like the leak
+                  # check: a dead collector omits the gauge and fails the pat.
+                  name = "llama.cpp Rogue Servers";
+                  group = "AI";
+                  url = "http://localhost:${toString ports.signoz-node-exporter}/metrics";
+                  interval = "5m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\nllama_rag_rogue_servers 0\n*)"
+                    "[BODY] != pat(*\nllama_rag_scrape_errors 1*)"
+                  ];
+                  alert = "a llama-server owned by another account runs on this host - an undeclared server (the hermes mnemosyne class; journalctl -u llama-rag-leak-metrics names uid and cgroup). NixOS serves embeddings and reranking (llama-embeddings, llama-reranker) and hermes starts none since 2026-12-27: find what started it and stop that spawner";
                 }
               ];
               # Decorative tile: loopback-only embeddings + reranking on GPU.
