@@ -38,7 +38,15 @@ systemnix_service_sanity_sweep() {
   # nix-daemon is exempt: the sweep samples the post-switch window, where the
   # deploy's own closure work (and any concurrent session's build) legitimately
   # lands on it — 382% sustained there tripped a false exit-3 on 2026-10-14.
-  local exempt_regex="${5:-^(clickhouse|nix-daemon|signoz-otel-collector)\.service$}"
+  #
+  # The llama.cpp HIP units are exempt since 2026-12-27: a HIP llama-server
+  # busy-polls one core by design (the llama-chat cgroup read 95% with the
+  # brain idle and 102% under the agent pool's load; the embeddings loader
+  # 100-110% for its whole life), so the budget of one core cannot tell their
+  # normal shape from a hotloop. Their health is judged where it is visible:
+  # the health, catalogue and inference probes of the smoke test and their
+  # Gatus checks. The journal-rate leg still covers them.
+  local exempt_regex="${5:-^(clickhouse|nix-daemon|signoz-otel-collector|llama-[a-z0-9-]+)\.service$}"
 
   if [ ! -d "$slice_dir" ]; then
     report_skip "Service Sanity - $slice_dir missing (test env?)"
