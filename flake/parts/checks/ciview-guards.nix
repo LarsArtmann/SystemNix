@@ -105,6 +105,9 @@
             ) "the service user of the viewer is missing or not in its group"
             + pin (entry.subdomain == "ciview") "the registry entry lost its subdomain: no vHost, no DNS name"
             +
+              pin (cfg.runnerScopes == [ "global:" ])
+                "the runner scopes changed: the /runners page watches the instance's own runners (the two self-hosted runners of the fleet register there), and the rendered configuration and the minted token's admin scope move with this list"
+            +
               pin (entry.vHost.layer == "protected")
                 "the vHost must stay protected (the viewer has no sign-in of its own and shows every private repository)"
             + pin (
@@ -179,6 +182,38 @@
                         self.reply(200, None)
                         return
                     if not self.path.startswith("/api/v1/user/orgs"):
+                        if self.path.startswith("/api/v1/admin/actions/runners"):
+                            # The shape Forgejo sends for a runner (the
+                            # ActionRunner of the swagger): status names a
+                            # runner offline, idle, or active (a job is
+                            # running); there is no operating system.
+                            self.reply(
+                                200,
+                                [
+                                    {
+                                        "id": 1,
+                                        "name": "evo-x2",
+                                        "status": "idle",
+                                        "labels": ["native:host"],
+                                        "version": "6.3.1",
+                                        "uuid": "00000000-0000-0000-0000-00000000000a",
+                                        "owner_id": 0,
+                                        "repo_id": 0,
+                                    },
+                                    {
+                                        "id": 2,
+                                        "name": "broadwell",
+                                        "status": "active",
+                                        "labels": ["broadwell:host"],
+                                        "version": "6.3.1",
+                                        "uuid": "00000000-0000-0000-0000-00000000000b",
+                                        "owner_id": 0,
+                                        "repo_id": 0,
+                                    },
+                                ],
+                                total=2,
+                            )
+                            return
                         self.reply(404, {"message": "not found"})
                         return
                     page = int(self.path.split("page=")[1].split("&")[0])
@@ -189,12 +224,15 @@
                             {"id": i, "username": name, "name": name, "full_name": "Organization %d" % i}
                             for i, name in enumerate(ORGS[start:start + 50], start + 1)
                         ],
+                        total=len(ORGS),
                     )
 
-                def reply(self, status, body):
+                def reply(self, status, body, total=None):
                     data = json.dumps(body).encode()
                     self.send_response(status)
                     self.send_header("Content-Type", "application/json")
+                    if total is not None:
+                        self.send_header("X-Total-Count", str(total))
                     self.send_header("Content-Length", str(len(data)))
                     self.end_headers()
                     self.wfile.write(data)
@@ -257,6 +295,7 @@
             [ -n "$mint" ] || fail "the token unit no longer starts the mint script forgejo-ciview-token: move this check with it"
             grep -q -- '-H @"$header"' "${script}" || fail "the rendering script no longer passes the token in a header file"
             grep -q -- '-H @"$PROBE_HEADER"' "$mint" || fail "the mint script no longer passes the token in a header file"
+            grep -q 'read:admin' "$mint" || fail "the mint script no longer asks the admin category of scopes: the /runners page reads the instance's runners through the admin endpoint and the forge refuses a token without it (403, names read:admin)"
 
             # 1. A forge that lists the organizations of the owner.
             start_forge serve
@@ -273,6 +312,10 @@
             printf '%s' "$orgs_line" | grep -q '"org-001"' || fail "the first organization of the listing is missing"
             printf '%s' "$orgs_line" | grep -q '"org-052"' || fail "the second page of the listing is missing"
             grep -q 'organizations of the owner' "$work/log" || fail "the script no longer says what it wrote"
+            grep -Fxq 'runner_interval = "${cfg.runnerInterval}"' "$conf" || fail "the configuration no longer carries runnerInterval"
+            grep -Fxq '[[runners]]' "$conf" || fail "the configuration no longer carries a runner scope"
+            grep -Fxq 'scope = "global:"' "$conf" || fail "the configuration no longer watches the instance's own runners"
+            grep -Fxq 'source = "forgejo"' "$conf" || fail "the runner scope no longer names the forgejo source"
 
             # 1b. An owner without organizations (Go sends null for an empty
             # listing): an empty list, which the binary accepts.
@@ -318,6 +361,25 @@
             done
             [ -n "$healthy" ] || { cat "$work/app.log"; fail "the binary did not start on the configuration the script wrote"; }
             grep -q '"status":"ok"' "$work/health.json" || fail "the health probe of the running binary answers something else"
+
+            # 4b. The running binary reads the runners of the stand-in forge
+            # through its scope: the collector's first pass runs at start, so
+            # the overview answers the scope healthy with the two runners of
+            # the fleet (the busy one is the one the forge names active).
+            runners=""
+            for _ in $(seq 1 100); do
+              if curl -fsS --max-time 2 "http://127.0.0.1:${toString cfg.port}/api/overview" > "$work/overview.json" 2>/dev/null; then
+                state=$(jq -r '.runners[0].state // ""' "$work/overview.json")
+                if [ "$state" = "healthy" ]; then
+                  runners=1
+                  break
+                fi
+              fi
+              sleep 0.1
+            done
+            [ -n "$runners" ] || { cat "$work/overview.json" 2>/dev/null; cat "$work/app.log"; fail "the viewer did not read the runners of the stand-in forge into a healthy scope"; }
+            jq -e '.runners[0].scope == "global:" and (.runners[0].runners | length == 2)' "$work/overview.json" > /dev/null || fail "the healthy scope does not hold the two runners of the stand-in forge"
+            jq -e '[.runners[0].runners[] | select(.name == "broadwell")][0].busy == true' "$work/overview.json" > /dev/null || fail "the runner the forge names active is not shown busy"
             kill "$app_pid" 2>/dev/null || true
             wait "$app_pid" 2>/dev/null || true
             app_pid=""
