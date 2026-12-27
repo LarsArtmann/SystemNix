@@ -5104,64 +5104,64 @@
             unit = evo.systemd.services.llama-reranker or null;
             checks = evo.services.integration.llama-rag.checks;
             one =
-                name:
-                let
-                  found = builtins.filter (c: c.name == name) checks;
-                in
-                lib.throwIfNot (builtins.length found == 1)
-                  "llama-rag-reranker-consumer: expected exactly one Gatus check named '${name}' under services.integration.llama-rag.checks, found ${toString (builtins.length found)}"
-                  (builtins.head found);
+              name:
+              let
+                found = builtins.filter (c: c.name == name) checks;
+              in
+              lib.throwIfNot (builtins.length found == 1)
+                "llama-rag-reranker-consumer: expected exactly one Gatus check named '${name}' under services.integration.llama-rag.checks, found ${toString (builtins.length found)}"
+                (builtins.head found);
             rerank = one "llama.cpp Reranker Inference";
             rogue = one "llama.cpp Rogue Servers";
             rerankConditions = builtins.concatStringsSep " " rerank.conditions;
             rogueConditions = builtins.concatStringsSep " " rogue.conditions;
-            say =
-                cond: msg:
-                lib.throwIfNot cond "llama-rag-reranker-consumer: ${msg}" true;
+            say = cond: msg: lib.throwIfNot cond "llama-rag-reranker-consumer: ${msg}" true;
             collector = evo.systemd.services.llama-rag-leak-metrics.serviceConfig.ExecStart;
           in
           builtins.deepSeq
             [
-              (say rag.reranker.enable
-                "the reranking leg is off on evo-x2 — hermes's Mnemosyne memory reranks through :8849, and without this unit its nightly job is back to spawning its own server (platforms/nixos/system/configuration.nix, services.llama-rag.reranker.enable)")
+              (say rag.reranker.enable "the reranking leg is off on evo-x2 — hermes's Mnemosyne memory reranks through :8849, and without this unit its nightly job is back to spawning its own server (platforms/nixos/system/configuration.nix, services.llama-rag.reranker.enable)")
               (say (unit != null) "no llama-reranker unit is declared while the leg is on")
-              (say (builtins.elem "multi-user.target" unit.wantedBy)
-                "llama-reranker is not wanted by multi-user.target — nothing starts it at boot")
-              (say (lib.hasInfix "--reranking" unit.serviceConfig.ExecStart)
-                "llama-reranker ExecStart lost --reranking — the unit would serve embeddings, not /v1/rerank")
-              (say (
-                lib.hasPrefix "+" unit.serviceConfig.ExecStartPre
-                && lib.hasInfix (toString rag.rerankerPort) unit.serviceConfig.ExecStartPre
+              (say (builtins.elem "multi-user.target" unit.wantedBy) "llama-reranker is not wanted by multi-user.target — nothing starts it at boot")
+              (say (lib.hasInfix "--reranking" unit.serviceConfig.ExecStart) "llama-reranker ExecStart lost --reranking — the unit would serve embeddings, not /v1/rerank")
+              (say
+                (
+                  lib.hasPrefix "+" unit.serviceConfig.ExecStartPre
+                  && lib.hasInfix (toString rag.rerankerPort) unit.serviceConfig.ExecStartPre
+                )
+                "llama-reranker lost its root port guard on its own port — a hermes-spawned holder of :8849 would keep the unit from starting"
               )
-                "llama-reranker lost its root port guard on its own port — a hermes-spawned holder of :8849 would keep the unit from starting")
-              (say (builtins.isString (one "llama.cpp Reranker").name)
-                "the liveness check 'llama.cpp Reranker' is missing")
-              (say (
-                rerank.method or null == "POST"
-                && lib.hasInfix "/v1/rerank" rerank.url
-                && lib.hasInfix "\"results\":" rerankConditions
+              (say (builtins.isString (one "llama.cpp Reranker").name) "the liveness check 'llama.cpp Reranker' is missing")
+              (say
+                (
+                  rerank.method or null == "POST"
+                  && lib.hasInfix "/v1/rerank" rerank.url
+                  && lib.hasInfix "\"results\":" rerankConditions
+                )
+                "the functional rerank probe must POST /v1/rerank and require \"results\" in the body — /health is 200 on a wedged server (2026-11-25 class)"
               )
-                "the functional rerank probe must POST /v1/rerank and require \"results\" in the body — /health is 200 on a wedged server (2026-11-25 class)")
               (say (
                 lib.hasInfix "llama_rag_rogue_servers 0" rogueConditions
                 && lib.hasInfix "llama_rag_scrape_errors 1" rogueConditions
-              )
-                "the rogue-servers probe must require llama_rag_rogue_servers 0 and fail closed on scrape errors")
+              ) "the rogue-servers probe must require llama_rag_rogue_servers 0 and fail closed on scrape errors")
               (say (evo.environment.etc ? "signoz/rules/llama-reranker-down.json")
-                "the signoz rule llama-reranker-down.json is missing while the leg is on (_signoz-alerts.nix, rerankerRules)")
+                "the signoz rule llama-reranker-down.json is missing while the leg is on (_signoz-alerts.nix, rerankerRules)"
+              )
             ]
-            (pkgs.runCommand "llama-rag-reranker-consumer-check" { script = collector; } ''
-              # The REAL rendered collector ($script: its store path from the
-              # attr): the rogue gauge is emitted from a count taken by owner
-              # uid, beside the foreign-port journal line.
-              grep -qF 'echo "llama_rag_rogue_servers $rogues"' "$script" \
-                || { echo "llama-rag-reranker-consumer: the leak collector no longer emits llama_rag_rogue_servers"; exit 1; }
-              grep -qF 'ROGUE llama-server' "$script" \
-                || { echo "llama-rag-reranker-consumer: the leak collector no longer journalled a rogue server"; exit 1; }
-              grep -qF '!= "$module_uid"' "$script" \
-                || { echo "llama-rag-reranker-consumer: the rogue count no longer compares the owner uid with the module's"; exit 1; }
-              touch $out
-            '');
+            (
+              pkgs.runCommand "llama-rag-reranker-consumer-check" { script = collector; } ''
+                # The REAL rendered collector ($script: its store path from the
+                # attr): the rogue gauge is emitted from a count taken by owner
+                # uid, beside the foreign-port journal line.
+                grep -qF 'echo "llama_rag_rogue_servers $rogues"' "$script" \
+                  || { echo "llama-rag-reranker-consumer: the leak collector no longer emits llama_rag_rogue_servers"; exit 1; }
+                grep -qF 'ROGUE llama-server' "$script" \
+                  || { echo "llama-rag-reranker-consumer: the leak collector no longer journalled a rogue server"; exit 1; }
+                grep -qF '!= "$module_uid"' "$script" \
+                  || { echo "llama-rag-reranker-consumer: the rogue count no longer compares the owner uid with the module's"; exit 1; }
+                touch $out
+              ''
+            );
 
         # Gitleaks positive-coverage selftest (2026-09-15, closes the
         # 40-hex saga): turns the retracted TODO rows 357/361 claims
