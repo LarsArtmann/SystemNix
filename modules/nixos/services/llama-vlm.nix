@@ -393,6 +393,15 @@ _: {
                     # backoff (60→900 s) retries, the backlog still queues.
                     ExecStartPre = "${lib.getExe pkgs.psi-wait-gate} --name llama-vlm-${name} --psi-max 30 --max-wait-sec 900 --on-exhausted refuse";
                     TimeoutStartSec = "25min";
+                    # The start contract judges the load (the llama-rag shape,
+                    # 2026-12-27): under Type=exec the unit reads started at
+                    # exec, so a loader that wedges in the GPU stack would sit
+                    # active (running) with /health at 503 and no unit state
+                    # saying so (llama-embeddings did for five days). Sixty
+                    # tries 10 s apart fill the 10-min load budget of the
+                    # 25-min TimeoutStartSec; an exhausted judge fails the
+                    # unit and the restart backoff above takes over.
+                    ExecStartPost = "${lib.getExe pkgs.curl} -sf --max-time 3 --retry 60 --retry-delay 10 --retry-all-errors http://127.0.0.1:${toString s.backendPort}/health";
                   }
                   (harden { })
                   ioTier.background
