@@ -792,7 +792,7 @@ _: {
                   headers = {
                     Content-Type = "application/json";
                   };
-                  body = ''{"model":"${cfg.rerankerAlias}","query":"gatus probe","documents":["probe one","gatus probe text"]}";
+                  body = ''{"model":"${cfg.rerankerAlias}","query":"gatus probe","documents":["probe one","gatus probe text"]}'';
                   interval = "2m";
                   conditions = [
                     "[STATUS] == 200"
