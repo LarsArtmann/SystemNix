@@ -1476,6 +1476,18 @@ run_case backoff nsfw-pair-dropped crash-loop-backoff-contract fail 'crash-loop-
   'sed:modules/nixos/services/nsfw-classifier.nix:s|^                RestartSteps = 5;$||' \
   'sed:modules/nixos/services/nsfw-classifier.nix:s|^                RestartMaxDelaySec = "15min";$||'
 
+# ── ragstart: the llama.cpp RAG start contract (2026-12-27 deploy triage:
+# llama-embeddings read "active" with /health 503 for five days, 15 starts
+# spinning in ROCr's code-object load) ──
+# selftests.nix llama-rag-start-contract pins TimeoutStartSec=5min and an
+# ExecStartPost that judges /health on the unit's own port with
+# --retry-all-errors. These legs drop each line in the module so the check's
+# own pins must FAIL. run_case (check build), not eval_case.
+run_case ragstart rag-timeout-dropped llama-rag-start-contract fail 'llama-rag-start-contract: llama-embeddings lost serviceConfig\.TimeoutStartSec' \
+  'sed:modules/nixos/services/llama-rag.nix:s|^        TimeoutStartSec = "5min";$||'
+run_case ragstart rag-health-judge-dropped llama-rag-start-contract fail 'llama-rag-start-contract: llama-embeddings ExecStartPost does not judge' \
+  'sed:modules/nixos/services/llama-rag.nix:s|^        ExecStartPost = "\${lib.getExe pkgs.curl} -sf --max-time 3 --retry 140 --retry-delay 2 --retry-all-errors http://\${cfg.host}:\${toString port}/health";$||'
+
 # ── bootmetrics: transaction_open OPEN-path fixture nets (2026-10-17 TODO
 # row + the 2026-10-18 status=127 regression the fixture is built around) ──
 # checks.bootmetrics-openpath-selftest runs the REAL rendered boot-metrics-emit
