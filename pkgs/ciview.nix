@@ -1,8 +1,15 @@
-# CI View (https://github.com/danielfrg/ciview): a read-only viewer of GitHub Actions and
+# CI View (github:danielfrg/ciview): a read-only viewer of GitHub Actions and
 # Forgejo Actions runs across many repositories. One derivation over two fixed-output steps,
 # the same two the Dockerfile of upstream runs: the frontend once with pnpm, the binary with
 # cargo, then the layout the binary reads from its working directory
 # (ciview, resources/views, public).
+#
+# The source is the maintained fork github:LarsArtmann/ciview: upstream is archived and
+# takes no changes, and the fork carries the three changes this instance needs as commits
+# (a Forgejo 404 on the first runs page read as no runs; discovery leaving out repositories
+# whose Actions unit is off; the [[runners]] scope reading the runners of a Forgejo source,
+# including the instance's own through the admin endpoint). Its main is the pinned upstream
+# rev cc63323c18ed plus those commits.
 #
 # It keeps no state: no database, no cache directory, nothing to back up.
 # Runbook: docs/services/ciview.md
@@ -21,12 +28,13 @@
 }:
 let
   version = "0.1.0-unstable-2026-12-11";
-  # The repository is archived and carries no release tag: this is its last commit.
+  # The repository is archived and carries no release tag: main is its last commit
+  # (cc63323c18ed) plus the fork's commits.
   src = fetchFromGitHub {
-    owner = "danielfrg";
+    owner = "LarsArtmann";
     repo = "ciview";
-    rev = "cc63323c18ed1f1e8d261316c3bf44a621fa93b8";
-    hash = "sha256-zYyK62kaHHdRiHPPY603weB/Ka5XuI5y/SMMCVCD+lI=";
+    rev = "83270eb0b20e1cffb2c5bb5abeb7792d33aabc4a";
+    hash = "sha256-Ykykho4qz8+/jsSl6Ayk1VRPdQuXOhYpIlGnii9IzZU=";
     name = "ciview-${version}-src";
   };
   pnpm = pnpm_10;
@@ -74,24 +82,9 @@ rustPlatform.buildRustPackage {
 
   cargoLock.lockFile = "${src}/Cargo.lock";
 
-  # Forgejo answers 404, not an empty page, to the runs of a repository whose
-  # Actions unit is off: every mirror of this instance. Upstream reads that as a
-  # failed read and lists each such repository under "Source needs attention"
-  # (208 of 214 on the first probe). The patch reads it as an empty history and
-  # carries its own test (tests/forgejo_without_actions.rs).
-  #
-  # Discovery still asked each of those repositories for its workflow
-  # directories and its runs on every pass: about 3000 requests to the forge
-  # every ten minutes for 487 repositories on the first live day (2026-12-26),
-  # which tripped the deploy battery's journal budget for forgejo.service. A
-  # listed repository whose Actions unit is off is left out of the inventory
-  # now (Forgejo says so in has_actions) and returns at the next discovery
-  # once its unit is on; one named in repos stays. Its test is
-  # tests/forgejo_discovery_actions_unit.rs.
-  patches = [
-    ./ciview/forgejo-without-actions.patch
-    ./ciview/forgejo-skip-without-actions-unit.patch
-  ];
+  # (The two Forgejo patches above lived here as patch files until the fork stood up at the
+  # third change, 2026-12-27: they are commits of github:LarsArtmann/ciview now, together
+  # with the runner scope. The cargo tests of all three run in this build.)
 
   # rustPlatform exports AWS_LC_SYS_USE_SYSTEM=1 (cargoUseSystemLibs), so the
   # TLS stack (rustls, aws-lc-rs, aws-lc-sys) links the nixpkgs library instead
