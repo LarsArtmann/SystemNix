@@ -147,6 +147,7 @@
               pkgs.curl
               pkgs.jq
               pkgs.python3
+              pkgs.strace
             ];
             # The sandbox points SSL_CERT_FILE at a file that does not exist;
             # the binary builds its HTTP client with a verifier whatever the
@@ -360,8 +361,9 @@
               || { cat "$work/forge-probe.json" 2>/dev/null; echo "forge_url=$forge_url"; fail "the stand-in forge does not answer the runners endpoint before the app starts"; }
             (
               cd "${cfg.package}/opt/ciview"
-              CIVIEW_CONFIG="$conf" SERVER_HOST=127.0.0.1 SERVER_PORT="${toString cfg.port}" \
-                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=info \
+              strace -f -o "$work/strace.log" -e trace=network env \
+                CIVIEW_CONFIG="$conf" SERVER_HOST=127.0.0.1 SERVER_PORT="${toString cfg.port}" \
+                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=debug \
                 SESSION_DRIVER=cookie CACHE_STORE=memory QUEUE_CONNECTION=sync \
                 "${cfg.package}/opt/ciview/ciview" > "$work/app.log" 2>&1 &
               echo $! > "$work/app.pid"
@@ -393,7 +395,7 @@
               fi
               sleep 0.1
             done
-            [ -n "$runners" ] || { cat "$work/overview.json" 2>/dev/null; cat "$work/app.log"; fail "the viewer did not read the runners of the stand-in forge into a healthy scope"; }
+            [ -n "$runners" ] || { cat "$work/overview.json" 2>/dev/null; cat "$work/app.log"; echo "=== forge probe after the failure ==="; curl -fsS --max-time 2 -H "Authorization: token $(cat "$token")" "$forge_url/api/v1/admin/actions/runners" | head -c 200 || echo "FORGE DEAD AFTER"; echo; echo "=== app connect syscalls ==="; grep -E 'connect\(' "$work/strace.log" 2>/dev/null | grep -v AF_UNIX | head -12; fail "the viewer did not read the runners of the stand-in forge into a healthy scope"; }
             jq -e '.runners[0].scope == "global:" and (.runners[0].runners | length == 2)' "$work/overview.json" > /dev/null || fail "the healthy scope does not hold the two runners of the stand-in forge"
             jq -e '[.runners[0].runners[] | select(.name == "broadwell")][0].busy == true' "$work/overview.json" > /dev/null || fail "the runner the forge names active is not shown busy"
             kill "$app_pid" 2>/dev/null || true
