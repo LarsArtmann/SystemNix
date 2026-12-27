@@ -5027,40 +5027,50 @@
               lib.throwIfNot (cfgs.${unit}.TimeoutStartSec or null == "5min")
                 "llama-rag-start-contract: ${unit} lost serviceConfig.TimeoutStartSec = 5min — a wedged model load outlives the start budget and the unit reads active (2026-12-22..27)"
                 (
-                  lib.throwIfNot (
-                    lib.hasInfix "http://${rag.host}:${toString port}/health" (cfgs.${unit}.ExecStartPost or "")
-                    && lib.hasInfix "--retry-all-errors" (cfgs.${unit}.ExecStartPost or "")
-                  )
+                  lib.throwIfNot
+                    (
+                      lib.hasInfix "http://${rag.host}:${toString port}/health" (cfgs.${unit}.ExecStartPost or "")
+                      && lib.hasInfix "--retry-all-errors" (cfgs.${unit}.ExecStartPost or "")
+                    )
                     "llama-rag-start-contract: ${unit} ExecStartPost does not judge /health on its own port ${toString port} with --retry-all-errors — a 503 during the load would fail the unit at once, or nothing judges the load at all"
                     true
                 );
             vlm = evo.services.llama-vlm;
             vlmCheck =
               name: s:
-              lib.throwIfNot (evo.systemd.services."llama-vlm-${name}".serviceConfig.TimeoutStartSec or null == "25min")
+              lib.throwIfNot
+                (evo.systemd.services."llama-vlm-${name}".serviceConfig.TimeoutStartSec or null == "25min")
                 "llama-rag-start-contract: llama-vlm-${name} lost serviceConfig.TimeoutStartSec = 25min — the psi gate's 15 min and the load judge's 10 min no longer fit the start budget"
                 (
-                  lib.throwIfNot (
-                    lib.hasInfix "http://127.0.0.1:${toString s.backendPort}/health" (evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or "")
-                    && lib.hasInfix "--retry-all-errors" (evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or "")
-                  )
+                  lib.throwIfNot
+                    (
+                      lib.hasInfix "http://127.0.0.1:${toString s.backendPort}/health" (
+                        evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or ""
+                      )
+                      && lib.hasInfix "--retry-all-errors" (
+                        evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or ""
+                      )
+                    )
                     "llama-rag-start-contract: llama-vlm-${name} ExecStartPost does not judge /health on its backend port ${toString s.backendPort} with --retry-all-errors — a wedged model load would read active (running)"
                     true
                 );
           in
-          builtins.deepSeq [
-            rag.host
-            (check "llama-embeddings" rag.embeddingsPort)
-            (check "llama-reranker" rag.rerankerPort)
-            (lib.throwIfNot (vlm.servers != { })
-              "llama-rag-start-contract: llama-vlm declares no server on evo-x2 — the vision leg asserts nothing"
-              true)
-            (lib.mapAttrs vlmCheck vlm.servers)
-          ] (
-            pkgs.runCommand "llama-rag-start-contract-check" { } ''
-              echo "llama-rag start contract OK (TimeoutStartSec=5min + ExecStartPost judges /health on llama-embeddings, llama-reranker; the vision backend judges its backend port under 25min)" > $out
-            ''
-          );
+          builtins.deepSeq
+            [
+              rag.host
+              (check "llama-embeddings" rag.embeddingsPort)
+              (check "llama-reranker" rag.rerankerPort)
+              (lib.throwIfNot (vlm.servers != { })
+                "llama-rag-start-contract: llama-vlm declares no server on evo-x2 — the vision leg asserts nothing"
+                true
+              )
+              (lib.mapAttrs vlmCheck vlm.servers)
+            ]
+            (
+              pkgs.runCommand "llama-rag-start-contract-check" { } ''
+                echo "llama-rag start contract OK (TimeoutStartSec=5min + ExecStartPost judges /health on llama-embeddings, llama-reranker; the vision backend judges its backend port under 25min)" > $out
+              ''
+            );
 
         # Gitleaks positive-coverage selftest (2026-09-15, closes the
         # 40-hex saga): turns the retracted TODO rows 357/361 claims
