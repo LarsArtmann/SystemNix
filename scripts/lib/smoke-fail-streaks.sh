@@ -44,7 +44,7 @@ smoke_fail_streaks_update() {
   mkdir -p "$state_dir"
   if [ -f "$streak_file" ]; then
     had_file=1
-    while IFS=$'\t' -r -r name count; do
+    while IFS=$'\t' read -r name count; do
       case "${name:-}" in '' | '#'*) continue ;; esac
       case "${count:-}" in '' | *[!0-9]*) continue ;; esac
       old["$name"]="$count"
@@ -74,7 +74,7 @@ smoke_fail_streaks_report() {
   local streak_file="$state_dir/smoke-fail-streaks.txt"
   local name count lines=""
   [ -f "$streak_file" ] || return 0
-  while IFS=$'\t' -r -r name count; do
+  while IFS=$'\t' read -r name count; do
     case "${name:-}" in '' | '#'*) continue ;; esac
     case "${count:-}" in '' | *[!0-9]*) continue ;; esac
     [ "$count" -ge "$min" ] || continue
