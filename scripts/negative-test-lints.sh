@@ -1487,6 +1487,11 @@ run_case ragstart rag-timeout-dropped llama-rag-start-contract fail 'llama-rag-s
   'sed:modules/nixos/services/llama-rag.nix:s|^        TimeoutStartSec = "5min";$||'
 run_case ragstart rag-health-judge-dropped llama-rag-start-contract fail 'llama-rag-start-contract: llama-embeddings ExecStartPost does not judge' \
   'sed:modules/nixos/services/llama-rag.nix:s|^        ExecStartPost = "\${lib.getExe pkgs.curl} -sf --max-time 3 --retry 140 --retry-delay 2 --retry-all-errors http://\${cfg.host}:\${toString port}/health";$||'
+# The vision backend (llama-vlm) carries the same judge on its backend port
+# (2026-12-27: Type=exec behind the psi gate, a 25-min TimeoutStartSec that
+# cannot fire under Type=exec, and no signal for a wedged load).
+run_case ragstart vlm-health-judge-dropped llama-rag-start-contract fail 'llama-rag-start-contract: llama-vlm-[^ ]+ ExecStartPost does not judge' \
+  'sed:modules/nixos/services/llama-vlm.nix:s|^                    ExecStartPost = "\${lib.getExe pkgs.curl} -sf --max-time 3 --retry 60 --retry-delay 10 --retry-all-errors http://127.0.0.1:\${toString s.backendPort}/health";$||'
 
 # ── bootmetrics: transaction_open OPEN-path fixture nets (2026-10-17 TODO
 # row + the 2026-10-18 status=127 regression the fixture is built around) ──
