@@ -145,6 +145,7 @@
           {
             nativeBuildInputs = [
               pkgs.curl
+              pkgs.iproute2
               pkgs.jq
               pkgs.python3
               pkgs.strace
@@ -395,7 +396,7 @@
               fi
               sleep 0.1
             done
-            [ -n "$runners" ] || { cat "$work/overview.json" 2>/dev/null; cat "$work/app.log"; echo "=== forge probe after the failure ==="; curl -fsS --max-time 2 -H "Authorization: token $(cat "$token")" "$forge_url/api/v1/admin/actions/runners" | head -c 200 || echo "FORGE DEAD AFTER"; echo; echo "=== app connect syscalls ==="; grep -E 'connect\(' "$work/strace.log" 2>/dev/null | grep -v AF_UNIX | head -12; fail "the viewer did not read the runners of the stand-in forge into a healthy scope"; }
+            [ -n "$runners" ] || { cat "$work/overview.json" 2>/dev/null; cat "$work/app.log"; echo "=== forge probe after the failure ==="; curl -fsS --max-time 2 -H "Authorization: token $(cat "$token")" "$forge_url/api/v1/admin/actions/runners" | head -c 200 || echo "FORGE DEAD AFTER"; echo; echo "=== ss -ltnn ==="; ss -ltnn 2>&1 | head -10; echo "=== app connect syscalls (full) ==="; cat "$work/strace.log" 2>/dev/null | grep -vE 'AF_UNIX|getsockopt|setsockopt|socket\(' | head -40; fail "the viewer did not read the runners of the stand-in forge into a healthy scope"; }
             jq -e '.runners[0].scope == "global:" and (.runners[0].runners | length == 2)' "$work/overview.json" > /dev/null || fail "the healthy scope does not hold the two runners of the stand-in forge"
             jq -e '[.runners[0].runners[] | select(.name == "broadwell")][0].busy == true' "$work/overview.json" > /dev/null || fail "the runner the forge names active is not shown busy"
             kill "$app_pid" 2>/dev/null || true
