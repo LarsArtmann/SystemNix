@@ -301,7 +301,7 @@ _: {
           for pid in $(${pkgs.procps}/bin/pgrep -x llama-server 2>/dev/null || true); do
             cgroup="$(${pkgs.coreutils}/bin/cat "/proc/$pid/cgroup" 2>/dev/null || true)"
             # /proc/<pid>/status Uid line: the first field is the REAL uid
-            uid="$(${pkgs.gawk}/bin/awk '/^Uid:/{print $2}' "/proc/$pid/status" 2>/dev/null)"
+            uid="$(${pkgs.gawk}/bin/awk '/^Uid:/{print $2}' "/proc/$pid/status" 2>/dev/null || true)"
             case "$cgroup" in
               *llama-embeddings.service*|*llama-reranker.service*)
                 # Module-owned instance (berth identity triple: cgroup + pid
@@ -342,10 +342,11 @@ _: {
                 # Counted and journalled with owner and cgroup; alerted through
                 # the Gatus check "llama.cpp Rogue Servers". Nothing is
                 # killed here (the port guard clears a holder of a module
-                # port at the unit's next start).
-                if [ "${uid:-?}" != "$module_uid" ]; then
+                # port at the unit's next start). A pid that vanished between
+                # pgrep and the status read has no uid and is not counted.
+                if [ -n "$uid" ] && [ "$uid" != "$module_uid" ]; then
                   rogues=$((rogues + 1))
-                  echo "llama-rag: ROGUE llama-server pid $pid owned by uid ''${uid:-?} (cgroup ''${cgroup:-unknown}) - not a unit of this module and not run by ${cfg.user}: an undeclared server (the hermes mnemosyne class)" >&2
+                  echo "llama-rag: ROGUE llama-server pid $pid owned by uid $uid (cgroup ''${cgroup:-unknown}) - not a unit of this module and not run by ${cfg.user}: an undeclared server (the hermes mnemosyne class)" >&2
                 fi
                 ;;
             esac
