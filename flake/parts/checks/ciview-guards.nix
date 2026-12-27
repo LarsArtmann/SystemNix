@@ -353,10 +353,18 @@
             grep -q 'forgejo-ciview-token.service' "$work/notoken.log" || fail "a missing token does not name the unit that delivers it"
             mv "$work/token.kept" "$token"
 
-            # 4. The real binary starts on what the script wrote.
-            #    First: the stand-in the configuration names still answers the
-            #    runners endpoint (the app's outbound requests are the only
-            #    ones this leg cannot attribute otherwise).
+            # 4. The real binary starts on what the script wrote. Leg 3 ran
+            #    the script with the token moved away, and the script checks
+            #    the token BEFORE it renders anything, so the configuration
+            #    on disk still names leg 2's forge. A fresh forge and a
+            #    fresh render pair the app with a live one — what the unit
+            #    does at every start.
+            stop_forge
+            start_forge serve
+            render_script
+            "$work/script" > "$work/log4" 2>&1 || { cat "$work/log4"; fail "the script refused the forge it had just listed"; }
+            conf="$work/out/ciview.toml"
+            grep -Fxq "base_url = \"$forge_url\"" "$conf" || fail "the re-rendered configuration no longer names the live forge"
             curl -fsS --max-time 2 -H "Authorization: token $(cat "$token")" \
               "$forge_url/api/v1/admin/actions/runners" > "$work/forge-probe.json" \
               || { cat "$work/forge-probe.json" 2>/dev/null; echo "forge_url=$forge_url"; fail "the stand-in forge does not answer the runners endpoint before the app starts"; }
