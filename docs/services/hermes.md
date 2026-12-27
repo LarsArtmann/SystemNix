@@ -193,6 +193,43 @@ grep workspace/projects /proc/<pid>/mountinfo   # verify the ro bind
   `check_fn … returned False` tool-registry lines (optional tools without
   their extras installed); Discord slash-command sync 429 retries.
 
+### Mnemosyne's two servers are NixOS units (2026-12-27)
+
+Until 2026-12-27 the cron pre-script of `mnemosyne-reindex` started its
+own `llama-server` as `hermes` whenever the NixOS pair did not answer, and
+two more scripts existed only to respawn them. Owner decision: NixOS serves
+embeddings and reranking (`llama-embeddings` on `:8848`, `llama-reranker`
+on `:8849`), hermes starts none. The module side, the detector and the
+story: [llama-rag.md](./llama-rag.md), the bullets of 2026-12-27. The four
+files were replaced by hand on that day, each old one kept beside it:
+
+| File under `/home/hermes/`                                        | Before                                              | Now                                                                                                         |
+| ----------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `scripts/mnemosyne_reindex.sh` (cron 05:40)                       | waited, then spawned its own bge-m3 and reranker   | waits up to 300 s for real work from both units, then exits 1 with `MNEMOSYNE REINDEX FAILED`; starts nothing |
+| `scripts/eval_regression.py` (cron Monday 06:15)                  | walked to clones on 8850 to 8856, restarted `:8848` | probes both units first and stops with `MNEMOSYNE EVAL SKIPPED`; a timed-out eval retries once, nothing else  |
+| `scripts/restart-llama-server.sh`                                 | killed and respawned a hermes-owned server          | probes both units with a real request and reports; exit 1 when one fails                                     |
+| `scripts/respawn_8849_once.sh`                                    | respawned the reranker on `:8849`                   | retired: prints why and exits 1                                                                             |
+
+The backups are the same names with `.bak-20261227`. `embed.env` and
+`rerank.env` still name the two NixOS ports. `MNEMO_GATE_SECONDS`,
+`MNEMO_OLLAMA` and `MNEMO_RERANK` override the gate for a test; the
+journal tag is `mnemosyne-reindex`. A dead unit is the owner's to fix, so
+while the two units are down (the compute wedge of this boot, the
+`[decision]` row in [docs/todo/ai-stack.md](../todo/ai-stack.md) "Embeddings
+until the reboot") the nightly job reports that failure and the weekly eval
+reports a skip, every time, instead of working around it.
+
+Verified on 2026-12-27, each script run as `hermes` from a bounded unit:
+the gate passed against a working pair at once and in 20 s against a
+reranker that came up 12 s late, and failed on a closed port and on a
+listener that does not rerank (`listening=y working=n`); the eval preflight
+skipped with both units down and entered the evals against a working pair.
+That first real run found a `KeyError` on an unset `MNEMO_RERANK` that the
+parse check had not, so run a replacement through the cron runner's door
+(`sudo systemd-run --wait -p User=hermes -p RuntimeMaxSec=90 python3
+/home/hermes/scripts/eval_regression.py`, then `journalctl -u <unit>`), not
+only from a shell.
+
 ## Dedicated subvolume (@home-hermes, 2026-09-15)
 
 `/home/hermes` is a toplevel BTRFS subvolume (`@home-hermes`), plain-mounted
