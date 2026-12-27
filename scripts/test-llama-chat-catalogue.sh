@@ -195,7 +195,7 @@ run_case "endpoint-dead" fail 'unreachable on the router.s port 8851 \(read from
 # deploy's smoke, against 15 s + 60 s here), so the probe reads the router's
 # own listener. Without `--port` in the ExecStart the manifest port stands.
 run_case "probes-the-backend-port-not-the-gated-socket" pass 'lists all 2 preset model' "$LISTING_OK" "$ES_ROUTER" 1 8850 "" "" "http://127.0.0.1:8851/v1/models"
-run_case "single-port-shape-probes-the-manifest-port" pass 'lists all 2 preset model' "$LISTING_OK" "$(es_of "$PRESET_OK")" 1 8850 "" "" "http://127.0.0.1:8850/v1/models"
+run_case "single-port-shape-probes-the-manifest-port" pass 'lists all 2 preset model' "$LISTING_OK" "{ path=/nix/store/x-llama-server ; argv[]=/nix/store/x-llama-server --models-preset $PRESET_OK --models-max 1 ; }" 1 8850 "" "" "http://127.0.0.1:8850/v1/models"
 run_case "endpoint-slow-then-lists" pass 'lists all 2 preset model' "EMPTY_THEN:$LISTING_OK" "$ES_ROUTER" 1 8850
 run_case "not-router-mode" skip 'not in router mode' "$LISTING_OK" "$ES_SINGLE" 1 8850
 run_case "unit-absent" skip 'unit absent from systemd' "$LISTING_OK" "$ES_SINGLE" 0 8850
