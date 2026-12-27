@@ -58,6 +58,22 @@ lib.mkIf cfg.components.nodeExporter {
       ];
     }
     {
+      # A scrape that the collector abandons at its 25 s timeout makes the
+      # exporter log one ERROR per metric family ("error encoding and sending
+      # metric family ... write: broken pipe", about 700 lines per abandoned
+      # scrape): 11,515 identical lines in twelve minutes under the IO storm of
+      # 2026-12-27, 6.8 GB of journal against an 8 GB cap, and the §18 journal
+      # leg of the deploy smoke read 1116 lines/min. The exporter cannot do
+      # anything about a client that left, and the abandoned scrape is already
+      # a `scrape_duration_seconds`/`up` fact of the collector, so one line
+      # per interval says all there is to say. 100 lines per 30 s keeps the
+      # unit under the 300 lines/min budget.
+      services.prometheus-node-exporter.serviceConfig = {
+        LogRateLimitIntervalSec = 30;
+        LogRateLimitBurst = 100;
+      };
+    }
+    {
       services.amdgpu-metrics = {
         description = "AMD GPU metrics collector for node_exporter textfile";
         inherit onFailure;

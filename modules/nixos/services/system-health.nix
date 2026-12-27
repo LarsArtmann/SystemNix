@@ -3568,7 +3568,7 @@ _: {
                   "[STATUS] == 200"
                   "[BODY] == pat(*system_monitor365_buffer_pressure 0*)"
                 ];
-                alert = "Monitor365 server cgroup memory pressure: usage >= ${toString monitor365MemPressurePct}% of memory.max or an OOM kill this boot. Post-shrink floor is ~1G/8G (13G DB, 1.4M rows); under sustained pressure, consider reducing retention or increasing MemoryMax.";
+                alert = "Monitor365 server cgroup memory pressure: usage >= ${toString monitor365MemPressurePct}% of memory.max or an OOM kill this boot. Budget since 2026-12-27: 2GB DuckDB limit, MemoryHigh 3G / MemoryMax 4G (16GB DB, 2.5M rows). Under sustained pressure, inspect memory.events max/oom_kill before raising MemoryMax.";
               }
               {
                 name = "CPU Runaway (Any Service)";

@@ -1203,13 +1203,18 @@
         # never triggers) but becomes functionally broken, burning ~1 core
         # on retry loops. The watchdog below detects and recovers from this.
         #
-        # MemoryMax override: the upstream module sets 3G, but DuckDB needs
-        # room for batch INSERT operations. Under I/O pressure (SLC cache
-        # exhaustion), DuckDB's appender falls back to individual INSERTs
-        # when it can't allocate enough working memory — a 100x slowdown
-        # that cascades into buffer overflow and event drops. 4G gives
-        # DuckDB's default 2GB PRAGMA memory_limit enough cgroup headroom
-        # to avoid this fallback path.
+        # MemoryMax override (2026-12-27): halved from 8G/6G to 4G/3G and
+        # MONITOR365_SERVER__MEMORY_LIMIT 4GB -> 2GB. The 4GB limit was a
+        # 2026-10-25 emergency fix for schema-init index rebuilds over a
+        # 25 GB events table (1.86 GiB default OOM); the DB is now 16 GB
+        # and all 68 schema indexes already exist (duckdb_indexes() equals
+        # schema.sql, so boot schema init is a no-op ~0.02s). Measured on
+        # a reflink copy (2026-12-27, 2.5M events): 2GB limit -> steady
+        # RssAnon ~2.0GB / cgroup ~3.2GB / VmSwap 0 with no background-task
+        # OOMs, vs 4.1GB anon / 6.4GB cgroup at 4GB. A 1GB limit is too
+        # small: the concurrent fast loop + hourly cleanup failed with
+        # "Out of Memory Error ... (954.3 MiB/953.6 MiB used)" in
+        # app_usage_refresh and checksum verification.
         (lib.mkIf serverCfg.enable {
           systemd.services.monitor365-server = {
             # 2026-10-23 lock-float migration: upstream server-module now
@@ -1221,19 +1226,15 @@
             serviceConfig = lib.mkMerge [
               {
                 CPUQuota = "200%"; # Cap at 2 cores — prevents retry-loop runaway
-                # 2026-10-25 crash-loop class: schema init (CREATE INDEX
-                # IF NOT EXISTS at boot) must be able to rebuild indexes
-                # over the 25 GB events table, but the upstream default
-                # DuckDB memory_limit is "2GB" (decimal 2e9 = 1.86 GiB —
-                # the "1.8 GiB/1.8 GiB used" OOM). Raise it via env to 4GB
-                # (config.rs reads MONITOR365_SERVER__MEMORY_LIMIT; the
-                # value MUST match <digits>(KB|MB|GB|TB) — memory_limit.rs
-                # silently rejects "4G"-style shapes and falls back to the
-                # default) and keep cgroup headroom above it for process
-                # overhead (was 3G/4G, sized for steady state only).
-                Environment = [ "MONITOR365_SERVER__MEMORY_LIMIT=4GB" ];
-                MemoryMax = lib.mkForce "8G";
-                MemoryHigh = lib.mkForce "6G";
+                # 2026-12-27: back to the upstream-default 2GB shape (valid
+                # <digits>(KB|MB|GB|TB); memory_limit.rs silently rejects
+                # "2G"-style values and falls back to the default). The
+                # cgroup keeps headroom above the 1.86 GiB memory_limit for
+                # process overhead + page cache; MemoryHigh 3G is 75% of
+                # MemoryMax 4G (memory-watermark-audit requires >= 50%).
+                Environment = [ "MONITOR365_SERVER__MEMORY_LIMIT=2GB" ];
+                MemoryMax = lib.mkForce "4G";
+                MemoryHigh = lib.mkForce "3G";
               }
               ioTier.heavyDB
             ];
