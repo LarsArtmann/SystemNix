@@ -139,6 +139,7 @@ run_block() { # run_block <fail-count> -> RC, OUT (the battery's own summary blo
     # The block reads these from its caller; a static reader cannot see that.
     # shellcheck disable=SC2034
     declare PASS=240 FAIL="$1" SKIP=3 WARN=19 STORM_SUSPECT=0 STORM_IO_AVG60=0 GREEN='' RED='' YELLOW='' NC=''
+    # shellcheck disable=SC2034
     SMOKE_FAIL_NAMES="$NAMES"
     # The sandbox: these must not leave the subshell.
     # shellcheck disable=SC2031
