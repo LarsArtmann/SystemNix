@@ -240,13 +240,17 @@
                 def log_message(self, *args):
                     pass
 
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
             # The app opens one connection per selected organization at its
             # first pass (the rendered configuration names 52): python's
             # listen backlog defaults to 5, and the connections past it
             # stall until the reqwest timeout says provider unavailable
-            # (seen 2026-12-27: every connect logged, none completed).
-            server.request_queue_size = 128
+            # (seen 2026-12-27: every connect logged, none completed). The
+            # size is read in TCPServer.__init__ (server_activate), so it
+            # rides as a class attribute, not as a later assignment.
+            class Server(http.server.ThreadingHTTPServer):
+                request_queue_size = 128
+
+            server = Server(("127.0.0.1", 0), Handler)
             open(sys.argv[2], "w").write(str(server.server_address[1]))
             server.serve_forever()
             PY
