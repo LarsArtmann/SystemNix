@@ -287,11 +287,21 @@ _: {
 
         scrape_errors=1
         leaks=""
-        if ss_out="$(timeout 10 ${pkgs.iproute2}/bin/ss -tlnp 2>/dev/null)"; then
+        rogues=""
+        # The uid of the account this module's servers run as — on this host
+        # also the account of every other declared llama unit (llama-chat,
+        # llama-vlm) and of the owner's own ad-hoc servers. An unresolvable
+        # name is a scrape error (fail-closed: the rogue gauge is withheld
+        # and the Gatus check goes red).
+        module_uid="$(id -u ${cfg.user} 2>/dev/null || true)"
+        if ss_out="$(timeout 10 ${pkgs.iproute2}/bin/ss -tlnp 2>/dev/null)" && [ -n "$module_uid" ]; then
           scrape_errors=0
           leaks=0
+          rogues=0
           for pid in $(${pkgs.procps}/bin/pgrep -x llama-server 2>/dev/null || true); do
             cgroup="$(${pkgs.coreutils}/bin/cat "/proc/$pid/cgroup" 2>/dev/null || true)"
+            # /proc/<pid>/status Uid line: the first field is the REAL uid
+            uid="$(${pkgs.gawk}/bin/awk '/^Uid:/{print $2}' "/proc/$pid/status" 2>/dev/null)"
             case "$cgroup" in
               *llama-embeddings.service*|*llama-reranker.service*)
                 # Module-owned instance (berth identity triple: cgroup + pid
@@ -308,15 +318,34 @@ _: {
                 fi
                 ;;
               *)
-                # Foreign-cgroup llama-server (llama-chat, hermes): NOT this
-                # module's leak - counting it made the live metric read 3 with
-                # leaks_present 1 since llama-chat landed (standing RED on the
-                # Gatus check, found live 2026-10-23). But a foreign listener
-                # ON a module port while the module is ENABLED is the rogue
-                # class (the 2026-09-18 hermes-cron orphan; the dark-guard
-                # only runs when disabled): journal it every cycle.
+                # Foreign-cgroup llama-server (llama-chat, the owner's ad-hoc
+                # llamacpp-server): NOT this module's leak - counting it made
+                # the live metric read 3 with leaks_present 1 since llama-chat
+                # landed (standing RED on the Gatus check, found live
+                # 2026-10-23). But a foreign listener ON a module port while
+                # the module is ENABLED is the rogue class (the 2026-09-18
+                # hermes-cron orphan; the dark-guard only runs when disabled):
+                # journal it every cycle.
                 if grep -F "pid=''${pid}," <<<"$ss_out" | grep -Eq ":(${activePortRegex})[^0-9]"; then
-                  echo "llama-rag: FOREIGN llama-server pid $pid (cgroup ''${cgroup:-unknown}) holds a module port - rogue class, dark-guard does not run while enabled" >&2
+                  echo "llama-rag: FOREIGN llama-server pid $pid (uid ''${uid:-?}, cgroup ''${cgroup:-unknown}) holds a module port - rogue class, dark-guard does not run while enabled" >&2
+                fi
+                # ROGUE by ownership (2026-12-27): on this host llama-server is
+                # served by NixOS units (this module, llama-chat, llama-vlm -
+                # all run as ${cfg.user}) or started by hand by that same
+                # account (the interactive llamacpp-server, the soak). A
+                # llama-server owned by ANY OTHER account is undeclared by
+                # construction. The class is hermes's nightly mnemosyne
+                # reindex, which spawned its own bge-m3 and reranker as the
+                # hermes user whenever this module's pair did not answer -
+                # uncapped, unwatched, holding these ports - until 2026-12-27
+                # (owner decision: NixOS serves them, hermes starts none).
+                # Counted and journalled with owner and cgroup; alerted through
+                # the Gatus check "llama.cpp Rogue Servers". Nothing is
+                # killed here (the port guard clears a holder of a module
+                # port at the unit's next start).
+                if [ "${uid:-?}" != "$module_uid" ]; then
+                  rogues=$((rogues + 1))
+                  echo "llama-rag: ROGUE llama-server pid $pid owned by uid ''${uid:-?} (cgroup ''${cgroup:-unknown}) - not a unit of this module and not run by ${cfg.user}: an undeclared server (the hermes mnemosyne class)" >&2
                 fi
                 ;;
             esac
@@ -334,6 +363,11 @@ _: {
             fi
           fi
           echo "llama_rag_scrape_errors $scrape_errors"
+          if [ -n "$rogues" ]; then
+            echo "# HELP llama_rag_rogue_servers llama-server processes owned by an account other than the module's user - undeclared servers outside every unit (the hermes-spawned mnemosyne class); 0 is the only healthy value"
+            echo "# TYPE llama_rag_rogue_servers gauge"
+            echo "llama_rag_rogue_servers $rogues"
+          fi
         } > "$TMP"
         mv -f "$TMP" "$OUT"
         trap - EXIT
