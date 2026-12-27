@@ -241,6 +241,12 @@
                     pass
 
             server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            # The app opens one connection per selected organization at its
+            # first pass (the rendered configuration names 52): python's
+            # listen backlog defaults to 5, and the connections past it
+            # stall until the reqwest timeout says provider unavailable
+            # (seen 2026-12-27: every connect logged, none completed).
+            server.request_queue_size = 128
             open(sys.argv[2], "w").write(str(server.server_address[1]))
             server.serve_forever()
             PY
@@ -345,7 +351,7 @@
             (
               cd "${cfg.package}/opt/ciview"
               CIVIEW_CONFIG="$conf" SERVER_HOST=127.0.0.1 SERVER_PORT="${toString cfg.port}" \
-                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=debug \
+                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=info \
                 SESSION_DRIVER=cookie CACHE_STORE=memory QUEUE_CONNECTION=sync \
                 "${cfg.package}/opt/ciview/ciview" > "$work/app.log" 2>&1 &
               echo $! > "$work/app.pid"
