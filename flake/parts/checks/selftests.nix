@@ -4561,16 +4561,15 @@
         # Runs the SAME scripts/lib/smoke-fail-streaks.sh post-deploy-check.sh
         # sources, and the battery's real summary block (extracted from
         # scripts/post-deploy-check.sh, never copied) through four batteries.
-        post-deploy-standing-fails-selftest = pkgs.runCommand "post-deploy-standing-fails-selftest" { }
-          ''
-            scratch=$(mktemp -d)
-            mkdir -p "$scratch/scripts/lib"
-            cp ${root}/scripts/test-post-deploy-standing-fails.sh "$scratch/scripts/test-post-deploy-standing-fails.sh"
-            cp ${root}/scripts/lib/smoke-fail-streaks.sh "$scratch/scripts/lib/smoke-fail-streaks.sh"
-            cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
-            PATH=${pkgs.coreutils}/bin:${pkgs.bash}/bin:$PATH bash "$scratch/scripts/test-post-deploy-standing-fails.sh"
-            touch $out
-          '';
+        post-deploy-standing-fails-selftest = pkgs.runCommand "post-deploy-standing-fails-selftest" { } ''
+          scratch=$(mktemp -d)
+          mkdir -p "$scratch/scripts/lib"
+          cp ${root}/scripts/test-post-deploy-standing-fails.sh "$scratch/scripts/test-post-deploy-standing-fails.sh"
+          cp ${root}/scripts/lib/smoke-fail-streaks.sh "$scratch/scripts/lib/smoke-fail-streaks.sh"
+          cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
+          PATH=${pkgs.coreutils}/bin:${pkgs.bash}/bin:$PATH bash "$scratch/scripts/test-post-deploy-standing-fails.sh"
+          touch $out
+        '';
 
         # The SigNoz dashboard drift verdict of post-deploy-check.sh must tell
         # an identical dashboard, one edited by hand, one the API does not
