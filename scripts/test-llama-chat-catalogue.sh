@@ -122,11 +122,13 @@ LISTING_SPACED='{"data":[ { "id" : "qwen4-35b-a3b-uncensored", "status": { "valu
 LISTING_MISSING='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"unloaded"}}]}'
 LISTING_LOADED='{"data":[{"id":"qwen4-35b-a3b-uncensored","status":{"value":"loaded"}},{"id":"bonsai-2.5-27b-q2_0","status":{"value":"unloaded"}}]}'
 
-# run_case <name> <expected: pass|fail|skip> <marker> <listing> <execstart> <unit-present: 0|1> <port> [execstartpre] [path]
+# run_case <name> <expected: pass|fail|skip> <marker> <listing> <execstart> <unit-present: 0|1> <port> [execstartpre] [path] [expected-url]
 #   execstartpre: what `systemctl show llama-chat -p ExecStartPre` prints (default: nothing)
 #   path:         a PATH for the leg (default: this shell's)
+#   expected-url: when set, the URL the probe must have asked for (the last
+#                 call of the mock curl), whatever the verdict was
 run_case() {
-  local name="$1" expect="$2" marker="$3" listing="$4" execstart="$5" units="$6" port="$7" execpre="${8:-}" path="${9:-}"
+  local name="$1" expect="$2" marker="$3" listing="$4" execstart="$5" units="$6" port="$7" execpre="${8:-}" path="${9:-}" expecturl="${10:-}"
   local out
   out="$(
     bash -c '
@@ -150,6 +152,7 @@ run_case() {
         local n
         n=$(( $(cat "$WORK/curl-n" 2>/dev/null || echo 0) + 1 ))
         printf '%s' "$n" > "$WORK/curl-n"
+        printf '%s' "${!#}" > "$WORK/curl-url"
         case "$LISTING" in
           EMPTY_THEN:*) [ "$n" -ge 2 ] && printf "%s" "${LISTING#EMPTY_THEN:}" ;;
           *) printf "%s" "$LISTING" ;;
@@ -163,6 +166,10 @@ run_case() {
   )"
   local got
   got="$(printf '%s\n' "$out" | sed -n 's/^VERDICT=\([a-z]*\).*/\1/p' | head -1)"
+  if [ -n "$expecturl" ] && [ "$(cat "$WORK/curl-url" 2>/dev/null)" != "$expecturl" ]; then
+    bad "$name: the probe asked for '$(cat "$WORK/curl-url" 2>/dev/null)', expected '$expecturl'"
+    return
+  fi
   if [ "$got" != "$expect" ]; then
     bad "$name: expected VERDICT=$expect, got '${got:-<none>}' — output: $(printf '%s' "$out" | tr '\n' ' ')"
     return
@@ -182,7 +189,13 @@ run_case "all-listed-none-loaded" pass 'lists all 2 preset model' "$LISTING_OK" 
 run_case "spaced-json" pass 'lists all 2 preset model' "$LISTING_SPACED" "$ES_ROUTER" 1 8850
 run_case "model-missing" fail 'absent from /v1/models: bonsai-2\.5-27b-q2_0' "$LISTING_MISSING" "$ES_ROUTER" 1 8850
 run_case "loaded-on-demand" warn 'LOADED at the probe \(qwen4-35b-a3b-uncensored' "$LISTING_LOADED" "$ES_ROUTER" 1 8850
-run_case "endpoint-dead" fail 'unreachable on the manifest port \(15 s and 80 s probes' "" "$ES_ROUTER" 1 8850
+run_case "endpoint-dead" fail 'unreachable on the router.s port 8851 \(read from --port in ExecStart' "" "$ES_ROUTER" 1 8850 "" "" "http://127.0.0.1:8851/v1/models"
+# 2026-12-27: the public socket of the manifest port (8850) gates every new
+# connection behind the psi-wait-gate (150 s under the IO storm of that
+# deploy's smoke, against 15 s + 60 s here), so the probe reads the router's
+# own listener. Without `--port` in the ExecStart the manifest port stands.
+run_case "probes-the-backend-port-not-the-gated-socket" pass 'lists all 2 preset model' "$LISTING_OK" "$ES_ROUTER" 1 8850 "" "" "http://127.0.0.1:8851/v1/models"
+run_case "single-port-shape-probes-the-manifest-port" pass 'lists all 2 preset model' "$LISTING_OK" "$(es_of "$PRESET_OK")" 1 8850 "" "" "http://127.0.0.1:8850/v1/models"
 run_case "endpoint-slow-then-lists" pass 'lists all 2 preset model' "EMPTY_THEN:$LISTING_OK" "$ES_ROUTER" 1 8850
 run_case "not-router-mode" skip 'not in router mode' "$LISTING_OK" "$ES_SINGLE" 1 8850
 run_case "unit-absent" skip 'unit absent from systemd' "$LISTING_OK" "$ES_SINGLE" 0 8850

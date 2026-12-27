@@ -117,13 +117,26 @@ check_llama_chat_catalogue() {
     return 0
   fi
 
-  listing="$(curl -s --max-time 15 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
+  # The catalogue is the ROUTER's answer, and the router listens on the private
+  # backend port of its `--port` argument, behind the public socket of the
+  # manifest port. Every NEW connection to the public socket first passes the
+  # psi-wait-gate, which holds it in 30 s steps while io PSI is at 30 % or
+  # more (150 s measured on 2026-12-27 under an IO storm, against 15 s + 60 s
+  # here), so a probe of the manifest port measures the gate, not the router;
+  # the backend answers in about a millisecond whatever the pressure. Without
+  # `--port` in the ExecStart (a single-port shape) the manifest port is the
+  # listener.
+  local port
+  port="$(systemctl show llama-chat -p ExecStart --value 2>/dev/null |
+    sed -n 's/.*--port \([0-9]\{1,5\}\).*/\1/p' | head -1)"
+  port="${port:-$PORT_LLAMA_CHAT}"
+  listing="$(curl -s --max-time 15 "http://127.0.0.1:${port}/v1/models" 2>/dev/null || true)"
   if [ -z "$listing" ]; then
     sleep 20
-    listing="$(curl -s --max-time 60 "http://127.0.0.1:${PORT_LLAMA_CHAT}/v1/models" 2>/dev/null || true)"
+    listing="$(curl -s --max-time 60 "http://127.0.0.1:${port}/v1/models" 2>/dev/null || true)"
   fi
   if [ -z "$listing" ]; then
-    report_fail "llama-chat router - /v1/models unreachable on the manifest port (15 s and 80 s probes; journalctl -u llama-chat -n 30)"
+    report_fail "llama-chat router - /v1/models unreachable on the router's port ${port} (read from --port in ExecStart, the manifest port when absent; 15 s and 80 s probes; journalctl -u llama-chat -n 30)"
     return 0
   fi
 
