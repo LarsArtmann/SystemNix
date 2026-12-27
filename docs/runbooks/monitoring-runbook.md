@@ -170,10 +170,10 @@ when only that listener is gone.
 
 ### Monitor365 buffer pressure — DuckDB exceeding memory budget
 
-- **Impact:** Server approaching MemoryMax, risk of OOM kill under load
-- **Fix:** Consider reducing data retention or increasing MemoryMax in the module config
-- **Check DuckDB size:** `stat -c %s /var/lib/monitor365-server/monitor365.duckdb`
-- **If consistently >1.6G:** The buffer cache is growing beyond the 2G MemoryMax. Increase `MemoryMax` in `monitor365.nix` or configure DuckDB `PRAGMA memory_limit='512M'`
+- **Impact:** Server cgroup approaching `MemoryMax`, risk of OOM kill under load
+- **Budget (since 2026-12-27):** `MONITOR365_SERVER__MEMORY_LIMIT=2GB`, `MemoryHigh=3G`, `MemoryMax=4G` (see `docs/services/monitor365.md` "Server memory budget"). The metric is cgroup pressure (`memory.current` ≥ 90% of `memory.max` or an `oom_kill` this boot), not DB file size.
+- **Check:** `systemctl show monitor365-server -p MemoryCurrent,MemoryHigh,MemoryMax`; `sudo cat /sys/fs/cgroup/system.slice/monitor365-server.service/memory.events` (look at `max`/`oom_kill`, not `high` — `high` is normal page-cache reclaim from 16 GB DB reads).
+- **Fix:** Raise `MemoryMax`/`MemoryHigh` together in `modules/nixos/services/monitor365.nix` (keep `MemoryHigh` ≥ 50% of `MemoryMax`, memory-watermark-audit) and raise `MONITOR365_SERVER__MEMORY_LIMIT` only in valid `<digits>(KB|MB|GB|TB)` shape; 1GB is too small for the concurrent background tasks, 2GB is the measured floor. Reducing retention or speeding the full-payload scans (docs/todo/upstream.md) is the other lever.
 
 ### Monitor365 UI not serving — WASM dashboard missing
 
