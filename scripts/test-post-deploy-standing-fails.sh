@@ -57,7 +57,7 @@ standing="$(smoke_fail_streaks_update "$NAMES" "$STATE" "$baseline")"
 [ "$standing" = "1" ] || fail "leg 3: expected 1 standing, got $standing"
 report="$(smoke_fail_streaks_report "$STATE")"
 grep -q '^STANDING FAILURES ' <<< "$report" || fail "leg 3: no standing block was printed"
-grep -qxF '  3 batteries   Check A' <<< "$report" || fail "leg 3: the block lacks the 3-battery line: $(tr '\n' ';' <<< "$report" | cut -c1-200)"
+grep -qxF "$(printf '  %3d batteries   %s' 3 'Check A')" <<< "$report" || fail "leg 3: the block lacks the 3-battery line: $(tr '\n' ';' <<< "$report" | cut -c1-200)"
 
 # 4. a name that stops failing leaves the file; a new one starts at 1
 names "Check C"
@@ -80,7 +80,7 @@ printf 'Check B\t3\nCheck A\t7\n' > "$STREAKS"
 report="$(smoke_fail_streaks_report "$STATE")"
 [ "${report%%$'\n'*Batteries*}" ] > /dev/null
 first="$(grep ' batteries   ' <<< "$report" | head -1)"
-[ "$first" = "  7 batteries   Check A" ] || fail "leg 6: the oldest failure was not listed first: $first"
+[ "$first" = "$(printf '  %3d batteries   %s' 7 'Check A')" ] || fail "leg 6: the oldest failure was not listed first: $first"
 
 # 7. a run without a FAIL empties the file
 : > "$NAMES"
@@ -111,11 +111,11 @@ grep -n 'source .*lib/smoke-fail-streaks.sh' "$BATTERY" > /dev/null || fail "wir
 summary_line="$(grep -n '^echo "=== Summary ==="' "$BATTERY" | head -1 | cut -d: -f1)"
 update_line="$(grep -n 'smoke_fail_streaks_update ' "$BATTERY" | head -1 | cut -d: -f1)"
 [ -n "$summary_line" ] && [ -n "$update_line" ] && [ "$update_line" -lt "$summary_line" ] || fail "wiring: the streak update must run before the summary line (update at ${update_line:-none}, summary at ${summary_line:-none})"
-grep -n 'STANDING: \$STANDING' "$BATTERY" > /dev/null || fail "wiring: the summary line no longer carries STANDING"
+grep -n 'STANDING: [$]STANDING' "$BATTERY" > /dev/null || fail "wiring: the summary line no longer carries STANDING"
 grep -n 'STANDING=' "$BATTERY" > /dev/null || fail "wiring: STANDING is not set"
-write_line="$(grep -n 'cp "\$SMOKE_FAIL_NAMES" "\$baseline_file"' "$BATTERY" | head -1 | cut -d: -f1)"
+write_line="$(grep -n 'cp "[$]SMOKE_FAIL_NAMES" "[$]baseline_file"' "$BATTERY" | head -1 | cut -d: -f1)"
 report_line="$(grep -n 'smoke_fail_streaks_report ' "$BATTERY" | head -1 | cut -d: -f1)"
-new_line="$(grep -n 'if \[ -n "\$new_fails" \]' "$BATTERY" | head -1 | cut -d: -f1)"
+new_line="$(grep -n 'if \[ -n "[$]new_fails" \]' "$BATTERY" | head -1 | cut -d: -f1)"
 [ -n "$write_line" ] && [ -n "$report_line" ] && [ -n "$new_line" ] &&
   [ "$write_line" -lt "$report_line" ] && [ "$report_line" -lt "$new_line" ] ||
   fail "wiring: the report must sit between the baseline write (line ${write_line:-none}) and the NEW-failures branch (line ${new_line:-none}); it is at ${report_line:-none}"
@@ -132,6 +132,9 @@ rm -rf "$scratch/real"
 run_block() { # run_block <fail-count> -> RC, OUT (the battery's own summary block, under its own flags)
   (
     set -euo pipefail
+    # The block reads these names from its caller; a static reader cannot
+    # see that, and the sandbox's HOME and XDG_STATE_HOME must stay here.
+    # shellcheck disable=SC2030,SC2031,SC2034
     PASS=240
     FAIL="$1"
     SKIP=3
@@ -164,15 +167,15 @@ names "Check A" "Check B"
 run_block 2
 [ "$RC" = "1" ] || fail "real read 3: expected exit 1, got $RC"
 grep -q 'STANDING: 2' <<< "$OUT" || fail "real read 3: the summary line lacks STANDING: 2: $(grep 'PASS:' <<< "$OUT")"
-grep -qxF '  3 batteries   Check A' <<< "$OUT" || fail "real read 3: the standing block lacks Check A"
-grep -qxF '  3 batteries   Check B' <<< "$OUT" || fail "real read 3: the standing block lacks Check B"
+grep -qxF "$(printf '  %3d batteries   %s' 3 'Check A')" <<< "$OUT" || fail "real read 3: the standing block lacks Check A"
+grep -qxF "$(printf '  %3d batteries   %s' 3 'Check B')" <<< "$OUT" || fail "real read 3: the standing block lacks Check B"
 
 # a NEW failure beside two standing ones: exit 3 is the NEW one's, the block is still printed, before the verdict
 names "Check A" "Check B" "Check C"
 run_block 3
 [ "$RC" = "3" ] || fail "real read 4: a NEW failure must exit 3, got $RC"
 grep -q 'STANDING: 2' <<< "$OUT" || fail "real read 4: the summary line lacks STANDING: 2"
-grep -qxF '  4 batteries   Check A' <<< "$OUT" || fail "real read 4: the standing block lacks Check A at 4"
+grep -qxF "$(printf '  %3d batteries   %s' 4 'Check A')" <<< "$OUT" || fail "real read 4: the standing block lacks Check A at 4"
 grep -qxF '  - Check C' <<< "$OUT" || fail "real read 4: Check C is not named under the NEW failures"
 block_at="$(grep -n 'STANDING FAILURES' "$scratch/real.out" | head -1 | cut -d: -f1)"
 new_at="$(grep -n 'NEW failures vs' "$scratch/real.out" | head -1 | cut -d: -f1)"
