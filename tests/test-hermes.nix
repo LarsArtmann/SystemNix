@@ -21,8 +21,9 @@
 #   6. LSP bin heal: stripped binaries under lsp/bin get their exec bit
 #      back; the perms walk is exec-PRESERVING (0755 files stay executable,
 #      plain files still converge to group-readable)
-#   7. workspace AGENTS.md v3: marker-based — agent edits survive restarts
-#      within a version, v1 files upgrade to v3 (old content replaced)
+#   7. workspace AGENTS.md v4: marker-based — agent edits survive restarts
+#      within a version, v1 and v3 files upgrade to v4 (old content replaced);
+#      v4 carries the rule that hermes starts no llama-server (2026-12-27)
 #   8. hermes-github-verify: skip-cleanly when the token env is unset;
 #      unit absent on the bare node (projectsDir = null)
 #   9. ~/.ssh perms converge: the exec-preserving walk prunes ~/.ssh and
@@ -273,21 +274,32 @@ in
     wait_perms_heal(bound, 8)
     assert bound.succeed("stat -c %a /home/hermes/.ssh/config").strip() == "600"
 
-    # 7. workspace AGENTS.md v3: marker on line 1; agent edits survive
+    # 7. workspace AGENTS.md v4: marker on line 1; agent edits survive
     #    restarts within a version; a v1 marker upgrades (content replaced)
     doc = "/home/hermes/workspace/AGENTS.md"
-    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v3'")
+    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v4'")
+    # v4 carries the owner rule of 2026-12-27: hermes starts no llama-server
+    # (embeddings and reranking are NixOS units).
+    bound.succeed(f"grep -q 'NEVER start a llama-server yourself' {doc}")
+    bound.succeed(f"grep -q '127.0.0.1:8849/v1/rerank' {doc}")
     bound.succeed(f"runuser -u hermes -- sh -c 'echo agent-note >> {doc}'")
     bound.systemctl("restart hermes")
     bound.wait_for_unit("hermes.service")
     bound.succeed(f"grep -q agent-note {doc}")
-    bound.succeed("journalctl -u hermes --no-pager | grep -q 'AGENTS.md present (v3, agent edits preserved)'")
-    bound.succeed(f"sed -i '1s/v3/v1/' {doc}")
+    bound.succeed("journalctl -u hermes --no-pager | grep -q 'AGENTS.md present (v4, agent edits preserved)'")
+    bound.succeed(f"sed -i '1s/v4/v1/' {doc}")
     bound.systemctl("restart hermes")
     bound.wait_for_unit("hermes.service")
-    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v3'")
+    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v4'")
     bound.succeed(f"! grep -q agent-note {doc}")
-    bound.succeed("journalctl -u hermes --no-pager | grep -q 'upgraded AGENTS.md v1 -> v3'")
+    bound.succeed("journalctl -u hermes --no-pager | grep -q 'upgraded AGENTS.md v1 -> v4'")
+    # The live host's file on 2026-12-27 carried the v3 marker: that marker
+    # must take the v4 content at the next start.
+    bound.succeed(f"sed -i '1s/v4/v3/' {doc}")
+    bound.systemctl("restart hermes")
+    bound.wait_for_unit("hermes.service")
+    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v4'")
+    bound.succeed("journalctl -u hermes --no-pager | grep -q 'upgraded AGENTS.md v3 -> v4'")
 
     # 7b. marker-less migration (the live-host case: doc installed by the
     #     OLD once-only script has no version line). Byte-equal to the
@@ -299,7 +311,7 @@ in
     bound.succeed(f"cat {v1} > {doc}")
     bound.systemctl("restart hermes")
     bound.wait_for_unit("hermes.service")
-    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v3'")
+    bound.succeed(f"head -1 {doc} | grep -q 'systemnix-workspace-doc: v4'")
     bound.succeed("journalctl -u hermes --no-pager | grep -q 'upgraded marker-less AGENTS.md (was unmodified v1)'")
     bound.succeed(f"printf 'agent rewrote this\n' > {doc}")
     bound.systemctl("restart hermes")
