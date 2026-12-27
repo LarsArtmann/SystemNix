@@ -918,3 +918,19 @@ parsed with `jq`; without it the leg WARNs that no projector was checked.
 While the unit is not running its runtime preset (`/run/llama-chat/models.ini`)
 is gone, and the store template its `ExecStartPre` copies stands in for the
 ids. Verdict legs 27 to 36 and 1b of the same file.
+
+Since 2026-12-27 the leg asks the router's own port, not the manifest's. The
+manifest port (8850, `lib/ports.nix`) is `llama-chat.socket`: it accepts every
+new connection and starts the gated bridge for it, and that bridge first passes
+the psi-wait-gate, which holds it in 30 s steps while io PSI is at 30 % or more
+(150 s measured on 2026-12-27 under an IO storm, against the leg's 15 s and
+60 s probes). A probe of the manifest port therefore measures the gate, not
+the router, and the leg failed the deploy of that night on a router that
+answered. The router binds the private port named by `--port` in the unit's
+`ExecStart` (8851) and answers in about a millisecond whatever the pressure.
+The leg reads that port from `systemctl show llama-chat -p ExecStart`, falls
+back to the manifest port when the unit names none, and names the port it
+asked in its FAIL text. Verdict legs
+`probes-the-backend-port-not-the-gated-socket` and
+`single-port-shape-probes-the-manifest-port` of
+`scripts/test-llama-chat-catalogue.sh` (52 legs).
