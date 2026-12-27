@@ -279,7 +279,7 @@
       # older marker → deliberate upgrade (agent edits to the OLD version
       # are replaced); same/newer marker or agent-rewritten header → leave
       # untouched, so agent edits survive deploys within a version.
-      workspaceDocVersion = "3";
+      workspaceDocVersion = "4";
       # Byte-exact copy of the PRE-marker doc (delivered 2026-08-20 by the
       # old once-only installer). A marker-less workspace AGENTS.md that
       # still equals this is OUR unmodified v1 — upgrade it to the current
@@ -334,6 +334,15 @@
           helper, account hermes-agent). NEVER delete branches or tags,
           force-push, or rewrite pushed history. Repo deletion/transfer is
           impossible for your account; mirror repos reject pushes by design.
+        - NEVER start a llama-server yourself (no nohup, no script, no
+          unit): embeddings and reranking are NixOS system units on this
+          host and are always on — `llama-embeddings` at
+          http://127.0.0.1:8848/v1/embeddings (bge-m3) and `llama-reranker`
+          at http://127.0.0.1:8849/v1/rerank (bge-reranker-v2-m3). Use
+          them. A request that fails or hangs is the host's defect: report
+          it, do not spawn a replacement and do not walk other ports
+          (owner rule 2026-12-27; a llama-server owned by hermes pages the
+          owner through the "llama.cpp Rogue Servers" check).
         - Private (0700) directories inside ./projects stay unreadable to
           you — intentional, do not report it as a bug.
         - Disk is finite: remove clones you no longer need.
