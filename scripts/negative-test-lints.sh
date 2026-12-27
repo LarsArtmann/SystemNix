@@ -2430,28 +2430,30 @@ eval_case dnssinglelabel allowlist-reason-empty fail 'dns-blocker.singleLabelKey
 
 # ── driveingest: the Drive → Paperless/Immich ingest fixture (2026-10-19
 # §f.1, legs added 2026-12-26). checks.drive-ingest-fixture drives the REAL
-# rendered ingest script against a stub API and reads the module's immich
-# assertion (ingestImages without services.immich.enable) from the assertion
-# list of an eval with Immich switched off. Legs 1 and 2 prove the
-# assertion: neutered, the fixture's pin must trip; switched off in the
-# fixture's own images eval, the eval must throw its message (the toplevel
-# pin is where NixOS checks assertions). Legs 3 and 4 prove the two fixture
-# legs of the dead ping and the status=duplicate answer: a script that
-# skips the ping, or refuses the duplicate, must trip them.
+# rendered ingest script against a stub API and reads the module's own
+# assertions from the assertion lists of its images eval (Immich on) and of
+# that eval with Immich switched off: NixOS throws the failed messages of
+# that list where the system derivation is asked for. Legs 1 and 2 prove
+# the immich assertion (ingestImages without services.immich.enable):
+# neutered, the fixture's off-eval pin must trip; switched off in the
+# fixture's own images eval, the assertion must fail. Legs 3 and 4 prove
+# the two fixture legs of the dead ping and the status=duplicate answer: a
+# script that skips the ping, or refuses the duplicate, must trip them.
+# The marker is a grep -E pattern: its parentheses are escaped.
 run_case driveingest comment-control drive-ingest-fixture pass '' \
   'append:scripts/test-drive-paperless.sh:# negative-test immunity control'
 run_case driveingest immich-assertion-neutered drive-ingest-fixture fail \
   'ingestImages without services.immich.enable must fail the eval assertion' \
   'sed:modules/nixos/services/drive-paperless.nix:s|assertion = immichPresent && config.services.immich.enable;|assertion = true;|'
 run_case driveingest immich-switched-off drive-ingest-fixture fail \
-  'ingestImages requires services.immich.enable' \
+  "the images configuration's own assertions must hold: drive-paperless.ingestImages requires services.immich.enable" \
   'sed:flake/parts/checks/fixtures-drive-ingest.nix:s|services.immich.enable = true;|services.immich.enable = false;|'
 run_case driveingest ping-preflight-dropped drive-ingest-fixture fail \
   'leg7d: a dead Immich ping must exit 1' \
   'sed:modules/nixos/services/drive-paperless.nix:s|if ! curl -fsS --max-time 10 "\$IMMICH_URL/api/server/ping" >/dev/null 2>&1; then|if ! true; then|'
 run_case driveingest duplicate-refused drive-ingest-fixture fail \
-  'leg7e: a duplicate answer (HTTP 200) must not fail the run' \
-  'sed:modules/nixos/services/drive-paperless.nix:s|^            curl -fsS -H "x-api-key: \$IMMICH_API_KEY" "\$@"$|if ! body="$(curl -fsS -H "x-api-key: $IMMICH_API_KEY" "$@")"; then exit 1; fi; case "$body" in *duplicate*) exit 1;; esac; printf "%s" "$body"|'
+  'leg7e: a duplicate answer \(HTTP 200\) must not fail the run' \
+  'sed:modules/nixos/services/drive-paperless.nix:s|^            curl -fsS -H "x-api-key: \$IMMICH_API_KEY" "\$@"$|if ! body="$(curl -fsS -H "x-api-key: $IMMICH_API_KEY" "$@")"; then return 1; fi; case "$body" in *duplicate*) return 1;; esac; printf "%s" "$body"|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
