@@ -107,6 +107,18 @@ way to update the doc. The script journals its decision on every start
 (`hermes-workspace: …`) — that line is the smoke-check proof the mechanism
 ran (the file itself is unreadable from lars: `<stateDir>` is 2770).
 
+**v4 (2026-12-27; in tree, live from the next deploy)** adds one rule to
+the doc: `NEVER start a llama-server yourself (no nohup, no script, no
+unit)`. Embeddings (`llama-embeddings`, `http://127.0.0.1:8848/v1/embeddings`)
+and reranking (`llama-reranker`, `http://127.0.0.1:8849/v1/rerank`) are
+NixOS system units on this host, each under its own memory cap and restart
+policy, and a server owned by hermes pages the owner through the Gatus
+check "llama.cpp Rogue Servers". The story and the four cron scripts that
+were rewritten for it: [llama-rag.md](./llama-rag.md), the bullets of
+2026-12-27. Pinned by `tests/test-hermes.nix` (the v4 pins, and the v1 and
+v3 upgrade legs; the live host is on v3, so the first start after the
+deploy journals `upgraded AGENTS.md v3 -> v4`).
+
 ## Private-repo credentials (read-only, permanent no-push)
 
 User decision 2026-08-20 (**Q1 yes / Q3 read-only forever**): hermes gets a
