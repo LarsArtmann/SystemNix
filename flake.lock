@@ -6503,11 +6503,11 @@
         "stack-selection": "stack-selection"
       },
       "locked": {
-        "lastModified": 1798218326,
-        "narHash": "sha256-bruKKj6ZmD4OgWzRZ1VcYXUGni+/l5GT/DKhTZrw3GU=",
+        "lastModified": 1798336634,
+        "narHash": "sha256-R0cWEmuJwRbV8iH1h3l/3lcpUIRCOhZQ3OknXmGHjTU=",
         "ref": "refs/heads/master",
-        "rev": "900dc9a7f6a98fe63c0584b7820ca840b55385b5",
-        "revCount": 405,
+        "rev": "8043efad44fbc174c849436fda4ca16ee79c8345",
+        "revCount": 460,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/lead-engine"
       },
