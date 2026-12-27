@@ -34,6 +34,12 @@
 #   7e journal miss + Immich status=duplicate (HTTP 200): the re-sent file
 #      is journaled and counted, the run stays green
 #   8  PLACEHOLDER immich key rejected with the runbook pointer
+#   9  the journal as a sorted set: a tab in a name is journaled and
+#      skipped on the second run; compaction drops a line only when its
+#      file is missing at two passes (a file back after one pass stays
+#      journaled and is not uploaded again)
+#  10  a walk that reports errors (an unreadable directory) fails the
+#      run and compacts nothing; skipped under root
 set -euo pipefail
 
 fail() {
@@ -408,5 +414,81 @@ out="$(env -u IMMICH_API_KEY DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPE
   bash "$scratch/images1.sh" 2>&1)" && fail "leg8: missing key must fail the run"
 echo "$out" | grep -q 'immich-api-key-provision' || fail "leg8: failure must point at the converger (immich-api-key-provision)"
 [ "$(assets_uploaded)" -eq 0 ] || fail "leg8: no immich uploads may happen without a key"
+
+echo "== leg 9: sorted journal lookup, a tab in a name, two-pass compaction =="
+state9="$scratch/state-compact"
+mkdir -p "$state9"
+reset_log
+tabname="$mirror/$(printf 'with\ttab.pdf')"
+printf 'tab doc' >"$tabname"
+printf 'd doc' >"$mirror/d.txt"
+printf 'e doc' >"$mirror/e.txt"
+run9() {
+  env DRIVE_PAPERLESS_URL="http://127.0.0.1:1" DRIVE_PAPERLESS_TOKEN=t \
+    DRIVE_PAPERLESS_STATE="$state9" CURL_LOG="$log" CURL_COUNTER="$counter" \
+    bash "$scratch/main.sh" 2>&1
+}
+out="$(run9)" || fail "leg9: first run exited non-zero: $out"
+# a.pdf, sub/b.docx, c.txt, toolarge.pdf, the tab-named file, d.txt, e.txt
+echo "$out" | grep -q 'uploaded=7 (docs=7 images=0)' || fail "leg9: first run must upload 7, got: $out"
+[ "$(wc -l <"$state9/journal.tsv")" -eq 7 ] || fail "leg9: journal must hold 7 lines"
+grep -q "ARG \[document=@$mirror/with"$'\t'"tab.pdf\]" "$log" || fail "leg9: the tab-named file must be uploaded"
+echo "$out" | grep -q 'compaction pass: 0 journal line(s) dropped' || fail "leg9: the first pass of an empty journal drops nothing: $out"
+reset_log
+out="$(run9)" || fail "leg9: second run exited non-zero: $out"
+echo "$out" | grep -q 'uploaded=0 ' || fail "leg9: expected uploaded=0 through the sorted lookup, got: $out"
+# c.txt is gone for good, e.txt for one pass only; the pass is due
+rm -f "$mirror/c.txt"
+mv "$mirror/e.txt" "$scratch/e.txt.hidden"
+touch -d '2020-01-01' "$state9/compacted_at"
+reset_log
+out="$(run9)" || fail "leg9: compaction pass 1 exited non-zero: $out"
+echo "$out" | grep -q 'uploaded=0 ' || fail "leg9: pass 1 must upload nothing, got: $out"
+[ "$(wc -l <"$state9/journal.tsv")" -eq 7 ] || fail "leg9: a file missing at one pass only must stay journaled (journal has $(wc -l <"$state9/journal.tsv"))"
+echo "$out" | grep -q 'compaction pass: 0 journal line(s) dropped (files gone at two passes), 2 missing a first time' || fail "leg9: pass 1 must remember two missing lines, got: $out"
+[ "$(wc -l <"$state9/journal.absent")" -eq 2 ] || fail "leg9: journal.absent must hold the two lines missing a first time"
+mv "$scratch/e.txt.hidden" "$mirror/e.txt"
+touch -d '2020-01-01' "$state9/compacted_at"
+reset_log
+out="$(run9)" || fail "leg9: compaction pass 2 exited non-zero: $out"
+echo "$out" | grep -q 'uploaded=0 ' || fail "leg9: a file missing at one pass and back must not be uploaded again, got: $out"
+echo "$out" | grep -q 'compaction pass: 1 journal line(s) dropped' || fail "leg9: pass 2 must drop the line missing at two passes, got: $out"
+grep -q $'^gdrive\tc.txt\t' "$state9/journal.tsv" && fail "leg9: the line of the file gone at two passes must leave the journal"
+grep -q $'^gdrive\te.txt\t' "$state9/journal.tsv" || fail "leg9: the line of the file that came back must stay"
+[ "$(wc -l <"$state9/journal.tsv")" -eq 6 ] || fail "leg9: journal must hold 6 lines after pass 2, has $(wc -l <"$state9/journal.tsv")"
+# pass 3: nothing is missing any more, the memory empties
+touch -d '2020-01-01' "$state9/compacted_at"
+reset_log
+out="$(run9)" || fail "leg9: compaction pass 3 exited non-zero: $out"
+echo "$out" | grep -q 'compaction pass: 0 journal line(s) dropped (files gone at two passes), 0 missing a first time' || fail "leg9: pass 3 must find nothing missing, got: $out"
+[ -s "$state9/journal.absent" ] && fail "leg9: journal.absent must be empty once nothing is missing"
+[ "$(wc -l <"$state9/journal.tsv")" -eq 6 ] || fail "leg9: the journal must stay at 6 lines"
+
+echo "== leg 10: a walk that reports errors fails the run and compacts nothing =="
+if [ "$(id -u)" -eq 0 ]; then
+  echo "leg 10: skipped under root (an unreadable directory is readable for root)"
+else
+  mkdir "$mirror/locked"
+  printf 'locked doc' >"$mirror/locked/x.pdf"
+  reset_log
+  out="$(run9)" || fail "leg10: run with the readable new directory exited non-zero: $out"
+  echo "$out" | grep -q 'uploaded=1 ' || fail "leg10: the file in the new directory must upload, got: $out"
+  [ "$(wc -l <"$state9/journal.tsv")" -eq 7 ] || fail "leg10: journal must hold 7 lines"
+  chmod 000 "$mirror/locked"
+  touch -d '2020-01-01' "$state9/compacted_at" "$state9/last_success"
+  reset_log
+  rc=0
+  out="$(run9)" || rc=$?
+  [ "$rc" -eq 1 ] || fail "leg10: a walk that reports errors must fail the run with exit 1, got $rc: $out"
+  echo "$out" | grep -q "the walk of $mirror reported errors" || fail "leg10: the failed walk must be named: $out"
+  echo "$out" | grep -q 'walk_errors=1' || fail "leg10: the summary must count the failed walk: $out"
+  [ "$state9/last_success" -nt "$scratch/epoch" ] && fail "leg10: last_success must NOT be touched by a failed walk"
+  grep -q $'^gdrive\tlocked/x.pdf\t' "$state9/journal.tsv" || fail "leg10: a failed walk must not compact the journal (x.pdf's line is gone)"
+  chmod 755 "$mirror/locked"
+  reset_log
+  out="$(run9)" || fail "leg10: run after the directory is readable again exited non-zero: $out"
+  echo "$out" | grep -q 'uploaded=0 ' || fail "leg10: nothing is re-uploaded once the walk is whole again, got: $out"
+  [ "$state9/last_success" -nt "$scratch/epoch" ] || fail "leg10: last_success must be touched by the green run"
+fi
 
 echo "PASS: drive-paperless fixture all legs green"

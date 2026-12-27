@@ -21,9 +21,11 @@
 # every other consume-dir user, and rides the bank-sync-paperless runtime
 # token-mint pattern (drf_create_token, tmpfs-only, zero sops steps).
 #
-# Idempotence: an append-only TSV journal (source TAB path TAB size) gates
-# re-uploads; paperless itself dedups byte-identical content server-side,
-# so a journal miss is harmless (worst case: one rejected duplicate task).
+# Idempotence: a TSV journal (source TAB path TAB size) gates re-uploads,
+# looked up once per run as a sorted set (the pending files are one `comm`)
+# and compacted weekly (a line leaves when its file is missing at two
+# passes); paperless itself dedups byte-identical content server-side, so
+# a journal miss is harmless (worst case: one rejected duplicate task).
 # A file whose SIZE changed (new Drive revision synced by rclone) misses
 # its journal line and uploads as a new document version.
 #
@@ -61,6 +63,9 @@ _: {
       paperlessEnabled = paperlessPresent && config.services.paperless.enable;
 
       stateDir = "/var/lib/drive-paperless";
+      # Days between compaction passes of the journal (a line leaves when
+      # its file is missing at two passes in a row).
+      compactionIntervalDays = 7;
       runEnv = "/run/drive-paperless/env";
 
       # google-sync is optional at eval scope the same way (VM tests may
@@ -163,32 +168,55 @@ _: {
         )"
       '';
 
-      scanBlock = src: ''
+      # Phase 1, one walk per source: every candidate file as the journal
+      # line it uploads as (tag TAB relpath TAB size), sorted — the same
+      # bytes the journal holds, so the pending set is one `comm`. A name
+      # with a newline would split that line; such files are left alone.
+      # find's stderr is kept per source: a walk that reports errors still
+      # has its pending files uploaded, but its journal lines are not
+      # compacted this run and the run fails at its end.
+      walkBlock = src: ''
         root="${src.path}"
         if [ -d "$root" ]; then
+          if inventory "$root" ${lib.escapeShellArg src.tag} "$work/inv.${src.tag}"; then
+            walked+=(${lib.escapeShellArg src.tag})
+          else
+            echo "drive-paperless: the walk of $root reported errors — its files are still uploaded, its journal lines are not compacted this run:" >&2
+            sed 's/^/  /' "$work/find-errors.${src.tag}" >&2
+            walk_errors=$((walk_errors + 1))
+          fi
+        else
+          echo "drive-paperless: source dir $root missing — skipped (first seed not run yet?)" >&2
+          missing_source=$((missing_source + 1))
+        fi
+      '';
+
+      # Phase 3, one upload loop per source over the lines the journal
+      # does not hold. The loop reads from a file, NOT a pipeline — `find |
+      # while` forks the loop into a subshell and silently drops the
+      # uploaded/failed/cap_hit counters the summary and the fail-loud exit
+      # depend on.
+      uploadBlock = src: ''
+        root="${src.path}"
+        if [ -d "$root" ] && [ -e "$work/inv.${src.tag}" ]; then
           read -r cid tids <<<"''${meta_${slug src.tag}}"
-          # Loop reads from process substitution, NOT a pipeline —
-          # `find | while` forks the loop into a subshell and silently
-          # drops the uploaded/failed/cap_hit counters the summary and
-          # the fail-loud exit below depend on.
-          while IFS= read -r -d ''' f; do
-            if [ "$uploaded" -ge "$BATCH" ]; then
-              echo "drive-paperless: batch cap ($BATCH) reached — more files pending for ${src.tag}" >&2
-              cap_hit=1
-              break
+          comm -23 "$work/inv.${src.tag}" "$view" >"$work/pending.${src.tag}"
+          remaining="$(wc -l <"$work/pending.${src.tag}")"
+          if [ "$remaining" -gt 0 ] && [ "$uploaded" -ge "$BATCH" ]; then
+            echo "drive-paperless: batch cap ($BATCH) reached — more files pending for ${src.tag}" >&2
+            cap_hit=1
+          elif [ "$remaining" -gt 0 ]; then
+            take=$((BATCH - uploaded))
+            if [ "$take" -gt "$remaining" ]; then
+              take="$remaining"
             fi
-            rel="''${f#"$root"/}"
-              case "$rel" in
-                *$'\n'*)
-                  echo "drive-paperless: skipping newline-in-name file: $rel" >&2
-                  continue
-                  ;;
-              esac
-              size="$(stat -c %s -- "$f")"
-              line="$(printf '%s\t%s\t%s' ${lib.escapeShellArg src.tag} "$rel" "$size")"
-              if grep -qxF "$line" "$journal" 2>/dev/null; then
-                continue
-              fi
+            head -n "$take" "$work/pending.${src.tag}" >"$work/take.${src.tag}"
+            while IFS= read -r line; do
+              # tag TAB relpath TAB size: the first and the last tab are
+              # the fields' edges, so a tab inside the path stays.
+              rel="''${line#*$'\t'}"
+              rel="''${rel%$'\t'*}"
+              f="$root/$rel"
               lower="''${rel,,}"
               if [ "$IMAGES_ENABLED" = "1" ] && [[ "$lower" =~ \.(${imageExtPattern})$ ]]; then
                 # Drive image → Immich (contract verified against the
@@ -233,13 +261,12 @@ _: {
                   failed=$((failed + 1))
                 fi
               fi
-            done < <(find "$root" -xdev -type f -size +0c -size -${
-              toString (cfg.maxFileSizeMB * 1024 * 1024)
-            }c \
-            -regextype posix-extended -iregex '.*\.(${extRegex})' -print0 | LC_ALL=C sort -z)
-        else
-          echo "drive-paperless: source dir $root missing — skipped (first seed not run yet?)" >&2
-          missing_source=$((missing_source + 1))
+            done <"$work/take.${src.tag}"
+            if [ "$take" -lt "$remaining" ]; then
+              echo "drive-paperless: batch cap ($BATCH) reached — more files pending for ${src.tag}" >&2
+              cap_hit=1
+            fi
+          fi
         fi
       '';
 
@@ -269,14 +296,31 @@ _: {
           IMAGES_ENABLED=${if cfg.ingestImages then "1" else "0"}
           journal="$STATE/journal.tsv"
           failed_log="$STATE/failed.log"
+          # Compaction state: the journal lines missing at the last pass
+          # and the stamp of that pass.
+          absent_log="$STATE/journal.absent"
+          compact_stamp="$STATE/compacted_at"
           uploaded=0
           docs=0
           images=0
           failed=0
           cap_hit=0
           missing_source=0
+          walk_errors=0
+          declare -a walked=()
           mkdir -p "$STATE"
           : >"$failed_log"
+          [ -e "$journal" ] || : >"$journal"
+          # Scratch of one run: the sorted journal view, each source's
+          # inventory, pending set and take.
+          work="$(mktemp -d "$STATE/run.XXXXXX")"
+          trap 'rm -rf -- "''${work:?}"' EXIT
+          view="$work/journal.sorted"
+          # The journal is looked up ONCE per run, as a sorted set: the
+          # pending files are one `comm` away. (One grep per candidate was
+          # O(journal) per file — a 500k-file mirror scanned its ~50 MB
+          # journal 500k times an hour.)
+          LC_ALL=C sort -u -S 64M -o "$view" "$journal"
 
           api() {
             curl -fsS -H "Authorization: Token $TOKEN" "$@"
@@ -322,13 +366,84 @@ _: {
               | jq -r '.id'
           }
 
+          # inventory <root> <tag> <out>: every candidate file of one source
+          # as its journal line, sorted. Returns find's status (a failed
+          # walk leaves a partial inventory, which is still uploaded from).
+          inventory() {
+            local root="$1" tag="$2" out="$3"
+            : >"$work/find-errors.$tag"
+            find "$root" -xdev -type f ! -name $'*\n*' -size +0c -size -${
+              toString (cfg.maxFileSizeMB * 1024 * 1024)
+            }c \
+            -regextype posix-extended -iregex '.*\.(${extRegex})' \
+            -printf "$tag\t%P\t%s\n" 2>>"$work/find-errors.$tag" \
+            | LC_ALL=C sort -u -S 64M -o "$out"
+          }
+
+          # compaction_due: no pass yet, or the last one older than the
+          # interval.
+          compaction_due() {
+            local now last
+            now="$(date +%s)"
+            if [ -e "$compact_stamp" ]; then
+              last="$(stat -c %Y "$compact_stamp")"
+              [ $((now - last)) -ge ${toString (compactionIntervalDays * 86400)} ]
+            else
+              return 0
+            fi
+          }
+
           ${lib.concatMapStringsSep "\n" ensureBlock cfg.sources}
 
-          ${lib.concatMapStringsSep "\n" scanBlock cfg.sources}
+          ${lib.concatMapStringsSep "\n" walkBlock cfg.sources}
 
-          echo "drive-paperless: run complete — uploaded=$uploaded (docs=$docs images=$images) failed=$failed cap_hit=$cap_hit missing_source=$missing_source"
+          # Compaction, due ${toString compactionIntervalDays} days after the
+          # last pass: a journal line leaves when its file is missing at two
+          # passes in a row — one missing pass is only remembered
+          # (journal.absent), so a transient walk problem never drops a
+          # line that would be uploaded again. Only sources walked without
+          # error this run take part; the others keep their lines and their
+          # memory.
+          if [ "''${#walked[@]}" -gt 0 ] && compaction_due; then
+            : >"$work/absent-now"
+            for tag in "''${walked[@]}"; do
+              grep "^$tag"$'\t' "$view" >"$work/journal.$tag" || true
+              if [ ! -s "$work/inv.$tag" ] && [ -s "$work/journal.$tag" ]; then
+                echo "drive-paperless: compaction skips source $tag: an empty walk against a non-empty journal is not a pass" >&2
+                continue
+              fi
+              comm -13 "$work/inv.$tag" "$work/journal.$tag" >>"$work/absent-now" || true
+            done
+            LC_ALL=C sort -u -o "$work/absent-now" "$work/absent-now"
+            if [ -e "$absent_log" ]; then
+              comm -12 "$work/absent-now" "$absent_log" >"$work/confirmed" || true
+              # the memory of the sources not walked this run stays
+              walked_re="$(IFS='|'; printf '%s\n' "''${walked[*]}")"
+              grep -vE "^($walked_re)"$'\t' "$absent_log" >>"$work/absent-now" || true
+              LC_ALL=C sort -u -o "$work/absent-now" "$work/absent-now"
+            else
+              : >"$work/confirmed"
+            fi
+            dropped="$(wc -l <"$work/confirmed")"
+            if [ "$dropped" -gt 0 ]; then
+              comm -23 "$view" "$work/confirmed" >"$work/journal.new" || true
+              cat "$work/journal.new" >"$journal"
+              cat "$work/journal.new" >"$view"
+            fi
+            cat "$work/absent-now" >"$absent_log"
+            touch "$compact_stamp"
+            echo "drive-paperless: compaction pass: $dropped journal line(s) dropped (files gone at two passes), $(wc -l <"$absent_log") missing a first time" >&2
+          fi
+
+          ${lib.concatMapStringsSep "\n" uploadBlock cfg.sources}
+
+          echo "drive-paperless: run complete — uploaded=$uploaded (docs=$docs images=$images) failed=$failed cap_hit=$cap_hit missing_source=$missing_source walk_errors=$walk_errors"
           if [ "$failed" -gt 0 ]; then
             echo "drive-paperless: $failed upload(s) failed (see $failed_log) — NOT touching last_success; unit fails so onFailure alerts" >&2
+            exit 1
+          fi
+          if [ "$walk_errors" -gt 0 ]; then
+            echo "drive-paperless: $walk_errors source walk(s) reported errors (find, above) — NOT touching last_success; files under an unreadable directory are not ingested until it is" >&2
             exit 1
           fi
           touch "$STATE/last_success"

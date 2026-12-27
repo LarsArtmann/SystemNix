@@ -1516,6 +1516,27 @@ run_case smokestanding count-never-grows post-deploy-standing-fails-selftest fai
 run_case smokestanding report-joins-without-newline post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 6: the oldest failure was not listed first' \
   'sed:scripts/lib/smoke-fail-streaks.sh:s/^    lines+="\$(printf .  %3d batteries   %s. "\$count" "\$name")".*$/    lines+="$(printf "  %3d batteries   %s" "$count" "$name")"/'
 
+
+# ── ragconsumer: the reranking leg serves hermes (2026-12-27). The leg was
+# off from 2026-10-02 to 2026-12-26 and hermes's nightly mnemosyne reindex
+# spawned its own llama-servers as the hermes user meanwhile. ──
+# selftests.nix llama-rag-reranker-consumer pins the leg on evo-x2, the unit
+# wiring, the three Gatus probes, the signoz rule and the rogue gauge in the
+# REAL rendered leak collector. These legs drop one pin each so the check's
+# own verdict must FAIL. run_case (check build), not eval_case. The control
+# runs first: a red control is tree churn, not a verdict.
+run_case ragconsumer control llama-rag-reranker-consumer pass '' \
+  'append:modules/nixos/services/llama-rag.nix:# ragconsumer immunity control'
+run_case ragconsumer leg-off llama-rag-reranker-consumer fail 'reranking leg is off on evo-x2' \
+  'sed:platforms/nixos/system/configuration.nix:s|llama-rag.reranker.enable = true;|llama-rag.reranker.enable = false;|'
+run_case ragconsumer rogue-gauge-dropped llama-rag-reranker-consumer fail 'leak collector no longer emits llama_rag_rogue_servers' \
+  'sed:modules/nixos/services/llama-rag.nix:s|^            echo "llama_rag_rogue_servers \$rogues"$||'
+run_case ragconsumer rogue-check-renamed llama-rag-reranker-consumer fail "expected exactly one Gatus check named 'llama.cpp Rogue Servers' under" \
+  'sed:modules/nixos/services/llama-rag.nix:s|name = "llama.cpp Rogue Servers";|name = "llama.cpp Rogue Servers X";|'
+run_case ragconsumer liveness-check-renamed llama-rag-reranker-consumer fail "expected exactly one Gatus check named 'llama.cpp Reranker' under" \
+  'sed:modules/nixos/services/llama-rag.nix:s|name = "llama.cpp Reranker";|name = "llama.cpp Reranker X";|'
+run_case ragconsumer signoz-rule-off llama-rag-reranker-consumer fail 'signoz rule llama-reranker-down.json is missing' \
+  'sed:modules/nixos/services/signoz.nix:s|rerankerRules = config.services.llama-rag.reranker.enable or false;|rerankerRules = false;|'
 # ── bootmetrics: transaction_open OPEN-path fixture nets (2026-10-17 TODO
 # row + the 2026-10-18 status=127 regression the fixture is built around) ──
 # checks.bootmetrics-openpath-selftest runs the REAL rendered boot-metrics-emit
@@ -2494,6 +2515,21 @@ run_case driveingest ping-preflight-dropped drive-ingest-fixture fail \
 run_case driveingest duplicate-refused drive-ingest-fixture fail \
   'leg7e: a duplicate answer \(HTTP 200\) must not fail the run' \
   'sed:modules/nixos/services/drive-paperless.nix:s|^            curl -fsS -H "x-api-key: \$IMMICH_API_KEY" "\$@"$|if ! body="$(curl -fsS -H "x-api-key: $IMMICH_API_KEY" "$@")"; then return 1; fi; case "$body" in *duplicate*) return 1;; esac; printf "%s" "$body"|'
+
+# Legs 5 to 7 prove the journal lookup and the compaction of the ingest
+# (2026-12-27): a run that ignores the sorted journal re-uploads everything
+# (leg 1b trips); a compaction that drops a line missing once loses the
+# file that comes back (leg 9 trips); a walk error that is not counted
+# keeps the run green (leg 10 trips).
+run_case driveingest journal-lookup-ignored drive-ingest-fixture fail \
+  'leg1b: expected uploaded=0' \
+  'sed:modules/nixos/services/drive-paperless.nix:s|comm -23 "$work/inv.${src.tag}" "$view" >"$work/pending.${src.tag}"|comm -23 "$work/inv.${src.tag}" /dev/null >"$work/pending.${src.tag}"|'
+run_case driveingest compaction-first-sight drive-ingest-fixture fail \
+  'leg9: a file missing at one pass only must stay journaled' \
+  'sed:modules/nixos/services/drive-paperless.nix:s#comm -12 "$work/absent-now" "$absent_log" >"$work/confirmed" || true#cp "$work/absent-now" "$work/confirmed"#'
+run_case driveingest walk-error-uncounted drive-ingest-fixture fail \
+  'leg10: a walk that reports errors must fail the run' \
+  'sed:modules/nixos/services/drive-paperless.nix:s|walk_errors=$((walk_errors + 1))|true|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
