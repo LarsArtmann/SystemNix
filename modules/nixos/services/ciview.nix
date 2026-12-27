@@ -54,6 +54,16 @@
       historyInRange =
         cfg.historyRuns >= 1 && cfg.historyRuns <= 100 && cfg.historyPages >= 1 && cfg.historyPages <= 20;
 
+      # The runner scopes ciview parses (src/ci/runners.rs): the instance's
+      # own runners, an organization's, or a repository's. The instance scope
+      # is read through the admin endpoint, which needs the read:admin token
+      # category the mint asks for.
+      runnerScopeValid =
+        scope:
+        builtins.match "global:" scope != null
+        || builtins.match "org:[A-Za-z0-9_][A-Za-z0-9._-]*" scope != null
+        || builtins.match "repo:[A-Za-z0-9_][A-Za-z0-9._-]*/[A-Za-z0-9_][A-Za-z0-9._-]*" scope != null;
+
       # Renders the configuration file from the forge itself. The
       # organizations of the owner are what the token is allowed to list, so
       # a new organization joins at the next start without an edit here. The
@@ -121,6 +131,7 @@
             printf 'history_runs = %d\n' ${toString cfg.historyRuns}
             printf 'history_pages = %d\n' ${toString cfg.historyPages}
             printf 'branch = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.branch)}
+            printf 'runner_interval = %s\n' ${lib.escapeShellArg (builtins.toJSON cfg.runnerInterval)}
             printf '\n%s\n' '[[sources]]'
             printf 'name = %s\n' '"forgejo"'
             printf 'provider = %s\n' '"forgejo"'
@@ -128,6 +139,11 @@
             printf 'token_file = "%s"\n' "$token_file"
             printf 'users = [ %s ]\n' ${lib.escapeShellArg (builtins.toJSON primaryUser)}
             printf 'orgs = [ %s ]\n' "$orgs_list"
+            ${lib.concatMapStrings (scope: ''
+              printf '\n%s\n' '[[runners]]'
+              printf 'source = %s\n' '"forgejo"'
+              printf 'scope = %s\n' ${lib.escapeShellArg (builtins.toJSON scope)}
+            '') cfg.runnerScopes}
           } > "$rendered"
           chmod 0644 "$rendered"
           mv -f "$rendered" "$out"
@@ -144,6 +160,14 @@
         {
           assertion = !cfg.enable || historyInRange;
           message = "services.ciview: historyRuns must be 1..100 and historyPages 1..20 (the ranges ciview validates before it starts)";
+        }
+        {
+          assertion = !cfg.enable || builtins.all runnerScopeValid cfg.runnerScopes;
+          message = "services.ciview: every runnerScope must be global:, org:<name> or repo:<owner>/<name> (the scopes ciview parses)";
+        }
+        {
+          assertion = !cfg.enable || builtins.match "[0-9]+(s|m|h)" cfg.runnerInterval != null;
+          message = "services.ciview: runnerInterval must be a duration of whole seconds, minutes or hours (ciview validates 5s to 24h before it starts)";
         }
       ];
     in
@@ -228,6 +252,24 @@
           type = lib.types.str;
           default = "default";
           description = "The branch whose workflows are listed: default, all, or a branch name.";
+        };
+
+        runnerInterval = lib.mkOption {
+          type = lib.types.str;
+          default = "1m";
+          description = "How often the runner scopes are read again (a duration ciview accepts: 5s to 24h).";
+        };
+
+        runnerScopes = lib.mkOption {
+          type = lib.types.listOf lib.types.str;
+          default = [ "global:" ];
+          description = ''
+            The runner scopes of the /runners page: global: is the instance's
+            own runners (the two self-hosted runners of this fleet register
+            there, read through the admin endpoint, which needs the
+            read:admin category of the minted token), org:<name> and
+            repo:<owner>/<name> read a scope's runners.
+          '';
         };
       };
 
