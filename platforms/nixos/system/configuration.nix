@@ -2067,6 +2067,17 @@ in
       # RE-DISABLE IMMEDIATELY on the spin signature: CPU time climbing
       # while /health stays 503 past the vocab-warning line.
       llama-rag.enable = true;
+      # The reranking leg (bge-reranker-v2-m3 on :8849), ON since 2026-12-27.
+      # Its consumer is hermes's Mnemosyne memory: the nightly reindex job
+      # and every memory search rerank through this port (rerank.env). The leg
+      # was off from 2026-10-02 as "consumerless", and for all that time the
+      # hermes cron job spawned its OWN reranker, and whenever the embeddings
+      # unit was wedged its own bge-m3, as the hermes user (no memory cap, no
+      # restart policy, holding these ports: the 2026-09-18 and 2026-11-07
+      # incidents). Owner decision 2026-12-27: NixOS serves both servers and
+      # hermes starts none. The unit, both Gatus checks, the signoz rule and
+      # the post-deploy probe follow this switch.
+      llama-rag.reranker.enable = true;
 
       # Boot-time IO-PSI admission barrier for the cold-reader fleet —
       # wired 2026-11-05 after freezes #47/#48 (the package + its psi-wait
