@@ -5004,7 +5004,10 @@
         # (Restart backoff, a failed unit in every probe) instead of reading
         # active with /health 503 for days (15 starts from 2026-12-22 17:49 to
         # 2026-12-27, silent: the server spun in ROCr's code-object load).
-        # Same never-touches-the-tree force-enable for the reranker leg.
+        # Same never-touches-the-tree force-enable for the reranker leg. The
+        # vision backend (llama-vlm, Type=exec behind a psi gate) carries the
+        # same judge on its backend port: 60 tries 10 s apart inside the
+        # 10-min load budget of its 25-min TimeoutStartSec.
         # Negative-proven by scripts/negative-test-lints.sh (ragstart group).
         llama-rag-start-contract =
           let
@@ -5031,14 +5034,31 @@
                     "llama-rag-start-contract: ${unit} ExecStartPost does not judge /health on its own port ${toString port} with --retry-all-errors — a 503 during the load would fail the unit at once, or nothing judges the load at all"
                     true
                 );
+            vlm = evo.services.llama-vlm;
+            vlmCheck =
+              name: s:
+              lib.throwIfNot (evo.systemd.services."llama-vlm-${name}".serviceConfig.TimeoutStartSec or null == "25min")
+                "llama-rag-start-contract: llama-vlm-${name} lost serviceConfig.TimeoutStartSec = 25min — the psi gate's 15 min and the load judge's 10 min no longer fit the start budget"
+                (
+                  lib.throwIfNot (
+                    lib.hasInfix "http://127.0.0.1:${toString s.backendPort}/health" (evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or "")
+                    && lib.hasInfix "--retry-all-errors" (evo.systemd.services."llama-vlm-${name}".serviceConfig.ExecStartPost or "")
+                  )
+                    "llama-rag-start-contract: llama-vlm-${name} ExecStartPost does not judge /health on its backend port ${toString s.backendPort} with --retry-all-errors — a wedged model load would read active (running)"
+                    true
+                );
           in
           builtins.deepSeq [
             rag.host
             (check "llama-embeddings" rag.embeddingsPort)
             (check "llama-reranker" rag.rerankerPort)
+            (lib.throwIfNot (vlm.servers != { })
+              "llama-rag-start-contract: llama-vlm declares no server on evo-x2 — the vision leg asserts nothing"
+              true)
+            (lib.mapAttrs vlmCheck vlm.servers)
           ] (
             pkgs.runCommand "llama-rag-start-contract-check" { } ''
-              echo "llama-rag start contract OK (TimeoutStartSec=5min + ExecStartPost judges /health on llama-embeddings, llama-reranker)" > $out
+              echo "llama-rag start contract OK (TimeoutStartSec=5min + ExecStartPost judges /health on llama-embeddings, llama-reranker; the vision backend judges its backend port under 25min)" > $out
             ''
           );
 
