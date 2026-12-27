@@ -345,7 +345,7 @@
             (
               cd "${cfg.package}/opt/ciview"
               CIVIEW_CONFIG="$conf" SERVER_HOST=127.0.0.1 SERVER_PORT="${toString cfg.port}" \
-                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr \
+                APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr LOG_LEVEL=debug \
                 SESSION_DRIVER=cookie CACHE_STORE=memory QUEUE_CONNECTION=sync \
                 "${cfg.package}/opt/ciview/ciview" > "$work/app.log" 2>&1 &
               echo $! > "$work/app.pid"
