@@ -6,12 +6,16 @@
 # slots, beside the desktop and the agent sessions. A job on this machine costs
 # evo-x2 nothing.
 #
-# What it takes: only the jobs that ask for it. The label is `broadwell`
-# (schema host), NOT evo-x2's `native`, on purpose. Several workflows on
-# `native` name paths that exist on evo-x2 only (/mnt/buildcache/...: the
-# website deploys of gogenfilter and artmann-technologies-website, and the
-# state root of eventcatalog-hub); a second runner on that label would take
-# them and fail them. A workflow moves a job here with `runs-on: broadwell`.
+# What it takes: `broadwell`, the label a workflow asks for (`runs-on:
+# broadwell`). With takeSharedLabels on it declares evo-x2's two labels as
+# well (`native`, `ubuntu-latest`), and an idle runner here takes those jobs
+# first: it polls every two seconds, evo-x2's runner every fifteen, and the
+# server has no priority (the first runner whose labels fit takes the job).
+# A job that must stay on evo-x2 says `runs-on: evo-x2`: nine workflows on
+# `native` name state under /mnt/buildcache/ci-runner-cache that exists on
+# evo-x2 only (the website deploys of gogenfilter and artmann-technologies-
+# website, the hub's build state), so the switch stays off until they do
+# (docs/services/broadwell.md, "The runner").
 # With two cores and 8 GB this machine is for the light jobs: lint, format,
 # evaluation, small builds. It holds no provider key (owner ruling 2026-12-12)
 # and nothing from evo-x2's catalogue.
@@ -38,8 +42,9 @@
 #                  at 30 GiB.
 #
 # What the unit's memory cap does not cover: nix builds run in nix-daemon's
-# cgroup. They are bounded the other way: one derivation at a time, four
-# threads each (nix.extraOptions below), and zram swap behind them.
+# cgroup. They are bounded three ways: one derivation at a time, four threads
+# each (nix.extraOptions below), and the daemon's own cap (4 GB before the
+# kernel reclaims hard, 5 GB before it kills, no swap).
 #
 # What proves it: tests/test-broadwell-config.nix pins the shape and runs the
 # registration leg against a fake `act_runner`; tests/test-broadwell-runner.nix
@@ -277,13 +282,30 @@ in
       '';
     };
 
+    takeSharedLabels = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Declare evo-x2's two labels (`native`, `ubuntu-latest`) beside this
+        machine's own. An idle runner here then takes the jobs of those labels
+        first: it polls every two seconds and evo-x2's runner every fifteen.
+        A job that must stay on evo-x2 says `runs-on: evo-x2`.
+      '';
+    };
+
     labels = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = [ "broadwell:host" ];
+      default = [
+        "broadwell:host"
+      ]
+      ++ lib.optionals cfg.takeSharedLabels [
+        "native:host"
+        "ubuntu-latest:host"
+      ];
       description = ''
-        What a workflow asks for to run a job here (`runs-on: broadwell`).
-        `native` is evo-x2's label and stays there: workflows on it name
-        paths that exist on evo-x2 only.
+        What a workflow asks for to run a job here (`runs-on: broadwell`), and
+        with takeSharedLabels the two labels it shares with evo-x2. Never
+        `evo-x2`: that label is the opt-out from this machine.
       '';
     };
 
@@ -382,8 +404,27 @@ in
           message = "broadwell.forgejoRunner.labels must name host labels (\"name:host\"): this box has no container runtime, got ${lib.concatStringsSep ", " cfg.labels}";
         }
         {
-          assertion = !builtins.any (label: lib.hasPrefix "native" label) runnerLabels;
-          message = "broadwell.forgejoRunner.labels must not carry evo-x2's label `native`: workflows on it name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
+          assertion = !builtins.any (label: lib.hasPrefix "evo-x2" label) runnerLabels;
+          message = "broadwell.forgejoRunner.labels must not carry the label `evo-x2`: a job says `runs-on: evo-x2` to stay off this machine (docs/services/broadwell.md, \"The runner\")";
+        }
+        {
+          assertion =
+            cfg.takeSharedLabels
+            -> builtins.all (label: builtins.elem label runnerLabels) [
+              "native:host"
+              "ubuntu-latest:host"
+            ];
+          message = "broadwell.forgejoRunner.takeSharedLabels is on, but the runner does not declare evo-x2's two labels";
+        }
+        {
+          assertion =
+            !cfg.takeSharedLabels
+            -> !(
+              builtins.any (
+                label: lib.hasPrefix "native" label || lib.hasPrefix "ubuntu-latest" label
+              ) runnerLabels
+            );
+          message = "broadwell.forgejoRunner.labels must not carry evo-x2's labels `native` and `ubuntu-latest` while takeSharedLabels is off: workflows on them name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
         }
         {
           assertion = cfg.cacheLimitBytes > 2 * 1024 * 1024 * 1024;
@@ -436,6 +477,17 @@ in
         # with the shared 30 GB a CI store could grow to 430 GB. 150 GB keeps
         # the store under about 310 GB.
         settings.max-free = 150 * 1024 * 1024 * 1024;
+      };
+
+      # A build through nix is nix-daemon's, outside the runner unit's cap.
+      # With no swap of its own a build that outruns the box dies at 5 GB in
+      # minutes, instead of feeding the two cores to zram for an hour (the
+      # Pi's first benchmark run, 2026-12-20). The kill takes the largest
+      # process of the cgroup, the build, never the daemon.
+      systemd.services.nix-daemon.serviceConfig = {
+        MemoryHigh = "4G";
+        MemoryMax = "5G";
+        MemorySwapMax = "0";
       };
 
       systemd.services.${unit} = {
