@@ -157,7 +157,7 @@ main() {
   if command -v immich-go >/dev/null 2>&1; then
     immich_go_bin=immich-go
   else
-    log "immich-go not on PATH — resolving via nix shell nixpkgs#immich-go (0.32.0 pinned by flake lock at eval time)"
+    log "immich-go not on PATH — falling back to nix shell nixpkgs#immich-go (the registry's nixpkgs, so its version can move; on evo-x2 the system package list carries the locked 0.32.0 since 2026-12-20)"
     immich_go_bin="nix shell nixpkgs#immich-go -c immich-go"
   fi
 
