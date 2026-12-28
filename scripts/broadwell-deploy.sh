@@ -140,6 +140,11 @@ verify() {
       printf 'NETBIRD_UNIT=%s\nNETBIRD_LOGIN_UNIT=%s\n' "$(quote "$NETBIRD_UNIT")" "$(quote "$NETBIRD_LOGIN_UNIT")"
       printf 'NETBIRD_MANAGEMENT=%s\nNETBIRD_INTERFACE=%s\nNETBIRD_KEY_PATH=%s\n' "$(quote "$NETBIRD_MANAGEMENT")" "$(quote "$NETBIRD_INTERFACE")" "$(quote "$NETBIRD_KEY_PATH")"
     fi
+    if [ "$WATCHDOG" != none ]; then
+      printf 'WATCHDOG=%s\nWATCHDOG_ARMED=%s\n' "$WATCHDOG" "$WATCHDOG_ARMED"
+      printf 'WATCHDOG_UNIT=%s\nWATCHDOG_TIMER=%s\nWATCHDOG_STATE=%s\n' "$(quote "$WATCHDOG_UNIT")" "$(quote "$WATCHDOG_TIMER")" "$(quote "$WATCHDOG_STATE")"
+      printf 'WATCHDOG_WATCHED=%s\nWATCHDOG_DNS=%s\nWATCHDOG_NAME=%s\n' "$(quote "$WATCHDOG_WATCHED")" "$(quote "$WATCHDOG_DNS")" "$(quote "$WATCHDOG_NAME")"
+    fi
     [ "$VERIFY_EXPECTED" = false ] || printf 'EXPECTED=%s\n' "$(quote "$toplevel")"
     [ "$VERIFY_CALLS" = true ] && printf 'CALL=1\nCRUSH=1\n'
     cat "$verify_script"
@@ -223,6 +228,7 @@ facts="$(nix eval --json "${FLAKE}#nixosConfigurations.broadwell" \
     runner = c.config.broadwell.forgejoRunner or null;
     desktop = c.config.broadwell.desktop.btopWindow or null;
     netbird = c.config.broadwell.netbird or null;
+    watchdog = c.config.broadwell.watchdog or null;
   }')" || die "the broadwell configuration did not evaluate; nothing was deployed"
 BROADWELL_ADDRESS="$(printf '%s' "$facts" | jq -r .address)"
 ARMED="$(printf '%s' "$facts" | jq -r .armed)"
@@ -260,6 +266,16 @@ NETBIRD_LOGIN_UNIT="$(printf '%s' "$facts" | jq -r '.netbird.loginUnit // ""')"
 NETBIRD_MANAGEMENT="$(printf '%s' "$facts" | jq -r '.netbird.managementUrl // ""')"
 NETBIRD_INTERFACE="$(printf '%s' "$facts" | jq -r '.netbird.interface // ""')"
 NETBIRD_KEY_PATH="$(printf '%s' "$facts" | jq -r '.netbird.setupKeyPath // ""')"
+# The off-box watchdog's facts (platforms/nixos/broadwell/watchdog.nix); `none`
+# for a configuration from before it, read like the client's above.
+WATCHDOG="$(printf '%s' "$facts" | jq -r 'if (.watchdog.enable == null) then "none" else (.watchdog.enable | tostring) end')"
+WATCHDOG_ARMED="$(printf '%s' "$facts" | jq -r '.watchdog.webhookArmed // false')"
+WATCHDOG_UNIT="$(printf '%s' "$facts" | jq -r '.watchdog.unit // ""')"
+WATCHDOG_TIMER="$(printf '%s' "$facts" | jq -r '.watchdog.timer // ""')"
+WATCHDOG_STATE="$(printf '%s' "$facts" | jq -r '.watchdog.stateDir // ""')"
+WATCHDOG_WATCHED="$(printf '%s' "$facts" | jq -r '.watchdog.watchedAddress // ""')"
+WATCHDOG_DNS="$(printf '%s' "$facts" | jq -r '.watchdog.dnsAddress // ""')"
+WATCHDOG_NAME="$(printf '%s' "$facts" | jq -r '.watchdog.dnsName // ""')"
 
 TARGET="${BROADWELL_TARGET:-root@${BROADWELL_ADDRESS}}"
 # Where the system is built: the target itself, unless another host is named.
