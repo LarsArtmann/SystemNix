@@ -205,7 +205,8 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   the missing verification sits on Resend's side: resend.com → Domains →
   artmann.tech → Verify (the owner's step), then `cv misroute --reason
   non-delivery` for the applications the bounces burned.
-- **Weekly canary (2026-12-26; in tree, live from the next deploy)**:
+- **Weekly canary (2026-12-26; live on evo-x2 since generation 1091, switched
+  2026-12-26 16:27):**
   `mail-relay-canary.timer` sends one mail a week through the relay
   (`services.mail-relay.canary`; on evo-x2 as the CV pipeline's sender
   `applications@artmann.tech`, the relay's only organic sender today, to the
@@ -224,11 +225,21 @@ vars, stored in its PostgreSQL. The polling task runs every 10 min by default
   and `mail_relay_canary_stale` (1 once a canary ran and none was accepted
   within `maxAgeSeconds`, 8 days), behind the Gatus check "Mail Relay Canary".
   A fresh deploy is not red until its first run, and the timer is `weekly`
-  with `Persistent = true`: read the first verdict at the first Monday 00:00
-  after the deploy (`journalctl -u mail-relay-canary`, then
-  `cat /var/lib/mail-relay-canary/last-verdict last-detail`). With
-  artmann.tech unverified at Resend the canary bounces at its first run on
-  purpose: that is the pipeline's failure seen through the canary. A canary
+  with `Persistent = true` (Monday 00:00 plus up to 30 min): read the
+  verdict after each run (`journalctl -u mail-relay-canary`, then
+  `cat /var/lib/mail-relay-canary/last-verdict /var/lib/mail-relay-canary/last-detail`).
+  The first run, 2026-12-28 00:17:39, read `bounced`:
+  `550 The artmann.tech domain is not verified`, the unit exit 1,
+  `mail_relay_canary_stale 1`, the check red (the alert relay forwarded its
+  `triggered` state at 00:35:46). That is the pipeline's failure seen through
+  the canary, and every weekly run ends so until the domain is verified at
+  Resend (the owner's step in the bullet above); the canary itself is
+  proven by that run (submit, queue id, the relay's verdict line). Any
+  verdict other than that bounce and `sent` (`deferred`, `no-queue-id`,
+  `no-verdict`, `submit-failed`, `journal-unreadable`) is a defect of the
+  canary. The Gatus API answers 401 without a token from an agent shell:
+  read the check through the alert relay (`journalctl -u gatus-alert-relay`
+  then grep `Mail Relay Canary`) or on its dashboard. A canary
   that arrives is one mail a week titled `mail relay canary <id>`; nothing to
   do with it. Fixture selftest: `scripts/test-mail-relay-canary.sh` +
   `mail-relay-canary-selftest` flake check.
