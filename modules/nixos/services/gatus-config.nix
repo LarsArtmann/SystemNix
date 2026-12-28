@@ -296,6 +296,23 @@ _: {
         })
       ];
 
+      # broadwell (the laptop at 192.168.1.47) is evo-x2's off-box watchdog
+      # and its second CI runner (2026-12-28): while it is away nothing pages
+      # for evo-x2 and its runner takes no job, so its absence is worth a page.
+      # The text names the deliberate case (the owner shut the laptop) beside
+      # the real ones; three failures at a two-minute interval page after about
+      # six minutes.
+      broadwellChecks = [
+        (mkHttpCheck {
+          name = "broadwell SSH";
+          group = "Infrastructure";
+          url = "tcp://192.168.1.47:22";
+          interval = "2m";
+          conditions = [ "[CONNECTED] == true" ];
+          alerts = discordAlert "broadwell (192.168.1.47) does not answer on its SSH port: it is off, asleep or off the LAN. While it is away nothing watches evo-x2 (the off-box watchdog pages from there) and its runner takes no CI job. Expected when the laptop was shut down by hand; otherwise check its power, its cable and whether it answers a ping at 192.168.1.47.";
+        })
+      ];
+
       # CV reply-funnel health (2026-11-11 centralized-email endgame):
       # /health is the go-health projection where a FAIL row 503s — the
       # replyloop Poller's HealthCheck now reports BOTH a wedged ticker
@@ -1856,6 +1873,7 @@ _: {
               ++ dnsFailoverChecks
               ++ mailChecks
               ++ onpremChecks
+              ++ broadwellChecks
               ++ cvChecks
               # PostgreSQL and Redis speak no HTTP. With services.infra-health
               # enabled its registry entry owns both checks (SSLRequest and
