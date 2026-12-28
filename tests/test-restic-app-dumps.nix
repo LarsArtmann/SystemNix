@@ -150,25 +150,44 @@ in
     # looks for the parent snapshot in the group --group-by names, and its
     # default (host,paths) makes every path set its own group: 2026-12-27
     # the unit read 391,938 files, 501.6 GiB, in 3 h 41 min and the
-    # freshness row was red for 2 h 23 min. The unit's own backup command
-    # line, run by hand over an includes file that adds a dir, keeps the
-    # first snapshot as its parent; under the default grouping it does not.
-    machine.succeed("mkdir -p /mnt/pool/backups/miniflux")
-    machine.succeed(
-      "dd if=/dev/urandom of=/mnt/pool/backups/miniflux/db-20261228.sqlite bs=4k count=4 status=none"
-    )
-    machine.succeed(
-      "printf '%s\\n' /mnt/pool/backups/cv /mnt/pool/backups/miniflux > /tmp/includes-wider"
-    )
-    backup_cmd = machine.succeed(
-      "systemctl cat restic-backups-app-dumps.service | sed -n 's/^ExecStart=\\(.*restic backup .*\\)$/\\1/p' | sed 's|/run/restic-backups-app-dumps/includes|/tmp/includes-wider|'"
-    ).strip()
+    # freshness row was red for 2 h 23 min. Each run below is the FIRST
+    # snapshot of its path set, so each stands where the night after a
+    # change stands. Control: the unit's own backup command line under the
+    # default grouping over a wider includes file finds no parent. Fixed:
+    # a third dir joins and the command line as the unit renders it takes
+    # the control's snapshot (a path set of its own) as the parent.
+    def seed(name):
+        machine.succeed(f"mkdir -p /mnt/pool/backups/{name}")
+        machine.succeed(
+            f"dd if=/dev/urandom of=/mnt/pool/backups/{name}/db-20261228.sqlite bs=4k count=4 status=none"
+        )
+
     env = "RESTIC_REPOSITORY=/mnt/pool/backups/restic-app-dumps RESTIC_PASSWORD_FILE=/var/lib/restic-app-dumps/password"
-    out = machine.succeed(f"{env} {backup_cmd}")
-    assert "using parent snapshot" in out, f"a joined dump dir lost the parent snapshot:\n{out}"
-    control_cmd = backup_cmd.replace("--group-by host,tags", "--group-by host,paths")
-    assert control_cmd != backup_cmd, f"the backup line carries no --group-by host,tags: {backup_cmd}"
+    backup_cmd = machine.succeed(
+      "systemctl cat restic-backups-app-dumps.service | sed -n 's/^ExecStart=\\(.*restic backup .*\\)$/\\1/p'"
+    ).strip()
+    assert "--group-by host,tags" in backup_cmd, f"the backup line carries no --group-by host,tags: {backup_cmd}"
+    includes = "/run/restic-backups-app-dumps/includes"
+
+    seed("miniflux")
+    machine.succeed("printf '%s\\n' /mnt/pool/backups/cv /mnt/pool/backups/miniflux > /tmp/includes-wider")
+    control_cmd = backup_cmd.replace(includes, "/tmp/includes-wider").replace(
+      "--group-by host,tags", "--group-by host,paths"
+    )
     out = machine.succeed(f"{env} {control_cmd}")
     assert "no parent snapshot found, will read all files" in out, f"the control leg kept a parent:\n{out}"
+
+    seed("paperless")
+    machine.succeed(
+      "printf '%s\\n' /mnt/pool/backups/cv /mnt/pool/backups/miniflux /mnt/pool/backups/paperless > /tmp/includes-widest"
+    )
+    fixed_cmd = backup_cmd.replace(includes, "/tmp/includes-widest")
+    assert fixed_cmd != backup_cmd, f"the backup line names no includes file: {backup_cmd}"
+    out = machine.succeed(f"{env} {fixed_cmd}")
+    assert "using parent snapshot" in out, f"a joined dump dir lost the parent snapshot:\n{out}"
+    assert "no parent snapshot found" not in out, out
+    files_line = [line.strip() for line in out.splitlines() if line.strip().startswith("Files:")][0]
+    unmodified = int(files_line.split("unmodified")[0].split(",")[-1])
+    assert unmodified >= 2, f"the parent was not used for the files it holds: {files_line}"
   '';
 }
