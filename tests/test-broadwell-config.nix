@@ -254,7 +254,9 @@ let
       let
         daemon = config.systemd.services.nix-daemon.serviceConfig;
       in
-      daemon.MemoryHigh == "4G" && daemon.MemoryMax == "5G" && daemon.MemorySwapMax == "0";
+      daemon.MemoryHigh or null == "4G"
+      && daemon.MemoryMax or null == "5G"
+      && daemon.MemorySwapMax or null == "0";
     anonymous = config: (runnerService config).serviceConfig.DynamicUser == true;
     start =
       config:
