@@ -452,7 +452,7 @@ PROBE
   # the script, and the watchdog's two when the configuration declares it.
   probe_facts="$(printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\nNETBIRD_UNIT=%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$(quote "$NETBIRD_UNIT")")"
   if [ "$WATCHDOG" != none ]; then
-    probe_facts="$probe_facts$(printf 'WATCHDOG_TIMER=%s\nWATCHDOG_UNIT=%s\n' "$(quote "$WATCHDOG_TIMER")" "$(quote "$WATCHDOG_UNIT")")"
+    probe_facts="${probe_facts}"$'\n'"$(printf 'WATCHDOG_TIMER=%s\nWATCHDOG_UNIT=%s' "$(quote "$WATCHDOG_TIMER")" "$(quote "$WATCHDOG_UNIT")")"
   fi
   printf '%s\n%s\n' "$probe_facts" "$probe_script" |
     ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
