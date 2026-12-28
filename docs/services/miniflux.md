@@ -119,6 +119,68 @@ paperless lesson; SSO fully on or fully off, never a locked-out middle).
 Break-glass when enabled: set the option back to false (one line) and
 redeploy; the admin account stays in the database regardless.
 
+**Gate proof — read all four before the flip (the 2026-09-12 audit, re-read
+2026-12-28):** the gate is "one successful live SSO login", and each line below
+answers one question of it. A generic `grep -i oauth` over the journal matches
+the failure lines too and proves nothing.
+
+1. **Does the link exist?** (durable; root or `postgres`: the row survives every
+   journal rotation)
+
+   ```bash
+   sudo -u postgres psql -d miniflux -Atc "SELECT username, openid_connect_id IS NOT NULL AS linked FROM users;"
+   ```
+
+   → `lars|t`. Without that row every SSO login ends in the 400 above, and once
+   the password form is gone there is no way in. The same statement is what
+   `miniflux-oidc-setup` converges (`tests/test-miniflux.nix`, step 5). `-d` is
+   not optional (the psql trap above).
+2. **Did an SSO LOGIN happen after it?** (journal)
+
+   ```bash
+   journalctl -u miniflux --no-pager --grep 'User authenticated successfully using OAuth2'
+   ```
+
+   → at least one line carrying `username=lars` and
+   `authentication_successful=true`. Miniflux writes it on the unauthenticated
+   callback alone (`internal/ui/oauth2_callback.go`, read at 2.3.6); the link
+   flow itself logs nothing of the kind, so a linked row is not a login.
+3. **What does an empty answer to 2. cover?** (coverage: an absence is a reading
+   of the retained window, never of history)
+
+   ```bash
+   journalctl -u miniflux --no-pager -o short-iso | head -1
+   ```
+
+   names the first retained line. The 2026-09-12 audit anchored coverage on the
+   first-start line `Created new admin user` (INFO, once per database;
+   `internal/cli/create_admin.go`); on 2026-12-28 the journal began on
+   2026-12-21 and held only the per-start `Skipping admin user creation because
+   it already exists`, so from then a quiet journal says "no SSO login since the
+   first retained line", never "never". An agent without `sudo` reads 2 and 3
+   and hands 1 to the owner.
+4. **What is deployed right now?** (live state, never inferred from the tree)
+
+   ```bash
+   grep -c DISABLE_LOCAL_AUTH /etc/systemd/system/miniflux.service; grep -o 'OAUTH2_PROVIDER=[a-z]*' /etc/systemd/system/miniflux.service
+   ```
+
+   → `0` and `OAUTH2_PROVIDER=oidc`: OIDC wired, password form enabled (the
+   posture of 2026-09-12 and of 2026-12-28). After the flip the first read is
+   `1`.
+
+**What the flip does (read at 2.3.6; pinned by the VM test's SSO-only node):**
+with `DISABLE_LOCAL_AUTH=1` the login page loses its password form and keeps
+the Pocket ID link, `POST /login` is refused (`blocking local auth login
+attempt, local auth is disabled`), the API answers 401 to every password
+(`[API] Blocking Basic HTTP Authentication attempt, local auth is disabled`),
+the authentication settings page answers 403, and a password change is
+refused. The module emits the variable only while the OIDC stack is on:
+miniflux refuses to start with `DISABLE_LOCAL_AUTH=1` and none of
+`OAUTH2_PROVIDER`, `AUTH_PROXY_HEADER` or `WEBAUTHN`
+(`internal/config/parser.go`), so a deploy that turns Pocket ID off keeps the
+password form instead of a crash-looping reader.
+
 ## Operations
 
 - **Feed health**: Miniflux refreshes internally (no cron unit); per-feed
