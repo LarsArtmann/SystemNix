@@ -328,6 +328,21 @@ true)
   echo "netbird        off"
   ;;
 esac
+case "$WATCHDOG" in
+none)
+  echo "watchdog       none: a configuration from before it"
+  ;;
+false)
+  echo "watchdog       off"
+  ;;
+true)
+  if [ "$WATCHDOG_ARMED" = true ]; then
+    echo "watchdog       on: evo-x2 at ${WATCHDOG_WATCHED} and the DNS at ${WATCHDOG_DNS} probed every run (webhook armed: it pages)"
+  else
+    echo "watchdog       on: evo-x2 at ${WATCHDOG_WATCHED} and the DNS at ${WATCHDOG_DNS} probed every run (no webhook armed for this host: it probes and cannot page, docs/services/broadwell.md, \"The watchdog\")"
+  fi
+  ;;
+esac
 if [ -z "$LAN_ADDRESS1" ] || [ -z "$LAN_DNS" ]; then
   die "the broadwell configuration declares no static profile broadwell-lan (broadwell.staticAddress.enable); nothing was deployed"
 fi
@@ -411,6 +426,13 @@ if [ "$ACTION" = "switch" ]; then
       else
         printf '%-20s %s\n' "netbird" "none"
       fi
+      # The off-box watchdog: its timer, and what its newest run ended with
+      # (empty until the first run is over; the verify reads the run itself).
+      if [ -n "$WATCHDOG_TIMER" ]; then
+        printf '%-20s %s (last run: %s)\n' "watchdog" "$(systemctl is-active "$WATCHDOG_TIMER" 2>&1)" "$(systemctl show -p Result --value "$WATCHDOG_UNIT" 2>&1)"
+      else
+        printf '%-20s %s\n' "watchdog" "none"
+      fi
       # sops-nix adds no unit for an empty secrets set, so the key file is the fact.
       if [ -e "$KEY_PATH" ]; then state=rendered; else state="not rendered"; fi
       printf '%-20s %s\n' "client key" "${state}"
@@ -426,8 +448,13 @@ if [ "$ACTION" = "switch" ]; then
 PROBE
   )"
   probe_rc=0
-  # The door's URL, the key's path and two unit names ride stdin in front of the script.
-  printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\nNETBIRD_UNIT=%s\n%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$(quote "$NETBIRD_UNIT")" "$probe_script" |
+  # The door's URL, the key's path and three unit names ride stdin in front of
+  # the script, and the watchdog's two when the configuration declares it.
+  probe_facts="$(printf 'DOOR=%s\nKEY_PATH=%s\nRUNNER_UNIT=%s\nBTOP_UNIT=%s\nNETBIRD_UNIT=%s\n' "$(quote "$DOOR")" "$(quote "$KEY_PATH")" "$(quote "$RUNNER_UNIT")" "$(quote "$BTOP_UNIT")" "$(quote "$NETBIRD_UNIT")")"
+  if [ "$WATCHDOG" != none ]; then
+    probe_facts="$probe_facts$(printf 'WATCHDOG_TIMER=%s\nWATCHDOG_UNIT=%s\n' "$(quote "$WATCHDOG_TIMER")" "$(quote "$WATCHDOG_UNIT")")"
+  fi
+  printf '%s\n%s\n' "$probe_facts" "$probe_script" |
     ssh "${ssh_options[@]}" "$TARGET" 'bash -s' || probe_rc=$?
   if [ "$probe_rc" -ne 0 ]; then
     echo "✗ nixos-rebuild exited 0, but the post-switch probe could not run (ssh exit code ${probe_rc}): broadwell may be restarting its network or sshd, or it may be stuck. Check it by hand before you trust it; on its console or over ssh, nixos-rebuild switch --rollback puts the previous generation back"
