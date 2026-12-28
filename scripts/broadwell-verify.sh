@@ -28,13 +28,17 @@
 # The NETBIRD facts are the NetBird client's (broadwell.netbird): NETBIRD says
 # whether the configuration declares it, NETBIRD_ARMED whether the enrollment
 # key's file is armed for this host, the rest what it is called and where it
-# logs in; empty for a configuration from before it.
+# logs in; empty for a configuration from before it. The WATCHDOG facts are
+# the off-box watchdog's (broadwell.watchdog): WATCHDOG says whether the
+# configuration declares it, WATCHDOG_ARMED whether its webhook's file is armed
+# for this host, the rest what it is called, where it writes its readings and
+# what it watches; empty for a configuration from before it.
 #
 # CHECKS selects what to prove (default all): system units key route door
-# network disk boot hardware desktop runner netbird. A VM proves the first
-# five and the runner (tests/test-broadwell-boot.nix,
-# tests/test-broadwell-runner.nix); disk, boot, hardware, desktop and netbird
-# need the laptop. CALL=1 adds ONE tiny chat
+# network disk boot hardware desktop runner netbird watchdog. A VM proves the
+# first five and the runner (tests/test-broadwell-boot.nix,
+# tests/test-broadwell-runner.nix); disk, boot, hardware, desktop, netbird and
+# watchdog need the laptop. CALL=1 adds ONE tiny chat
 # completion through the door with the
 # rendered key; CRUSH=1 adds ONE headless crush run as lars, which proves
 # crush itself calls through the door (and leaves one short session in lars'
@@ -57,7 +61,7 @@ if [ -z "${BROADWELL_VERIFY_FED:-}" ]; then
   exit $?
 fi
 
-all_checks="system units key route door network disk boot hardware desktop runner netbird"
+all_checks="system units key route door network disk boot hardware desktop runner netbird watchdog"
 expected=${EXPECTED:-}
 armed_text=${ARMED:-}
 health=${HEALTH:-}
@@ -84,6 +88,14 @@ netbird_management=${NETBIRD_MANAGEMENT:-}
 netbird_interface=${NETBIRD_INTERFACE:-}
 netbird_mesh=${NETBIRD_MESH:-false}
 netbird_key_path=${NETBIRD_KEY_PATH:-}
+watchdog_declared=${WATCHDOG:-false}
+watchdog_armed=${WATCHDOG_ARMED:-false}
+watchdog_service=${WATCHDOG_UNIT:-}
+watchdog_timer=${WATCHDOG_TIMER:-}
+watchdog_state=${WATCHDOG_STATE:-}
+watchdog_watched=${WATCHDOG_WATCHED:-}
+watchdog_dns=${WATCHDOG_DNS:-}
+watchdog_name=${WATCHDOG_NAME:-}
 on_expected_system=''
 checks=${CHECKS:-all}
 call=${CALL:-0}
@@ -264,6 +276,28 @@ else
     [[ -n ${!name:-} ]] || bad "$name is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
   done
   case "$netbird_unit" in *.service) ;; *) bad "NETBIRD_UNIT is '$netbird_unit', not a unit's name" ;; esac
+fi
+# The watchdog's facts come as a block: none (a configuration from before the
+# watchdog) or all of them.
+watchdog_facts=0
+for name in watchdog_service watchdog_timer watchdog_state watchdog_watched watchdog_dns watchdog_name; do
+  [[ -n ${!name:-} ]] && watchdog_facts=$((watchdog_facts + 1))
+done
+if ((watchdog_facts == 0)); then
+  watchdog_declared=false
+else
+  for entry in watchdog_declared:WATCHDOG watchdog_armed:WATCHDOG_ARMED; do
+    variable=${entry%%:*}
+    case "${!variable}" in
+    true | false) ;;
+    *) bad "${entry##*:} is '${!variable}', not true or false" ;;
+    esac
+  done
+  for name in watchdog_service watchdog_timer watchdog_state watchdog_watched watchdog_dns watchdog_name; do
+    [[ -n ${!name:-} ]] || bad "$name is not set: nix run .#deploy-broadwell -- verify feeds this script (docs/services/broadwell.md, \"Deploy\")"
+  done
+  case "$watchdog_service" in *.service) ;; *) bad "WATCHDOG_UNIT is '$watchdog_service', not a unit's name" ;; esac
+  case "$watchdog_timer" in *.timer) ;; *) bad "WATCHDOG_TIMER is '$watchdog_timer', not a timer's name" ;; esac
 fi
 if ((fail)); then
   echo "VERIFY FAILED"
@@ -911,6 +945,75 @@ if ((crush_call)); then
   info "headless crush run as lars on zai/glm-4.7-flash: exit code $crush_rc in $((SECONDS - waited)) s, said: $(tr '\n' ' ' <<<"$crush_answer" | cut -c1-160)"
   has "crush itself completes a call through the door (zai/glm-4.7-flash said RC-OK)" 'RC-OK' "$crush_answer"
   door_full_hint "$crush_answer"
+fi
+
+# The off-box watchdog (platforms/nixos/broadwell/watchdog.nix): is this
+# machine still watching evo-x2. Declared is not armed: the webhook is a
+# secret only the owner puts in the tree, and until its file is armed for
+# this host the probes run and no page can leave, which is a state, not a
+# fault (the watchdog says so in its journal). What is never printed: the
+# webhook. Of the journal only the unit's own last lines are shown. No VM
+# runs this section (docs/services/broadwell.md, "What verify proves").
+if want watchdog; then
+  if [[ $watchdog_declared != true ]]; then
+    info "watchdog: the configuration declares none"
+  elif ! systemctl cat "$watchdog_service" >/dev/null 2>&1; then
+    if [[ $on_expected_system == 1 ]]; then
+      bad "the configuration declares the watchdog, but the running system has no unit $watchdog_service"
+    else
+      info "no unit $watchdog_service on the running system: a generation from before the watchdog (the switch brings it)"
+    fi
+  else
+    equals "the watchdog's timer is active ($watchdog_timer)" active "$(systemctl is-active "$watchdog_timer" 2>/dev/null)"
+    watchdog_result="$(systemctl show -p Result --value "$watchdog_service" 2>/dev/null)"
+    if [[ $watchdog_result == success ]]; then
+      ok "the watchdog's newest run did not fail"
+    else
+      bad "the watchdog's newest run ended as '$watchdog_result': $(journalctl -u "$watchdog_service" -b -n 3 --no-pager -q -o cat 2>/dev/null | tr '\n' '|' | cut -c1-300)"
+    fi
+    # Its own last reading, from the file each run writes, beside this
+    # script's own read of the same probes: a watchdog that reads nothing and
+    # counts every run bad was the NetBird watch's first shape (2026-12-18).
+    watchdog_last="$(cat "$watchdog_state/last-run" 2>/dev/null)"
+    watchdog_ran="$(sed -n 's/^at //p' <<<"$watchdog_last")"
+    [[ $watchdog_ran =~ ^[0-9]+$ ]] || watchdog_ran=
+    watchdog_age=$(($(date +%s) - ${watchdog_ran:-0}))
+    watchdog_verdict="$(sed -n 's/^verdict //p' <<<"$watchdog_last")"
+    watchdog_reading="$(sed -n '4p' <<<"$watchdog_last")"
+    if [[ -z $watchdog_ran ]]; then
+      info "the watchdog has not written a reading yet (its first run is two minutes after a boot, or at once after a switch)"
+    else
+      case "$watchdog_verdict" in
+        good) ok "the watchdog's last run read evo-x2 and the DNS answering, $watchdog_age s ago" ;;
+        recovered) info "the watchdog's last run saw evo-x2 answer again, $watchdog_age s ago" ;;
+        pending | bad) info "the watchdog counts evo-x2 or the DNS as not answering: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
+        alert | remind) bad "the watchdog is paging: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
+        *) bad "the watchdog's last reading names no known verdict: '$watchdog_verdict'" ;;
+      esac
+      if ((watchdog_age > 240)); then
+        bad "the watchdog's last run is $watchdog_age s old: its timer is active and starts nothing (read journalctl -u $watchdog_service)"
+      fi
+      if ping -c 1 -W 2 "$watchdog_watched" >/dev/null 2>&1; then watchdog_ping=ok; else watchdog_ping=fail; fi
+      watchdog_ping_by_watchdog="${watchdog_reading#ping=}"
+      equals "the watchdog's reading of evo-x2's ping is this script's own" "$watchdog_ping" "${watchdog_ping_by_watchdog%% *}"
+      watchdog_dns_read=fail
+      watchdog_dns_answer="$(dig "@$watchdog_dns" +time=2 +tries=1 +short "$watchdog_name" 2>/dev/null | head -n 1)"
+      [ -n "$watchdog_dns_answer" ] && watchdog_dns_read=ok
+      watchdog_dns_by_watchdog="${watchdog_reading#* dns=}"
+      equals "the watchdog's reading of the DNS virtual address is this script's own" "$watchdog_dns_read" "${watchdog_dns_by_watchdog%% *}"
+    fi
+    # Armed or not: the unit loads the webhook as a credential, the secret
+    # is rendered for root alone, and the reading says so.
+    if [[ $watchdog_armed == true ]]; then
+      check "the watchdog's unit loads the webhook as a credential" grep -q '^LoadCredential=webhook:' "/etc/systemd/system/$watchdog_service"
+      equals "the webhook is rendered for root alone" "root 400" "$(stat -c '%U %a' /run/secrets/broadwell-watchdog-webhook 2>/dev/null)"
+      [[ -n $watchdog_ran ]] && has "the watchdog's last reading says armed" '^armed yes$' "$watchdog_last"
+    else
+      lacks "not armed: the watchdog's unit loads no webhook" '^LoadCredential=' "$(cat "/etc/systemd/system/$watchdog_service" 2>/dev/null)"
+      [[ -n $watchdog_ran ]] && has "the watchdog's last reading says not armed" '^armed no$' "$watchdog_last"
+      info "the watchdog cannot page until the webhook's file is armed for this host (docs/services/broadwell.md, \"The watchdog\")"
+    fi
+  fi
 fi
 
 if ((fail)); then
