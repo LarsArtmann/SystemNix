@@ -13,6 +13,6 @@
 account	mode	staging_root	cadence	status	retain	notes
 racedriver8k	retire	/mnt/pool/archive/google-takeout/racedriver8k-2026-11-10	one-shot	g1-owner-clicks	baseline	880 GB / 23 parts; export expires 2026-11-18 03:13; owner browser clicks outstanding (rart wall)
 lars@helpless.ai	keep	/mnt/pool/archive/google-takeout/lars-helpless-ai-2026-11-13	2-monthly	g4-files	2	G3 imported 2026-11-15: 2,003 new assets (2 passes, 0 upload errors), albums synced, G6 balance BALANCED; G4 Drive→OpenCloud + G5 Docs→Paperless remain (owner-gated; 22 upgrade pairs + 243 Drive photos = §g questions open)
-lartyhd@gmail.com	keep	/mnt/pool/archive/google-takeout/lartyhd-2026-12-20	2-monthly	g0-requested	2	export ready 2026-12-20 (owner); staging created 2026-12-20 by the agent; owner saves the exports page, then clicks the parts into zips/; import is Photos-only with stacking and the G3.5 audit (the wrapper default since 2026-12-19)
+lartyhd@gmail.com	keep	/mnt/pool/archive/google-takeout/lartyhd-2026-12-28	2-monthly	g0-requested	2	export ready (reported by the owner 2026-12-28); staging created 2026-12-28 by the agent; the owner saves the exports page, then clicks the parts into zips/; the import is Photos-only with stacking and the G3.5 audit (the wrapper default since 2026-12-19)
 # --- template (append real accounts as the owner names them) ---
 # <account>	<retire|keep>	/mnt/pool/archive/google-takeout/<account>-<YYYY-MM-DD>	<one-shot|2-monthly>	<status>	<baseline|N>	<notes>
