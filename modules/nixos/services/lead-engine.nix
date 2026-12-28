@@ -14,8 +14,9 @@
 #
 # Deployment contract: a loopback unit (127.0.0.1:<port>); Caddy is the
 # LAN door. The app has NO login of its own and shows sales data, so the
-# registry vHost is the protected layer (Pocket ID forward-auth is the
-# only door).
+# registry vHost is the protected layer (Pocket ID forward-auth for
+# clients outside the loopback range and the LAN subnet; a LAN device
+# passes without a login, as at every protected vHost).
 #
 # STATE ADOPTED IN PLACE (crm doctrine): the unit runs as the primary
 # user against the journal the engine already keeps there. The journal
@@ -107,8 +108,9 @@
           inherit (cfg) port;
           unit = "lead-engine.service";
           # Protected layer: the app has NO login of its own and shows
-          # sales data, so Pocket ID forward-auth is the only door. The
-          # unit binds loopback only; Caddy is the LAN door.
+          # sales data. Clients outside the loopback range and the LAN
+          # pass through Pocket ID forward-auth; a LAN device does not.
+          # The unit binds loopback only; Caddy is the LAN door.
           vHost.layer = "protected";
           monitored = true;
           checks = [
