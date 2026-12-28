@@ -450,6 +450,8 @@ FACTS_JSON="$facts/watchdog-on.json" run switch
 expect_fed "the probe is fed the watchdog's timer and unit after the NetBird client's" 1 starts 7 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT='netbird-broadwell.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_UNIT='broadwell-watchdog.service'"
 expect_fed "the probe asks for the watchdog's timer and the result of its newest run" 1 says '"watchdog" "$(systemctl is-active "$WATCHDOG_TIMER" 2>&1)" "$(systemctl show -p Result --value "$WATCHDOG_UNIT" 2>&1)"'
 FACTS_JSON="$facts/watchdog-off.json" run switch
+expect_fed "a configuration that switches the watchdog off feeds the probe its empty names" 1 says "WATCHDOG_TIMER=''"
+FACTS_JSON="$facts/netbird-on.json" run switch
 expect_fed "a configuration from before the watchdog feeds the probe nothing of it" 1 lacks "WATCHDOG_TIMER='"
 FACTS_JSON="$facts/watchdog-on.json" run verify
 expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 starts 34 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
@@ -457,7 +459,9 @@ expect_fed "the verify script follows the watchdog facts, unchanged" 1 rest 34 "
 FACTS_JSON="$facts/watchdog-armed.json" run verify
 expect_fed "an armed webhook reaches verify as true" 1 says "WATCHDOG_ARMED=true"
 FACTS_JSON="$facts/watchdog-off.json" run verify
-expect_fed "a configuration that declares no watchdog feeds the rest and off" 1 says "WATCHDOG=false"
+expect_fed "a configuration that switches the watchdog off feeds the rest and off" 1 says "WATCHDOG=false"
+FACTS_JSON="$facts/netbird-on.json" run verify
+expect_fed "a configuration from before the watchdog feeds verify nothing of it" 1 lacks "WATCHDOG_="
 FACTS_JSON="$facts/armed.json" run verify
 
 echo "--- the runner's facts"
