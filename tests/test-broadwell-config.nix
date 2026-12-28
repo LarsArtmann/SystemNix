@@ -712,6 +712,16 @@ let
         !(config.sops.secrets ? broadwell-watchdog-webhook)
         && service.LoadCredential == [ ]
         && lib.head (lib.splitString " " service.ExecStart) == watchdogScript config;
+    defaults =
+      config:
+      let
+        watch = config.broadwell.watchdog;
+      in
+      watch.failAfter == 3
+      && watch.remindAfter == 1800
+      && watch.interval == "1min"
+      && watch.watchedAddress == "192.168.1.150"
+      && watch.dnsAddress == "192.168.1.53";
   };
   watchdogSays = {
     timer = "a timer starts the watchdog two minutes after a boot and every minute after";
@@ -719,6 +729,9 @@ let
     commands = "the run finds ping, dig, curl and tcp-probe on the PATH of its unit";
     ownMemory = "the run gets 256 MB and no swap";
     webhook = "the webhook is handed to the unit as a credential exactly when its file is armed for this host";
+    # The command line agrees with the options (the `run` pin), so a changed
+    # number breaks nothing there: the numbers themselves are pinned here.
+    defaults = "three bad runs page, a page every half hour, a run every minute, evo-x2 at .150 and the DNS at .53";
   };
   watchdogCases = map (pin: {
     name = "watchdog: ${watchdogSays.${pin}}";
@@ -741,7 +754,7 @@ let
     }
     {
       fact = "a watchdog that pages after one bad run";
-      pin = "run";
+      pin = "defaults";
       module = {
         broadwell.watchdog.failAfter = 1;
       };
