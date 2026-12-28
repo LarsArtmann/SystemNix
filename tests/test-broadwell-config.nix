@@ -646,6 +646,142 @@ let
     pass = !(runnerPins.${mutation.pin} (brokenConfig mutation.module));
   }) mutations;
 
+  # The off-box watchdog (platforms/nixos/broadwell/watchdog.nix): the
+  # installed unit, its timer, and the rule that hands it the webhook. The
+  # same shape: a function per pin, asked of the installed configuration
+  # and again of one whose fact is broken on purpose.
+  watchdogName = "broadwell-watchdog";
+  watchdogOf = config: config.systemd.services.${watchdogName};
+  watchdogScript =
+    config:
+    lib.findFirst (word: lib.hasInfix "/bin/broadwell-watchdog" word) null (
+      lib.splitString " " (watchdogOf config).serviceConfig.ExecStart
+    );
+  watchdogPins = {
+    timer =
+      config:
+      let
+        timer = config.systemd.timers.${watchdogName};
+      in
+      timer.wantedBy == [ "timers.target" ]
+      && timer.timerConfig.OnBootSec == "2min"
+      && timer.timerConfig.OnUnitActiveSec == "1min"
+      && timer.timerConfig.AccuracySec == "1s";
+    run =
+      config:
+      let
+        service = (watchdogOf config).serviceConfig;
+        watch = config.broadwell.watchdog;
+      in
+      service.Type == "oneshot"
+      && service.DynamicUser == true
+      && service.StateDirectory == watchdogName
+      && watchdogScript config != null
+      && lib.removePrefix (watchdogScript config) service.ExecStart
+      == " ${watch.stateDir} ${watch.watchedAddress} ${watch.dnsAddress} ${watch.dnsName} ${toString watch.failAfter} ${toString watch.remindAfter}";
+    commands =
+      config:
+      let
+        names = map (package: package.pname or package.name) (watchdogOf config).path;
+      in
+      builtins.all (tool: builtins.elem tool names) [
+        "iputils"
+        "bind"
+        "curl"
+        "tcp-probe"
+      ];
+    ownMemory =
+      config:
+      (watchdogOf config).serviceConfig.MemoryMax == "256M"
+      && (watchdogOf config).serviceConfig.MemorySwapMax == "0";
+    # The webhook reaches the unit exactly when its file is armed for this
+    # host, and by no other way.
+    webhook =
+      config:
+      let
+        service = (watchdogOf config).serviceConfig;
+        secret = config.sops.secrets.broadwell-watchdog-webhook;
+      in
+      if config.broadwell.watchdog.webhookArmed then
+        (config.sops.secrets ? broadwell-watchdog-webhook)
+        && secret.sopsFile == config.broadwell.watchdog.webhookFile
+        && secret.key == "discord_webhook"
+        && service.LoadCredential == [ "webhook:${secret.path}" ]
+        && lib.hasPrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " service.ExecStart
+      else
+        !(config.sops.secrets ? broadwell-watchdog-webhook)
+        && service.LoadCredential == [ ]
+        && lib.head (lib.splitString " " service.ExecStart) == watchdogScript config;
+  };
+  watchdogSays = {
+    timer = "a timer starts the watchdog two minutes after a boot and every minute after";
+    run = "one run names the state directory, evo-x2, the DNS address, the name, three bad runs and half an hour";
+    commands = "the run finds ping, dig, curl and tcp-probe on the PATH of its unit";
+    ownMemory = "the run gets 256 MB and no swap";
+    webhook = "the webhook is handed to the unit as a credential exactly when its file is armed for this host";
+  };
+  watchdogCases = map (pin: {
+    name = "watchdog: ${watchdogSays.${pin}}";
+    pass = watchdogPins.${pin} installed;
+  }) (builtins.attrNames watchdogPins);
+  watchdogMutations = [
+    {
+      fact = "a watchdog without its timer";
+      pin = "timer";
+      module = {
+        systemd.timers.${watchdogName}.wantedBy = lib.mkForce [ ];
+      };
+    }
+    {
+      fact = "a watchdog that swaps";
+      pin = "ownMemory";
+      module = {
+        systemd.services.${watchdogName}.serviceConfig.MemorySwapMax = lib.mkForce "1G";
+      };
+    }
+    {
+      fact = "a watchdog that pages after one bad run";
+      pin = "run";
+      module = {
+        broadwell.watchdog.failAfter = 1;
+      };
+    }
+  ];
+  watchdogMutationCases = map (mutation: {
+    name = "watchdog pin refuses ${mutation.fact}";
+    pass = !(watchdogPins.${mutation.pin} (brokenConfig mutation.module));
+  }) watchdogMutations;
+  # The arming rule on a file that is, and one that is not, encrypted for
+  # this host: the real recipient out of .sops.yaml, in the metadata shape
+  # sops writes.
+  watchdogFor =
+    recipients:
+    brokenConfig {
+      broadwell.watchdog.webhookFile = pkgs.writeText "broadwell-watchdog.yaml" (keyFile recipients);
+    };
+  watchdogThisHost = watchdogFor [ installed.broadwell.watchdog.ageRecipient ];
+  watchdogAnotherHost = watchdogFor [ (recipient "e") ];
+  watchdogArmedCases = [
+    {
+      name = "watchdog arming rule: a webhook file encrypted for this host arms the watchdog, and the unit gets it as a credential";
+      pass =
+        watchdogThisHost.broadwell.watchdog.webhookArmed
+        && watchdogPins.webhook watchdogThisHost
+        && lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf watchdogThisHost).serviceConfig.ExecStart
+        == lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf watchdogThisHost).serviceConfig.ExecStart;
+    }
+    {
+      name = "watchdog arming rule: a file encrypted for another host leaves the watchdog unarmed, with no secret and no credential";
+      pass =
+        !watchdogAnotherHost.broadwell.watchdog.webhookArmed
+        && watchdogPins.webhook watchdogAnotherHost;
+    }
+    {
+      name = "watchdog arming rule: the unarmed unit starts with the script itself";
+      pass = watchdogPins.run installed && watchdogPins.webhook installed;
+    }
+  ];
+
   # The desktop's btop window (platforms/nixos/broadwell/desktop.nix): the
   # same shape, a function per pin. Both scripts are readable without a build
   # (writeShellScript keeps `text`), so what labwc and greetd run is pinned
@@ -1401,6 +1537,9 @@ let
   ]
   ++ runnerCases
   ++ mutationCases
+  ++ watchdogCases
+  ++ watchdogMutationCases
+  ++ watchdogArmedCases
   ++ desktopCases
   ++ desktopMutationCases
   ++ netbirdCases
