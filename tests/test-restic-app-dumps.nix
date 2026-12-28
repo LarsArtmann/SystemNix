@@ -17,6 +17,10 @@
 #      makes the collector report backup_healthy=1 from the marker's mtime.
 #   6. Unit shape: mount gating (RequiresMountsFor=/mnt/pool), bounded prune
 #      (--keep-daily), the 05:45 timer with Persistent catch-up.
+#   7. A dump dir that joins keeps yesterday's snapshot as the parent: the
+#      unit's own backup command line, run by hand over an includes file
+#      with a second dir, reports the first snapshot as its parent, and the
+#      same line under restic's default grouping reports none (the control).
 #
 # Pool simulation is the test-cv.nix pattern: a real btrfs disk mounted
 # by-label at /mnt/pool (virtualisation.fileSystems, NOT fileSystems —
@@ -93,6 +97,9 @@ in
     machine.succeed(
       "systemctl cat restic-backups-app-dumps.timer | grep -q 'Persistent=yes'"
     )
+    machine.succeed(
+      "systemctl cat restic-backups-app-dumps.service | grep -q -- '--group-by host,tags'"
+    )
 
     # 2+3. Seed a dump source, run the backup once: restic init rides the
     # preStart on the missing repo, the snapshot lands, the marker appears.
@@ -130,5 +137,30 @@ in
       f"grep 'backup_last_success_timestamp{{backup=\"restic-app-dumps\"}}' {prom}"
     ).strip().split()[-1]
     assert int(ts) > 0, f"marker mtime not picked up, got {ts!r}"
+
+    # 7. A dump dir that joins must not cost a full re-read. restic 0.20
+    # looks for the parent snapshot in the group --group-by names, and its
+    # default (host,paths) makes every path set its own group: 2026-12-27
+    # the unit read 391,938 files, 501.6 GiB, in 3 h 41 min and the
+    # freshness row was red for 2 h 23 min. The unit's own backup command
+    # line, run by hand over an includes file that adds a dir, keeps the
+    # first snapshot as its parent; under the default grouping it does not.
+    machine.succeed("mkdir -p /mnt/pool/backups/miniflux")
+    machine.succeed(
+      "dd if=/dev/urandom of=/mnt/pool/backups/miniflux/db-20261228.sqlite bs=4k count=4 status=none"
+    )
+    machine.succeed(
+      "printf '%s\\n' /mnt/pool/backups/cv /mnt/pool/backups/miniflux > /tmp/includes-wider"
+    )
+    backup_cmd = machine.succeed(
+      "systemctl cat restic-backups-app-dumps.service | sed -n 's/^ExecStart=\\(.*restic backup .*\\)$/\\1/p' | sed 's|/run/restic-backups-app-dumps/includes|/tmp/includes-wider|'"
+    ).strip()
+    env = "RESTIC_REPOSITORY=/mnt/pool/backups/restic-app-dumps RESTIC_PASSWORD_FILE=/var/lib/restic-app-dumps/password"
+    out = machine.succeed(f"{env} {backup_cmd}")
+    assert "using parent snapshot" in out, f"a joined dump dir lost the parent snapshot:\n{out}"
+    control_cmd = backup_cmd.replace("--group-by host,tags", "--group-by host,paths")
+    assert control_cmd != backup_cmd, f"the backup line carries no --group-by host,tags: {backup_cmd}"
+    out = machine.succeed(f"{env} {control_cmd}")
+    assert "no parent snapshot found, will read all files" in out, f"the control leg kept a parent:\n{out}"
   '';
 }
