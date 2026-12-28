@@ -95,7 +95,7 @@ in
       "systemctl cat restic-backups-app-dumps.timer | grep -q '05:45:00'"
     )
     machine.succeed(
-      "systemctl cat restic-backups-app-dumps.timer | grep -q 'Persistent=yes'"
+      "systemctl cat restic-backups-app-dumps.timer | grep -q 'Persistent=true'"
     )
     machine.succeed(
       "systemctl cat restic-backups-app-dumps.service | grep -q -- '--group-by host,tags'"
