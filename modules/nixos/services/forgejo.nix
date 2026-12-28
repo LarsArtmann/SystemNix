@@ -116,6 +116,10 @@ _: {
       runnerLabels = [
         "native:host"
         "ubuntu-latest:host"
+        # The opt-out from the laptop (owner ruling 2026-12-28, "give broadwell
+        # prio over evo-x2"): a job that needs this machine's paths or its
+        # speed says `runs-on: evo-x2` and is never taken by broadwell.
+        "evo-x2:host"
       ];
       runnerSettings = {
         # debug, not info: at info the runner journal is SILENT between task
@@ -151,6 +155,12 @@ _: {
         # the same labels; this line keeps config the source of truth for
         # when registration is retired.
         runner.labels = runnerLabels;
+        # The laptop's runner polls every 2 s and takes a waiting job as soon as
+        # it asks; the server gives a job to the first runner whose labels fit
+        # and has no priority (models/actions/task.go, Forgejo 15.0.13), so an
+        # idle broadwell takes about 14 of 15 jobs on a shared label and this
+        # machine takes the rest (broadwell busy or off) a few seconds later.
+        runner.fetch_interval = "15s";
       };
       runnerConfigFile = (pkgs.formats.yaml { }).generate "runner-config.yaml" runnerSettings;
       # The v13 forgejo-runner module's state layout (single instance dir;
