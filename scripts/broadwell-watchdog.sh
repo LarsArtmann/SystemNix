@@ -42,6 +42,11 @@ fail_after=${5:?the bad runs in a row before the first page}
 remind_after=${6:?the seconds between two pages}
 now=${7:-$(date +%s)}
 webhook=${WEBHOOK_FILE:-}
+if [ -n "$webhook" ] && [ -s "$webhook" ]; then
+  armed=yes
+else
+  armed=no
+fi
 
 number() {
   [[ ${1:-} =~ ^[0-9]+$ ]] || {
@@ -74,7 +79,7 @@ answered() {
 
 page() {
   local message=$1 url
-  if [ -z "$webhook" ] || [ ! -s "$webhook" ]; then
+  if [ "$armed" = no ]; then
     echo "watchdog: not armed (this host holds no webhook), so this page was not sent: $message" >&2
     return 0
   fi
@@ -153,10 +158,5 @@ fi
 # the two writes leaves one whole state, never half of one.
 printf 'failures %s\nalerted %s\nreminded %s\n' "$failures" "$alerted" "$reminded" > "$state_dir/state.new"
 mv "$state_dir/state.new" "$state_dir/state"
-if [ -n "$webhook" ]; then
-  armed=yes
-else
-  armed=no
-fi
 printf 'at %s\nverdict %s\narmed %s\n%s\n' "$now" "$verdict" "$armed" "$reading" > "$state_dir/last-run"
 echo "watchdog: $verdict ($reading, armed=$armed)"
