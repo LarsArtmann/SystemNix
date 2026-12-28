@@ -483,7 +483,7 @@ in
       # With no swap of its own a build that outruns the box dies at 5 GB in
       # minutes, instead of feeding the two cores to zram for an hour (the
       # Pi's first benchmark run, 2026-12-20). The kill takes the largest
-      # process of the cgroup, the build, never the daemon.
+      # process of the cgroup, which is a build, not the daemon.
       systemd.services.nix-daemon.serviceConfig = {
         MemoryHigh = "4G";
         MemoryMax = "5G";
