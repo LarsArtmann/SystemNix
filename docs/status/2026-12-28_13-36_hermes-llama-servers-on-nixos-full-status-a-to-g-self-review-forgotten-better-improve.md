@@ -78,4 +78,6 @@ Items 1 and 15 are owner decisions; items 4 and 1 sit in the libraries already (
 2. **The posture across deploys:** every switch starts the five llama units again, and someone stops them again by hand. Should the tree hold them down for this boot (a module switch that survives deploys), or is stopping by hand after each switch what you want?
 3. **The scripts:** the four hermes cron scripts are hand-managed files in `/home/hermes/scripts` with backups beside them. Do you want them declared in the flake (versioned, no hand edits), or do they stay hers?
 
+**Addendum, after the placement (13:4x).** Two stale phrases of the start-contract bullet in `docs/services/llama-rag.md`, another session's text, were corrected on sight with the facts read on 2026-12-28: it said "in tree, live from the next deploy" and "not proven yet: a start inside the units' own sandbox"; both are live and proven since generation 1095. Both of this session's reports are indexed at the top of `docs/status/README.md` (the index rows were placed by hand; the index check the status-report skill names does not exist in this repository). `scripts/check-doc-links.sh` was run after the placement; its verdict is in the session's last message, not here.
+
 After this report: waiting for instructions.
