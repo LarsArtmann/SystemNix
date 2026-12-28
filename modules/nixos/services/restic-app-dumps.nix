@@ -84,6 +84,13 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = lib.hasInfix "--group-by host,tags" config.systemd.units."restic-backups-app-dumps.service".text;
+            message = "restic-backups-app-dumps.service: its backup command must carry --group-by host,tags - with restic's default (host,paths) a dump dir that joins or leaves finds no parent snapshot and the run reads every dump again (2026-12-27: 501.6 GiB in 3 h 41 min, the freshness row red)";
+          }
+        ];
+
         # nixpkgs restic module owns the backup unit + timer (incl. the
         # `restic init` preStart when the repo is missing — a lost pool
         # re-initializes on the first run after the dir is recreated).
@@ -95,6 +102,17 @@ _: {
           extraBackupArgs = [
             "--tag"
             "app-dumps"
+            # restic looks for the parent snapshot in the group `--group-by`
+            # names, and its default (host,paths) makes every path set its
+            # own group: the run after a service registers its dump dir
+            # (extraPaths) finds no parent and reads every file again
+            # (2026-12-27: 391,938 files, 501.6 GiB in 3 h 41 min, the
+            # freshness row red for 2 h 23 min). host,tags keeps the
+            # newest snapshot of this job as the parent whatever paths join
+            # or leave; restic matches a file against it by path, so only
+            # the joined dir is read.
+            "--group-by"
+            "host,tags"
           ];
           # Bounded growth: the pool carries root receives forever, the
           # restic repo must not grow unbounded on top of them.
