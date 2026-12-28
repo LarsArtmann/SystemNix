@@ -130,8 +130,12 @@ other="$(ssh-to-age <"$tmp/other.pub")"
 runner_on='{"enable":true,"registrationArmed":false,"url":"https://forgejo.home.lan","unit":"forgejo-runner-broadwell.service","stateDir":"/var/lib/forgejo-runner/broadwell","labels":["broadwell:host"],"nixBuildJobs":1,"nixBuildCores":4,"registrationTokenPath":"/run/secrets/forgejo-runner-registration","cacheRoot":"/var/lib/forgejo-runner-cache"}'
 desktop_on='{"unit":"btop-window.service","updateMs":500}'
 netbird_on='{"enable":true,"armed":false,"useMeshNetwork":false,"unit":"netbird-broadwell.service","loginUnit":"netbird-broadwell-login.service","managementUrl":"https://netbird.larsartmann.cloud","interface":"nb-broadwell","setupKeyPath":"/run/secrets/netbird_setup_key"}'
+# The off-box watchdog's facts as the installed laptop's evaluation answers
+# them (platforms/nixos/broadwell/watchdog.nix); null for a configuration from
+# before it.
+watchdog_on='{"enable":true,"webhookArmed":false,"webhookFile":null,"ageRecipient":"","watchedAddress":"192.0.2.150","dnsAddress":"192.0.2.53","dnsName":"forgejo.example","interval":"1min","failAfter":3,"remindAfter":1800,"unit":"broadwell-watchdog.service","timer":"broadwell-watchdog.timer","stateDir":"/var/lib/broadwell-watchdog"}'
 write_facts() {
-  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" --argjson desktop "${7:-$desktop_on}" --argjson netbird "${8:-null}" '
+  jq -n --arg armed "$2" --arg recipient "$3" --arg key_path "$4" --argjson lan "$5" --argjson runner "${6:-$runner_on}" --argjson desktop "${7:-$desktop_on}" --argjson netbird "${8:-null}" --argjson watchdog "${9:-null}" '
     {
       address: "192.0.2.10",
       armed: ($armed == "true"),
@@ -142,6 +146,7 @@ write_facts() {
       runner: $runner,
       desktop: $desktop,
       netbird: $netbird,
+      watchdog: $watchdog,
     }' >"$facts/$1.json"
 }
 the_lan='{"address1":"192.0.2.10/24,192.0.2.1","dns":"192.0.2.53;192.0.2.151;","gateway":"192.0.2.1","method":"manual"}'
@@ -157,6 +162,9 @@ write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key
 write_facts netbird-on true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on"
 write_facts netbird-armed false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$(jq -c '.armed = true' <<<"$netbird_on")"
 write_facts netbird-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" '{"enable":false}'
+write_facts watchdog-on true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on" "$watchdog_on"
+write_facts watchdog-armed true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on" "$(jq -c '.webhookArmed = true' <<<"$watchdog_on")"
+write_facts watchdog-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" null '{"enable":false}'
 printf 'ok    stand-in machine\nVERIFY PASS\n' >"$facts/verify-answer"
 
 export FACTS_JSON="$facts/armed.json"
@@ -426,6 +434,30 @@ FACTS_JSON="$facts/netbird-armed.json" run verify
 expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARMED=true"
 FACTS_JSON="$facts/netbird-off.json" run verify
 expect_fed "a configuration that declares no client feeds the other facts and off" 1 says "NETBIRD=false"
+
+
+echo "--- the off-box watchdog's facts"
+run test
+expect "a configuration from before the watchdog says so" says "watchdog       none: a configuration from before it"
+FACTS_JSON="$facts/watchdog-on.json" run test
+expect "the banner says the watchdog probes and cannot page" says "watchdog       on: evo-x2 at 192.0.2.150 and the DNS at 192.0.2.53 probed every run (no webhook armed for this host: it probes and cannot page"
+FACTS_JSON="$facts/watchdog-armed.json" run test
+expect "an armed watchdog's banner says it pages" says "watchdog       on: evo-x2 at 192.0.2.150 and the DNS at 192.0.2.53 probed every run (webhook armed: it pages)"
+FACTS_JSON="$facts/watchdog-off.json" run test
+expect "a configuration that declares no watchdog deploys" rc_is 0
+expect "its banner says the watchdog is off" says "watchdog       off"
+FACTS_JSON="$facts/watchdog-on.json" run switch
+expect_fed "the probe is fed the watchdog's timer and unit after the NetBird client's" 1 starts 7 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT='netbird-broadwell.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_UNIT='broadwell-watchdog.service'"
+expect_fed "the probe asks for the watchdog's timer and the result of its newest run" 1 says '"watchdog" "$(systemctl is-active "$WATCHDOG_TIMER" 2>&1)" "$(systemctl show -p Result --value "$WATCHDOG_UNIT" 2>&1)"'
+FACTS_JSON="$facts/watchdog-off.json" run switch
+expect_fed "a configuration from before the watchdog feeds the probe nothing of it" 1 lacks "WATCHDOG_"
+FACTS_JSON="$facts/watchdog-on.json" run verify
+expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 says "NETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
+expect_fed "the verify script follows the watchdog facts, unchanged" 1 rest 34 "$verifyScript"
+FACTS_JSON="$facts/watchdog-armed.json" run verify
+expect_fed "an armed webhook reaches verify as true" 1 says "WATCHDOG_ARMED=true"
+FACTS_JSON="$facts/watchdog-off.json" run verify
+expect_fed "a configuration that declares no watchdog feeds the rest and off" 1 says "WATCHDOG=false"
 FACTS_JSON="$facts/armed.json" run verify
 
 echo "--- the runner's facts"
@@ -1287,6 +1319,156 @@ if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is
 LEG_FACTS=none netbird_leg
 leg_passes "a configuration from before the client asks nothing"
 if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration from before the client is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
+
+echo "--- the off-box watchdog's section of the verify script, on a stand-in machine"
+# The section is read from the script and run as the script runs it. systemctl,
+# journalctl, cat, stat, date, ping and dig are fakes. The reading is the file
+# the watchdog's run writes (scripts/broadwell-watchdog.sh): four lines.
+watchdog_block="$(sed -n '/^if want watchdog; then$/,/^if ((fail)); then$/p' "$verifyScript" | sed '$d')"
+if [ -n "$watchdog_block" ] && [ "$(grep -c '^fi$' <<<"$watchdog_block")" = 3 ] && ! grep -q 'VERIFY FAILED' <<<"$watchdog_block"; then
+  ok "the watchdog section was found in the script, whole"
+else
+  bad "the watchdog section was not found in the script"
+fi
+watchdog_leg() {
+  LEG_OUT="$(watchdog_leg_once)"
+  LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+  LEG_OUT="$(grep -v '^LEG_FAILED=' <<<"$LEG_OUT")"
+}
+# watchdog_leg_once: the section once. What a leg may set:
+#   LEG_FACTS=none       a configuration from before the watchdog (no facts fed)
+#   LEG_DECLARED=false   a configuration that declares no watchdog
+#   LEG_ARMED=true       the webhook's file is armed (the unit loads it)
+#   LEG_UNIT=absent      the running system has no watchdog unit
+#   LEG_NOT_EXPECTED=1   the running system is not the configuration's (after `test`)
+#   LEG_TIMER_STATE      what is-active answers for the timer (active)
+#   LEG_RESULT           what the newest run ended as (success)
+#   LEG_READING          the file of the last reading (four lines; nothing means none)
+#   LEG_NOW              what the clock says (100 s after the reading)
+#   LEG_PING=silent      evo-x2 answers this script's ping with nothing
+#   LEG_DNS=silent       the DNS virtual address answers this script's dig with nothing
+#   LEG_UNIT_TEXT        the unit file's text (a LoadCredential line only when armed)
+#   LEG_KEY_MODE         owner and mode of the rendered webhook (root 400)
+watchdog_reading_good=$'at 1700000000\nverdict good\narmed no\nping=ok ssh=ok dns=ok dns_at_evo_x2=ok'
+watchdog_reading_armed=$'at 1700000000\nverdict good\narmed yes\nping=ok ssh=ok dns=ok dns_at_evo_x2=ok'
+watchdog_unit_plain=$'# /etc/systemd/system/broadwell-watchdog.service\n[Service]\nExecStart=/nix/store/00000000000000000000000000000000-broadwell-watchdog/bin/broadwell-watchdog'
+watchdog_unit_armed=$'# /etc/systemd/system/broadwell-watchdog.service\n[Service]\nLoadCredential=webhook:/run/secrets/broadwell-watchdog-webhook'
+watchdog_leg_once() {
+  want() { return 0; }
+  eval "$btop_verdicts"
+  systemctl() {
+    case "$1 $2" in
+    "cat $watchdog_service") [ "${LEG_UNIT:-present}" != absent ] || return 1 ;;
+    "is-active $watchdog_timer") echo "${LEG_TIMER_STATE:-active}" ;;
+    "show -p")
+      [ "$3" = Result ] || {
+        echo "stand-in systemctl: unexpected property: $3" >&2
+        return 1
+      }
+      echo "${LEG_RESULT:-success}"
+      ;;
+    *)
+      echo "stand-in systemctl: unexpected call: $*" >&2
+      return 1
+      ;;
+    esac
+  }
+  journalctl() { echo "watchdog: the page did not go out: the reading"; }
+  cat() {
+    local file
+    for file in "$@"; do
+      case "$file" in
+      "$watchdog_state/last-run") printf '%s\n' "${LEG_READING-$watchdog_reading_good}" ;;
+      "/etc/systemd/system/$watchdog_service")
+        if [ "${LEG_ARMED:-false}" = true ]; then printf '%s\n' "${LEG_UNIT_TEXT-$watchdog_unit_armed}"; else printf '%s\n' "${LEG_UNIT_TEXT-$watchdog_unit_plain}"; fi
+        ;;
+      *)
+        echo "stand-in cat: unexpected call: $file" >&2
+        return 1
+        ;;
+      esac
+    done
+  }
+  stat() {
+    [ "$*" = "-c %U %a /run/secrets/broadwell-watchdog-webhook" ] || {
+      echo "stand-in stat: unexpected call: $*" >&2
+      return 1
+    }
+    echo "${LEG_KEY_MODE:-root 400}"
+  }
+  date() { echo "${LEG_NOW:-1700000100}"; }
+  ping() {
+    [ "$*" = "-c 1 -W 2 $watchdog_watched" ] || {
+      echo "stand-in ping: unexpected call: $*" >&2
+      return 1
+    }
+    [ "${LEG_PING:-answered}" = answered ]
+  }
+  dig() {
+    [ "$*" = "@$watchdog_dns +time=2 +tries=1 +short $watchdog_name" ] || {
+      echo "stand-in dig: unexpected call: $*" >&2
+      return 1
+    }
+    [ "${LEG_DNS:-answered}" = answered ] && echo "192.0.2.10"
+  }
+  fail=0
+  on_expected_system=1
+  [ -z "${LEG_NOT_EXPECTED:-}" ] || on_expected_system=0
+  if [ "${LEG_FACTS:-named}" = none ]; then
+    watchdog_declared="" watchdog_armed="" watchdog_service="" watchdog_timer="" watchdog_state="" watchdog_watched="" watchdog_dns="" watchdog_name=""
+  else
+    watchdog_declared="${LEG_DECLARED:-true}" watchdog_armed="${LEG_ARMED:-false}"
+    watchdog_service=broadwell-watchdog.service watchdog_timer=broadwell-watchdog.timer watchdog_state=/var/lib/broadwell-watchdog
+    watchdog_watched=192.0.2.150 watchdog_dns=192.0.2.53 watchdog_name=forgejo.example
+  fi
+  eval "$watchdog_block"
+  echo "LEG_FAILED=$fail"
+}
+
+watchdog_leg
+leg_passes "an unarmed watchdog that reads evo-x2 answering passes the section"
+if grep -q "^ok    the watchdog's last run read evo-x2 and the DNS answering, 100 s ago" <<<"$LEG_OUT"; then ok "the watchdog's reading is named with its age"; else
+  bad "the watchdog's reading is not named: $(grep 'watchdog' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+if grep -q "^info  the watchdog cannot page until the webhook's file is armed for this host" <<<"$LEG_OUT"; then ok "the owner's missing step is named"; else
+  bad "the owner's missing step is not named: $(grep '^info' <<<"$LEG_OUT" | tr '\n' '|')"
+fi
+LEG_ARMED=true LEG_READING="$watchdog_reading_armed" watchdog_leg
+leg_passes "an armed watchdog passes the section"
+if grep -q 'VERIFY\|cannot page' <<<"$LEG_OUT"; then bad "an armed watchdog is still asked to arm"; else ok "an armed watchdog is not asked to arm"; fi
+LEG_ARMED=true LEG_READING="$watchdog_reading_armed" LEG_UNIT_TEXT="$watchdog_unit_plain" watchdog_leg
+leg_refuses "an armed webhook the unit does not load" "the watchdog's unit loads the webhook as a credential"
+LEG_ARMED=true LEG_READING="$watchdog_reading_armed" LEG_KEY_MODE="root 444" watchdog_leg
+leg_refuses "a webhook others can read" "the webhook is rendered for root alone"
+LEG_ARMED=true watchdog_leg
+leg_refuses "an armed webhook whose reading says not armed" "the watchdog's last reading says armed"
+LEG_TIMER_STATE=inactive watchdog_leg
+leg_refuses "a watchdog whose timer is not active" "the watchdog's timer is active"
+LEG_RESULT=exit-code watchdog_leg
+leg_refuses "a watchdog whose newest run failed" "the watchdog's newest run did not fail"
+LEG_PING=silent watchdog_leg
+leg_refuses "a watchdog that read evo-x2 answering while this script's ping hears nothing" "the watchdog's reading of evo-x2's ping is this script's own"
+LEG_DNS=silent watchdog_leg
+leg_refuses "a watchdog that read the DNS answering while this script's dig hears nothing" "the watchdog's reading of the DNS virtual address is this script's own"
+LEG_READING= watchdog_leg
+leg_passes "a watchdog that has not written a reading yet passes the section"
+if grep -q '^info  the watchdog has not written a reading yet' <<<"$LEG_OUT"; then ok "the missing reading is named"; else bad "the missing reading is not named"; fi
+LEG_READING=$'at 1700000000\nverdict alert\narmed yes\nping=fail ssh=fail dns=ok dns_at_evo_x2=fail' LEG_ARMED=true LEG_PING=silent LEG_UNIT_TEXT="$watchdog_unit_armed" watchdog_leg
+leg_refuses "a watchdog that is paging" "the watchdog is paging: alert, 100 s ago"
+LEG_READING=$'at 1700000000\nverdict pending\narmed no\nping=fail ssh=ok dns=ok dns_at_evo_x2=ok' LEG_PING=silent watchdog_leg
+leg_passes "a watchdog in its first bad runs is no failure of this machine"
+LEG_NOW=1700000600 watchdog_leg
+leg_refuses "a reading ten minutes old" "the watchdog's last run is 600 s old"
+LEG_UNIT=absent watchdog_leg
+leg_refuses "a generation from before the watchdog, on the expected system" "has no unit broadwell-watchdog.service"
+LEG_UNIT=absent LEG_NOT_EXPECTED=1 watchdog_leg
+leg_passes "a generation from before the watchdog, after a test, is no failure"
+LEG_DECLARED=false watchdog_leg
+leg_passes "a configuration that declares no watchdog asks nothing more"
+if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named, and nothing else is asked"; else bad "a configuration without the watchdog is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
+LEG_FACTS=none watchdog_leg
+leg_passes "a configuration from before the watchdog asks nothing"
+if [ "$(grep -vc '^info' <<<"$LEG_OUT")" = 0 ]; then ok "such a configuration is named too, and nothing else is asked"; else bad "a configuration from before the watchdog is asked about it: $(grep -v '^info' <<<"$LEG_OUT" | tr '\n' '|')"; fi
 
 echo "--- the app"
 if [ -z "$app" ]; then
