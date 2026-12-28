@@ -417,7 +417,7 @@ in
       # immich-go: the uploader behind scripts/takeout-ingest-photos.sh
       # (Google Photos Takeout -> Immich, Gate G3). The wrapper finds it on
       # PATH. The 2026-11-15 import ran it from an ad hoc `nix shell`; on
-      # 2026-12-20 no immich-go was in the store or on PATH, so the wrapper
+      # 2026-12-28 no immich-go was in the store or on PATH, so the wrapper
       # could not run. The locked nixpkgs carries 0.32.0, the version its
       # flags are written for (checked the same day).
       pkgs.immich-go
