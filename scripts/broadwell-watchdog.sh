@@ -36,8 +36,8 @@ set -euo pipefail
 
 state_dir=${1:?the state directory}
 evo_address=${2:?the address of evo-x2}
-dns_address=${3:?the virtual address of the LAN's DNS}
-dns_name=${4:?the name the LAN's DNS must answer}
+dns_address=${3:?the virtual address of the DNS of the LAN}
+dns_name=${4:?the name the DNS of the LAN must answer}
 fail_after=${5:?the bad runs in a row before the first page}
 remind_after=${6:?the seconds between two pages}
 now=${7:-$(date +%s)}
@@ -84,12 +84,13 @@ page() {
   url="$(sed -n 's/^discord_webhook:[[:space:]]*//p' "$webhook" | head -n 1)"
   [ -n "$url" ] || url="$(head -n 1 "$webhook")"
   url="$(printf '%s' "$url" | tr -d '[:space:]')"
+  payload="$(jq -cn --arg content "$message" '{content: $content}')"
   # The address goes to curl through its config on stdin, never on a command
   # line: a process list is readable by every account.
   if ! printf 'url = "%s"\n' "$url" |
     curl --config - --silent --show-error --fail --max-time 10 \
       --header 'Content-Type: application/json' \
-      --data-binary "$(jq -cn --arg content "$message" '{content: $content}'; then
+      --data-binary "$payload"; then
     echo "watchdog: the page did not go out: $message" >&2
     return 1
   fi
