@@ -117,18 +117,18 @@ URL (param-NAMES only — never URL values, never cookies):
    Not covered: albums, tags, stacks, files without a sidecar. Worked
    example: the G3.5 addendum of the helpless.ai staging's
    `verification-report.md` (1,755 of 1,755 files, PASS).
-4. **immich-go on PATH**: a system package on evo-x2 since 2026-12-20
+4. **immich-go on PATH**: a system package on evo-x2 since 2026-12-28
    (`platforms/nixos/system/configuration.nix`, live from the next deploy).
    Until then, or on another host, build the locked one and put it first on
    PATH: `nix build --no-link --print-out-paths
    github:NixOS/nixpkgs/<rev of the nixpkgs input>#immich-go`, then
    `PATH=<that path>/bin:$PATH bash scripts/takeout-ingest-photos.sh ...`
-   (2026-12-20: `kbcig4salwqav2bvd3ix8djibmivgmif-immich-go-0.32.0`). The
+   (2026-12-28: `kbcig4salwqav2bvd3ix8djibmivgmif-immich-go-0.32.0`). The
    wrapper's own fallback, `nix shell nixpkgs#immich-go`, takes the registry's
    nixpkgs, whose version can move.
 5. **The first run on a new export is the test of the test**: the stacking
    flags were proven against a stub immich-go and the documentation; the real
-   0.32.0 accepted the wrapper's whole command line in a dry run on 2026-12-20
+   0.32.0 accepted the wrapper's whole command line in a dry run on 2026-12-28
    (a copied subset of the helpless.ai extract: 8 assets, all known to the
    server, every flag `origin=cli`). Not proven before that first run: a stack
    made on a real upload. So sample first: extract two or three album folders
@@ -142,9 +142,9 @@ URL (param-NAMES only — never URL values, never cookies):
    `verification-report.md`.
 6. **An extension-less motion photo video is an `unknown file` to immich-go**:
    it uploads no `PXL_….MP` without an extension (`reason=useless file`,
-   2026-11-15 and the 2026-12-20 dry run). Its bytes still reach Immich as the
+   2026-11-15 and the 2026-12-28 dry run). Its bytes still reach Immich as the
    live-photo video that Immich cuts out of the sibling `.MP.jpg` when it
-   ingests it (`<name>.MP.mp4`; checked 2026-12-20 with the metadata search on
+   ingests it (`<name>.MP.mp4`; checked 2026-12-28 with the metadata search on
    the helpless.ai file), and G3.5 joins it by checksum. A FAIL on such a file
    means no JPEG sits beside it: a hand decision, never an importer fix.
 
