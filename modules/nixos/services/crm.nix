@@ -332,6 +332,148 @@
             print("FAIL memory budget: %s" % error)
             sys.exit(1)
       '';
+      # The projection's two scripts (T13): one config check and one run
+      # script shared by every account's unit (the account is the argument).
+      projectionConfigCheck = pkgs.writeShellApplication {
+        name = "crm-carddav-projection-config-check";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.gnugrep
+        ];
+        text = ''
+          set -euo pipefail
+          envFile=${config.sops.templates."crm-carddav-dav-env".path}
+          if grep -q PLACEHOLDER "$envFile"; then
+            echo "crm-carddav-projection: sops value still PLACEHOLDER" >&2
+            echo "crm-carddav-projection: paste the bot:pim-sync DAV password into" >&2
+            echo "crm-carddav-projection:   platforms/nixos/secrets/crm.yaml key crm_stalwart_dav_password (sops editor, never a command line)" >&2
+            exit 1
+          fi
+        '';
+      };
+      projectionRun = pkgs.writeShellApplication {
+        name = "crm-carddav-projection-run";
+        runtimeInputs = [ pkgs.coreutils ];
+        text = ''
+          set -euo pipefail
+          account="$1"
+          if [ -z "$account" ]; then
+            echo "crm-carddav-projection: usage: crm-carddav-projection-run <account>" >&2
+            exit 1
+          fi
+          ${crmPkg}/bin/crm-server \
+            -carddav-projection \
+            -db ${stateDir}/ledger.db \
+            -carddav-url ${cfg.carddavProjection.url} \
+            -carddav-user "$CRM_CARDDAV_USER" \
+            -carddav-in-account "$account"
+          # Freshness metric (T13.2, flip step): best-effort textfile
+          # write, one file per account; the collector group wiring is the
+          # runbook's flip step 3 (btrfs-health precedent).
+          metricDir=/var/lib/prometheus-node-exporter/textfile_collectors
+          if [ -w "$metricDir" ] || [ -d "$metricDir" ]; then
+            printf 'crm_projection_last_success_unix{account="%s"} %s\n' "$account" "$(date +%s)" \
+              > "$metricDir/crm-carddav-projection-$account.prom" 2>/dev/null || true
+          fi
+        '';
+      };
+      projectionUnits = map (
+        account: "crm-carddav-projection-${account}.service"
+      ) cfg.carddavProjection.accounts;
+      # T13: the Stalwart → journal people projection (sops, one unit and
+      # one timer per account), the config of the sibling module in the
+      # imports list: its units are generated, and the config literal
+      # below already defines systemd.services as one whole attrset. Every
+      # definition carries its own mkIf: a condition forced around the
+      # whole block would read config while config is built.
+      projectionConfig = {
+        sops.secrets.crm_stalwart_dav_password = lib.mkIf cfg.carddavProjection.enable {
+          sopsFile = ../../../platforms/nixos/secrets/crm.yaml;
+          restartUnits = projectionUnits;
+        };
+        # The DAV login is a secret the owner keeps in sops: the pim-sync
+        # DAV account the projection authenticates as. Declared here too,
+        # so the projection stands on its own when pim-sync is off.
+        sops.secrets.pim_sync_stalwart_dav_user = lib.mkIf cfg.carddavProjection.enable {
+          sopsFile = ../../../platforms/nixos/secrets/pim-sync.yaml;
+          restartUnits = projectionUnits;
+        };
+
+        # The projection unit runs as the operator user (it writes the
+        # live journal in $HOME), so the env file is user-owned, unlike
+        # the root-owned crm-server-env.
+        sops.templates."crm-carddav-dav-env" = lib.mkIf cfg.carddavProjection.enable {
+          owner = user;
+          inherit group;
+          mode = "0400";
+          restartUnits = projectionUnits;
+          content = lib.generators.toKeyValue { } {
+            CRM_CARDDAV_USER = config.sops.placeholder.pim_sync_stalwart_dav_user;
+            CRM_CARDDAV_PASSWORD = config.sops.placeholder.crm_stalwart_dav_password;
+          };
+        };
+
+        # Deliberately NOT chained to the pim-sync timer: pim-sync runs every
+        # 5 min when live, so the projection relies on being IDEMPOTENT
+        # (journal converge) instead of scheduling; the After= ordering
+        # covers the common queue case.
+        systemd.services = lib.mkIf cfg.carddavProjection.enable (
+          builtins.listToAttrs (
+            map (account: {
+              name = "crm-carddav-projection-${account}";
+              value = {
+                description = "Kith CRM — Stalwart → journal people projection (${account}, T13)";
+                inherit onFailure;
+                after = [ "pim-sync.service" ];
+                serviceConfig = lib.mkMerge [
+                  {
+                    Type = "oneshot";
+                    # EnvironmentFile= is a [Service] setting in this nixpkgs
+                    # (the unit-level environmentFile option is gone).
+                    EnvironmentFile = [ config.sops.templates."crm-carddav-dav-env".path ];
+                    User = user;
+                    Group = group;
+                    # Placeholder refusal (pim-sync config-check pattern): a
+                    # PLACEHOLDER value would auth-fail against Stalwart and
+                    # bury the cause. Fail loudly, name the paste step.
+                    ExecStartPre = [ (lib.getExe projectionConfigCheck) ];
+                    ExecStart = [
+                      (lib.getExe projectionRun)
+                      account
+                    ];
+                    TimeoutStartSec = "10min";
+                  }
+                  (serviceOneshotDefaults { })
+                ];
+              };
+            }) cfg.carddavProjection.accounts
+          )
+        );
+
+        systemd.timers = lib.mkIf cfg.carddavProjection.enable (
+          builtins.listToAttrs (
+            map (account: {
+              name = "crm-carddav-projection-${account}";
+              value = {
+                description = "Kith CRM Stalwart people projection schedule (${account}, T13)";
+                wantedBy = [ "timers.target" ];
+                timerConfig = {
+                  OnCalendar = cfg.carddavProjection.schedule;
+                  RandomizedDelaySec = "5min";
+                  Persistent = true;
+                };
+              };
+            }) cfg.carddavProjection.accounts
+          )
+        );
+
+        assertions = lib.mkIf cfg.carddavProjection.enable [
+          {
+            assertion = cfg.carddavProjection.accounts != [ ];
+            message = "services.crm-server.carddavProjection.accounts: name at least one account, or no unit exists";
+          }
+        ];
+      };
     in
     {
       # T13 (2026-11-13 contacts plan): the Stalwart → Kith people
@@ -385,6 +527,12 @@
             description = "Kith CRM (event-sourced, Pocket ID auth) — the contacts source of truth; Stalwart CardDAV is a planned mirror fed from it";
             healthPath = "/healthz";
           };
+        }
+        # T13: the Stalwart → journal people projection (its sops values,
+        # one unit and one timer per account). A sibling module, so its
+        # generated units are their own definitions.
+        {
+          config = projectionConfig;
         }
       ];
 
@@ -888,107 +1036,6 @@
         # Runs the crm repo's one-shot `-carddav-projection` (read-only IN
         # leg: Stalwart book → journal events, actor carddav-projection,
         # deletions = notes). Scheduling is deliberately NOT chained to the
-        # pim-sync timer: pim-sync runs every 5 min when live, so no
-        # wall-clock slot is strictly "after the latest sync" — instead the
-        # projection is IDEMPOTENT by construction (it converges the
-        # journal toward the book; replaying it before or after a sync
-        # changes only event ordering, and the journal is the truth), which
-        # makes the ordering coupling unnecessary. `After=pim-sync.service`
-        # keeps the common case ordered when both queue together.
-        sops.secrets.crm_stalwart_dav_password = lib.mkIf cfg.carddavProjection.enable {
-          sopsFile = ../../../platforms/nixos/secrets/crm.yaml;
-          restartUnits = [ "crm-carddav-projection.service" ];
-        };
-
-        sops.templates."crm-carddav-dav-env" = lib.mkIf cfg.carddavProjection.enable {
-          # The projection unit runs as the operator user (it writes the
-          # live journal in $HOME), so the env file is user-owned —
-          # unlike the root-owned crm-server-env above.
-          owner = user;
-          inherit group;
-          mode = "0400";
-          restartUnits = [ "crm-carddav-projection.service" ];
-          content = lib.generators.toKeyValue { } {
-            CRM_CARDDAV_PASSWORD = config.sops.placeholder.crm_stalwart_dav_password;
-          };
-        };
-
-        systemd.services."crm-carddav-projection" = lib.mkIf cfg.carddavProjection.enable {
-          description = "Kith CRM — Stalwart → journal people projection (T13)";
-          inherit onFailure;
-          after = [ "pim-sync.service" ];
-          environmentFile = config.sops.templates."crm-carddav-dav-env".path;
-
-          serviceConfig = lib.mkMerge [
-            {
-              Type = "oneshot";
-              User = user;
-              Group = group;
-              # Placeholder refusal (pim-sync config-check pattern): a
-              # PLACEHOLDER password would auth-fail against Stalwart
-              # and bury the cause. Fail loudly, name the paste step.
-              ExecStartPre =
-                let
-                  check = pkgs.writeShellApplication {
-                    name = "crm-carddav-projection-config-check";
-                    runtimeInputs = [
-                      pkgs.coreutils
-                      pkgs.gnugrep
-                    ];
-                    text = ''
-                      set -euo pipefail
-                      envFile=${config.sops.templates."crm-carddav-dav-env".path}
-                      if grep -q PLACEHOLDER "$envFile"; then
-                        echo "crm-carddav-projection: sops value still PLACEHOLDER" >&2
-                        echo "crm-carddav-projection: paste the bot:pim-sync DAV password into" >&2
-                        echo "crm-carddav-projection:   platforms/nixos/secrets/crm.yaml key crm_stalwart_dav_password (sops editor, never a command line)" >&2
-                        exit 1
-                      fi
-                    '';
-                  };
-                in
-                [ (lib.getExe check) ];
-              ExecStart =
-                let
-                  run = pkgs.writeShellApplication {
-                    name = "crm-carddav-projection-run";
-                    runtimeInputs = [ pkgs.coreutils ];
-                    text = ''
-                      set -euo pipefail
-                      ${crmPkg}/bin/crm-server \
-                        -carddav-projection \
-                        -db ${stateDir}/ledger.db \
-                        -carddav-url ${cfg.carddavProjection.url} \
-                        -carddav-user "$CRM_CARDDAV_USER_PLACEHOLDER" \
-                        -carddav-in-account ${cfg.carddavProjection.user} \
-                        -carddav-in-book ${cfg.carddavProjection.book}
-                      # Freshness metric (T13.2, flip step): best-effort
-                      # textfile write; the collector group wiring is the
-                      # runbook's flip step 3 (btrfs-health precedent).
-                      metricDir=/var/lib/prometheus-node-exporter/textfile_collectors
-                      if [ -w "$metricDir" ] || [ -d "$metricDir" ]; then
-                        printf 'crm_projection_last_success_unix %s\n' "$(date +%s)" \
-                          > "$metricDir/crm-carddav-projection.prom" 2>/dev/null || true
-                      fi
-                    '';
-                  };
-                in
-                [ (lib.getExe run) ];
-              TimeoutStartSec = "10min";
-            }
-            (serviceOneshotDefaults { })
-          ];
-        };
-
-        systemd.timers."crm-carddav-projection" = lib.mkIf cfg.carddavProjection.enable {
-          description = "Kith CRM Stalwart people projection schedule (T13)";
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnCalendar = cfg.carddavProjection.schedule;
-            RandomizedDelaySec = "5min";
-            Persistent = true;
-          };
-        };
       };
     };
 }
