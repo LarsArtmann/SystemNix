@@ -108,9 +108,13 @@ in
       "dd if=/dev/urandom of=/mnt/pool/backups/cv/pipeline-20260922.sqlite bs=4k count=4 status=none"
     )
     machine.succeed("systemctl start restic-backups-app-dumps.service")
+    # The listing is read from a file: `restic snapshots | grep -q` exits
+    # grep at the first match and the writer behind it dies of SIGPIPE
+    # (141) whenever its table is still being written.
     machine.succeed(
-      "restic -r /mnt/pool/backups/restic-app-dumps --password-file /var/lib/restic-app-dumps/password snapshots | grep -q '/mnt/pool/backups/cv'"
+      "restic -r /mnt/pool/backups/restic-app-dumps --password-file /var/lib/restic-app-dumps/password snapshots > /tmp/snapshots.txt"
     )
+    machine.succeed("grep -q '/mnt/pool/backups/cv' /tmp/snapshots.txt")
     machine.succeed("test -f /mnt/pool/backups/restic-app-dumps/.last_success")
 
     # 4. Marker ONLY on success: a wrong password fails preStart (cannot
@@ -126,7 +130,11 @@ in
     machine.succeed("test -f /mnt/pool/backups/restic-app-dumps/.last_success")
 
     # 5. backup-coordination fan-out: the registry `backup` row resolves the
-    # marker's mtime into freshness metrics (healthy=1, timestamp > 0).
+    # marker's mtime into freshness metrics (healthy=1, timestamp > 0). The
+    # textfile directory is the node exporter's on the host; this VM runs
+    # no exporter, and the collector's ReadWritePaths on a missing path
+    # fails the unit at NAMESPACE (226) before its own mkdir.
+    machine.succeed("mkdir -p /var/lib/prometheus-node-exporter/textfile_collectors")
     machine.succeed("systemctl start backup-health-metrics.service")
     machine.wait_for_file(
       "/var/lib/prometheus-node-exporter/textfile_collectors/backups.prom"
