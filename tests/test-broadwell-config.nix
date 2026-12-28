@@ -768,7 +768,7 @@ let
         watchdogThisHost.broadwell.watchdog.webhookArmed
         && watchdogPins.webhook watchdogThisHost
         && lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf watchdogThisHost).serviceConfig.ExecStart
-        == lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf watchdogThisHost).serviceConfig.ExecStart;
+        == (watchdogOf installed).serviceConfig.ExecStart;
     }
     {
       name = "watchdog arming rule: a file encrypted for another host leaves the watchdog unarmed, with no secret and no credential";
