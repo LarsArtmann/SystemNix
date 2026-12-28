@@ -105,11 +105,17 @@ _: {
       subvolMigratedMarker = "${stateDir}/.subvol-migrated";
       subvolMigratedCondition = lib.optionals dedicated [ subvolMigratedMarker ];
       hostName = config.networking.hostName;
-      # Docker labels REMOVED 2026-10-08 with the Docker removal — jobs
-      # requesting ubuntu-latest find no runner and stay queued (deliberate;
-      # re-add a docker:// label only if a container runtime returns).
+      # The Docker labels left with Docker (2026-10-08) and `ubuntu-latest`
+      # jobs queued by design until 2026-12-27, when the owner ruled the five
+      # then-queued jobs (google-domain-detector, go-compliance, pingen-spike,
+      # pim-sync) should run. `ubuntu-latest:host` aliases the GitHub default
+      # label onto native execution on this host — no container runtime, the
+      # same trust surface the `native` label already had (a repository that
+      # may say `runs-on: native` may say `runs-on: ubuntu-latest`). Never
+      # re-add a docker:// label without the Docker decision being revisited.
       runnerLabels = [
         "native:host"
+        "ubuntu-latest:host"
       ];
       runnerSettings = {
         # debug, not info: at info the runner journal is SILENT between task
