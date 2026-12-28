@@ -1277,16 +1277,26 @@
                 m != null
                 || throw "forgejo-label-semantics-selftest: runnerLabels block missing or garbled in modules/nixos/services/forgejo.nix";
               builtins.head m;
-            # Exactly ONE quoted label (multi-label drift must be a loud
-            # check edit, never a silent config edit).
-            label =
-              let
-                m = builtins.match "[[:space:]]*\"([A-Za-z0-9._:/-]+)\"[[:space:]]*" labelBlock;
-              in
-              assert
-                m != null
-                || throw "forgejo-label-semantics-selftest: runnerLabels is not exactly one quoted label (multi-label or literal drift) — the v13 daemon declares label NAMES only and workflows match exact-string; edit this check in the same commit";
-              builtins.head m;
+            # Every label in its order (comment lines dropped): the set is
+            # pinned here, so a label added or moved is a loud check edit,
+            # never a silent config edit.
+            labels =
+              map
+                (line:
+                  let
+                    m = builtins.match "[[:space:]]*\"([A-Za-z0-9._:/-]+)\"[[:space:]]*" line;
+                  in
+                  assert
+                    m != null
+                    || throw "forgejo-label-semantics-selftest: runnerLabels holds a line that is not one quoted label ('${line}') — the v13 daemon declares label NAMES only and workflows match exact-string; edit this check in the same commit";
+                  builtins.head m
+                )
+                (
+                  builtins.filter (line: builtins.match "[[:space:]]*(#.*)?" line == null) (
+                    lib.splitString "\n" labelBlock
+                  )
+                );
+            label = builtins.head labels;
             nameSchema =
               let
                 m = builtins.match "([A-Za-z0-9._-]+):([A-Za-z0-9._/-]+)" label;
@@ -1301,8 +1311,18 @@
               true;
           in
           assert
-            label == "native:host"
-            || throw "forgejo-label-semantics-selftest: runnerLabels drifted from \"native:host\" to \"${label}\" — workflows say runs-on: native; update this check in the same commit";
+            labels == [
+              "native:host"
+              "ubuntu-latest:host"
+              "evo-x2:host"
+            ]
+            || throw "forgejo-label-semantics-selftest: runnerLabels drifted from native:host, ubuntu-latest:host, evo-x2:host to \"${lib.concatStringsSep ", " labels}\" — every workflow's runs-on must be updated in lockstep (docs/services/broadwell.md, \"The runner\"); update this check in the same commit";
+          assert
+            builtins.all (label: lib.hasSuffix ":host" label) labels
+            || throw "forgejo-label-semantics-selftest: a label is not in host mode — only host-mode is wired (Docker labels removed 2026-10-08)";
+          assert
+            builtins.match ".*runner.fetch_interval = \"15s\";.*" moduleText != null
+            || throw "forgejo-label-semantics-selftest: evo-x2's runner no longer polls every 15 s — the laptop's runner takes a job on a shared label only while this one polls slower (docs/services/broadwell.md, \"The runner\")";
           assert
             builtins.head nameSchema == "native"
             || throw "forgejo-label-semantics-selftest: declared label NAME changed to '${builtins.head nameSchema}' — every workflow's runs-on must be updated in lockstep";
@@ -1322,7 +1342,7 @@
             builtins.match ".*\"native:host\".*" scriptsText == null
             || throw "forgejo-label-semantics-selftest: hardcoded label literal appeared in _forgejo-scripts.nix — labels must flow from the single runnerLabels binding";
           pkgs.runCommand "forgejo-label-semantics-selftest" { } ''
-            echo "PASS: forgejo label semantics pinned (native:host, name:schema contract, single-source wiring)" > "$out"
+            echo "PASS: forgejo label semantics pinned (native:host, ubuntu-latest:host, evo-x2:host, 15 s fetch interval, name:schema contract, single-source wiring)" > "$out"
           '';
 
       };
