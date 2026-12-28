@@ -247,6 +247,14 @@ let
       config:
       (runnerService config).serviceConfig.MemoryMax == "5G"
       && (runnerService config).serviceConfig.MemorySwapMax == "3G";
+    # A build through nix is the daemon's, outside the unit's cap: the
+    # daemon's own cap is what bounds a CI build.
+    daemonCap =
+      config:
+      let
+        daemon = config.systemd.services.nix-daemon.serviceConfig;
+      in
+      daemon.MemoryHigh == "4G" && daemon.MemoryMax == "5G" && daemon.MemorySwapMax == "0";
     anonymous = config: (runnerService config).serviceConfig.DynamicUser == true;
     start =
       config:
@@ -349,7 +357,7 @@ let
         !(config.sops.secrets ? ${registration});
   };
   runnerSays = {
-    label = "the label is broadwell alone, in host mode (native is evo-x2's)";
+    label = "the label is broadwell alone, in host mode, while takeSharedLabels is off (native is evo-x2's)";
     capacity = "one job at a time (two cores)";
     connection = "one connection, to evo-x2's Forgejo by its LAN name, with placeholders for the pair";
     drain = "a running job gets a minute to finish on a restart";
@@ -360,6 +368,7 @@ let
     tools = "a job finds nix, jq, python3, go, git, nodejs, gzip, gnutar, gcc and curl on PATH, as on evo-x2";
     caches = "the Go and npm caches are on this disk, under the cache tree the unit may write";
     memory = "the jobs' own processes are capped at 5 GB, 3 GB of them swap";
+    daemonCap = "a build through nix is the daemon's: 5 GB at most, and no swap of its own";
     anonymous = "the runner is a dynamic user: no account, no home of an owner";
     start = "the daemon runs on the rendered connection, not on the store copy";
     order = "register, then a clean workspace tree, then the render, all three as root";
@@ -620,6 +629,13 @@ let
         systemd.services.${runnerName}.unitConfig.ConditionPathExists = lib.mkOverride 0 [
           "|/var/lib/forgejo-runner/broadwell/.uuid"
         ];
+      };
+    }
+    {
+      fact = "an unbounded nix daemon";
+      pin = "daemonCap";
+      module = {
+        systemd.services.nix-daemon.serviceConfig = lib.mkForce { };
       };
     }
   ];
@@ -1395,6 +1411,44 @@ let
       pass = builtins.any (assertion: !assertion.assertion) (brokenConfig theNativeLabel).assertions;
     }
     {
+      # The switch that lets this runner take evo-x2's two labels: on, the
+      # runner declares them beside its own and every assertion holds.
+      name = "runner: takeSharedLabels on declares evo-x2's two labels beside its own, and nothing else";
+      pass =
+        let
+          switched = brokenConfig { broadwell.forgejoRunner.takeSharedLabels = true; };
+        in
+        (runnerOf switched).runner.labels == [
+          "broadwell:host"
+          "native:host"
+          "ubuntu-latest:host"
+        ]
+        && builtins.all (assertion: assertion.assertion) switched.assertions;
+    }
+    {
+      name = "runner: takeSharedLabels on without both shared labels is refused at evaluation";
+      pass =
+        builtins.any (assertion: !assertion.assertion)
+        ((brokenConfig {
+          broadwell.forgejoRunner.takeSharedLabels = true;
+          services.forgejo-runner.instances.broadwell.settings.runner.labels = lib.mkForce [
+            "broadwell:host"
+            "native:host"
+          ];
+        }).assertions);
+    }
+    {
+      name = "runner: the opt-out label evo-x2 is refused at evaluation";
+      pass =
+        builtins.any (assertion: !assertion.assertion)
+        ((brokenConfig {
+          services.forgejo-runner.instances.broadwell.settings.runner.labels = lib.mkForce [
+            "broadwell:host"
+            "evo-x2:host"
+          ];
+        }).assertions);
+    }
+    {
       name = "runner arming rule: no registration file, not armed";
       pass = registrationArmedWith (sopsYaml (recipient "b")) null == false;
     }
@@ -1575,7 +1629,7 @@ let
         ! grep -q chown "${registerScript installed}" \
           || fail "register: something gives the pair away (chown): only root reads it, in the render leg"
         test ! -e "$reg/first/.runner" || fail "register: the .runner file is left beside the pair (a second connection source)"
-        want="act_runner register --no-interactive --instance ${runner.url} --name broadwell --labels broadwell:host --token the-registration-token"
+        want="act_runner register --no-interactive --instance ${runner.url} --name broadwell --labels ${lib.concatStringsSep "," runner.labels} --token the-registration-token"
         test "$(cat "$reg/calls")" = "$want" \
           || fail "register: the forgejo was asked as: $(cat "$reg/calls")"
         ! grep -q "nothing to do" "$reg/out" || fail "register: a first start said there was nothing to do"
