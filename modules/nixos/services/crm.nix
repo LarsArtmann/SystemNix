@@ -61,7 +61,7 @@
           pkgs.coreutils
           pkgs.gnugrep
         ];
-        text = '''
+        text = ''
           set -euo pipefail
           envFile=${config.sops.templates."crm-carddav-dav-env".path}
           if grep -q PLACEHOLDER "$envFile"; then
@@ -70,12 +70,12 @@
             echo "crm-carddav-projection:   platforms/nixos/secrets/crm.yaml key crm_stalwart_dav_password (sops editor, never a command line)" >&2
             exit 1
           fi
-        ''';
+        '';
       };
       projectionRun = pkgs.writeShellApplication {
         name = "crm-carddav-projection-run";
         runtimeInputs = [ pkgs.coreutils ];
-        text = '''
+        text = ''
           set -euo pipefail
           account="$1"
           if [ -z "$account" ]; then
@@ -96,7 +96,7 @@
             printf 'crm_projection_last_success_unix{account="%s"} %s\n' "$account" "$(date +%s)" \
               > "$metricDir/crm-carddav-projection-$account.prom" 2>/dev/null || true
           fi
-        ''';
+        '';
       };
       backupDir = "/mnt/pool/backups/crm";
       # Native OIDC (Pocket ID): clientId keys the provisioned Pocket ID
