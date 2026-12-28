@@ -1004,12 +1004,13 @@ if want watchdog; then
     fi
     # Armed or not: the unit loads the webhook as a credential, the secret
     # is rendered for root alone, and the reading says so.
+    watchdog_unit_text="$(cat "/etc/systemd/system/$watchdog_service" 2>/dev/null)"
     if [[ $watchdog_armed == true ]]; then
-      check "the watchdog's unit loads the webhook as a credential" grep -q '^LoadCredential=webhook:' "/etc/systemd/system/$watchdog_service"
+      has "the watchdog's unit loads the webhook as a credential" '^LoadCredential=webhook:' "$watchdog_unit_text"
       equals "the webhook is rendered for root alone" "root 400" "$(stat -c '%U %a' /run/secrets/broadwell-watchdog-webhook 2>/dev/null)"
       [[ -n $watchdog_ran ]] && has "the watchdog's last reading says armed" '^armed yes$' "$watchdog_last"
     else
-      lacks "not armed: the watchdog's unit loads no webhook" '^LoadCredential=' "$(cat "/etc/systemd/system/$watchdog_service" 2>/dev/null)"
+      lacks "not armed: the watchdog's unit loads no webhook" '^LoadCredential=' "$watchdog_unit_text"
       [[ -n $watchdog_ran ]] && has "the watchdog's last reading says not armed" '^armed no$' "$watchdog_last"
       info "the watchdog cannot page until the webhook's file is armed for this host (docs/services/broadwell.md, \"The watchdog\")"
     fi
