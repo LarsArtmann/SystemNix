@@ -22,6 +22,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -152,6 +153,10 @@ in
           assertion = builtins.match "[0-9]+(s|min|h)" cfg.interval != null;
           message = "broadwell.watchdog.interval must be one number with s, min or h, got '${cfg.interval}'";
         }
+        {
+          assertion = !cfg.webhookArmed || (options ? sops);
+          message = "broadwell.watchdog is armed with a webhook file and renders it through sops-nix: import sops-nix.nixosModules.sops (systems/broadwell-modules.nix).";
+        }
       ];
 
       systemd.services.${name} = {
@@ -206,10 +211,17 @@ in
           AccuracySec = "1s";
         };
       };
-
-      sops.secrets.${secret} = lib.mkIf cfg.webhookArmed {
-        sopsFile = cfg.webhookFile;
-        key = "discord_webhook";
+    }
+    // lib.optionalAttrs (options ? sops) {
+      # Inside the `mkIf`, as forgejo-runner.nix has it: beside it these lines
+      # are a module of their own, and a system that is armed declares no
+      # secret.
+      sops.secrets = lib.optionalAttrs cfg.webhookArmed {
+        ${secret} = {
+          sopsFile = cfg.webhookFile;
+          key = "discord_webhook";
+          mode = "0400";
+        };
       };
     }
   );
