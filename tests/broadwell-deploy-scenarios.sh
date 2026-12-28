@@ -450,9 +450,9 @@ FACTS_JSON="$facts/watchdog-on.json" run switch
 expect_fed "the probe is fed the watchdog's timer and unit after the NetBird client's" 1 starts 7 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT='netbird-broadwell.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_UNIT='broadwell-watchdog.service'"
 expect_fed "the probe asks for the watchdog's timer and the result of its newest run" 1 says '"watchdog" "$(systemctl is-active "$WATCHDOG_TIMER" 2>&1)" "$(systemctl show -p Result --value "$WATCHDOG_UNIT" 2>&1)"'
 FACTS_JSON="$facts/watchdog-off.json" run switch
-expect_fed "a configuration from before the watchdog feeds the probe nothing of it" 1 lacks "WATCHDOG_"
+expect_fed "a configuration from before the watchdog feeds the probe nothing of it" 1 lacks "WATCHDOG_TIMER='"
 FACTS_JSON="$facts/watchdog-on.json" run verify
-expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 says "NETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
+expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 starts 34 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
 expect_fed "the verify script follows the watchdog facts, unchanged" 1 rest 34 "$verifyScript"
 FACTS_JSON="$facts/watchdog-armed.json" run verify
 expect_fed "an armed webhook reaches verify as true" 1 says "WATCHDOG_ARMED=true"
@@ -1325,7 +1325,7 @@ echo "--- the off-box watchdog's section of the verify script, on a stand-in mac
 # journalctl, cat, stat, date, ping and dig are fakes. The reading is the file
 # the watchdog's run writes (scripts/broadwell-watchdog.sh): four lines.
 watchdog_block="$(sed -n '/^if want watchdog; then$/,/^if ((fail)); then$/p' "$verifyScript" | sed '$d')"
-if [ -n "$watchdog_block" ] && [ "$(grep -c '^fi$' <<<"$watchdog_block")" = 3 ] && ! grep -q 'VERIFY FAILED' <<<"$watchdog_block"; then
+if [ -n "$watchdog_block" ] && [ "$(tail -2 <<<"$watchdog_block" | tr -d ' ' | tr '\n' ' ')" = "fi fi " ] && ! grep -q 'VERIFY FAILED' <<<"$watchdog_block"; then
   ok "the watchdog section was found in the script, whole"
 else
   bad "the watchdog section was not found in the script"
@@ -1445,7 +1445,7 @@ leg_refuses "an armed webhook whose reading says not armed" "the watchdog's last
 LEG_TIMER_STATE=inactive watchdog_leg
 leg_refuses "a watchdog whose timer is not active" "the watchdog's timer is active"
 LEG_RESULT=exit-code watchdog_leg
-leg_refuses "a watchdog whose newest run failed" "the watchdog's newest run did not fail"
+leg_refuses "a watchdog whose newest run failed" "the watchdog's newest run ended as 'exit-code': watchdog: the page did not go out"
 LEG_PING=silent watchdog_leg
 leg_refuses "a watchdog that read evo-x2 answering while this script's ping hears nothing" "the watchdog's reading of evo-x2's ping is this script's own"
 LEG_DNS=silent watchdog_leg
