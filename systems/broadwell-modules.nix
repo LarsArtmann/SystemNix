@@ -16,7 +16,9 @@
 # Forgejo to reach. tests/test-broadwell-runner.nix turns it on and brings its
 # own. The NetBird client (platforms/nixos/broadwell/netbird.nix) the same
 # way: on for the installed machine, off for a VM, and
-# tests/test-broadwell-netbird.nix turns it on with a key of its own.
+# tests/test-broadwell-netbird.nix turns it on with a key of its own. The
+# off-box watchdog (platforms/nixos/broadwell/watchdog.nix) probes evo-x2, which
+# a VM has none of: on for the installed machine, off for a VM.
 #
 # No install image profile: this host was installed from the stock NixOS
 # installer with `nixos-install --system` (docs/services/broadwell.md); a
@@ -30,6 +32,7 @@
   profile ? "system",
   forgejoRunner ? profile == "system",
   netbird ? profile == "system",
+  watchdog ? profile == "system",
 }:
 let
   inherit (inputs) nixpkgs;
@@ -81,6 +84,7 @@ in
         broadwell.crush.enable = true;
         broadwell.forgejoRunner.enable = forgejoRunner;
         broadwell.netbird.enable = netbird;
+        broadwell.watchdog.enable = watchdog;
       }
     )
   ]
