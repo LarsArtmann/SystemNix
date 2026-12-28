@@ -86,7 +86,9 @@ _: {
       config = lib.mkIf cfg.enable {
         assertions = [
           {
-            assertion = lib.hasInfix "--group-by host,tags" config.systemd.units."restic-backups-app-dumps.service".text;
+            assertion =
+              lib.hasInfix "--group-by host,tags"
+                config.systemd.units."restic-backups-app-dumps.service".text;
             message = "restic-backups-app-dumps.service: its backup command must carry --group-by host,tags - with restic's default (host,paths) a dump dir that joins or leaves finds no parent snapshot and the run reads every dump again (2026-12-27: 501.6 GiB in 3 h 41 min, the freshness row red)";
           }
         ];
