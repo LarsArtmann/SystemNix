@@ -122,10 +122,25 @@ if ! ssh "${ssh_options[@]}" "$target" true 2>/dev/null; then
 fi
 
 # 2. The flake and its inputs, as store paths on the laptop. The JSON names
-# the flake's path and each input's; a copy that fails ends here.
+# the flake's path and each input's. The copy is tried three times: the
+# auto-commit daemon rewrites the tree as it commits (its hooks trim staged
+# files), and a copy that starts before and ends after that reads two trees
+# under one revision, which nix refuses with a narHash mismatch; a quiet tree
+# answers.
 echo "--- copying the flake and its inputs to broadwell"
-archive="$(nix flake archive --to "ssh://${target}" --json "$flake")" ||
-  die "the flake and its inputs could not be copied to ${target}; nothing was run"
+archive=""
+copy_err="$(mktemp "${TMPDIR:-/tmp}/check-on-broadwell.XXXXXX")"
+trap 'rm -f "$copy_err"' EXIT
+for attempt in 1 2 3; do
+  if archive="$(nix flake archive --to "ssh://${target}" --json "$flake" 2>"$copy_err")"; then
+    break
+  fi
+  if [ "$attempt" -eq 3 ]; then
+    cat "$copy_err" >&2
+    die "the flake and its inputs could not be copied to ${target} (three tries); nothing was run"
+  fi
+  sleep 10
+done
 source="$(jq -r '.path // empty' <<<"$archive")"
 [ -n "$source" ] || die "nix flake archive named no store path for the flake; nothing was run"
 inputs=()
@@ -154,9 +169,9 @@ ln -sfn $(quote "$source") $(quote "${roots}/source")"
     body+=$'\n'"ln -sfn $(quote "${entry#*$'\t'}") $(quote "${roots}/input-${name//\//-}")"
   done
   body+=$'\n''rc=0
-nix build --no-link --print-out-paths --print-build-logs '"$(quote "${source}#checks.x86_64-linux.${check}")"$'\n'
-  body+='|| rc=$?
-rm -rf '"$(quote "$roots")"$'\n''exit "$rc"'
+nix build --no-link --print-out-paths --print-build-logs '"$(quote "${source}#checks.x86_64-linux.${check}")"'|| rc=$?
+rm -rf '"$(quote "$roots")"$'\n''rm -- "$0"
+exit "$rc"'
   echo "--- ${check}: ${source}#checks.x86_64-linux.${check} on broadwell, as ${unit}"
   printf '%s\n' "$body" |
     ssh "${ssh_options[@]}" "$target" "mkdir -p /run/check-on-broadwell && cat > $(quote "$script")" ||
