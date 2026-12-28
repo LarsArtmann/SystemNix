@@ -414,6 +414,13 @@ in
       # work (owner-run, not a service). Disable via ADB_MDNS=0 if ever
       # unwanted; adb's 5037 control socket binds loopback only.
       pkgs.android-tools
+      # immich-go: the uploader behind scripts/takeout-ingest-photos.sh
+      # (Google Photos Takeout -> Immich, Gate G3). The wrapper finds it on
+      # PATH. The 2026-11-15 import ran it from an ad hoc `nix shell` and the
+      # store path was garbage collected since, so the wrapper could not run
+      # again. The locked nixpkgs carries 0.32.0, the version its flags are
+      # written for (checked 2026-12-20).
+      pkgs.immich-go
       # CLI tools replacing hand-installed ~/.local/bin binaries (2026-09-16
       # audit: uv{,x}, shfmt, the `exec bun` node shim, and the raw buildflow
       # binary were manual store-less installs; himalaya/flm artifacts were
