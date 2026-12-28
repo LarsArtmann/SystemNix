@@ -197,11 +197,14 @@ _: {
         default = false;
         description = ''
           SSO-only posture: sets DISABLE_LOCAL_AUTH=1, removing the password
-          login form entirely. Requires enableOidc (the env var is refused
-          otherwise — a deployment without OIDC and without local auth would
-          be unreachable by design). GO-LIVE GATE: flip this only AFTER one
-          successful live SSO login at https://rss.<domain>/ — enabling it in
-          the same deploy as an unproven OIDC callback risks total lockout.
+          login form entirely. Takes effect only while the Pocket ID stack is
+          on (services.pocket-id-config.enable + provision.enable): miniflux
+          refuses to start with the variable set and no other authentication
+          source, so without OIDC the option is inert and the password form
+          stays (tests/test-miniflux.nix pins both sides). GO-LIVE GATE: flip
+          this only AFTER one successful live SSO login at
+          https://rss.<domain>/ — enabling it in the same deploy as an
+          unproven OIDC callback risks total lockout.
           Break-glass: set the option back to false (one line) and redeploy;
           the admin account stays in the database regardless.
         '';

@@ -237,6 +237,17 @@ re-run logs "already linked"). The OIDC gate curl probe is neutered in the VM
 category, quote escaping, idempotent re-run, title re-applied, an undeclared
 feed untouched with its error cap lifted.
 
+Three nodes since 2026-12-28, one per posture of the local-auth switch
+(`services.miniflux.disableLocalAuth`): `machine` (the default posture above,
+the control of both other nodes), `ssoonly` (the option set under OIDC: the
+unit carries `DISABLE_LOCAL_AUTH=1`, the page has no password form and keeps
+the Pocket ID link, the API answers 401 to the admin password and logs the
+refusal) and `nooidc` (the option set with the Pocket ID mock off: nothing
+renders the variable, the password form is back and the password signs in;
+miniflux would exit at start with the variable and no other authentication
+source). Step 5 also runs the gate-proof statement above and reads `admin|t`.
+Green on 2026-12-28 (three VMs in parallel, test script 20.5 s).
+
 ---
 
 ## Agent Notes (migrated from AGENTS.md 2026-10-01)

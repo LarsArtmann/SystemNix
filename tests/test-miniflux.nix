@@ -23,6 +23,16 @@
 #      its category, is idempotent on re-run, re-applies a title changed in
 #      the DB, leaves an UNdeclared feed alone, and lifts the parsing-error
 #      cap.
+#   7. The local-auth switch, one node per posture. The unit carries
+#      DISABLE_LOCAL_AUTH=1 iff services.miniflux.disableLocalAuth is set AND
+#      the Pocket ID stack is on. SSO-only (`ssoonly`): the page loses its
+#      password form, keeps the Pocket ID link, and the API answers 401 to
+#      the admin password — the shape the go-live gate warns about, so it is
+#      read from the page and the API, not from the unit alone. The option
+#      without the OIDC stack (`nooidc`) is inert: miniflux refuses to start
+#      with the variable and no other authentication source
+#      (internal/config/parser.go), so the module emits it only under OIDC
+#      and the password keeps signing in. `machine` is the control of both.
 _:
 let
   minifluxFlakeOutput = (import ../modules/nixos/services/miniflux.nix) { };
@@ -56,11 +66,17 @@ let
   adminUser = "admin";
   adminPassword = "vm-test-password";
   minifluxPort = 8101;
-in
-{
-  name = "miniflux";
 
-  nodes.machine =
+  # One node of the test: the module list and the boot-time fixtures every
+  # leg needs. `oidc` is the Pocket ID stack (the mocked namespace the module
+  # reads), `disableLocalAuth` the option under test, `extra` the leg's own
+  # configuration (step 5 and 6 run on the default node alone).
+  minifluxNode =
+    {
+      oidc ? true,
+      disableLocalAuth ? false,
+      extra ? { },
+    }:
     { lib, pkgs, ... }:
     {
       imports = [
@@ -81,6 +97,7 @@ in
         # Real mounted HDD pool (tests/shared.nix poolDiskFixture — the
         # test-cv recipe; the mkVMOverride trap is documented there).
         (import ./shared.nix lib).poolDiskFixture
+        extra
       ];
 
       system.stateVersion = "25.11";
@@ -88,28 +105,52 @@ in
       # networking.domain is already pinned to "test.local" by test-helpers.nix
       # — the OIDC-wiring assertions below assert against that derived value.
 
-      services.miniflux.enable = true;
-      services.miniflux.oidcLink.enable = true;
-      services.miniflux.feedsUser = adminUser;
-      services.miniflux.feeds = [
-        {
-          url = "https://feeds.test.local/declared.xml";
-          title = "Declared Feed, it's quoted";
-          category = "Declared Category";
-        }
-        {
-          url = "https://feeds.test.local/no-category.xml";
-          title = "No Category Feed";
-        }
-      ];
-      services.pocket-id-config.enable = true;
-      services.pocket-id-config.provision.enable = true;
+      services.miniflux = {
+        enable = true;
+        inherit disableLocalAuth;
+      };
+      services.pocket-id-config.enable = oidc;
+      services.pocket-id-config.provision.enable = oidc;
 
-      # miniflux.service hangs off late-applications.target in production
-      # (the 2026-10-26 boot-critical-chain trim; test-cv pattern): the VM
-      # imports only the module, so nothing pulls the unit and step 1 fails
-      # "inactive, no pending jobs". Pull it via multi-user.target.
-      systemd.services.miniflux.wantedBy = lib.mkForce [ "multi-user.target" ];
+      systemd.services = {
+        miniflux = {
+          # miniflux.service hangs off late-applications.target in production
+          # (the 2026-10-26 boot-critical-chain trim; test-cv pattern): the
+          # VM imports only the module, so nothing pulls the unit and step 1
+          # fails "inactive, no pending jobs". Pull it via multi-user.target.
+          wantedBy = lib.mkForce [ "multi-user.target" ];
+          # The OIDC gate curls https://auth.home.lan — unresolvable in the
+          # VM. Neuter ONLY the probe; the LoadCredential/OAUTH2 assertions
+          # below still pin the real wiring.
+          serviceConfig.ExecStartPre = lib.mkForce [ ];
+        };
+      }
+      // lib.optionalAttrs oidc {
+        # Boot-time fake Pocket ID client secret (test-paperless pattern):
+        # miniflux.service carries LoadCredential on that path, and the unit
+        # fails to LOAD if the source file is missing. Also seeds the fake
+        # Pocket ID SQLite (single user 'vmadmin' — deliberately DIFFERENT
+        # from the miniflux admin username so step 5 proves auto-resolution
+        # links by uniqueness, never by name).
+        vm-pocket-id-secret = {
+          description = "VM test: fake Pocket ID client secret + user DB";
+          wantedBy = [ "miniflux.service" ];
+          before = [ "miniflux.service" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          path = [ pkgs.sqlite ];
+          script = ''
+            mkdir -p /var/lib/pocket-id/client-secrets /var/lib/pocket-id/data
+            printf 'vm-fake-oidc-client-secret' > /var/lib/pocket-id/client-secrets/miniflux
+            if [ ! -f /var/lib/pocket-id/data/pocket-id.db ]; then
+              sqlite3 /var/lib/pocket-id/data/pocket-id.db "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT, email TEXT);"
+              sqlite3 /var/lib/pocket-id/data/pocket-id.db "INSERT INTO users (id, username, email) VALUES ('vm-sub-uuid-0001', 'vmadmin', 'vmadmin@test.local');"
+            fi
+          '';
+        };
+      };
 
       # sops mock: point the admin-credentials secret at a plain etc file so
       # CREATE_ADMIN has real content (an empty mock file would make miniflux
@@ -119,40 +160,41 @@ in
         ADMIN_USERNAME=${adminUser}
         ADMIN_PASSWORD=${adminPassword}
       '';
-
-      # Boot-time fake Pocket ID client secret (test-paperless pattern):
-      # miniflux.service carries LoadCredential on that path, and the unit
-      # fails to LOAD if the source file is missing. Also seeds the fake
-      # Pocket ID SQLite (single user 'vmadmin' — deliberately DIFFERENT from
-      # the miniflux admin username so step 5 proves auto-resolution links by
-      # uniqueness, never by name).
-      systemd.services.vm-pocket-id-secret = {
-        description = "VM test: fake Pocket ID client secret + user DB";
-        wantedBy = [ "miniflux.service" ];
-        before = [ "miniflux.service" ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        path = [ pkgs.sqlite ];
-        script = ''
-          mkdir -p /var/lib/pocket-id/client-secrets /var/lib/pocket-id/data
-          printf 'vm-fake-oidc-client-secret' > /var/lib/pocket-id/client-secrets/miniflux
-          if [ ! -f /var/lib/pocket-id/data/pocket-id.db ]; then
-            sqlite3 /var/lib/pocket-id/data/pocket-id.db "CREATE TABLE users (id TEXT PRIMARY KEY, username TEXT, email TEXT);"
-            sqlite3 /var/lib/pocket-id/data/pocket-id.db "INSERT INTO users (id, username, email) VALUES ('vm-sub-uuid-0001', 'vmadmin', 'vmadmin@test.local');"
-          fi
-        '';
-      };
-
-      # The OIDC gate curls https://auth.home.lan — unresolvable in the VM.
-      # Neuter ONLY the probe; the LoadCredential/OAUTH2 assertions below
-      # still pin the real wiring.
-      systemd.services.miniflux.serviceConfig.ExecStartPre = lib.mkForce [ ];
     };
+in
+{
+  name = "miniflux";
+
+  nodes = {
+    # The default posture of evo-x2: OIDC wired, password form enabled.
+    machine = minifluxNode {
+      extra = {
+        services.miniflux.oidcLink.enable = true;
+        services.miniflux.feedsUser = adminUser;
+        services.miniflux.feeds = [
+          {
+            url = "https://feeds.test.local/declared.xml";
+            title = "Declared Feed, it's quoted";
+            category = "Declared Category";
+          }
+          {
+            url = "https://feeds.test.local/no-category.xml";
+            title = "No Category Feed";
+          }
+        ];
+      };
+    };
+    # SSO-only: the flip the go-live gate of the runbook waits for.
+    ssoonly = minifluxNode { disableLocalAuth = true; };
+    # The option set where the Pocket ID stack is off: it must stay inert.
+    nooidc = minifluxNode {
+      oidc = false;
+      disableLocalAuth = true;
+    };
+  };
 
   testScript = ''
-    machine.start()
+    start_all()
 
     # 1. Service + DB bootstrap (migrations + CREATE_ADMIN run pre-listen)
     machine.wait_for_unit("miniflux.service", timeout=180)
@@ -163,6 +205,10 @@ in
     # 2. Login page renders; admin credentials from the env file authenticate
     page = machine.succeed("curl -sf http://127.0.0.1:${toString minifluxPort}/")
     assert "<html" in page, "login page must render HTML"
+    # Local auth on: the password form renders, and the IdP's sign-in link
+    # with it. Both are the control for the SSO-only node of step 7.
+    assert 'name="password"' in page, "the default posture must render the password form"
+    assert "/oauth2/oidc/redirect" in page, "the OIDC sign-in link must render"
     me = machine.succeed(
       "curl -sf -u '${adminUser}:${adminPassword}' http://127.0.0.1:${toString minifluxPort}/v1/me"
     )
@@ -178,6 +224,10 @@ in
         "LoadCredential=",
     ]:
         assert needle in unit, f"missing OIDC wiring {needle!r} in unit"
+    assert "DISABLE_LOCAL_AUTH" not in unit, (
+        "the default posture (disableLocalAuth unset) must not carry "
+        "DISABLE_LOCAL_AUTH: with it the password break-glass is gone"
+    )
     machine.succeed("test -f /var/lib/pocket-id/client-secrets/miniflux")
 
     # 4. Pool-mounted backup chain (findmnt pins the REAL mount — the
@@ -215,6 +265,12 @@ in
       "runuser -u postgres -- psql -d miniflux -tAc \"SELECT openid_connect_id FROM users WHERE username='admin'\""
     ).strip()
     assert linked == "vm-sub-uuid-0001", f"openid_connect_id not converged, got: {linked!r}"
+    # The runbook's gate-proof read (docs/services/miniflux.md, "Gate proof"
+    # 1): the statement is proven here in the shape the runbook prints it.
+    gate_rows = machine.succeed(
+      "runuser -u postgres -- psql -d miniflux -Atc \"SELECT username, openid_connect_id IS NOT NULL AS linked FROM users;\""
+    ).strip()
+    assert gate_rows == "admin|t", f"the runbook's gate read must print admin|t, got: {gate_rows!r}"
     # Idempotent convergence: a re-run (deploy.sh provisioner loop) no-ops.
     machine.succeed("systemctl restart miniflux-oidc-setup.service")
     rerun = machine.succeed("journalctl -u miniflux-oidc-setup --no-pager")
@@ -267,5 +323,70 @@ in
         feeds_sql % "SELECT title FROM feeds WHERE feed_url = 'https://feeds.test.local/declared.xml'"
     ).strip()
     assert retitle == "Declared Feed, it's quoted", f"declared title not re-applied, got: {retitle!r}"
+
+    # 7. The local-auth switch (services.miniflux.disableLocalAuth), read on
+    #    the page and the API of each node. `machine` above proved the other
+    #    side of both "iff": OIDC on and the option unset prints no variable,
+    #    renders the form and signs in with the password.
+    #
+    # 7a. SSO-only: the option under OIDC reaches the unit, and the reader
+    #     has no password left (miniflux 2.3.6: the template drops the form,
+    #     the API middleware answers 401 to every Basic password).
+    ssoonly.wait_for_unit("miniflux.service", timeout=180)
+    ssoonly.wait_for_open_port(${toString minifluxPort}, timeout=120)
+    sso_health = ssoonly.succeed(
+      "curl -sf http://127.0.0.1:${toString minifluxPort}/healthcheck"
+    )
+    assert sso_health.strip() == "OK", f"/healthcheck must answer OK on the SSO-only node, got: {sso_health!r}"
+    sso_unit = ssoonly.succeed("systemctl cat miniflux")
+    assert "DISABLE_LOCAL_AUTH=1" in sso_unit, (
+        "disableLocalAuth under OIDC must reach the unit as DISABLE_LOCAL_AUTH=1: "
+        "without it the flip is a no-op"
+    )
+    assert "OAUTH2_PROVIDER=oidc" in sso_unit, "the SSO-only node keeps the OIDC wiring"
+    sso_page = ssoonly.succeed("curl -sf http://127.0.0.1:${toString minifluxPort}/")
+    assert 'name="password"' not in sso_page, (
+        "the SSO-only page must not render the password form"
+    )
+    assert "/oauth2/oidc/redirect" in sso_page, (
+        "the SSO-only page must keep the Pocket ID link: without it the flip is a lockout"
+    )
+    sso_code = ssoonly.succeed(
+      "curl -s -o /dev/null -w '%{http_code}' -u '${adminUser}:${adminPassword}' http://127.0.0.1:${toString minifluxPort}/v1/me"
+    ).strip()
+    assert sso_code == "401", (
+        f"the API must refuse the password on the SSO-only node, got HTTP {sso_code}"
+    )
+    # grep -c reads to EOF (a `| grep -q` under pipefail can lose a match
+    # to SIGPIPE); the line is the refusal's own record in the journal.
+    refused = ssoonly.succeed(
+      "journalctl -u miniflux --no-pager | grep -c 'Blocking Basic HTTP Authentication attempt, local auth is disabled'"
+    ).strip()
+    assert int(refused) >= 1, "the refused password must leave its journal line on the SSO-only node"
+
+    # 7b. The option where the Pocket ID stack is off: nothing renders it
+    #     (miniflux would exit at start), so the unit boots and the password
+    #     is still the way in.
+    nooidc.wait_for_unit("miniflux.service", timeout=180)
+    nooidc.wait_for_open_port(${toString minifluxPort}, timeout=120)
+    nooidc_health = nooidc.succeed(
+      "curl -sf http://127.0.0.1:${toString minifluxPort}/healthcheck"
+    )
+    assert nooidc_health.strip() == "OK", f"/healthcheck must answer OK without OIDC, got: {nooidc_health!r}"
+    nooidc_unit = nooidc.succeed("systemctl cat miniflux")
+    assert "DISABLE_LOCAL_AUTH" not in nooidc_unit, (
+        "disableLocalAuth without the OIDC stack must stay inert: miniflux "
+        "refuses to start with DISABLE_LOCAL_AUTH=1 and no other "
+        "authentication source"
+    )
+    assert "OAUTH2_" not in nooidc_unit, "no OAUTH2_* may render where the Pocket ID stack is off"
+    assert "LoadCredential=" not in nooidc_unit, "no credential bind where the Pocket ID stack is off"
+    nooidc_page = nooidc.succeed("curl -sf http://127.0.0.1:${toString minifluxPort}/")
+    assert 'name="password"' in nooidc_page, "without OIDC the password form must render"
+    assert "/oauth2/oidc/redirect" not in nooidc_page, "no Pocket ID link without the Pocket ID stack"
+    nooidc_me = nooidc.succeed(
+      "curl -sf -u '${adminUser}:${adminPassword}' http://127.0.0.1:${toString minifluxPort}/v1/me"
+    )
+    assert '"username"' in nooidc_me, f"the password must still sign in without OIDC, got: {nooidc_me!r}"
   '';
 }
