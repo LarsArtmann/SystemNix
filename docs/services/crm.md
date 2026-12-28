@@ -90,10 +90,37 @@ Pocket ID, then restart crm-server.
 
 ## Stalwart people projection (T13, flip-ready DISABLED 2026-11-13)
 
-`services.crm-server.carddavProjection` (option + one-shot + timer in
-`modules/nixos/services/crm.nix`) runs the crm repo's read-only
+`services.crm-server.carddavProjection` (options in
+`modules/nixos/services/crm.nix`; its sops values, units and timers are the
+config of a sibling module in that module's `imports` list, because the
+units are generated) runs the crm repo's read-only
 `-carddav-projection` one-shot (Stalwart book → journal events, actor
-`carddav-projection`, deletions = notes). It is deliberately NOT chained to
+`carddav-projection`, deletions = notes). ONE unit and ONE timer per
+account of `accounts` (default: `default` and `work`):
+`crm-carddav-projection-<account>.service` and `.timer`. The crm binary
+derives the book from the account (pim-sync convention: `Contacts` for the
+default account, `Contacts (<name>)` for the rest) and keeps its state
+file beside the journal, so the unit passes `-carddav-in-account <account>`
+and neither a book nor a state flag.
+
+Both DAV values are secrets the owner keeps in sops: the password
+(`secrets/crm.yaml`, key `crm_stalwart_dav_password`) and the login
+(`secrets/pim-sync.yaml`, key `pim_sync_stalwart_dav_user`, the pim-sync
+DAV account; this module declares it too, so the projection stands on its
+own when pim-sync is off). They reach the unit through the
+`crm-carddav-dav-env` template as `CRM_CARDDAV_PASSWORD` and
+`CRM_CARDDAV_USER`; the config-check `ExecStartPre` refuses a PLACEHOLDER
+loudly.
+
+verified 2026-12-28: the evo-x2 toplevel evaluates with the module
+disabled, and a throwaway `extendModules` eval with it enabled yields the
+two units and timers, the account on each `ExecStart`,
+`EnvironmentFile=/run/secrets/rendered/crm-carddav-dav-env`,
+`OnFailure=notify-failure@%n.service`, `After=pim-sync.service` and no
+failed assertion. Not deployed: the module stays disabled until the flip.
+The unit needs the crm build of 2026-12-28 or later (the state file beside
+the journal, the field owner rule); the `crm` input floats, so a later
+deploy carries both. It is deliberately NOT chained to
 the pim-sync timer: pim-sync runs every 5 min when live, so the projection
 relies on being IDEMPOTENT (journal converge) instead of scheduling; the
 `After=pim-sync.service` ordering covers the common queue case.
@@ -104,10 +131,14 @@ Flip ladder (plan graph T5 → T9 → T13 — books must exist first):
    `platforms/nixos/secrets/crm.yaml` key `crm_stalwart_dav_password`
    (sops editor, never a command line). The scaffold holds a PLACEHOLDER;
    the unit's config-check ExecStartPre refuses it loudly.
-2. **agent**: flip `carddavProjection.enable = true` (set `url`,
-   `davUser`, `book` to the pim-sync book convention) → deploy → verify
-   the first one-shot's journal line + a manual `-carddav-projection`
-   dry pass.
+2. **agent**: flip `carddavProjection.enable = true` (nothing else is
+   required: `url` defaults to `https://mail.artmann.tech`, `accounts` to
+   the default and the work account) → deploy → verify the first
+   one-shot's journal line for each account (`Stalwart projection ...
+   errors=0`) and a manual `-carddav-dry-run` pass. Before the flip the
+   crm runbook's gate applies: a rehearsal on a copy of the journal and the
+   owner's GO for the production write (the crm repo's
+   `docs/ops/CARDDAV-PROJECTION.md`).
 3. **agent**: freshness metric + Gatus check land HERE, not before —
    `crm_projection_last_success_unix` is written best-effort by the
    wrapper shell; the collector group wiring follows the btrfs-health
