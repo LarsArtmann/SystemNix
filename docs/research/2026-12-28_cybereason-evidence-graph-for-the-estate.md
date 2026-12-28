@@ -212,9 +212,67 @@ Most of the listed repositories are already event-sourced or log-backed, so stag
 - Where does the fleet graph live: an evaluated JSON from Nix plus a small query CLI, or a small read-only service?
 - Which consumer builds the first story view: the CRM contact page or the SystemNix incident triage?
 
+## Open-source neighbours (added 2026-12-28)
+
+No open-source product is Cybereason's whole loop. The distinctive part — unfiltered real-time endpoint collection, a live in-memory graph of every process and connection relation, and Malop-level correlation — is proprietary. What is open is strong pieces of each stage; the closest single products are graph-centric analytics inside one domain. Licences and repository facts were read from the GitHub API and the repositories' own LICENSE files on 2026-12-28.
+
+### Closest in shape: collected sources -> graph -> findings
+
+| Project                                              | Licence                            | What is close                                                                                                                                  | What is missing vs Cybereason                                                                                     |
+| ---------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Cartography (lyft/cartography)                       | Apache-2.0                         | "pulls infrastructure assets and their relationships into a Neo4j graph database" (repo description); many source intakes; Cypher path queries | cloud, Kubernetes and SaaS configuration, not continuous endpoint events; no per-relation live deviation baseline |
+| BloodHound Community Edition (SpecterOps/BloodHound) | Apache-2.0                         | identity graph in Postgres + Neo4j, fed by SharpHound/AzureHound (README); an attack path is the finding; both attack and defence use it       | identity and privilege domain only; collectors are periodic; no correlation across endpoint telemetry             |
+| GUAC (guacsec/guac)                                  | Apache-2.0                         | "aggregates software security metadata into a high fidelity graph database" (SBOM, SLSA, vulnerabilities, scorecards)                          | supply-chain metadata, batch rather than live host telemetry                                                      |
+| OpenCTI (OpenCTI-Platform/opencti)                   | Apache-2.0 CE, separate EE licence | STIX 2.1 threat-intelligence knowledge graph, connectors that keep ingesting, observable correlation                                           | threat-intelligence knowledge, not host telemetry; no behavioural baselines                                       |
+
+### Continuous host and endpoint collection (no graph)
+
+- **Velociraptor** (AGPL-3.0): "endpoint visibility and collection tool", host state collected through VQL queries; fleet-oriented triage. The closest open endpoint collector to Cybereason's sensor, without the graph or correlation.
+- **osquery** (Apache-2.0 AND GPL-2.0 dual) with **Fleet** (MIT Expat outside `ee/`): SQL-powered host instrumentation and a fleet manager; scheduled queries give periodic evidence, not a relation graph.
+- **Wazuh** (GPL-2.0 / AGPL-3.0 mix): open-source SIEM/XDR with agents, a manager rule engine and an OpenSearch-fork indexer; correlation is rule-based. Already reviewed and rejected for this estate on 2026-10-16 (`2026-10-16_01-43_wazuh-review-systemnix-pbx.md`).
+- **Elkeid** (ByteDance; Agent/Server/RASP Apache-2.0, Driver GPLv2, Console and HUB under own licences): host and container intrusion detection at scale; the closest open architecture to an endpoint EDR product, with rule plugins rather than a graph.
+- **Falco**, **Tracee**, **Tetragon** (all Apache-2.0): eBPF runtime security event streams and rule or policy detection; Tracee adds forensics capture. Evidence collection at the syscall layer, no graph.
+- **OpenEDR** (Comodo): source-available under the CASL, not an OSI licence; Windows only.
+
+### Network-side continuous evidence and relation scoring
+
+- **Zeek** (BSD-3-Clause): the canonical continuous network evidence log set. **Suricata** (GPL-2.0): NSM engine with signatures.
+- **Arkime** (Apache-2.0): large-scale full packet capture, indexing and session database.
+- **RITA** (GPL-3.0): ingests Zeek logs and scores beaconing and long connections — the nearest thing to a relation-deviation rule (a pair that talks on a rhythm no other pair does), but offline scoring, not a live graph.
+- **Maltrail** (MIT): malicious traffic detection.
+- **Security Onion** and **Malcolm** bundle Zeek, Suricata, Arkime and dashboards into an NSM platform (not re-audited here).
+
+### Evidence to case, and artefact triage
+
+- **Timesketch** (Apache-2.0): collaborative forensic timeline analysis.
+- **TheHive** (AGPL-3.0; the repository description notes commercial distribution) with Cortex analyzers: alert to case to task flow — the verdict side of the pattern, without the graph.
+- **Chainsaw** (GPL-3.0), **Hayabusa** (RPL-1.5): fast Windows event and artefact triage; **Sigma** is the shared rule corpus.
+
+### The observability cousin already present or evaluated here
+
+- **SigNoz** (MIT outside `ee/` and `cmd/enterprise/`): already this estate's three-pillar stack and service map.
+- **Coroot** (Apache-2.0): eBPF, automatic service map, predefined inspections (README). Closest open product to "findings derived from a live relation graph", inside observability; evaluated 2026-04-05 (`coroot-evaluation.md`).
+- **DeepFlow** (Apache-2.0): eBPF AutoMetrics and AutoTracing across hosts; evaluated 2026-04-05 (`deepflow-evaluation.md`).
+- **Cilium Hubble** (Apache-2.0, inside Cilium): eBPF flow observability and service dependency view for Kubernetes.
+- **Pixie** (Apache-2.0): Kubernetes-native eBPF auto-telemetry.
+- **Jaeger** (Apache-2.0), **Grafana Tempo** (AGPL-3.0): service graphs derived from traces.
+- **Parca** (Apache-2.0): continuous profiling, already trialed here (`2026-12-09_ebpf-continuous-profiling-parca-trial.md`).
+
+### Graph stores, if one insisted on a separate database
+
+**Neo4j Community** (GPL-3.0), **Memgraph** (Business Source License 1.1 and Memgraph Enterprise License), **JanusGraph** (Apache-2.0), **NebulaGraph** (Apache-2.0), **Apache AGE** (Apache-2.0, PostgreSQL extension), **Kuzu** (MIT, archived 2025-10-10). None is needed for this design: go-cqrs-lite's metaengine already spans SQLite, DuckDB, PostgreSQL and graph engines, and the CRM bench found no engine bottleneck.
+
+### What the survey means for this estate
+
+- The gap this report addresses — one shared evidence/finding vocabulary over journals that already exist — is not closed by any of these projects for this estate; it stays our own small build.
+- If an external component is ever wanted: Velociraptor or osquery/Fleet for endpoint evidence, Zeek/Arkime for network evidence, Cartography or BloodHound CE as the shape to copy for graph queries, OpenCTI for threat intel, TheHive/Timesketch for the case and timeline side. Adopt one only when a concrete question cannot be answered from the existing collectors.
+- Nothing here changes the phase plan; the prioritised build remains the shared vocabulary, CRM, the SystemNix fleet graph, the financial chain, then the rest.
+
 ## Sources
 
 - Darknet Diaries Episode 89 page: `https://darknetdiaries.com/episode/89/`; transcript: `https://darknetdiaries.com/transcript/89`; feed item dated Tue, 06 Apr 2021. Locally: `~/.cache/dd-transcripts/89.html`.
+- Open-source candidates: GitHub API `/repos/<owner>/<name>` (description, stars, licence object, last push) and each repository's `LICENSE` / `COPYING` / `README.md` fetched 2026-12-28.
+- Local evaluations: `2026-10-16_01-43_wazuh-review-systemnix-pbx.md`, `coroot-evaluation.md`, `deepflow-evaluation.md`, `2026-12-09_ebpf-continuous-profiling-parca-trial.md`, `2026-10-14_20-25_crowdsec-nixos-study.md`.
 - SystemNix: `lib/integration-manifest.nix`, `modules/nixos/services/integration.nix`, `lib/ports.nix`, `docs/agents/monitoring.md`.
 - crm: `docs/agent/ARCHITECTURE.md` (identity-evidence, relations and the graph, graph bench and traversal defect, graph storage verdict).
 - CV: `internal/graphvocab/graphvocab.go`, `README.md`.
