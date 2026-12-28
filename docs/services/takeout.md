@@ -42,7 +42,12 @@ URL (param-NAMES only — never URL values, never cookies):
 
 1. **Request the export** at takeout.google.com; note the expiry (racedriver8k
    export: 2026-11-18 03:13). Register the account + staging root in
-   `scripts/takeout-accounts.tsv`. Before the request, know what a Takeout does
+   `scripts/takeout-accounts.tsv` (the account column is the page's e-mail; the
+   intake gate matches it). Create the staging root before the owner's browser
+   points at it: the parent `google-takeout` on the pool is root-owned, so a
+   plain `mkdir` as the user fails;
+   `sudo -n install -d -o lars -g users -m 700 <root> <root>/{zips,logs,extracted}`.
+   Before the request, know what a Takeout does
    not contain (reported 2026-12-19 by a search of support.google.com, not a raw
    read; re-read answers 9666875 and 3024190 before relying on it): the Locked
    Folder and the trash are left out (move what you need out of both first),
@@ -112,10 +117,36 @@ URL (param-NAMES only — never URL values, never cookies):
    Not covered: albums, tags, stacks, files without a sidecar. Worked
    example: the G3.5 addendum of the helpless.ai staging's
    `verification-report.md` (1,755 of 1,755 files, PASS).
-4. **The first run on a new export is the test of the test**: the wrapper's
-   directory feed and its stacking flags were proven against a stub immich-go
-   and the documentation only. Read immich-go's log and the audit line, and
-   record both in the staging's `verification-report.md`.
+4. **immich-go on PATH**: a system package on evo-x2 since 2026-12-20
+   (`platforms/nixos/system/configuration.nix`, live from the next deploy).
+   Until then, or on another host, build the locked one and put it first on
+   PATH: `nix build --no-link --print-out-paths
+   github:NixOS/nixpkgs/<rev of the nixpkgs input>#immich-go`, then
+   `PATH=<that path>/bin:$PATH bash scripts/takeout-ingest-photos.sh ...`
+   (2026-12-20: `kbcig4salwqav2bvd3ix8djibmivgmif-immich-go-0.32.0`). The
+   wrapper's own fallback, `nix shell nixpkgs#immich-go`, takes the registry's
+   nixpkgs, whose version can move.
+5. **The first run on a new export is the test of the test**: the stacking
+   flags were proven against a stub immich-go and the documentation; the real
+   0.32.0 accepted the wrapper's whole command line in a dry run on 2026-12-20
+   (a copied subset of the helpless.ai extract: 8 assets, all known to the
+   server, every flag `origin=cli`). Not proven before that first run: a stack
+   made on a real upload. So sample first: extract two or three album folders
+   with RAW+JPEG pairs into `extracted/Takeout/Google Photos/` (the wrapper
+   feeds what is there and extracts only when the tree is absent), run the
+   wrapper once without `--dry-run`, read the stacks in Immich and the audit
+   line, then run `bash scripts/takeout-extract.sh <staging> --members
+   'Takeout/Google Photos/*'` for the rest and the wrapper again (files the
+   sample run uploaded are `server has duplicate` the second time). Record
+   immich-go's log lines and the AUDIT line in the staging's
+   `verification-report.md`.
+6. **An extension-less motion photo video is an `unknown file` to immich-go**:
+   it uploads no `PXL_….MP` without an extension (`reason=useless file`,
+   2026-11-15 and the 2026-12-20 dry run). Its bytes still reach Immich as the
+   live-photo video that Immich cuts out of the sibling `.MP.jpg` when it
+   ingests it (`<name>.MP.mp4`; checked 2026-12-20 with the metadata search on
+   the helpless.ai file), and G3.5 joins it by checksum. A FAIL on such a file
+   means no JPEG sits beside it: a hand decision, never an importer fix.
 
 ## Fleet status (one command)
 
@@ -161,3 +192,6 @@ registered staging with downloaded zips (a MISMATCH blocks any import).
   (1,400 of 1,400 on 2026-12-19). Count assets by id before comparing totals.
 - **A Takeout zip holds every product**: `from-google-photos` on whole zips
   uploads what it finds anywhere in them. Feed it the extracted product tree.
+- **immich-go skips an extension-less motion photo video** (`unknown file`),
+  and the audit still finds it: it is the live-photo video Immich made from the
+  sibling JPEG (section "After the download", point 6).
