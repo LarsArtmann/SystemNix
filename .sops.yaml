@@ -45,6 +45,18 @@ creation_rules:
       - age:
           - *evo-x2
           - *broadwell
+  # broadwell's off-box watchdog (2026-12-28, docs/services/broadwell.md, "The
+  # watchdog"): one key, `discord_webhook`, the webhook the laptop pages to
+  # when evo-x2 or the LAN's DNS stops answering. The module arms the page
+  # while the file carries `&broadwell`; without the file the watchdog probes
+  # and cannot page. evo-x2 is the second recipient so the owner can rotate
+  # the value from the desk, where the same value serves the Gatus relay.
+  # Must sit before the generic ^platforms/nixos/secrets/[^/]+\.yaml$ rule.
+  - path_regex: ^platforms/nixos/secrets/broadwell-watchdog\.yaml$
+    key_groups:
+      - age:
+          - *evo-x2
+          - *broadwell
   # The laptop's Forgejo runner registration (2026-12-16). A PER-INSTANCE
   # file for the laptop ALONE: the one-time token with which its runner
   # declares itself at evo-x2's Forgejo. No other host reads it, and evo-x2
