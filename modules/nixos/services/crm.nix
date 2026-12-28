@@ -338,39 +338,37 @@
       # projection (crm `carddav-projection` one-shot), flip-ready
       # DISABLED. Everything below only exists once this is flipped AND
       # the pim-sync books exist (plan graph: T5 → T9 → T13) — enabling
-      # it before a real book is on pbx.artmann.tech just produces
-      # failing one-shots.
+      # it before a real book is on mail.artmann.tech just produces
+      # failing one-shots. One unit and one timer PER ACCOUNT
+      # (`crm-carddav-projection-<account>`): the crm binary derives the
+      # book from the account (pim-sync convention: `Contacts` for the
+      # default account, `Contacts (<name>)` for the rest) and keeps its
+      # state file beside the journal, so the unit passes neither.
       options.services.crm-server.carddavProjection = {
-        enable = lib.mkEnableOption "the Stalwart → Kith people projection timer";
+        enable = lib.mkEnableOption "the Stalwart → Kith people projection timers";
 
         schedule = lib.mkOption {
           type = lib.types.str;
           default = "hourly";
-          description = "systemd OnCalendar for the projection run.";
+          description = "systemd OnCalendar for each account's projection run.";
         };
 
         url = lib.mkOption {
           type = lib.types.str;
-          default = "";
-          description = "Stalwart DAV base URL (e.g. https://pbx.artmann.tech). Required at flip.";
+          default = "https://mail.artmann.tech";
+          description = "Stalwart DAV base URL.";
         };
 
-        davUser = lib.mkOption {
-          type = lib.types.str;
-          default = "default";
-          description = "Stalwart DAV login the projection authenticates as (the bot account — its PASSWORD rides the sops env file).";
-        };
-
-        user = lib.mkOption {
-          type = lib.types.str;
-          default = "default";
-          description = "Stalwart account whose book is projected (pim-sync token stem).";
-        };
-
-        book = lib.mkOption {
-          type = lib.types.str;
-          default = "Contacts";
-          description = "Address book to project (pim-sync book convention).";
+        accounts = lib.mkOption {
+          type = lib.types.listOf (lib.types.strMatching "[a-z][a-z0-9_-]*");
+          default = [
+            "default"
+            "work"
+          ];
+          description = ''
+            Stalwart accounts whose book is projected (the pim-sync token
+            stems). Each gets its own unit and timer.
+          '';
         };
       };
 
