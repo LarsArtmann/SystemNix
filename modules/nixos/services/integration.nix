@@ -79,12 +79,20 @@ _: {
         )
       ];
 
+      isKnownRed = check: check.knownRed != null;
+
+      checkName =
+        check: if isKnownRed check then "${check.name} (KNOWN-RED: ${check.knownRed})" else check.name;
+
       checkAlert =
         name: e: check:
         let
           alertAfter = desc: discordAlertAfter desc check.alertFailureThreshold;
         in
-        if check.alert != null && check.alert != "" then
+        # A known-red check never pages (see the knownRed option).
+        if isKnownRed check then
+          [ ]
+        else if check.alert != null && check.alert != "" then
           alertAfter check.alert
         else if check.alert == "" then
           [ ]
@@ -387,6 +395,29 @@ _: {
                           "" = deliberately silent check.
                         '';
                       };
+                      knownRed = lib.mkOption {
+                        type = lib.types.nullOr lib.types.str;
+                        default = null;
+                        description = ''
+                          Why this check is expected to read RED until something
+                          outside the tree changes (an owner decision, an
+                          upstream fix), in one clause without a trailing
+                          period; null = a red check is a fault.
+
+                          A known-red check is self-documenting by construction:
+                          its Gatus name gains " (KNOWN-RED: <knownRed>)", it
+                          carries the gatus tag "known-red" (the UI's tag
+                          filter hides every such check in one click), and it
+                          does not page: a permanently red check would burn
+                          Discord failure events around the clock (the
+                          KNOWN-RED doctrine of gatus-config.nix). It stays
+                          visible on the Gatus and PapDashboard boards, and
+                          `alert` must stay null or "" (the registry refuses
+                          both together). The day such a check first reads
+                          green its reason is stale: drop `knownRed` then, or
+                          drop the check.
+                        '';
+                      };
                       alertFailureThreshold = lib.mkOption {
                         type = lib.types.nullOr (lib.types.ints.between 1 100);
                         default = null;
@@ -651,6 +682,10 @@ _: {
               # oauth2-proxy in front of that login, so every external client
               # passes two gates (owner ruling 2026-12-10: never).
               oidcBehindForwardAuth = e: e.enable && e.oidc != null && e.vHost.layer == "protected";
+              # A known-red check never pages, so an alert text on it would
+              # reach nobody: the reason belongs in knownRed.
+              knownRedWithAlert =
+                e: e.enable && builtins.any (c: c.knownRed != null && c.alert != null && c.alert != "") e.checks;
             in
             [
               {
@@ -683,6 +718,12 @@ _: {
                 assertion = lib.all (e: !oidcBehindForwardAuth e) (builtins.attrValues cfg);
                 message = "integration: entries register a native OIDC client (oidc) behind vHost.layer = \"protected\" — oauth2-proxy forward-auth in front of the app's own Pocket ID login is a second auth layer on one subdomain. Set vHost.layer = \"plain\" (docs/agents/forward-auth.md): ${
                   lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: oidcBehindForwardAuth) cfg))
+                }";
+              }
+              {
+                assertion = lib.all (e: !knownRedWithAlert e) (builtins.attrValues cfg);
+                message = "integration: a known-red check does not page, so it declares no alert text; put the reason in knownRed: ${
+                  lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: knownRedWithAlert) cfg))
                 }";
               }
             ];
@@ -798,14 +839,15 @@ _: {
             }:
             mkHttpCheck {
               inherit (check)
-                name
                 group
                 interval
                 conditions
                 ;
+              name = checkName check;
               url = checkUrl name e check;
               alerts = checkAlert name e check;
             }
+            // lib.optionalAttrs (isKnownRed check) { tags = [ "known-red" ]; }
             // lib.optionalAttrs (check.client != { }) { inherit (check) client; }
             // lib.optionalAttrs (check.headers != { }) { inherit (check) headers; }
             // lib.optionalAttrs (check.method != null) { inherit (check) method; }

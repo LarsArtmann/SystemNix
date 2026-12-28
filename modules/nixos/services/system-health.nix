@@ -813,7 +813,13 @@ _: {
               # the deployed gatus binary's embedded CREATE TABLE (v5.38.0):
               # endpoints(endpoint_id, endpoint_name, endpoint_group),
               # endpoint_results(endpoint_id, success BOOLEAN, timestamp TIMESTAMP).
-              GATUS_CHRONIC_RED=$(sqlite3 -readonly "${cfg.gatus.dbPath}" "SELECT COUNT(*) FROM endpoints e WHERE EXISTS (SELECT 1 FROM endpoint_results r WHERE r.endpoint_id = e.endpoint_id AND r.timestamp > datetime('now', '-30 minutes')) AND NOT EXISTS (SELECT 1 FROM endpoint_results r WHERE r.endpoint_id = e.endpoint_id AND r.success = 1 AND r.timestamp > datetime('now', '-24 hours'))" 2>/dev/null) || GATUS_CHRONIC_RED=""
+              # Exempt (2026-12-28): an endpoint whose name carries the
+              # registry's known-red marker (" (KNOWN-RED: <reason>)", the
+              # `knownRed` field of a services.integration check) is red on
+              # purpose until a named decision ends it: it is acted on, so it
+              # is not counted here. scripts/test-gatus-chronic-red-sql.sh
+              # pins the exemption and its mutation.
+              GATUS_CHRONIC_RED=$(sqlite3 -readonly "${cfg.gatus.dbPath}" "SELECT COUNT(*) FROM endpoints e WHERE EXISTS (SELECT 1 FROM endpoint_results r WHERE r.endpoint_id = e.endpoint_id AND r.timestamp > datetime('now', '-30 minutes')) AND NOT EXISTS (SELECT 1 FROM endpoint_results r WHERE r.endpoint_id = e.endpoint_id AND r.success = 1 AND r.timestamp > datetime('now', '-24 hours')) AND e.endpoint_name NOT LIKE '%(KNOWN-RED:%'" 2>/dev/null) || GATUS_CHRONIC_RED=""
               if [ -z "$GATUS_CHRONIC_RED" ]; then
                 GATUS_META_ERRORS=1
               fi

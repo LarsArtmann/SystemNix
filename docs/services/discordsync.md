@@ -60,14 +60,18 @@ Rotation: `sudo rm /var/lib/discordsync/immich-api-env && sudo systemctl restart
 ## Monitoring
 
 - Gatus "DiscordSync" (`/healthz`, 60s) — liveness after the thumb-hash backfill
-- Gatus "DiscordSync Legacy DLQ Stable" + "DiscordSync Turso Sync Active" (the Turso check is DELIBERATELY RED while the cloud mirror is paused — local-first stance, do not silence)
+- Gatus "DiscordSync Legacy DLQ Stable" + "DiscordSync Turso Cloud Mirror Syncing (KNOWN-RED: no sync engine (backend sqlite) until the Turso plan decision)" (the Turso check is the stale-mirror signal, red on purpose while no sync engine runs: a `knownRed` check since 2026-12-28, in tree, live from the next deploy; see "Turso sync state" below)
 - `discordsync` in system-health `monitoredServices`; `discordsync-immich-verify` in `extraMonitoredServices` (daemon-less → OnFailure + state metrics, github-auto-assign pattern)
 - SigNoz mirrors (M07): DiscordSync's `monitoring/alerts.yml` tags every rule with its evaluator; the mirrored set lives here in `_signoz-alerts.nix` — 5 rules deployed+live, plus the turso-circuit-breaker and db-file-growth increments (deploy pending 2026-11-02). The 2026-10-15-era note that "DB-growth and sync-failure-count alerts stay Prometheus-only" is OBSOLETE: both are mirrored now, and the host runs NO Prometheus at all. The three contract surfaces (alerts.yml tags, DiscordSync `sig-noz-mirror.list`, this file's mkRule blocks) are enforced by DiscordSync's `monitoring/check_alert_evaluators.py`, which since 2026-11-02 also cross-checks every mirror entry's annotated rule-file name into `_signoz-alerts.nix`
 - Textfile counters `discordsync_unit_io_read_bytes` / `discordsync_unit_io_write_bytes` (30s, unit-cgroup IOAccounting; reset on unit restart) in `discordsync_io.prom`; SigNoz rule `discordsync-read-storm` (>150MB/s over 10m) attributes read storms — the 2026-09-02 integrity-sweep class. Audit fixed-name `.tmp` writers with `bash scripts/audit-textfile-tmp.sh`
 
 ## Turso sync state
 
-`backend = "turso-sync"` + upstream quota fallback: the free plan's `BLOCKED` read error flips the service to fully-local SQLite with cloud sync disabled (journal `turso_local_only_mode`), resuming automatically on plan upgrade. Never "fix" the red Gatus check — it IS the standing stale-mirror signal.
+`backend = "turso-sync"` + upstream quota fallback: the free plan's `BLOCKED` read error flips the service to fully-local SQLite with cloud sync disabled (journal `turso_local_only_mode`), resuming automatically on plan upgrade. Never "fix" its red by loosening the condition: it IS the standing stale-mirror signal until the Turso plan decision.
+
+**State since 2026-10-14 (read 2026-12-28)**: `backend = "sqlite"` (the operator decision noted in `modules/nixos/services/discordsync.nix`), so no sync engine runs and the quota fallback above is not in play; the service's own health answers `{"name":"sync","level":"ok","detail":"offsite sync not configured (backend sqlite)"}` at `/api/health/backup`. The stale-mirror check reads that component since 2026-12-28 and is green only for `offsite sync healthy`: red while no engine runs, red in the local-only fallback, red on a quota error and on consecutive failures. It is a `knownRed` check (`docs/agents/integration-registry.md`, step 9): the reason rides its name, the endpoint carries the gatus tag `known-red`, it pages nowhere, and the chronic-red escalation skips it. An upgraded plan puts the sync engine back and turns the check green by itself (then drop `knownRed`); permanent local-only drops the check.
+
+**What the check was (2026-10-14 to 2026-12-28)**: named "DiscordSync Turso Sync Active", it asserted `discordsync_turso_local_only_mode == 0`, a gauge no engine flips under the sqlite backend. It read GREEN for ten weeks under a name that claimed the opposite while nothing synced, and the runbook called it deliberately red the whole time.
 
 ## Known traps
 

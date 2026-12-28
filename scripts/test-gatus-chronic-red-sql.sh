@@ -57,7 +57,7 @@ trap 'rm -rf "$WORK"' EXIT
 # shellcheck disable=SC2016 # the \$ in the grep pattern matches the literal $( in the module source
 SQL="$(grep 'GATUS_CHRONIC_RED=\$(sqlite3' "$MODULE" | sed -n 's/^.*cfg\.gatus\.dbPath}" "\([^"]*\)".*$/\1/p' | head -1)"
 if [ -n "$SQL" ]; then ok; else bad "could not extract GATUS_CHRONIC_RED SQL from $MODULE"; fi
-for frag in "datetime('now', '-30 minutes')" "datetime('now', '-24 hours')" "success = 1" "r.timestamp >"; do
+for frag in "datetime('now', '-30 minutes')" "datetime('now', '-24 hours')" "success = 1" "r.timestamp >" "e.endpoint_name NOT LIKE '%(KNOWN-RED:%'"; do
   if printf '%s' "$SQL" | grep -qF "$frag"; then ok; else bad "extracted SQL missing fragment: $frag"; fi
 done
 if grep -aqF '2006-01-02 15:04:05.999999999 -0700 MST' "$GATUS_PKG/bin/gatus"; then
@@ -113,6 +113,23 @@ res "$DB" 2 0 '-29 minutes' # 29 min → inside
 res "$DB" 3 0 '-5 minutes'
 res "$DB" 3 1 '-23 hours' # success 23h ago → INSIDE the 24h window → clears
 expect_count "boundaries: 31-min-silent excluded, 29-min counted, 23h-success clears (only fresh29)" "$DB" 1
+
+# ── Phase 4 (2026-12-28): a known-red endpoint is not chronic ────────────
+# A registry check with `knownRed` renders its name with the suffix
+# " (KNOWN-RED: <reason>)" (integration.nix): red on purpose, for months.
+# This escalation counts a red NOBODY ACTED ON; that one is acted on by
+# decision, so the marker in its name exempts it from the count.
+build_db "$DB"
+add_endpoint "$DB" 1 k1 "Demo Mirror (KNOWN-RED: no sync engine until the plan decision)"
+add_endpoint "$DB" 2 k2 chronic-check
+res "$DB" 1 0 '-5 minutes' # known-red: failing and reporting, never green
+res "$DB" 2 0 '-5 minutes' # a real chronic red beside it
+expect_count "known-red: exempt from the escalation while the real chronic red still counts" "$DB" 1
+sqlite3 "$DB" "UPDATE endpoints SET endpoint_name = 'Demo Mirror' WHERE endpoint_id = 1;"
+expect_count "mutation: the same endpoint without its KNOWN-RED marker counts (2)" "$DB" 2
+res "$DB" 1 1 '-5 minutes' # restore the marker and let the endpoint read green
+sqlite3 "$DB" "UPDATE endpoints SET endpoint_name = 'Demo Mirror (KNOWN-RED: stale reason)' WHERE endpoint_id = 1;"
+expect_count "a known-red endpoint that reads green changes nothing (the real chronic red alone)" "$DB" 1
 
 echo "gatus-chronic-red-sql: $PASS_CNT passed, $FAIL_CNT failed"
 [ "$FAIL_CNT" -eq 0 ]

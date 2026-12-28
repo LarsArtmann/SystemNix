@@ -1202,18 +1202,37 @@
                 alert = "DiscordSync legacy DLQ GREW: new entries joined the frozen pre-v4.3 backlog (Jul 3-6 silent-loss incident class regressing). Check journalctl -u discordsync for decode failures; recovery of the frozen 11,404 remains plan M09";
               }
               {
-                # Deliberately RED while local-only — the standing
-                # stale-mirror signal (Turso free plan, decision-pending;
-                # see docs/services/discordsync.md). Do not silence it.
-                name = "DiscordSync Turso Sync Active";
+                # The stale-mirror signal (2026-09-11), truthful and
+                # self-documenting since 2026-12-28. The check reads the
+                # service's own sync component (/api/health/backup,
+                # backuphealth.syncComponent of the pinned rev) and is green
+                # only for "offsite sync healthy"; every other sync state is
+                # red: no sync engine (the sqlite backend of the 2026-10-14
+                # operator decision answers "offsite sync not configured"),
+                # the local-only fallback, a quota error, consecutive
+                # failures. The check it replaces read the gauge
+                # discordsync_turso_local_only_mode, which no engine flips
+                # while the backend is sqlite: under the name "Turso Sync
+                # Active" it read GREEN from 2026-10-14 to 2026-12-28 while
+                # nothing synced. knownRed keeps it red on the board, silent
+                # in Discord and outside the chronic-red escalation, and
+                # names the decision that ends it (the Turso plan decision,
+                # docs/todo/services.md). The pattern pairs the component's
+                # name with its healthy detail (a text that branch alone
+                # emits) and leaves room for a field between, so an upstream
+                # addition to the component does not turn the check red for
+                # good. Both arms were read with the pinned gatus 5.38.0
+                # against the live answer (red) and a compact healthy body
+                # (green), 2026-12-28.
+                name = "DiscordSync Turso Cloud Mirror Syncing";
+                knownRed = "no sync engine (backend sqlite) until the Turso plan decision";
                 group = "Infrastructure";
-                url = "http://localhost:${toString ports.discordsync-api}/metrics";
+                url = "http://localhost:${toString ports.discordsync-api}/api/health/backup";
                 interval = "5m";
                 conditions = [
                   "[STATUS] == 200"
-                  "[BODY] == pat(*discordsync_turso_local_only_mode 0*)"
+                  "[BODY] == pat(*\"name\":\"sync\"*\"detail\":\"offsite sync healthy\"*)"
                 ];
-                alert = "DiscordSync in Turso local-only mode: cloud mirror paused (quota exhausted or sync gave up). Local archive intact, mirror is stale";
               }
               {
                 # GCS visibility mirror (C11(8), 2026-09-27). The in-repo

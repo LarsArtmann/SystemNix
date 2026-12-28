@@ -16,6 +16,9 @@
 #   6. vHost.lanOnly: a plain vHost refuses clients outside loopback and
 #      the LAN ahead of its proxy; the default plain render carries no guard;
 #      the flag on a protected entry fails eval.
+#   7. knownRed (2026-12-28): the name carries the reason, the endpoint
+#      carries the gatus tag "known-red", nothing pages; a known-red check
+#      with an alert text fails eval.
 {
   pkgs,
   inputs,
@@ -102,6 +105,12 @@ let
                 alert = "";
               }
               { name = "Demo Auto Alert"; }
+              {
+                # A red on purpose (2026-12-28): the reason rides the name.
+                name = "Demo Mirror";
+                path = "/api/health/backup";
+                knownRed = "no sync engine until the plan decision";
+              }
             ];
             homepage = {
               name = "Demo";
@@ -165,6 +174,7 @@ let
       healthCheck = demoCheck "Demo Health";
       tcpCheck = demoCheck "Demo TCP";
       autoCheck = demoCheck "Demo Auto Alert";
+      knownRedCheck = demoCheck "Demo Mirror (KNOWN-RED: no sync engine until the plan decision)";
     in
     {
       # Debug aid for the failure branch (empty on green runs).
@@ -201,6 +211,17 @@ let
         (lib.head autoCheck.alerts).description == "Demo Auto Alert down — graph.home.lan unreachable";
       gatus-rides-full-pipeline = builtins.any (
         e: e.name == "Demo Health"
+      ) c.services.gatus.settings.endpoints;
+      # knownRed: self-documenting by construction. The suffix is the
+      # marker the chronic-red escalation reads (system-health.nix), so its
+      # exact shape is pinned here.
+      gatus-known-red-named = knownRedCheck != null;
+      gatus-known-red-tag = knownRedCheck != null && knownRedCheck.tags == [ "known-red" ];
+      gatus-known-red-silent = knownRedCheck != null && knownRedCheck.alerts == [ ];
+      gatus-known-red-rides-full-pipeline = builtins.any (
+        e:
+        e.name == "Demo Mirror (KNOWN-RED: no sync engine until the plan decision)"
+        && e.tags or [ ] == [ "known-red" ]
       ) c.services.gatus.settings.endpoints;
       gatus-conditions-default = healthCheck.conditions == [ "[STATUS] == 200" ];
       dashboard-tile-present = tile != null;
@@ -357,6 +378,35 @@ let
   # negative-test harness (scripts/negative-test-lints.sh, group
   # tilecoverage) proves the fire paths against the real toplevel eval.
 
+  # Negative case (known-red contradiction, 2026-12-28): a known-red check
+  # never pages, so one that also declares an alert text must fail eval
+  # naming the entry; otherwise a reason and a page sit side by side and the
+  # page is the one nobody reads.
+  knownRedContradictionFires =
+    let
+      c = evalConfig [
+        {
+          services.integration.ghost-known-red = {
+            subdomain = "timers";
+            port = 8098;
+            vHost.layer = "plain";
+            homepage.icon = "miniflux.png";
+            checks = [
+              {
+                name = "Ghost Mirror";
+                knownRed = "a decision is open";
+                alert = "this text would reach nobody";
+              }
+            ];
+          };
+        }
+      ];
+      failing = builtins.filter (a: !a.assertion) c.assertions;
+    in
+    builtins.any (
+      a: lib.hasPrefix "integration:" a.message && lib.hasInfix "ghost-known-red" a.message
+    ) failing;
+
   failedChecks = lib.filterAttrs (_: v: !v) (
     builtins.removeAttrs positive [ "failingAssertionMessages" ]
   );
@@ -393,6 +443,11 @@ else if !optoutContradictionFires then
 else if !lanOnlyOnProtectedFires then
   pkgs.runCommand "integration-registry-test" { } ''
     echo "caddy-config lanOnly-on-protected assertion did NOT fire for ghost-lan"
+    exit 1
+  ''
+else if !knownRedContradictionFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry known-red contradiction assertion did NOT fire for ghost-known-red"
     exit 1
   ''
 else
