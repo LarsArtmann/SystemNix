@@ -129,6 +129,7 @@ in
     ./lid.nix
     ./forgejo-runner.nix
     ./netbird.nix
+    ./watchdog.nix
   ];
 
   options.broadwell = {
