@@ -790,7 +790,34 @@
               (serviceOneshotDefaults { })
             ];
           };
-        };
+        } // lib.optionalAttrs cfg.carddavProjection.enable (
+          # One unit per account (T13): the account is the run script's argument.
+        builtins.listToAttrs (
+          map (account: {
+            name = "crm-carddav-projection-${account}";
+            value = {
+              description = "Kith CRM — Stalwart → journal people projection (${account}, T13)";
+              inherit onFailure;
+              after = [ "pim-sync.service" ];
+              environmentFile = config.sops.templates."crm-carddav-dav-env".path;
+              serviceConfig = lib.mkMerge [
+                {
+                  Type = "oneshot";
+                  User = user;
+                  Group = group;
+                  # Placeholder refusal (pim-sync config-check pattern): a
+                  # PLACEHOLDER value would auth-fail against Stalwart and
+                  # bury the cause. Fail loudly, name the paste step.
+                  ExecStartPre = [ (lib.getExe projectionConfigCheck) ];
+                  ExecStart = [ (lib.getExe projectionRun) ];
+                  TimeoutStartSec = "10min";
+                }
+                (serviceOneshotDefaults { })
+              ];
+            };
+          }) cfg.carddavProjection.accounts
+        )
+        );
 
         systemd.timers.crm-backup = {
           description = "Nightly Kith CRM backup (journal + identity)";
@@ -950,15 +977,13 @@
         # the pim-sync DAV account the projection authenticates as
         # (pim-sync.yaml; declared here too, so the projection stands on
         # its own when pim-sync is off).
-        sops.secrets = lib.mkIf cfg.carddavProjection.enable {
-          crm_stalwart_dav_password = {
-            sopsFile = ../../../platforms/nixos/secrets/crm.yaml;
-            restartUnits = projectionUnits;
-          };
-          pim_sync_stalwart_dav_user = {
-            sopsFile = ../../../platforms/nixos/secrets/pim-sync.yaml;
-            restartUnits = projectionUnits;
-          };
+        sops.secrets.crm_stalwart_dav_password = lib.mkIf cfg.carddavProjection.enable {
+          sopsFile = ../../../platforms/nixos/secrets/crm.yaml;
+          restartUnits = projectionUnits;
+        };
+        sops.secrets.pim_sync_stalwart_dav_user = lib.mkIf cfg.carddavProjection.enable {
+          sopsFile = ../../../platforms/nixos/secrets/pim-sync.yaml;
+          restartUnits = projectionUnits;
         };
 
         sops.templates."crm-carddav-dav-env" = lib.mkIf cfg.carddavProjection.enable {
@@ -971,34 +996,6 @@
             CRM_CARDDAV_PASSWORD = config.sops.placeholder.crm_stalwart_dav_password;
           };
         };
-
-        systemd.services = lib.mkIf cfg.carddavProjection.enable (
-          builtins.listToAttrs (
-            map (account: {
-              name = "crm-carddav-projection-${account}";
-              value = {
-                description = "Kith CRM — Stalwart → journal people projection (${account}, T13)";
-                inherit onFailure;
-                after = [ "pim-sync.service" ];
-                environmentFile = config.sops.templates."crm-carddav-dav-env".path;
-                serviceConfig = lib.mkMerge [
-                  {
-                    Type = "oneshot";
-                    User = user;
-                    Group = group;
-                    # Placeholder refusal (pim-sync config-check pattern): a
-                    # PLACEHOLDER value would auth-fail against Stalwart and
-                    # bury the cause. Fail loudly, name the paste step.
-                    ExecStartPre = [ (lib.getExe projectionConfigCheck) ];
-                    ExecStart = [ (lib.getExe projectionRun) ];
-                    TimeoutStartSec = "10min";
-                  }
-                  (serviceOneshotDefaults { })
-                ];
-              };
-            }) cfg.carddavProjection.accounts
-          )
-        );
 
         systemd.timers = lib.mkIf cfg.carddavProjection.enable (
           builtins.listToAttrs (
