@@ -263,10 +263,10 @@
                   # fixed by the CI-triage session completing this wave).
                   dst="${backupDir}/grimmory-$(date +%Y-%m-%d).sql.gz"
                   tmp=$(mktemp "${backupDir}/.grimmory-dump.XXXXXX")
-                  trap 'rm "$tmp"' EXIT
+                  trap '${pkgs.coreutils}/bin/unlink "$tmp" 2>/dev/null || true' EXIT
                   ${config.services.mysql.package}/bin/mariadb-dump \
                     --single-transaction --routines --events --databases grimmory \
-                    | gzip -c > "$tmp"
+                    | ${pkgs.gzip}/bin/gzip -c > "$tmp"
                   chmod 0644 "$tmp"
                   mv -f "$tmp" "$dst"
                   trap - EXIT
