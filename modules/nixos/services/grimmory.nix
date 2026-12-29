@@ -256,14 +256,20 @@
                 ExecStart = pkgs.writeShellScript "grimmory-backup" ''
                   set -euo pipefail
                   # Atomic temp-then-mv: a killed run can never leave a torn
-                  # file at the freshness-checked name.
+                  # file at the freshness-checked name. mktemp, not a fixed
+                  # $dst.tmp: the textfile-tmp audit forbids fixed tmp names
+                  # in shared dirs (a foreign-owned leftover at that exact
+                  # name would EACCES every later run; textfile-tmp FAIL,
+                  # fixed by the CI-triage session completing this wave).
                   dst="${backupDir}/grimmory-$(date +%Y-%m-%d).sql.gz"
-                  tmp="$dst.tmp"
+                  tmp=$(mktemp "${backupDir}/.grimmory-dump.XXXXXX")
+                  trap 'rm "$tmp"' EXIT
                   ${config.services.mysql.package}/bin/mariadb-dump \
                     --single-transaction --routines --events --databases grimmory \
                     | gzip -c > "$tmp"
+                  chmod 0644 "$tmp"
                   mv -f "$tmp" "$dst"
-                  chmod 0644 "$dst"
+                  trap - EXIT
                   # 14-day retention (miniflux/cv-backup pattern): full dump
                   # each night.
                   find ${backupDir} -name 'grimmory-*.sql.gz' -mtime +14 -delete
