@@ -588,6 +588,72 @@ does now, or be retired after the first `Connected` (see above). What `verify` s
 (information) while the stored configuration still names the cloud and no key is armed; a failure once the stored
 configuration names the control plane and the daemon is not connected.
 
+## The watchdog
+
+Since 2026-12-29 the laptop is the one machine that notices evo-x2 being gone: everything else that would page about
+evo-x2 runs on evo-x2 (`platforms/nixos/broadwell/watchdog.nix`, `broadwell.watchdog.enable = true`). The owner's
+wording of 2026-12-28: an off-box watcher that pages Discord when evo-x2 or DNS `.53` stops answering.
+
+`broadwell-watchdog.service` runs once a minute (`broadwell-watchdog.timer`: two minutes after a boot, then every
+minute; a switch that creates the timer on a machine that has been up longer starts the first run at once) and asks
+four things of the LAN: a ping of evo-x2 (`192.168.1.150`; one packet, two seconds), its SSH port (a TCP connection
+closed again without a word), the virtual DNS address (`192.168.1.53`) for `forgejo.home.lan`, and evo-x2's own address
+for the same name. A probe that fails is asked once more after a second: a switch that changes the network profile of
+the laptop activates it again, and the first run after the switch of 2026-12-29 read ping and ssh fail beside a DNS
+that answered (read at 16:43 that day: 124 runs since, that one `pending`, the rest `good`).
+
+The verdicts: `good` when ping, ssh and the DNS answer; otherwise one failure counted per run: `pending` for the first
+two, `alert` on the third (the page), `bad` while it stays so inside the half hour, `remind` for the page that is
+repeated every 1800 seconds, and `recovered` on the first good run after a page, which pages once more with the
+length of the outage. The options are `evoAddress`, `dnsAddress`, `dnsName`, `interval`, `failAfter` (3) and
+`remindAfter` (1800). The newest reading is `/var/lib/broadwell-watchdog/last-run` (`at`, `verdict`, `armed`, the
+four readings), the count and the times of the pages in `state` beside it (written as `state.new` and renamed, never
+half of one). One run is about 100 ms and 6 MB.
+
+**The webhook is a secret this machine may hold**, although it holds no provider key: `platforms/nixos/secrets/broadwell-watchdog.yaml`,
+the key `discord_webhook`, the same Discord webhook that the failure toasts, SigNoz's alerting and discordsync use
+(`discord_alert_webhook_url` of `signoz.yaml`; copied in one pipeline, no value on a command line or in a file),
+encrypted for evo-x2 and broadwell (a rule in `.sops.yaml`, the recipients from `platforms/nixos/broadwell/sops-recipients.nix`).
+`broadwell.watchdog.webhookArmed` (read-only) is true while the file exists and names the laptop's recipient: the
+secret is declared then and the unit gets it as a credential (`LoadCredential=webhook:<the sops path>`, root 0400
+under `/run/secrets/broadwell-watchdog-webhook`; the unit, a dynamic user, reads it through `%d`), and the script
+hands the address to curl through its config on stdin, never a command line. Without the file the watchdog probes and
+cannot page: its journal says `not armed (this host holds no webhook)` in place of each page.
+
+What it cannot see: itself (a laptop that is off, asleep or off the LAN watches nothing: evo-x2's Gatus check
+`broadwell SSH` pages for that, [docs/agents/monitoring.md](../agents/monitoring.md)), and the LAN's internet (a page
+needs Discord reachable). Whether a planned reboot of evo-x2 lasts three bad runs, and so pages, is not measured: the
+box's last two boots followed a freeze and a power-off of 30 hours. If it pages on a boot, `failAfter` is the number.
+
+To read it: `ssh root@192.168.1.47 journalctl -u broadwell-watchdog.service -n 5`, or `nix run .#deploy-broadwell -- verify`,
+whose `watchdog` section reads the timer, the newest run and its four readings beside its own
+([What verify proves](#what-verify-proves)). The first run after a switch belongs in the read of that switch.
+
+## A check on the laptop
+
+The third role of 2026-12-28: a calm disk with KVM for checks that evo-x2 defers during a storm.
+`nix run .#check-on-broadwell -- <check> [<check> ...]` (`scripts/broadwell-check.sh`) builds checks of this flake
+(`checks.x86_64-linux.<name>`, as `nix flake check` would) on the laptop, one transient unit per check, and prints
+each verdict here:
+
+1. `nix flake archive --to ssh://root@192.168.1.47 .` copies the flake and the inputs of its lock into the laptop's
+   store (nothing is built here); the units evaluate that store path, never a checkout there (a scratch copy loses
+   the inputs to the laptop's garbage collection).
+2. Each check is a `systemd-run` unit on the laptop named `check-on-<name>`, under `RuntimeMaxSec` (14400 seconds
+   unless `--timeout` says otherwise) and `MemoryMax=6G`, with a garbage-collector root under
+   `/nix/var/nix/gcroots/check-on-broadwell/` that the unit removes when it ends, whatever way it ends. A dropped
+   ssh does not end it; `--detach` returns at once and says how to follow its log.
+3. The door follows each unit here and ends with one line per check; a failed one is read with
+   `ssh root@192.168.1.47 journalctl -u check-on-<name>`.
+
+A name is one check's under `checks.x86_64-linux` (letters, digits, dots, underscores and hyphens; two dots in a row
+are refused), so `nix run .#check-on-broadwell -- broadwell-config broadwell-runner` builds two. What it does not do:
+judge pressure here or there (a check that outgrows the laptop fails there with the cap in its log, and stays on
+evo-x2), run a check that needs evo-x2's GPU or disks, or write anything under `/home`. The first real one:
+`research-index`, 3 min 46 s on 2026-12-29 (`/nix/store/xxlkamb31hakrb6p2m9bbwimd9bijqbn-research-index`). The VM
+checks are the point (KVM in the sandbox there, proven 2026-12-28), and the first of them through the door is not run
+yet.
+
 ## Checks
 
 | Check                                   | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Cost                                                                                                                |
@@ -597,6 +663,8 @@ configuration names the control plane and the daemon is not connected.
 | `checks.x86_64-linux.broadwell-runner`  | a VM boots the configuration beside a real Forgejo 15.0.12: the unit is outside the boot transaction and says so without a token; with a token minted the way evo-x2's runner mints its own it registers once and declares the one label; the verify script's `runner` section passes in the guest and refuses a stopped runner; the timer brings the runner back; a job pushed to the forge runs on it (a user that is neither root nor lars; nix, go, node, jq, python3 and gcc answer; a write into the Go cache; no root-only file readable; a build through the nix daemon), and the job that names `native` does not; the trim runs on a real tree; after a reboot the runner is up again with no token on disk; and what a second registration says is printed as a fact | about 8 minutes with KVM                                                                                            |
 | `checks.x86_64-linux.broadwell-deploy`  | the deploy script against a scripted machine (`tests/broadwell-deploy-scenarios.sh`): every refusal and what it protects, what it puts on the machine's stdin, its exit codes; real `ssh-to-age` on keys made in the build; the verify script's `runner`, `desktop` and `netbird` sections on stand-ins                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | under a minute                                                                                                      |
 | `checks.x86_64-linux.broadwell-netbird` | a VM boots the configuration with a key armed for a fixture recipient (a mock sops module, and no management server anywhere): multi-user.target is up while the login is still in its first wait; the login's shape; the first attempt gives up, no unit is failed and the next starts; the two switches, the control plane on the client's command, the key for root alone; the verify script's `netbird` section passes in the guest but the one check that needs the control plane; the watchdog's decisions on a daemon's words handed to it as a file, the daemon restarted on the third run without a connection and not again within the hour, the login started when the control plane asks for one                                                                    | about 5 minutes                                                                                                     |
+| `checks.x86_64-linux.broadwell-watchdog` | the watchdog script of the installed laptop against commands that answer from files (`tests/broadwell-watchdog-test.sh`): the four readings, the count, the page on the third bad run, the half hour, the recovery page, the webhook read from a file and sent through curl's config, a probe that fails once and is asked again; and `tcp-probe` itself against a listener and a closed port |
+| `checks.x86_64-linux.broadwell-check`     | the check door against a scripted ssh and nix (`tests/broadwell-check-scenarios.sh`): the name rule, what is copied and from where, each unit's bounds and roots, each verdict, the refused arguments |
 | `checks.x86_64-linux.ai-meter-vm`       | the server side: the LAN door's registry entries, a client on another host, the persistent key in the proxy's mirror                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | minutes                                                                                                             |
 
 The VMs have no host key of the kind sops-nix uses and no GPU: the boot test proves the unarmed host; the runner and
@@ -746,17 +814,20 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs generation 13 since 2026-12-20 14:46 (master at `1426a6c2b` with two uncommitted documentation
-  files, toplevel `1w4zippx393w3fbsimd02hgbwxrjsmi9`; the deploy that carried `hwid` to it, which also started the time
-  client's units: `time-server-reanchor.timer` and a restarted `systemd-timesyncd`; `verify` passed with `--any-system`
-  because master had moved on in between), switched, not booted: the running boot is still the one of 2026-12-18 20:38 into
-  generation 9, and a boot into 13 is not seen yet (the window is proven at two boots into 7 and 9). What the main
-  tree gains after that reaches it with the next deploy.
+- The laptop runs generation 17 since 2026-12-29 14:38 (master at `b71e1cb50`, deployed from a clean worktree: the
+  off-box watchdog armed, the nix daemon's caps, the runner's shared-label option off; generation 13 of 2026-12-20 had
+  carried `hwid` to it and started the time client's units), switched, not booted: the running boot is still the one of
+  2026-12-18 20:38 into generation 9, and a boot into 17 is not seen yet (the window is proven at two boots into 7 and
+  9). What the main tree gains after that reaches it with the next deploy.
 - The NetBird key's file stays armed: whether it is retired is the owner's call ([NetBird](#netbird)).
+- The watchdog's first real page is not sent yet: its paging is proven by the scenario suite, with a recorded curl
+  ([The watchdog](#the-watchdog)). The first outage, or reboot, of evo-x2 is the proof still open.
 - No push alert when the laptop leaves the mesh: the watch heals and writes its journal. An observer's check from
   evo-x2 over the mesh would page each time the laptop is off.
-- No workflow says `runs-on: broadwell` yet: the runner is registered and idle until jobs are switched to it
-  ([The runner](#the-runner)). A job ran on it only in the VM test; the first real job is the proof still open.
+- The laptop takes only `runs-on: broadwell` today: `takeSharedLabels` is off until the eight workflow files that
+  name evo-x2's build cache say `runs-on: evo-x2` (their repositories are the owner's to push), then one option flips
+  ([The runner](#the-runner)). The first real job ran on it on 2026-12-29, the check `research-index` through the check
+  door; the first CI job is still open.
 - The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
 - The registration token of 2026-12-15 19:13 is, by everything measured, still valid at the real forge: on a
   stand-in of the same version a token never expires, registers any number of runners, and minting another leaves
@@ -768,7 +839,8 @@ hardware is what `deploy-broadwell verify --calls` proves.
   generation behind; not this host's to deploy).
 - No armed VM test for the laptop's own key: the VM tests carry a mock sops module and keys that are nobody's; the
   real render is proven on the machine (`verify`, and `verify --calls` for the client key).
-- No monitoring beyond the NetBird watch and the runner's own restarts, no offsite inclusion.
+- No monitoring of the laptop beyond the NetBird watch, the runner's own restarts and evo-x2's Gatus check
+  `broadwell SSH` (in the tree since 2026-12-29, live on evo-x2 from its next deploy); no offsite inclusion.
 - The labwc desktop is a second copy of `platforms/nixos/rpi3/desktop.nix` (candidate for one shared module).
 - No battery warning in the session (labwc has no bar).
 - TLP or power-profiles not configured.
