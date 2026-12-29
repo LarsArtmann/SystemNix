@@ -388,11 +388,11 @@ expect "verify rebuilds nothing" uncalled "nixos-rebuild "
 expect "verify evaluated the toplevel" called "nix eval --raw .#nixosConfigurations.broadwell.config.system.build.toplevel"
 expect "verify logs in once" count " bash -s" 1
 expect "verify relays the machine's verdict" says "VERIFY PASS"
-expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 18 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nEXPECTED='$TOPLEVEL'"
-expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 18 "$verifyScript"
+expect_fed "verify's stdin starts with the facts, each a quoted shell word" 1 starts 19 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_SHARED=false\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nEXPECTED='$TOPLEVEL'"
+expect_fed "verify's stdin is then the verify script, unchanged" 1 rest 19 "$verifyScript"
 
 run verify --any-system
-expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 17 "$verifyScript"
+expect_fed "--any-system leaves the toplevel out of the stdin" 1 rest 18 "$verifyScript"
 expect "--any-system does not evaluate the toplevel" uncalled "nix eval --raw"
 
 run verify --calls
@@ -427,10 +427,10 @@ expect_fed "the probe is fed the NetBird daemon's unit after the btop window's" 
 FACTS_JSON="$facts/netbird-off.json" run switch
 expect_fed "a configuration from before the client feeds the probe an empty unit" 1 starts 5 "DOOR='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nBTOP_UNIT='btop-window.service'\nNETBIRD_UNIT=''"
 FACTS_JSON="$facts/netbird-on.json" run verify
-expect_fed "verify is fed the NetBird facts after the btop ones, each a quoted shell word" 1 starts 26 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nEXPECTED='$TOPLEVEL'"
-expect_fed "the verify script follows the NetBird facts, unchanged" 1 rest 26 "$verifyScript"
+expect_fed "verify is fed the NetBird facts after the btop ones, each a quoted shell word" 1 starts 27 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_SHARED=false\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nEXPECTED='$TOPLEVEL'"
+expect_fed "the verify script follows the NetBird facts, unchanged" 1 rest 27 "$verifyScript"
 FACTS_JSON="$facts/netbird-on.json" run verify --any-system
-expect_fed "--any-system leaves the toplevel out here too" 1 rest 25 "$verifyScript"
+expect_fed "--any-system leaves the toplevel out here too" 1 rest 26 "$verifyScript"
 FACTS_JSON="$facts/netbird-armed.json" run verify
 expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARMED=true"
 FACTS_JSON="$facts/netbird-off.json" run verify
@@ -646,7 +646,7 @@ for fn in ok bad info check equals has lacks runner_identity_present runner_toke
 "; else bad "the verify script's $fn was not found"; fi
 done
 runner_section="$(sed -n '/^if want runner; then$/,/^fi$/p' "$verifyScript")"
-runner_inputs="$(sed -n '/^for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do$/,/^fi$/p' "$verifyScript")"
+runner_inputs="$(sed -n '/^for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN runner_shared:RUNNER_SHARED; do$/,/^fi$/p' "$verifyScript")"
 if [ "$(grep -c '^fi$' <<<"$runner_inputs")" = 1 ] && grep -q '^if want runner; then$' <<<"$runner_inputs"; then
   ok "the section's input checks were found in the script"
 else

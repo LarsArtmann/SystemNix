@@ -15,14 +15,14 @@ double authentication.
 | -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subdomain      | `grimmory.home.lan`                                                                                 | `platforms/common/dns-local.nix` (`grimmory`); answered by dnsblockd on `192.168.1.150`, failover `192.168.1.151`                                 |
 | Port           | `8130`                                                                                              | `lib/ports.nix` `grimmory`; app listens on `127.0.0.1:8130` loopback only                                                                          |
-| Units          | `grimmory.service` + `mysql.service`                                                                | the Java app plus its local MariaDB; enabling Grimmory adds MariaDB to this host (first DB daemon here)                                            |
-| Database       | local MariaDB `grimmory`                                                                            | `services.grimmory.database.createLocally = true`; `127.0.0.1:3306` (`lib/ports.nix` `mysql`), loopback-only bind                                 |
+| Units          | `grimmory.service` + `mysql.service`, oneshots `grimmory-books-dir` / `grimmory-bookdrop-dir` / `grimmory-backup-dir`, `grimmory-backup.service` + `grimmory-backup.timer` | the Java app plus its local MariaDB (first DB daemon on this host); three mount-gated pool-dir creators and the nightly dump                    |
+| Database       | local MariaDB `grimmory`                                                                            | `services.grimmory.database.createLocally = true`; `127.0.0.1:3306` (`lib/ports.nix` `mysql`), bind-address pinned to 127.0.0.1 in the module     |
 | Secret         | `grimmory_db_password`                                                                              | sops file `platforms/nixos/secrets/grimmory.yaml`, declared in `modules/nixos/services/sops.nix` with `restartUnits = [ "grimmory.service" ]`     |
 | VHost layer    | `plain`                                                                                             | Caddy `reverse_proxy 127.0.0.1:8130`; never protectedVHost, local app accounts are the auth                                                        |
-| Gatus          | `Grimmory` (loopback) + `Grimmory vHost`                                                            | both hit `/api/v1/healthcheck`, assert 200 and body `pat(*"status":"UP"*)`; the pair says whether the app or the serving chain is at fault        |
+| Gatus          | `Grimmory` (loopback, 30s) + `Grimmory vHost` (5m)                                                  | both hit `/api/v1/healthcheck`, assert 200 and body `pat(*"status":"UP"*)`; the pair says whether the app or the serving chain is at fault. The healthcheck does not query MariaDB: a dead DB shows as a broken library in the UI, not as a red check |
 | Dashboard tile | `Grimmory`                                                                                          | group Media, icon `assets/grimmory.svg` (upstream `assets/logo.svg`; the pinned homarr icon pack has no Grimmory mark)                             |
 | Monitoring     | `monitored = true`                                                                                  | system-health watched units                                                                                                                        |
-| Backup         | `/mnt/pool/backups/grimmory`                                                                        | file pattern `grimmory-*.sql.gz`, `maxAgeHours = 25`; offsite Borg covers `/mnt/pool/services/grimmory` and `/mnt/pool/backups/grimmory`           |
+| Backup         | `/mnt/pool/backups/grimmory` (root-owned 0755)                                                      | dump pattern `grimmory-*.sql.gz`, `maxAgeHours = 25`; offsite Borg covers `/mnt/pool/services/grimmory` and `/mnt/pool/backups/grimmory` (`platforms/nixos/system/backup.nix`) |
 | Storage        | `/var/lib/grimmory`, `/mnt/pool/services/grimmory/books`, `/mnt/pool/services/grimmory/bookdrop`    | app state on root fs; books and BookDrop are pool leaves (`mkPoolDirUnit`, owner `grimmory:grimmory` mode 0750, `RequiresMountsFor` `/mnt/pool`)   |
 
 ## Storage and database
@@ -47,14 +47,20 @@ double authentication.
   sops -d --extract '["grimmory_db_password"]' platforms/nixos/secrets/grimmory.yaml > /dev/null && echo key-present
   ```
 
-- **Backup** (`grimmory-backup.service` + `.timer`): root oneshot after
-  `mysql.service`, `grimmory.service` and the backup dir unit, dumping
+- **Backup** (`grimmory-backup.service` + `grimmory-backup.timer`, implemented
+  in `modules/nixos/services/grimmory.nix`): a root oneshot ordered after
+  `mysql.service`, `grimmory.service` and `grimmory-backup-dir.service`, with
+  `RequiresMountsFor` on the backup dir. It runs
   `mariadb-dump --single-transaction --routines --events --databases grimmory`
-  through gzip to `grimmory-YYYY-MM-DD.sql.gz` (atomic tmp rename, mode 0644),
-  14 day retention. Timer: nightly 03:30, `RandomizedDelaySec = 10min`,
-  `Persistent = true`, `OnBootSec = 10min` (the miniflux 2026-12-01 lesson:
-  without `OnBootSec` a boot-time catch-up can fire behind the pool mount and
-  is lost). The integration backup-freshness check alerts past 25h stale.
+  (binary from `config.services.mysql.package`, never ambient PATH) through
+  gzip to `grimmory-YYYY-MM-DD.sql.gz`: atomic tmp rename, mode 0644, 14 day
+  retention. The backup dir leaf is root-owned 0755: the dump needs no
+  service-user write access. Timer: nightly 03:30 (staggered after the ~02:45
+  miniflux dump), `RandomizedDelaySec = 10min`, `Persistent = true`,
+  `OnBootSec = 10min` (the miniflux 2026-12-01 lesson, pinned by an eval
+  assertion on the rendered timer). `scripts/deploy.sh` restarts
+  `grimmory-backup-dir` in its provisioner loop, and the integration
+  backup-freshness check alerts past 25h stale.
 - Dump auth is MariaDB root over the unix socket; the unit needs no password.
   `mariadb-dump` resolves from `config.services.mysql.package`, not ambient
   PATH.
@@ -133,13 +139,17 @@ double authentication.
 - **MariaDB dump auth is socket-based:** the backup runs as root over the
   unix socket and needs no password. Do not add one to the backup unit.
 - **No OIDC env:** upstream configures OIDC in its UI only (provider name,
-  client ID, issuer URI, JWKS URL); there are no provider env keys. v1 sets
-  `FORCE_DISABLE_OIDC = true`; flipping OIDC on later is the stretch task and
-  keeps the local admin as break-glass.
+  client ID, issuer URI, JWKS URL); there are no provider env keys. v1 pins
+  `FORCE_DISABLE_OIDC = true` and `API_DOCS_ENABLED = false`; flipping OIDC on
+  later is the stretch task and keeps the local admin as break-glass.
 - **Gatus `pat()` is a GLOB, not a regex:** `[BODY] == pat(*"status":"UP"*)`
   is shell-glob syntax; regex quantifiers silently never match.
 - **No secret in the repo:** the DB password lives only in the sops file.
   `systemctl cat grimmory` shows a credential path, never a value.
+- **`MemoryMax = 2G` is a plan value, not a measurement:** the JVM derives its
+  default heap from the cgroup limit (a quarter of it). Read the unit's RSS
+  after a few library sessions before changing it; a larger heap needs
+  `JAVA_TOOL_OPTIONS` in `services.grimmory.environment`.
 
 ## Verification
 
