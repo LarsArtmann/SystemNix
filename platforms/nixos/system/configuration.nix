@@ -1155,6 +1155,8 @@ in
       # Runbook: docs/services/miniflux.md
       miniflux.enable = true;
       miniflux.oidcLink.enable = true;
+      # Grimmory ebook library for Kanyu; runbook: docs/services/grimmory.md
+      grimmory.enable = true;
       # Explicit, not auto: auto mode requires exactly ONE Pocket ID user and
       # one miniflux user; prod Pocket ID's user count is not guaranteed to
       # stay 1. 'lars' matches both the Pocket ID username and the break-glass
