@@ -49,6 +49,8 @@ let
   registration = "forgejo-runner-registration";
   # The secret the NetBird client declares while its enrollment key is armed.
   netbirdSetupKey = "netbird_setup_key";
+  # The secret the watchdog declares while its webhook file is armed.
+  webhookKey = "broadwell-watchdog-webhook";
 
   # The Forgejo runner as the machine runs it, and its registration leg: the
   # one pre-start line that carries the register script, which names its
@@ -657,6 +659,11 @@ let
     lib.findFirst (word: lib.hasInfix "/bin/broadwell-watchdog" word) null (
       lib.splitString " " (watchdogOf config).serviceConfig.ExecStart
     );
+  # The command line without the webhook's prefix, which an armed unit
+  # carries in front of it (the `webhook` pin reads that prefix).
+  watchdogCommand =
+    config:
+    lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf config).serviceConfig.ExecStart;
   watchdogPins = {
     timer =
       config:
@@ -677,7 +684,7 @@ let
       && service.DynamicUser == true
       && service.StateDirectory == watchdogName
       && watchdogScript config != null
-      && lib.removePrefix (watchdogScript config) service.ExecStart
+      && lib.removePrefix (watchdogScript config) (watchdogCommand config)
       == " ${watch.stateDir} ${watch.watchedAddress} ${watch.dnsAddress} ${watch.dnsName} ${toString watch.failAfter} ${toString watch.remindAfter}";
     commands =
       config:
@@ -774,14 +781,24 @@ let
     };
   watchdogThisHost = watchdogFor [ installed.broadwell.watchdog.ageRecipient ];
   watchdogAnotherHost = watchdogFor [ (recipient "e") ];
+  # The same armed file, with one fact of the armed unit broken on purpose.
+  watchdogArmedWith =
+    module:
+    brokenConfig (
+      {
+        broadwell.watchdog.webhookFile = pkgs.writeText "broadwell-watchdog.yaml" (
+          keyFile [ installed.broadwell.watchdog.ageRecipient ]
+        );
+      }
+      // module
+    );
   watchdogArmedCases = [
     {
       name = "watchdog arming rule: a webhook file encrypted for this host arms the watchdog, and the unit gets it as a credential";
       pass =
         watchdogThisHost.broadwell.watchdog.webhookArmed
         && watchdogPins.webhook watchdogThisHost
-        && lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf watchdogThisHost).serviceConfig.ExecStart
-        == (watchdogOf installed).serviceConfig.ExecStart;
+        && watchdogCommand watchdogThisHost == watchdogCommand installed;
     }
     {
       name = "watchdog arming rule: a file encrypted for another host leaves the watchdog unarmed, with no secret and no credential";
@@ -790,8 +807,24 @@ let
         && watchdogPins.webhook watchdogAnotherHost;
     }
     {
-      name = "watchdog arming rule: the unarmed unit starts with the script itself";
+      name = "watchdog arming rule: the installed unit's command line is the script and its six arguments, the webhook only in front of them";
       pass = watchdogPins.run installed && watchdogPins.webhook installed;
+    }
+    {
+      name = "watchdog arming rule: the pin refuses an armed unit that loads no credential";
+      pass = !(
+        watchdogPins.webhook (watchdogArmedWith {
+          systemd.services.${watchdogName}.serviceConfig.LoadCredential = lib.mkForce [ ];
+        })
+      );
+    }
+    {
+      name = "watchdog arming rule: the pin refuses an armed unit whose command line lost the webhook";
+      pass = !(
+        watchdogPins.webhook (watchdogArmedWith {
+          systemd.services.${watchdogName}.serviceConfig.ExecStart = lib.mkForce (watchdogScript installed);
+        })
+      );
     }
   ];
 
@@ -1486,23 +1519,31 @@ let
         && !lib.hasInfix "\n " dnsblockdCaPem;
     }
     {
-      name = "installed: each secret is declared only once its file is armed (the client key, the runner's registration token)";
+      name = "installed: each secret is declared only once its file is armed (the client key, the runner's registration token, the watchdog's webhook)";
       pass =
         (armed || !builtins.elem clientKey declaredKeys)
-        && (runner.registrationArmed || !builtins.elem registration declaredKeys);
+        && (runner.registrationArmed || !builtins.elem registration declaredKeys)
+        && (installed.broadwell.watchdog.webhookArmed || !builtins.elem webhookKey declaredKeys);
     }
     {
-      name = "installed: no secret is declared beyond the client key, the runner's registration token and the NetBird enrollment key (the last only while its file is in the tree)";
+      name = "installed: no secret is declared beyond the client key, the runner's registration token, the NetBird enrollment key and the watchdog's webhook (the last two only while their files are in the tree)";
       pass =
-        builtins.all (key: key == clientKey || key == registration || key == netbirdSetupKey) declaredKeys
-        && (builtins.elem netbirdSetupKey declaredKeys) == netbirdKeyIsArmed;
+        builtins.all (
+          key:
+          key == clientKey || key == registration || key == netbirdSetupKey || key == webhookKey
+        ) declaredKeys
+        && (builtins.elem netbirdSetupKey declaredKeys) == netbirdKeyIsArmed
+        && (builtins.elem webhookKey declaredKeys) == installed.broadwell.watchdog.webhookArmed;
     }
     {
       name = "installed: once armed, exactly the ai-meter client key is declared for lars, and no provider key";
       pass =
         !armed
         || (
-          builtins.filter (key: key != registration && key != netbirdSetupKey) declaredKeys == [ clientKey ]
+          builtins.filter (
+            key: key != registration && key != netbirdSetupKey && key != webhookKey
+          ) declaredKeys
+          == [ clientKey ]
           && installed.sops.secrets.${clientKey}.sopsFile == installed.broadwell.crush.clientKeyFile
           && installed.sops.secrets.${clientKey}.key == "client_key"
           && installed.sops.secrets.${clientKey}.owner == "lars"
