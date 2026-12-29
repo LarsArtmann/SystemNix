@@ -59,17 +59,17 @@
 #      this system and the service client was not found (2026-12-26). The same
 #   run found the script reading two equal certificates as different on a
 #   set whose openssl spells the label of a fingerprint in lower case.
-#   25. and 26. The hwid CLI the tree carries for the set: a build of the
-#      package with a file of the tool's shape puts it on the stand-in and
-#      reads it back by its hash, names a stale one, and does not run it on a
-#      machine that is no ARM; a build that carries none names the file the
-#      set still holds and removes it. The tool's real run is read on the set.
 #   23. and 24. The two ends of the apply path: a set that is off is named
 #      as such and nothing is written; an apply that fails halfway names the
 #      step and writes nothing past it, and one whose hook does not run is
 #      not read as done. Before these legs a write that could not land ended
 #      the script on an exit code with no word, and a set that could not be
 #      read turned into twenty facts that read as missing.
+#   25. and 26. The hwid CLI the tree carries for the set: a build of the
+#      package with a file of the tool's shape puts it on the stand-in and
+#      reads it back by its hash, names a stale one, and does not run it on a
+#      machine that is no ARM; a build that carries none names the file the
+#      set still holds and removes it. The tool's real run is read on the set.
 {
   pkgs,
   ...
