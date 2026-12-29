@@ -468,7 +468,11 @@ above remain the dated plan text.
   (download/OPDS/stats + that library) and `OIDC_FORCE_ONLY_MODE` via the
   admin API. `OIDC_ALLOW_UNSAFE_HOSTS=true` is required because
   `auth.home.lan` resolves into a private range; `FORCE_DISABLE_OIDC` is
-  removed.
+  removed. Because the JRE does not trust the dnsblockd CA from the NixOS
+  system bundle, a `dnsblockd-ca` `LoadCredential` delivers the sops CA to
+  the service user, an `ExecStartPre` rebuilds
+  `/var/lib/grimmory/truststore/cacerts` (JRE defaults + CA), and
+  `JAVA_TOOL_OPTIONS` points the JVM at it.
 - Break-glass: `/login?local=true` with the sops admin password. Kanyu must
   have a Pocket ID user/passkey; her first Grimmory sign-in auto-provisions a
   read/download account.

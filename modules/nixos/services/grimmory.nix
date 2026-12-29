@@ -87,6 +87,33 @@
       adminName = "Lars Artmann";
       libraryName = "Kanyu Library";
 
+      # Java does not read the NixOS system CA bundle: its bundled truststore
+      # has only public roots, so OIDC discovery/JWKS against auth.<domain>
+      # (dnsblockd-CA-signed) fails PKIX. Build a private truststore at start
+      # from the JRE's cacerts plus the sops dnsblockd CA and point the JVM at
+      # it through JAVA_TOOL_OPTIONS. ExecStartPre runs as root for the secret;
+      # the resulting keystore holds public certs only.
+      jre = pkgs.temurin-jre-bin;
+      truststoreDir = "/var/lib/grimmory/truststore";
+      truststoreFile = "${truststoreDir}/cacerts";
+      truststoreScript = pkgs.writeShellScript "grimmory-oidc-truststore" ''
+        set -euo pipefail
+        jre=${jre}
+        dir=${truststoreDir}
+        dst=${truststoreFile}
+        ca="''${CREDENTIALS_DIRECTORY}/dnsblockd-ca"
+        ${pkgs.coreutils}/bin/mkdir -p "$dir"
+        ${pkgs.coreutils}/bin/chmod 0750 "$dir"
+        tmp="$(${pkgs.coreutils}/bin/mktemp "$dir/.cacerts.XXXXXX")"
+        trap '${pkgs.coreutils}/bin/unlink "$tmp" 2>/dev/null || true' EXIT
+        ${pkgs.coreutils}/bin/cp "$jre/lib/security/cacerts" "$tmp"
+        ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
+        "$jre/bin/keytool" -importcert -noprompt -trustcacerts \
+          -alias dnsblockd-ca -file "$ca" -keystore "$tmp" -storepass changeit >/dev/null
+        ${pkgs.coreutils}/bin/mv -f "$tmp" "$dst"
+        trap - EXIT
+      '';
+
       provisionScript = pkgs.writeShellApplication {
         name = "grimmory-provision";
         runtimeInputs = [
@@ -231,6 +258,10 @@
             # unless this is on. Only the OIDC client uses the unsafe
             # request factory; other outbound calls keep the SSRF filter.
             OIDC_ALLOW_UNSAFE_HOSTS = "true";
+            # PKIX trust for the dnsblockd-CA-signed auth.<domain> issuer; the
+            # keystore is rebuilt by the root ExecStartPre below. changeit is
+            # the public default truststore password, not a secret.
+            JAVA_TOOL_OPTIONS = "-Djavax.net.ssl.trustStore=${truststoreFile} -Djavax.net.ssl.trustStorePassword=changeit -Djavax.net.ssl.trustStoreType=PKCS12";
           }
           # The JVM reads its time zone from TZ when set (otherwise from
           # /etc/localtime); only a host that declares one gets the entry.
@@ -274,6 +305,12 @@
               # IO tier audit demands a tier: a reader serving books on
               # request.
               ioTier.background
+              {
+                # LoadCredential exposes the sops CA to the service user;
+                # the unprivileged ExecStartPre builds the JRE truststore.
+                LoadCredential = lib.mkAfter [ "dnsblockd-ca:${config.sops.secrets.dnsblockd_ca_cert.path}" ];
+                ExecStartPre = lib.mkAfter [ "${truststoreScript}" ];
+              }
             ];
           };
 

@@ -2,7 +2,7 @@
 
 `grimmory.home.lan` — self-hosted ebook, comic and audiobook library on
 evo-x2, so Kanyu can read her DRM-free books on her iPad over the home LAN
-while the ISP WAN is down. Wraps the nixpkgs-locked `grimmory` 3.6.0 package and its
+while the ISP WAN is down. Wraps the nixpkgs-locked `grimmory` package (3.7.0 at the 2026-12-29 deploy) and its
 `services.grimmory` NixOS module (`modules/nixos/services/grimmory.nix`):
 native systemd units, no container, no WAN exposure. Auth is native Pocket
 ID OIDC (a public PKCE client registered through the integration registry)
@@ -100,7 +100,14 @@ ISP WAN is down.
   `grimmory-provision`. The app's OIDC client needs
   `OIDC_ALLOW_UNSAFE_HOSTS=true` because `auth.home.lan` resolves to the
   private address `192.168.1.150`; the rest of the app's outbound HTTP keeps
-  its SSRF filter.
+  its SSRF filter. Java does not read the NixOS system CA bundle, so the
+  unprivileged `ExecStartPre` `grimmory-oidc-truststore` rebuilds
+  `/var/lib/grimmory/truststore/cacerts` from the JRE's bundled truststore
+  plus the sops `dnsblockd_ca_cert`, which nixpkgs-nix delivers as the
+  `dnsblockd-ca` `LoadCredential`; `JAVA_TOOL_OPTIONS` points the JVM at
+  it. The keystore holds public certs only; `changeit` is the public default
+  truststore password, not a secret. Without this, discovery/JWKS against
+  Caddy's dnsblockd-CA-signed certificate fail PKIX.
 - **Why a local admin exists:** upstream's setup wizard is local-only
   (`POST /api/v1/setup` creates a LOCAL admin) and OIDC settings can only be
   written by an authenticated admin. `grimmory-provision` closes that gap:
@@ -197,7 +204,9 @@ ISP WAN is down.
   is shell-glob syntax; regex quantifiers silently never match.
 - **No secret in the repo:** the DB and admin passwords live only in the
   sops file. `systemctl cat grimmory` and `systemctl cat grimmory-provision`
-  show credential paths, never values.
+  show credential paths, never values. The JVM's `JAVA_TOOL_OPTIONS` carries
+  the public `-Djavax.net.ssl.trustStorePassword=changeit` property, not a
+  credential.
 - **`MemoryMax = 2G` is a plan value, not a measurement:** the JVM derives its
   default heap from the cgroup limit (a quarter of it). Read the unit's RSS
   after a few library sessions before changing it; a larger heap needs
@@ -214,7 +223,10 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://grimmory.home.lan/login   # 20
 curl -fsS https://grimmory.home.lan/api/v1/setup/status            # data:true
 curl -fsS https://grimmory.home.lan/api/v1/public-settings | jq '{oidcEnabled, oidcForceOnlyMode, provider: .oidcProviderDetails.providerName}'
 curl -fsS https://grimmory.home.lan/api/v1/auth/oidc/state          # {"state":"..."}
-systemctl cat grimmory-provision | grep -i password                 # credential path only, no value
+systemctl cat grimmory | grep -E 'db-password|admin-password'        # credential paths only
+systemctl cat grimmory-provision | grep -E 'admin-password'          # credential path only
+ls -l /var/lib/grimmory/truststore/cacerts                           # JRE truststore + dnsblockd CA
+grep -c 'OIDC_ALLOW_UNSAFE_HOSTS' <(systemctl cat grimmory)          # 1
 dig @192.168.1.150 grimmory.home.lan +short                        # 192.168.1.150
 openssl s_client -connect 192.168.1.150:443 -servername grimmory.home.lan </dev/null 2>/dev/null \
   | openssl x509 -noout -ext subjectAltName                        # includes DNS:*.home.lan

@@ -639,12 +639,12 @@ each verdict here:
 1. `nix flake archive --to ssh://root@192.168.1.47 .` copies the flake and the inputs of its lock into the laptop's
    store (nothing is built here); the units evaluate that store path, never a checkout there (a scratch copy loses
    the inputs to the laptop's garbage collection).
-2. Each check is a `systemd-run` unit on the laptop named `check-on-<name>`, under `RuntimeMaxSec` (14400 seconds
+2. Each check is a `systemd-run` unit on the laptop named `check-<name>`, under `RuntimeMaxSec` (14400 seconds
    unless `--timeout` says otherwise) and `MemoryMax=6G`, with a garbage-collector root under
    `/nix/var/nix/gcroots/check-on-broadwell/` that the unit removes when it ends, whatever way it ends. A dropped
    ssh does not end it; `--detach` returns at once and says how to follow its log.
 3. The door follows each unit here and ends with one line per check; a failed one is read with
-   `ssh root@192.168.1.47 journalctl -u check-on-<name>`.
+   `ssh root@192.168.1.47 journalctl -u check-<name>`.
 
 A name is one check's under `checks.x86_64-linux` (letters, digits, dots, underscores and hyphens; two dots in a row
 are refused), so `nix run .#check-on-broadwell -- broadwell-config broadwell-runner` builds two. What it does not do:
@@ -840,7 +840,7 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - No armed VM test for the laptop's own key: the VM tests carry a mock sops module and keys that are nobody's; the
   real render is proven on the machine (`verify`, and `verify --calls` for the client key).
 - No monitoring of the laptop beyond the NetBird watch, the runner's own restarts and evo-x2's Gatus check
-  `broadwell SSH` (in the tree since 2026-12-29, live on evo-x2 from its next deploy); no offsite inclusion.
+  `broadwell SSH` (live since evo-x2's generation 1099, 2026-12-29 18:06); no offsite inclusion.
 - The labwc desktop is a second copy of `platforms/nixos/rpi3/desktop.nix` (candidate for one shared module).
 - No battery warning in the session (labwc has no bar).
 - TLP or power-profiles not configured.

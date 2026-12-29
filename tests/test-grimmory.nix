@@ -81,6 +81,7 @@ let
       # gatus env template); content is irrelevant in an eval-only test.
       sops.secrets.dnsblockd_server_cert.sopsFile = ./fixtures/sops-fixture.yaml;
       sops.secrets.dnsblockd_server_key.sopsFile = ./fixtures/sops-fixture.yaml;
+      sops.secrets.dnsblockd_ca_cert.sopsFile = ./fixtures/sops-fixture.yaml;
       sops.templates."gatus-env".content = "";
       # The service's ONE secret (modules/nixos/services/sops.nix declares
       # it on real hosts, gated on the service): the module passes only its
@@ -121,6 +122,8 @@ let
 
   secretPath = enabled.sops.secrets.grimmory_db_password.path;
   adminSecretPath = enabled.sops.secrets.grimmory_admin_password.path;
+  dnsblockdCaPath = enabled.sops.secrets.dnsblockd_ca_cert.path;
+  truststoreFile = "/var/lib/grimmory/truststore/cacerts";
   appUnit = enabled.systemd.services.grimmory or null;
   appSc = appUnit.serviceConfig;
   # systemd's list-valued keys: nixpkgs hands a scalar through as one
@@ -489,6 +492,8 @@ let
         && cfg.environment.DATABASE_PORT == "3306"
         && cfg.environment.API_DOCS_ENABLED == "false"
         && cfg.environment.OIDC_ALLOW_UNSAFE_HOSTS == "true"
+        && lib.hasInfix "-Djavax.net.ssl.trustStore=${truststoreFile}" cfg.environment.JAVA_TOOL_OPTIONS
+        && lib.hasInfix "trustStorePassword=changeit" cfg.environment.JAVA_TOOL_OPTIONS
         && !(cfg.environment ? FORCE_DISABLE_OIDC)
         && !(cfg.environment ? DATABASE_PASSWORD)
         && !(cfg.environment ? TZ);
@@ -590,11 +595,15 @@ let
         appUnit != null
         && secretPath == "/run/secrets/grimmory_db_password"
         && cfg.database.passwordFile == secretPath
-        && appSc.LoadCredential == [ "db-password:${secretPath}" ]
+        && appSc.LoadCredential == [
+          "db-password:${secretPath}"
+          "dnsblockd-ca:${dnsblockdCaPath}"
+        ]
+        && dnsblockdCaPath == "/run/secrets/dnsblockd_ca_cert"
         && (appSc.Environment or [ ]) == [ ]
-        && builtins.length execStartPre == 1
-        && lib.hasPrefix "+" (lib.head execStartPre)
-        && lib.hasSuffix "-update-grimmory-password" (lib.head execStartPre)
+        && builtins.length execStartPre == 2
+        && builtins.any (p: lib.hasPrefix "+" p && lib.hasSuffix "-update-grimmory-password" p) execStartPre
+        && builtins.any (p: !lib.hasPrefix "+" p && lib.hasSuffix "-grimmory-oidc-truststore" p) execStartPre
         && builtins.all (v: !lib.hasInfix "PASSWORD" v) (builtins.attrValues appUnit.environment);
     }
     {
