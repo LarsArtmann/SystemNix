@@ -50,6 +50,9 @@ writeShellApplication {
 
     set -euo pipefail
 
+    # Row 140: the version line makes log rows and post-mortems rebuild-aware.
+    echo "print-safe: v2 (2026-12-29 hardening: stderr persistence, debug dir, PPD pin)"
+
     PRINTER="Canon_MG2500_series"
     COPIES="''${2:-1}"
     # Overridable for fault-injection tests (stub filter dir); production
@@ -60,6 +63,9 @@ writeShellApplication {
     [ -f "$1" ] || { echo "print-safe: file not found: $1" >&2; exit 1; }
     [ -x "$FILTER_DIR/imagetoraster" ] || { echo "print-safe: imagetoraster missing" >&2; exit 1; }
     [ -x "$FILTER_DIR/rastertogutenprint.5.3" ] || { echo "print-safe: rastertogutenprint missing" >&2; exit 1; }
+    # Row 153 filter pin: the PPD drives imagetoraster's media options — a
+    # missing or emptied PPD fails loudly here instead of mid-raster.
+    [ -s "$PPD" ] || { echo "print-safe: PPD missing or empty: $PPD" >&2; exit 1; }
 
     # print-log ledger hook: every phase is recorded best-effort; logging
     # must NEVER break printing (every call is guarded and || true'd).
@@ -143,8 +149,10 @@ writeShellApplication {
     while :; do
       ATTEMPTS=$((ATTEMPTS + 1))
       rm -f "$WORK/page.raster"
-      { bash -c "'$FILTER_DIR/imagetoraster' 1 lars print-safe 1 'media=A4 ColorModel=RGB' \
-        '$WORK/bw.png' > '$WORK/page.raster'" 2>/dev/null; } 2>/dev/null || true
+      # Row 153: direct invocation (the bash -c wrapper added nothing but a
+      # quoting layer) and stderr PERSISTED across retries for post-mortem.
+      "$FILTER_DIR/imagetoraster" 1 lars print-safe 1 'media=A4 ColorModel=RGB' \
+        "$WORK/bw.png" > "$WORK/page.raster" 2>>"$WORK/imagetoraster.stderr" || true
       if python3 - "$WORK/page.raster" <<'PYEOF' 2>/dev/null
     import struct, sys
     d = open(sys.argv[1], 'rb').read()
@@ -161,12 +169,22 @@ writeShellApplication {
       fi
       if [ "$ATTEMPTS" -ge 5 ]; then
         echo "print-safe: imagetoraster produced an invalid/incomplete raster after $ATTEMPTS attempts" >&2
+        tail -5 "$WORK/imagetoraster.stderr" 2>/dev/null >&2 || true
         ledger record failed --id "$ATTEMPT" --phase threshold --reason "invalid raster after $ATTEMPTS attempts"
         exit 1
       fi
       echo "print-safe: imagetoraster attempt $ATTEMPTS failed validation, retrying..." >&2
       sleep 1
     done
+
+    # Row 153 debug dir: post-mortem artifacts survive the WORK cleanup when
+    # PRINT_SAFE_DEBUG_DIR is set (raster, thresholded PNG, filter stderr).
+    if [ -n "''${PRINT_SAFE_DEBUG_DIR:-}" ]; then
+      mkdir -p "$PRINT_SAFE_DEBUG_DIR"
+      cp "$WORK/page.raster" "$WORK/bw.png" "$PRINT_SAFE_DEBUG_DIR"/ 2>/dev/null || true
+      [ -f "$WORK/imagetoraster.stderr" ] && cp "$WORK/imagetoraster.stderr" "$PRINT_SAFE_DEBUG_DIR"/ || true
+      echo "print-safe: debug artifacts copied to $PRINT_SAFE_DEBUG_DIR"
+    fi
 
     "$FILTER_DIR/rastertogutenprint.5.3" 1 lars print-safe 1 \
       'media=A4 ColorModel=RGB' "$WORK/page.raster" > "$WORK/printer.bin" 2>/dev/null
