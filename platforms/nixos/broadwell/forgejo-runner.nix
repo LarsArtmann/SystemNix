@@ -11,10 +11,11 @@
 # well (`native`, `ubuntu-latest`), and an idle runner here takes those jobs
 # first: it polls every two seconds, evo-x2's runner every fifteen, and the
 # server has no priority (the first runner whose labels fit takes the job).
-# A job that must stay on evo-x2 says `runs-on: evo-x2`: nine workflows on
-# `native` name state under /mnt/buildcache/ci-runner-cache that exists on
-# evo-x2 only (the website deploys of gogenfilter and artmann-technologies-
-# website, the hub's build state), so the switch stays off until they do
+# A job that must stay on evo-x2 says `runs-on: evo-x2`: seven jobs in six
+# workflow files of three repositories write state under
+# /mnt/buildcache/ci-runner-cache that exists on evo-x2 only (three jobs of
+# gogenfilter, two of eventcatalog-hub, the website deploy of
+# artmann-technologies-website), so the switch stays off until they do
 # (docs/services/broadwell.md, "The runner").
 # With two cores and 8 GB this machine is for the light jobs: lint, format,
 # evaluation, small builds. It holds no provider key (owner ruling 2026-12-12)

@@ -353,11 +353,11 @@ Since 2026-12-16 the laptop is a second Forgejo Actions runner for evo-x2's Forg
 overloaded, and its one runner builds beside the desktop and the agent sessions. Measured on evo-x2's runner from
 2026-12-14 13:17 to 2026-12-16 08:42: 81 jobs, about 25.5 hours of job time, in two slots.
 
-| What it takes                                         | What it does not take                                                                                                          |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| one job at a time                                     | a second job while one runs (the Forgejo holds it until a slot is free)                                                        |
-| a job that fits two cores, 8 GB and the numbers below | a job that needs more, or a container runtime (this machine has none)                                                          |
-| a job whose paths are its own                         | a job that names evo-x2's disks: eight workflow files in four repositories name `/mnt/buildcache/...`, which exists there only |
+| What it takes                                         | What it does not take                                                                                                                         |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| one job at a time                                     | a second job while one runs (the Forgejo holds it until a slot is free)                                                                       |
+| a job that fits two cores, 8 GB and the numbers below | a job that needs more, or a container runtime (this machine has none)                                                                         |
+| a job whose paths are its own                         | a job that writes evo-x2's disks: seven jobs in six workflow files of three repositories write `/mnt/buildcache/...`, which exists there only |
 
 **Who gets a job** (owner ruling of 2026-12-28, "give broadwell prio over evo-x2"). The Forgejo has no priority between
 runners and no wildcard label: it hands a job to the first runner whose labels fit, and it is asked, not pushed. So the
@@ -371,10 +371,12 @@ job that names this machine outright says `runs-on: broadwell`, declared in host
 
 **The switch is off today** (`takeSharedLabels = false`, the default): the laptop takes only `runs-on: broadwell`. With
 it off the module refuses evo-x2's labels, the verify script reads that off the facts and the rendered connection, and
-the config check pins both. What keeps it off: the eight workflow files above name state under `/mnt/buildcache` that
-exists on evo-x2 only (gogenfilter, artmann-technologies-website, eventcatalog-hub, journal). They get
-`runs-on: evo-x2` first, in their own repositories; then the one option flips, the laptop deploys, and one job of each
-kind is followed through the forge (docs/todo/services.md).
+the config check pins both. What keeps it off: state under `/mnt/buildcache`, which exists on evo-x2 only, is written
+by seven jobs in six workflow files of three repositories (gogenfilter's `quality`, `build-deploy` and `probe`,
+artmann-technologies-website's `deploy`, eventcatalog-hub's `build` and `canary`; journal's CI names the path in a
+comment only, its caches are the runner's). Those seven jobs get `runs-on: evo-x2` first, in their own repositories;
+then the one option flips, the laptop deploys, and one job of each kind is followed through the forge
+(docs/todo/services.md).
 
 **Candidates to move** (the 48 hours to 2026-12-16 08:42 on evo-x2's runner: 81 jobs, about 25.5 hours of job time, in
 two slots; path-independent as far as their workflow files say, each read once before it moves): dnsblockd (14 jobs,
@@ -824,8 +826,8 @@ hardware is what `deploy-broadwell verify --calls` proves.
   ([The watchdog](#the-watchdog)). The first outage, or reboot, of evo-x2 is the proof still open.
 - No push alert when the laptop leaves the mesh: the watch heals and writes its journal. An observer's check from
   evo-x2 over the mesh would page each time the laptop is off.
-- The laptop takes only `runs-on: broadwell` today: `takeSharedLabels` is off until the eight workflow files that
-  name evo-x2's build cache say `runs-on: evo-x2` (their repositories are the owner's to push), then one option flips
+- The laptop takes only `runs-on: broadwell` today: `takeSharedLabels` is off until the seven jobs that
+  write evo-x2's build cache say `runs-on: evo-x2` (their repositories are the owner's to push), then one option flips
   ([The runner](#the-runner)). The first real job ran on it on 2026-12-29, the check `research-index` through the check
   door; the first CI job is still open.
 - The evaluation of a deploy runs on evo-x2 (about a minute per step); the app could evaluate on the build host.
