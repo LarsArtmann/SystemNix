@@ -132,7 +132,7 @@ verify() {
     printf 'LAN_ADDRESS1=%s\nLAN_DNS=%s\n' "$(quote "$LAN_ADDRESS1")" "$(quote "$LAN_DNS")"
     printf 'RUNNER=%s\nRUNNER_TOKEN=%s\n' "$RUNNER" "$RUNNER_TOKEN"
     printf 'RUNNER_URL=%s\nRUNNER_UNIT=%s\nRUNNER_STATE=%s\n' "$(quote "$RUNNER_URL")" "$(quote "$RUNNER_UNIT")" "$(quote "$RUNNER_STATE")"
-    printf 'RUNNER_LABELS=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
+    printf 'RUNNER_LABELS=%s\nRUNNER_SHARED=%s\nRUNNER_JOBS=%s\nRUNNER_CORES=%s\n' "$(quote "$RUNNER_LABELS")" "$RUNNER_SHARED" "$(quote "$RUNNER_JOBS")" "$(quote "$RUNNER_CORES")"
     printf 'RUNNER_TOKEN_PATH=%s\nRUNNER_CACHE=%s\n' "$(quote "$RUNNER_TOKEN_PATH")" "$(quote "$RUNNER_CACHE")"
     printf 'BTOP_UNIT=%s\nBTOP_UPDATE_MS=%s\n' "$(quote "$BTOP_UNIT")" "$(quote "$BTOP_UPDATE_MS")"
     if [ "$NETBIRD" != none ]; then
@@ -248,6 +248,7 @@ RUNNER_STATE="$(printf '%s' "$facts" | jq -r '.runner.stateDir // ""')"
 RUNNER_LABELS="$(printf '%s' "$facts" | jq -r '.runner.labels // [] | if type == "array" then join(" ") else . end')"
 RUNNER_JOBS="$(printf '%s' "$facts" | jq -r '.runner.nixBuildJobs // ""')"
 RUNNER_CORES="$(printf '%s' "$facts" | jq -r '.runner.nixBuildCores // ""')"
+RUNNER_SHARED="$(printf '%s' "$facts" | jq -r '.runner.takeSharedLabels // false')"
 RUNNER_TOKEN_PATH="$(printf '%s' "$facts" | jq -r '.runner.registrationTokenPath // ""')"
 RUNNER_CACHE="$(printf '%s' "$facts" | jq -r '.runner.cacheRoot // ""')"
 # The btop window's facts (platforms/nixos/broadwell/desktop.nix); empty for
@@ -299,7 +300,12 @@ true)
   # What a workflow writes after `runs-on`: each label without its type.
   runner_names=""
   for label in $RUNNER_LABELS; do runner_names="$runner_names ${label%%:*}"; done
-  echo "runner         on: jobs whose workflow says runs-on${runner_names}, for ${RUNNER_URL}$([ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  runner_token_note="$([ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  if [ "$RUNNER_SHARED" = true ]; then
+    echo "runner         on: takes the jobs of evo-x2's labels first while it is idle (a job says runs-on: evo-x2 to stay off this machine), and runs-on${runner_names}, for ${RUNNER_URL}${runner_token_note}"
+  else
+    echo "runner         on: jobs whose workflow says runs-on${runner_names}, for ${RUNNER_URL}${runner_token_note}"
+  fi
   ;;
 *)
   echo "runner         off"
