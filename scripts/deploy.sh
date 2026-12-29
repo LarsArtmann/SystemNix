@@ -1377,6 +1377,17 @@ if nix run .#pre-deploy-check; then
     fi
   fi
 
+  # The CI runner's checkout token, same indirect-unit class as
+  # forgejo-ciview-token above (added with the 2026-12-29 host-mode
+  # checkout-credentials fix): forgejo-ci-checkout-token is only
+  # wantedBy=forgejo.service. A re-run revalidates the token and
+  # re-installs it at /run/forge-ci-checkout-token; the runner's git
+  # credential helper reads that file at every checkout, so no consumer
+  # restart is needed when the token changes.
+  if systemctl is-active --quiet forgejo-ci-checkout-token.service 2>/dev/null; then
+    sudo systemctl restart forgejo-ci-checkout-token.service 2>/dev/null || true
+  fi
+
   # Kith CRM's Pocket ID bridge, same indirect-unit class as cv-oidc-env
   # (found by the deploy-restart-audit eval guard 2026-10-10): crm-oidc-env
   # is only wantedBy=crm-server.service (the provisioner loop's is-enabled
