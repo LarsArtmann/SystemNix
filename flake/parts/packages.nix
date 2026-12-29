@@ -137,14 +137,16 @@
             inter = pkgs.inter;
           };
           # television — the rooted LG television as SystemNix declares it
-          # (pkgs/television/): its boot hook, the dnsblockd certificate and
-          # the script that puts them there and reads them back. The flake
-          # app of the same name runs that script from evo-x2; both call
-          # this file with the same arguments, so the store path is one.
+          # (pkgs/television/): its boot hook, the dnsblockd certificate, the
+          # hwid CLI and the script that puts them there and reads them back.
+          # The flake app of the same name runs that script from evo-x2; the
+          # module of the hook watch builds it too; all call this file with
+          # the same arguments, so the store path is one.
           television = pkgs.callPackage (root + "/pkgs/television.nix") {
             src = root + "/pkgs/television";
             television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
             localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
+            hwidArmv7lStatic = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
           };
           # ciview — CI View, a read-only viewer of GitHub Actions and Forgejo
           # Actions runs across many repositories (pkgs/ciview.nix; the source
