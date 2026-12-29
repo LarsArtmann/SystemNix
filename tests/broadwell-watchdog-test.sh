@@ -51,6 +51,10 @@ refutes() {
 cat > "$fake/ping" <<'EOF'
 #!/usr/bin/env bash
 printf 'ping %s\n' "$*" >> "$CALLS/ping"
+if [ -f "$FACTS/ping_fails_once" ]; then
+  rm -- "$FACTS/ping_fails_once"
+  exit 1
+fi
 [ "$(cat "$FACTS/ping")" = ok ]
 EOF
 cat > "$fake/dig" <<'EOF'
@@ -129,6 +133,20 @@ check "it pinged once, with a bound on the wait" grep -q "^ping -c 1 -W 2 $evo\$
 check "it reached port 22 of the machine" grep -qx "tcp-probe $evo 22" "$calls/tcp-probe"
 check "a good state counts nothing" state_has "failures 0"
 check "it wrote one whole state, and no half of one beside it" test ! -e "$state/state.new"
+
+echo "== a probe that fails once"
+fresh
+: >"$facts/ping_fails_once"
+run blip 1000
+check "a ping that fails once is asked again, and the run reads good" test "$verdict" = good
+check "it asked ping twice" test "$(grep -c . "$calls/ping")" = 2
+check "the one miss counts nothing" state_has "failures 0"
+fresh
+: >"$facts/ping_fails_once"
+say ping=fail
+run miss 1000
+check "a ping that fails twice reads fail" test "$verdict" = pending
+check "it asked ping twice for a miss" test "$(grep -c . "$calls/ping")" = 2
 
 echo "== an outage, three runs deep"
 say ping=fail
