@@ -748,7 +748,13 @@ in
                   "touchbase_pingen_client_secret"
                   "touchbase_pingen_organisation_id"
                 ]
-            );
+            )
+            // lib.optionalAttrs (svcEnabled "grimmory") {
+              grimmory_db_password = {
+                sopsFile = lib.path.append secretsDir "grimmory.yaml";
+                restartUnits = [ "grimmory.service" ];
+              };
+            };
 
           templates =
             lib.optionalAttrs (svcEnabled "forgejo") {
