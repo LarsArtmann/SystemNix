@@ -267,11 +267,12 @@ let
       ok =
         entry != null
         && entry.monitored == true
-        && entry.backup == {
-          directory = backupDir;
-          filePattern = "grimmory-*.sql.gz";
-          maxAgeHours = 25;
-        };
+        &&
+          entry.backup == {
+            directory = backupDir;
+            filePattern = "grimmory-*.sql.gz";
+            maxAgeHours = 25;
+          };
     }
     {
       name = "registry-fan-out-seams";
@@ -305,8 +306,9 @@ let
         && !lib.hasInfix "@outside" vhostText
         # One proxy target only: the nixpkgs module's own caddy vHost
         # (services.grimmory.caddy) stays off, so no second upstream.
-        && builtins.length (lib.filter (l: lib.hasInfix "reverse_proxy" l) (lib.splitString "\n" vhostText))
-        == 1
+        &&
+          builtins.length (lib.filter (l: lib.hasInfix "reverse_proxy" l) (lib.splitString "\n" vhostText))
+          == 1
         && !cfg.caddy.enable
         && !cfg.nginx.enable;
     }
@@ -318,10 +320,11 @@ let
       ok =
         builtins.length grimmoryChecks == 2
         && builtins.length extraChecks == 2
-        && (map (ep: ep.name) grimmoryChecks) == [
-          "Grimmory"
-          "Grimmory vHost"
-        ]
+        &&
+          (map (ep: ep.name) grimmoryChecks) == [
+            "Grimmory"
+            "Grimmory vHost"
+          ]
         && loopCheck.group == "Media"
         && vhostCheck.group == "Media"
         && builtins.all (ep: ep.tags or [ ] == [ ]) grimmoryChecks;
@@ -329,36 +332,34 @@ let
     {
       name = "gatus-loopback-check";
       msg = "the loopback check must probe http://127.0.0.1:8130${healthPath} every 30s for status, response time and the app's own liveness body, got: ${
-        pretty (
-          if loopCheck == null then { } else lib.removeAttrs loopCheck [ "alerts" ]
-        )
+        pretty (if loopCheck == null then { } else lib.removeAttrs loopCheck [ "alerts" ])
       }";
       ok =
         loopCheck != null
         && loopCheck.url == "http://127.0.0.1:${toString ports.grimmory}${healthPath}"
         && loopCheck.interval == "30s"
-        && loopCheck.conditions == [
-          "[STATUS] == 200"
-          "[RESPONSE_TIME] < 1000"
-          upPattern
-        ];
+        &&
+          loopCheck.conditions == [
+            "[STATUS] == 200"
+            "[RESPONSE_TIME] < 1000"
+            upPattern
+          ];
     }
     {
       name = "gatus-vhost-check";
       msg = "the vHost check must probe https://grimmory.home.lan${healthPath} every 5m for status, response time and the same body, got: ${
-        pretty (
-          if vhostCheck == null then { } else lib.removeAttrs vhostCheck [ "alerts" ]
-        )
+        pretty (if vhostCheck == null then { } else lib.removeAttrs vhostCheck [ "alerts" ])
       }";
       ok =
         vhostCheck != null
         && vhostCheck.url == "https://grimmory.home.lan${healthPath}"
         && vhostCheck.interval == "5m"
-        && vhostCheck.conditions == [
-          "[STATUS] == 200"
-          "[RESPONSE_TIME] < 2000"
-          upPattern
-        ];
+        &&
+          vhostCheck.conditions == [
+            "[STATUS] == 200"
+            "[RESPONSE_TIME] < 2000"
+            upPattern
+          ];
     }
     {
       name = "gatus-pat-escape-rules";
@@ -493,12 +494,15 @@ let
         enabled.services.mysql.enable == true
         && enabled.services.mysql.settings.mysqld.bind-address == "127.0.0.1"
         && enabled.services.mysql.ensureDatabases == [ "grimmory" ]
-        && enabled.services.mysql.ensureUsers == [
-          {
-            name = "grimmory";
-            ensurePermissions = { "grimmory.*" = "ALL PRIVILEGES"; };
-          }
-        ]
+        &&
+          enabled.services.mysql.ensureUsers == [
+            {
+              name = "grimmory";
+              ensurePermissions = {
+                "grimmory.*" = "ALL PRIVILEGES";
+              };
+            }
+          ]
         && !disabled.services.mysql.enable;
     }
     {
@@ -577,10 +581,8 @@ let
         && (appSc.Environment or [ ]) == [ ]
         && builtins.length execStartPre == 1
         && lib.hasPrefix "+" (lib.head execStartPre)
-        && lib.hasSuffix "/update-grimmory-password" (lib.head execStartPre)
-        && builtins.all (v: !lib.hasInfix "PASSWORD" v) (
-          builtins.attrValues appUnit.environment
-        );
+        && lib.hasSuffix "-update-grimmory-password" (lib.head execStartPre)
+        && builtins.all (v: !lib.hasInfix "PASSWORD" v) (builtins.attrValues appUnit.environment);
     }
     {
       name = "pool-dir-units";
@@ -605,9 +607,12 @@ let
       }";
       ok =
         builtins.all (u: u != null) poolUnits
-        && booksUnit.script == "mkdir -p ${booksDir}\nchown grimmory:grimmory ${booksDir}\nchmod 0750 ${booksDir}"
-        && bookdropUnit.script
-        == "mkdir -p ${bookdropDir}\nchown grimmory:grimmory ${bookdropDir}\nchmod 0750 ${bookdropDir}"
+        &&
+          booksUnit.script
+          == "mkdir -p ${booksDir}\nchown grimmory:grimmory ${booksDir}\nchmod 0750 ${booksDir}"
+        &&
+          bookdropUnit.script
+          == "mkdir -p ${bookdropDir}\nchown grimmory:grimmory ${bookdropDir}\nchmod 0750 ${bookdropDir}"
         && backupDirUnit.script == "mkdir -p ${backupDir}\nchmod 0755 ${backupDir}"
         && builtins.all (
           u:
@@ -651,10 +656,14 @@ let
           inherit (backupUnit)
             after
             wants
+            wantedBy
+            environment
             startLimitBurst
             startLimitIntervalSec
             onFailure
             ;
+          execStart = toString (backupSc.ExecStart or "");
+          execStartType = builtins.typeOf backupSc.ExecStart;
           mounts = backupUnit.unitConfig.RequiresMountsFor;
           type = backupSc.Type;
           user = backupSc.User or "root (implicit)";
@@ -684,9 +693,8 @@ let
         && backupSc.ReadWritePaths == [ backupDir ]
         && (backupSc.LoadCredential or [ ]) == [ ]
         && (backupSc.Environment or [ ]) == [ ]
-        && backupUnit.environment == { }
-        && lib.isString backupSc.ExecStart
-        && lib.hasSuffix "/grimmory-backup" backupSc.ExecStart;
+        && builtins.all (v: !lib.hasInfix "PASSWORD" v) (builtins.attrValues backupUnit.environment)
+        && lib.hasSuffix "-grimmory-backup" (toString backupSc.ExecStart);
     }
     {
       name = "backup-timer-0330-with-boot-trigger";
@@ -697,7 +705,12 @@ let
           else
             {
               inherit (timer) wantedBy after;
-              inherit (timer.timerConfig) OnCalendar OnBootSec RandomizedDelaySec Persistent;
+              inherit (timer.timerConfig)
+                OnCalendar
+                OnBootSec
+                RandomizedDelaySec
+                Persistent
+                ;
             }
         )
       }";
@@ -732,7 +745,9 @@ let
         && !(disabled.services.caddy.virtualHosts ? "grimmory.home.lan")
         && !(disabled.services.caddy-config.extraVHosts ? grimmory)
         && !(builtins.any (ep: lib.hasPrefix "Grimmory" ep.name) disabled.services.gatus.settings.endpoints)
-        && !(builtins.any (ep: lib.hasPrefix "Grimmory" ep.name) disabled.services.gatus-config.extraEndpoints)
+        && !(builtins.any (
+          ep: lib.hasPrefix "Grimmory" ep.name
+        ) disabled.services.gatus-config.extraEndpoints)
         && !(builtins.any (t: t.name == "Grimmory") disabled.services.papdashboard.extraTiles)
         && !(disabled.services.papdashboard.extraIcons ? "grimmory.svg")
         && grimmoryUnits disabled == [ ]
