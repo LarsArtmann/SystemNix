@@ -1263,6 +1263,15 @@ if nix run .#pre-deploy-check; then
   echo "Restarting provisioner: crush-hot-db-migrate.service (explicit, timer-static)"
   deploy_restart crush-hot-db-migrate 300
 
+  # grimmory-provision: timer-triggered at boot (timer-static, so the
+  # is-enabled-gated loop above skips it). Run it explicitly after deploy so
+  # the local admin bootstrap, library creation and Pocket ID OIDC settings
+  # converge immediately instead of waiting for the boot timer.
+  if timeout 10 systemctl cat grimmory-provision.service >/dev/null 2>&1; then
+    echo "Starting provisioner: grimmory-provision.service (explicit, timer-static)"
+    deploy_restart grimmory-provision 600
+  fi
+
   # netbird-evox2-login: enrollment oneshot — systemd 261 never queues
   # it from netbird-evox2.service.wants (see modules/nixos/services/
   # netbird.nix), and stc never restarts oneshots; the deploy-time

@@ -85,6 +85,7 @@ let
       # it on real hosts, gated on the service): the module passes only its
       # path to nixpkgs, so the fixture value is never read.
       sops.secrets.grimmory_db_password.sopsFile = ./fixtures/sops-fixture.yaml;
+      sops.secrets.grimmory_admin_password.sopsFile = ./fixtures/sops-fixture.yaml;
     }
   ];
 
@@ -118,6 +119,7 @@ let
   brandMark = toString ../assets/grimmory.svg;
 
   secretPath = enabled.sops.secrets.grimmory_db_password.path;
+  adminSecretPath = enabled.sops.secrets.grimmory_admin_password.path;
   appUnit = enabled.systemd.services.grimmory or null;
   appSc = appUnit.serviceConfig;
   # systemd's list-valued keys: nixpkgs hands a scalar through as one
@@ -127,6 +129,9 @@ let
   backupUnit = enabled.systemd.services.grimmory-backup or null;
   backupSc = backupUnit.serviceConfig;
   timer = enabled.systemd.timers.grimmory-backup or null;
+  provisionUnit = enabled.systemd.services.grimmory-provision or null;
+  provisionSc = provisionUnit.serviceConfig;
+  provisionTimer = enabled.systemd.timers.grimmory-provision or null;
   poolUnits = map (n: enabled.systemd.services.${n} or null) [
     "grimmory-books-dir"
     "grimmory-bookdrop-dir"
@@ -241,8 +246,8 @@ let
         && builtins.elem "grimmory" dnsLocal;
     }
     {
-      name = "layer-plain-no-oidc";
-      msg = "vHost.layer must be plain with no OIDC client (the app has its own login; a second auth layer would break OPDS and native readers), got: ${
+      name = "layer-plain-with-pocket-id-oidc";
+      msg = "vHost.layer must stay plain and carry the Pocket ID public PKCE client (callback https://grimmory.home.lan/oauth2-callback), got: ${
         pretty {
           layer = entry.vHost.layer or "no entry";
           lanOnly = entry.vHost.lanOnly or "no entry";
@@ -253,7 +258,13 @@ let
         entry != null
         && entry.vHost.layer == "plain"
         && !entry.vHost.lanOnly
-        && entry.oidc == null
+        && entry.oidc != null
+        && entry.oidc.name == "Grimmory"
+        && entry.oidc.clientId == "grimmory"
+        && entry.oidc.launchURL == "https://grimmory.home.lan"
+        && entry.oidc.callbackURLs == [ "https://grimmory.home.lan/oauth2-callback" ]
+        && entry.oidc.pkceEnabled == true
+        && entry.oidc.isPublic == true
         && entry.unit == null;
     }
     {
@@ -476,7 +487,8 @@ let
         && cfg.environment.DATABASE_HOST == "127.0.0.1"
         && cfg.environment.DATABASE_PORT == "3306"
         && cfg.environment.API_DOCS_ENABLED == "false"
-        && cfg.environment.FORCE_DISABLE_OIDC == "true"
+        && cfg.environment.OIDC_ALLOW_UNSAFE_HOSTS == "true"
+        && !(cfg.environment ? FORCE_DISABLE_OIDC)
         && !(cfg.environment ? DATABASE_PASSWORD)
         && !(cfg.environment ? TZ);
     }
@@ -724,6 +736,48 @@ let
         && timer.timerConfig.OnBootSec == "10min";
     }
     {
+      name = "provision-unit-converges-pocket-id";
+      msg = "grimmory-provision must be a loopback-API oneshot that reads the admin password as a LoadCredential and follows grimmory + Pocket ID, with the timer trigger below it, got: ${
+        pretty {
+          exists = provisionUnit != null;
+          after = provisionUnit.after or [ ];
+          wants = provisionUnit.wants or [ ];
+          type = provisionSc.Type or null;
+          remain = provisionSc.RemainAfterExit or null;
+          credentials = provisionSc.LoadCredential or [ ];
+          timeout = provisionSc.TimeoutStartSec or null;
+          execStart = provisionSc.ExecStart or null;
+          timer = provisionTimer.timerConfig or null;
+        }
+      }";
+      ok =
+        provisionUnit != null
+        &&
+          provisionUnit.after == [
+            "grimmory.service"
+            "pocket-id.service"
+          ]
+        &&
+          provisionUnit.wants == [
+            "grimmory.service"
+            "pocket-id.service"
+          ]
+        && provisionUnit.wantedBy == [ ]
+        && provisionSc.Type == "oneshot"
+        && provisionSc.RemainAfterExit == true
+        && provisionSc.LoadCredential == [ "admin-password:${adminSecretPath}" ]
+        && adminSecretPath == "/run/secrets/grimmory_admin_password"
+        && provisionSc.TimeoutStartSec == "10min"
+        && lib.hasSuffix "/grimmory-provision" (toString provisionSc.ExecStart)
+        && provisionSc.IOSchedulingClass == "best-effort"
+        && provisionSc.IOSchedulingPriority == 6
+        && provisionTimer != null
+        && provisionTimer.wantedBy == [ "timers.target" ]
+        && provisionTimer.timerConfig.OnBootSec == "2min"
+        && !(disabled.systemd.services ? grimmory-provision)
+        && !(disabled.systemd.timers ? grimmory-provision);
+    }
+    {
       name = "disabled-host-runs-nothing";
       msg = "with the service disabled there must be no registry entry, vHost, Gatus check, tile, icon, systemd unit or timer of the service, and no MariaDB, got: ${
         pretty {
@@ -817,6 +871,7 @@ else
       # build. It is the unit's ExecStart, so a drift of the script moves
       # this input and the check with it.
       script = enabled.systemd.services.grimmory-backup.serviceConfig.ExecStart;
+      provisionScript = enabled.systemd.services.grimmory-provision.serviceConfig.ExecStart;
       passAsFile = [ "okLines" ];
     }
     ''
@@ -841,8 +896,27 @@ else
         echo "FAIL backup-script: $script mentions a password"
         exit 1
       fi
+      # Provisioner contract: loopback only, never prints or takes the admin
+      # password as an argument, and converges setup + OIDC force-only.
+      grep -q 'http://127.0.0.1:8130' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not target the loopback API"
+        exit 1
+      }
+      grep -q 'CREDENTIALS_DIRECTORY' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not read the credential dir"
+        exit 1
+      }
+      grep -q 'OIDC_FORCE_ONLY_MODE' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not enable OIDC force-only mode"
+        exit 1
+      }
+      grep -q 'api/v1/setup' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not bootstrap the local admin"
+        exit 1
+      }
       cat "$okLinesPath"
       echo "OK   backup-script-dumps-with-mariadb-dump-no-password"
+      echo "OK   provision-script-bootstraps-admin-and-forces-pocket-id"
       echo "grimmory eval test: all ${toString (builtins.length cases)} cases OK, DNS gate fires on a moved subdomain"
       touch $out
     ''
