@@ -63,6 +63,7 @@
     "storbi"
     "tv"
     "lead-engine"
+    "grimmory"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
