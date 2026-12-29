@@ -111,9 +111,10 @@ if ((${#checks[@]} == 0)); then
 fi
 [ -f "$flake/flake.nix" ] || die "'$flake' is not a flake (no flake.nix there); nothing was run"
 for check in "${checks[@]}"; do
-  # A check's name becomes part of a file name and of a unit's name there.
-  [[ $check =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] ||
-    die "'$check' is not a check's name under checks.x86_64-linux (letters, digits, underscores and hyphens); nothing was run"
+  # A check's name becomes part of a file name and of a unit's name there:
+  # no slash, and never two dots in a row.
+  [[ $check =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] && [[ $check != *..* ]] ||
+    die "'$check' is not a check's name under checks.x86_64-linux (letters, digits, dots, underscores and hyphens); nothing was run"
 done
 
 # 1. The laptop answers. Without it nothing is copied and nothing is started.
