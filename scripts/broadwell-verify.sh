@@ -7,7 +7,7 @@
 #   EXPECTED=<toplevel> ARMED=true HEALTH=<url> KEY_PATH=<path> \
 #   LAN_ADDRESS1=<address/prefix,gateway> LAN_DNS="<ip;ip;>" \
 #   RUNNER=false RUNNER_TOKEN=false RUNNER_URL=<url> RUNNER_UNIT=<unit> \
-#   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_JOBS=<n> RUNNER_CORES=<n> \
+#   RUNNER_STATE=<dir> RUNNER_LABELS="<label label>" RUNNER_SHARED=<true|false> RUNNER_JOBS=<n> RUNNER_CORES=<n> \
 #   RUNNER_TOKEN_PATH=<path> RUNNER_CACHE=<dir> \
 #   BTOP_UNIT=<user unit> BTOP_UPDATE_MS=<ms> \
 #   NETBIRD=false NETBIRD_ARMED=false NETBIRD_UNIT=<unit> NETBIRD_LOGIN_UNIT=<unit> \
@@ -74,6 +74,7 @@ runner_url=${RUNNER_URL:-}
 runner_unit=${RUNNER_UNIT:-}
 runner_state=${RUNNER_STATE:-}
 runner_labels=${RUNNER_LABELS:-}
+runner_shared=${RUNNER_SHARED:-false}
 runner_jobs=${RUNNER_JOBS:-}
 runner_cores=${RUNNER_CORES:-}
 runner_token_path=${RUNNER_TOKEN_PATH:-}
@@ -244,7 +245,7 @@ for name in call crush_call; do
   esac
 done
 # Named as the deploy app feeds them (the variables' names are not).
-for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; do
+for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; runner_shared:RUNNER_SHARED runner_shared:RUNNER_SHARED; do
   variable=${entry%%:*}
   case "${!variable}" in
   true | false) ;;
@@ -697,7 +698,16 @@ if want runner; then
         done
       fi
     fi
-    lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|$)' "$runner_labels"
+    # A runner that shares evo-x2's labels carries both of them; one that does
+    # not carries neither. `evo-x2` is never this machine's label.
+    if [[ $runner_shared == true ]]; then
+      for label in native ubuntu-latest; do
+        has "the runner shares evo-x2's label $label, as the configuration says" "(^|[[:space:]])${label}(:|[[:space:]]|\$)" "$runner_labels"
+      done
+    else
+      lacks "the labels carry none of evo-x2's (native)" '(^|[[:space:]])native(:|[[:space:]]|$)' "$runner_labels"
+    fi
+    lacks "the labels do not carry evo-x2 (a job says runs-on: evo-x2 to stay off this machine)" '(^|[[:space:]])evo-x2(:|[[:space:]]|\$)' "$runner_labels"
     if [[ $runner_token == true ]]; then
       if runner_token_rendered; then
         ok "the registration token is rendered for root alone (0400)"
