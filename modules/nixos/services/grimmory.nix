@@ -213,7 +213,7 @@
               {
                 name = "Grimmory";
                 group = "Media";
-                inherit healthPath;
+                path = healthPath;
                 interval = "30s";
                 conditions = [
                   "[STATUS] == 200"
