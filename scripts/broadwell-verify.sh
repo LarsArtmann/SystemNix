@@ -245,7 +245,7 @@ for name in call crush_call; do
   esac
 done
 # Named as the deploy app feeds them (the variables' names are not).
-for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN; runner_shared:RUNNER_SHARED runner_shared:RUNNER_SHARED; do
+for entry in runner_declared:RUNNER runner_token:RUNNER_TOKEN runner_shared:RUNNER_SHARED runner_shared:RUNNER_SHARED; do
   variable=${entry%%:*}
   case "${!variable}" in
   true | false) ;;
