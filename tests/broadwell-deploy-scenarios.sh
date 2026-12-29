@@ -159,6 +159,7 @@ write_facts no-btop true "$anchored" /run/secrets/ai-meter-client-key "$the_lan"
 write_facts runner-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" '{"enable":false}'
 write_facts runner-token false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.registrationArmed = true' <<<"$runner_on")"
 write_facts runner-two-labels false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.labels = ["broadwell:host", "lint:host"]' <<<"$runner_on")"
+write_facts runner-shared true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$(jq -c '.takeSharedLabels = true | .labels = ["broadwell:host", "native:host", "ubuntu-latest:host"]' <<<"$runner_on")"
 write_facts netbird-on true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$netbird_on"
 write_facts netbird-armed false "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" "$(jq -c '.armed = true' <<<"$netbird_on")"
 write_facts netbird-off true "$anchored" /run/secrets/ai-meter-client-key "$the_lan" "$runner_on" "$desktop_on" '{"enable":false}'
@@ -454,8 +455,8 @@ expect_fed "a configuration that switches the watchdog off feeds the probe its e
 FACTS_JSON="$facts/netbird-on.json" run switch
 expect_fed "a configuration from before the watchdog feeds the probe nothing of it" 1 lacks "WATCHDOG_TIMER='"
 FACTS_JSON="$facts/watchdog-on.json" run verify
-expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 starts 34 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
-expect_fed "the verify script follows the watchdog facts, unchanged" 1 rest 34 "$verifyScript"
+expect_fed "verify is fed the watchdog facts after the NetBird ones, each a quoted shell word" 1 starts 35 "ARMED=true\nHEALTH='https://ai-meter-api.home.lan/health'\nKEY_PATH='/run/secrets/ai-meter-client-key'\nLAN_ADDRESS1='192.0.2.10/24,192.0.2.1'\nLAN_DNS='192.0.2.53;192.0.2.151;'\nRUNNER=true\nRUNNER_TOKEN=false\nRUNNER_URL='https://forgejo.home.lan'\nRUNNER_UNIT='forgejo-runner-broadwell.service'\nRUNNER_STATE='/var/lib/forgejo-runner/broadwell'\nRUNNER_LABELS='broadwell:host'\nRUNNER_SHARED=false\nRUNNER_JOBS='1'\nRUNNER_CORES='4'\nRUNNER_TOKEN_PATH='/run/secrets/forgejo-runner-registration'\nRUNNER_CACHE='/var/lib/forgejo-runner-cache'\nBTOP_UNIT='btop-window.service'\nBTOP_UPDATE_MS='500'\nNETBIRD=true\nNETBIRD_ARMED=false\nNETBIRD_MESH=false\nNETBIRD_UNIT='netbird-broadwell.service'\nNETBIRD_LOGIN_UNIT='netbird-broadwell-login.service'\nNETBIRD_MANAGEMENT='https://netbird.larsartmann.cloud'\nNETBIRD_INTERFACE='nb-broadwell'\nNETBIRD_KEY_PATH='/run/secrets/netbird_setup_key'\nWATCHDOG=true\nWATCHDOG_ARMED=false\nWATCHDOG_UNIT='broadwell-watchdog.service'\nWATCHDOG_TIMER='broadwell-watchdog.timer'\nWATCHDOG_STATE='/var/lib/broadwell-watchdog'\nWATCHDOG_WATCHED='192.0.2.150'\nWATCHDOG_DNS='192.0.2.53'\nWATCHDOG_NAME='forgejo.example'\nEXPECTED='$TOPLEVEL'"
+expect_fed "the verify script follows the watchdog facts, unchanged" 1 rest 35 "$verifyScript"
 FACTS_JSON="$facts/watchdog-armed.json" run verify
 expect_fed "an armed webhook reaches verify as true" 1 says "WATCHDOG_ARMED=true"
 FACTS_JSON="$facts/watchdog-off.json" run verify
@@ -483,6 +484,11 @@ expect "two labels are two names in the banner, as words" says "runner         o
 expect "the banner prints no JSON" lacks "[ \""
 FACTS_JSON="$facts/runner-two-labels.json" run verify
 expect_fed "two labels reach verify as two words" 1 says "RUNNER_LABELS='broadwell:host lint:host'"
+FACTS_JSON="$facts/runner-shared.json" run test
+expect "the banner of a runner that shares evo-x2's labels says so" says "runner         on: takes the jobs of evo-x2's labels first while it is idle (a job says runs-on: evo-x2 to stay off this machine), and runs-on broadwell native ubuntu-latest, for https://forgejo.home.lan"
+FACTS_JSON="$facts/runner-shared.json" run verify
+expect_fed "a runner that shares evo-x2's labels reaches verify as that fact" 1 says "RUNNER_SHARED=true"
+expect_fed "the three labels reach verify as three words" 1 says "RUNNER_LABELS='broadwell:host native:host ubuntu-latest:host'"
 
 VERIFY_EXIT=1 run verify
 expect "verify exits with the script's code on a failing machine" rc_is 1
@@ -779,6 +785,7 @@ runner_leg() {
     runner_unit=forgejo-runner-broadwell.service
     runner_state="$machine/state"
     runner_labels="${LEG_LABELS:-broadwell:host}"
+    runner_shared="${LEG_SHARED:-false}"
     runner_jobs="${LEG_JOBS:-1}"
     runner_cores="${LEG_CORES:-4}"
     runner_token_path="$machine/secrets/registration"
@@ -858,6 +865,17 @@ LEG_UNIT_PATH="PATH=/nix/store/00000000000000000000000000000000-nix-2.35.6/bin" 
 leg_refuses "a unit whose PATH names nix and nothing else" "a job finds no go on the unit's PATH"
 LEG_LABELS="broadwell:host native:host" runner_leg
 leg_refuses "the native label in the facts" "none of evo-x2's"
+LEG_LABELS="broadwell:host evo-x2:host" runner_leg
+leg_refuses "the evo-x2 label in the facts" "do not carry evo-x2"
+LEG_LABELS="broadwell:host native:host ubuntu-latest:host" LEG_SHARED=true \
+  LEG_CONNECTION="$(printf '%s' "$runner_connection_good" | sed 's/^    - broadwell:host$/    - broadwell:host\n    - native:host\n    - ubuntu-latest:host/')" runner_leg
+leg_passes "a runner that shares evo-x2's two labels, as the configuration says"
+if grep -q "^ok    the runner shares evo-x2's label ubuntu-latest" <<<"$LEG_OUT"; then ok "the shared labels are read as shared"; else
+  bad "the shared labels are not read as shared:"
+  show "$LEG_OUT"
+fi
+LEG_SHARED=true runner_leg
+leg_refuses "a configuration that shares evo-x2's labels and a connection without them" "shares evo-x2's label native"
 LEG_JOBS=4 LEG_NIX_JOBS=1 runner_leg
 leg_refuses "a configuration that declares four builds at a time" "one derivation at a time"
 LEG_NIX_JOBS=4 runner_leg
