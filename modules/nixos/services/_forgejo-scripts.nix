@@ -2677,6 +2677,129 @@ in
     '';
   };
 
+  # Runs AS the forgejo user (tokenGen idiom) for the CI runner's checkout:
+  # host-mode jobs have no credential plumbing of their own, and
+  # actions/checkout's fetch of the internal server URL dies with
+  # "could not read Username" (the 2026-12-29 queued-jobs diagnosis — every
+  # job of every repository failed at its first step). The runner unit hands
+  # this token to git through a credential helper, so the checkout action's
+  # fetch authenticates. Scope is deliberately narrow: read:repository
+  # clones, nothing writes. read:user rides ONLY because the validity probe
+  # (GET /api/v1/user/repos) composes user AND repository categories
+  # AND-style (the ciview note above reads the same); without it the probe
+  # would 403 and re-mint at every start, growing the token table (forgejo
+  # revokes no token through its API). No admin category, ever.
+  ciCheckoutForgejoToken = pkgs.writeShellApplication {
+    name = "forgejo-ci-checkout-token";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.curl
+      pkgs.gnugrep
+    ];
+    text = ''
+      set -euo pipefail
+
+      FORGEJO=${lib.getExe forgejoPkg}
+      export FORGEJO_WORK_DIR=${stateDir}
+      STAGED_TOKEN_FILE=${stateDir}/ci-checkout.token
+      TOKEN_OWNER=${primaryUser}
+
+      for _ in $(seq 1 30); do
+        curl -sf --connect-timeout 3 --max-time 5 -o /dev/null "${forgejoUrl}/" && break
+        sleep 1
+      done
+      curl -sf --connect-timeout 3 --max-time 5 -o /dev/null "${forgejoUrl}/" || {
+        echo "ERROR: Forgejo not reachable at ${forgejoUrl} after 30 attempts" >&2
+        exit 1
+      }
+
+      WANT_SCOPE=read:repository,read:user
+      SCOPE_MARKER=${stateDir}/ci-checkout.token.scope
+      MARKER_SCOPE=""
+      if [ -f "$SCOPE_MARKER" ]; then
+        MARKER_SCOPE=$(cat "$SCOPE_MARKER")
+      fi
+
+      NEED_MINT=1
+      if [ -s "$STAGED_TOKEN_FILE" ]; then
+        CANDIDATE=$(cat "$STAGED_TOKEN_FILE")
+        PROBE_HEADER=$(mktemp)
+        trap 'rm -f "$PROBE_HEADER"' EXIT
+        printf 'Authorization: token %s\n' "$CANDIDATE" > "$PROBE_HEADER"
+        if [ "$MARKER_SCOPE" != "$WANT_SCOPE" ]; then
+          echo "Existing token scope is ''${MARKER_SCOPE:-UNSET}, want '$WANT_SCOPE'; regenerating"
+        elif curl -fs --connect-timeout 3 --max-time 10 \
+          -H @"$PROBE_HEADER" \
+          "${forgejoUrl}/api/v1/user/repos?limit=1" >/dev/null 2>&1; then
+          echo "Existing ci-checkout token still valid ($WANT_SCOPE)"
+          NEED_MINT=0
+        else
+          echo "Existing ci-checkout token invalid; regenerating"
+        fi
+        rm -f "$PROBE_HEADER"
+        trap - EXIT
+      fi
+
+      if [ "$NEED_MINT" -eq 1 ]; then
+        TOKEN=$("$FORGEJO" admin user generate-access-token \
+          --username "$TOKEN_OWNER" \
+          --token-name "ci-checkout-$(date +%s)" \
+          --scopes "$WANT_SCOPE" \
+          --raw) || TOKEN=""
+
+        if ! echo "$TOKEN" | grep -qE '^[0-9a-f]{40}$'; then
+          echo "ERROR: token generation failed for $TOKEN_OWNER" >&2
+          exit 1
+        fi
+
+        TMP_TOKEN_FILE=$(mktemp "$STAGED_TOKEN_FILE.XXXXXX")
+        trap 'rm -f "$TMP_TOKEN_FILE"' EXIT
+        printf '%s' "$TOKEN" > "$TMP_TOKEN_FILE"
+        install -m 0400 "$TMP_TOKEN_FILE" "$STAGED_TOKEN_FILE"
+        printf '%s' "$WANT_SCOPE" > "$TMP_TOKEN_FILE"
+        install -m 0444 "$TMP_TOKEN_FILE" "$SCOPE_MARKER"
+        rm -f "$TMP_TOKEN_FILE"
+        trap - EXIT
+        echo "ci-checkout token staged at $STAGED_TOKEN_FILE (scope: $WANT_SCOPE)"
+      fi
+    '';
+  };
+
+  # The git credential helper the runner unit registers through GIT_CONFIG_*
+  # env (the runner's own unit env reaches every host-mode job, and git
+  # inside the checkout action consults it for the internal server URL).
+  # The token rides in as a root-delivered 0440 file in /run (gitea-runner
+  # cache group), so it is never on an argv and never in a unit file.
+  ciCheckoutCredHelper = pkgs.writeShellApplication {
+    name = "forge-checkout-cred-helper";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -euo pipefail
+      if [ "''${1:-}" = get ]; then
+        printf 'username=%s\n' "${primaryUser}"
+        printf 'password=%s\n' "$(cat /run/forge-ci-checkout-token)"
+      fi
+    '';
+  };
+
+  # Installed by forgejo-ci-checkout-token's "+"-prefixed ExecStartPost (the
+  # ciview deliver idiom): the staged token as 0440 root:gitea-runner-cache
+  # in /run. The runner unit joins that group (SupplementaryGroups), so the
+  # DynamicUser reads it across switch-renumbered uids.
+  ciCheckoutForgejoTokenDeliver = pkgs.writeShellApplication {
+    name = "forgejo-ci-checkout-token-deliver";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      set -euo pipefail
+      install \
+        -o root \
+        -g gitea-runner-cache \
+        -m 0440 \
+        ${stateDir}/ci-checkout.token \
+        /run/forge-ci-checkout-token
+    '';
+  };
+
   tokenGen = pkgs.writeShellApplication {
     name = "forgejo-token-gen";
     runtimeInputs = [
