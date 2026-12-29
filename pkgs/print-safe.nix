@@ -51,7 +51,26 @@ writeShellApplication {
     set -euo pipefail
 
     # Row 140: the version line makes log rows and post-mortems rebuild-aware.
-    echo "print-safe: v2 (2026-12-29 hardening: stderr persistence, debug dir, PPD pin)"
+    echo "print-safe: v2 (2026-12-29 hardening: stderr persistence, debug dir, PPD pin, verify mode)"
+
+    # Row 154 verify mode: print-safe --verify [job-id] polls lpstat -W
+    # completed until the job appears (or the wait elapses) - the completion
+    # half of the held-job release ritual becomes one command. Read-only:
+    # no ledger events, no queue changes.
+    if [ "''${1:-}" = "--verify" ]; then
+      JOB="''${2:-}"
+      WAITED=0
+      while [ "$WAITED" -lt "''${PRINT_SAFE_VERIFY_WAIT:-600}" ]; do
+        if [ -n "$JOB" ]; then
+          lpstat -W completed -o "$PRINTER" 2>/dev/null | grep -q "$JOB" && { echo "print-safe: job $JOB completed"; exit 0; }
+        else
+          lpstat -W completed -o "$PRINTER" 2>/dev/null | head -1 | grep -q . && { echo "print-safe: last completed job:"; lpstat -W completed -o "$PRINTER" 2>/dev/null | head -1; exit 0; }
+        fi
+        sleep 5; WAITED=$((WAITED + 5))
+      done
+      echo "print-safe: job ''${JOB:-(any)} not completed after $WAITED s" >&2
+      exit 1
+    fi
 
     PRINTER="Canon_MG2500_series"
     COPIES="''${2:-1}"
