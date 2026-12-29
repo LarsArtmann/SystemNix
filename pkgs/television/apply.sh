@@ -11,11 +11,12 @@ television-apply: the rooted television, as SystemNix declares it
   --check             compare only: write nothing, exit 1 on any difference
   -h, --help          this text
 
-It puts the boot hook, the dnsblockd certificate and the public keys on the television, asks the Homebrew
+It puts the boot hook, the dnsblockd certificate, the public keys and the hwid CLI on the television, asks the Homebrew
 Channel to keep LG's updates blocked, starts the hook the way the boot does (BusyBox's run-parts) and reads each
 of them back, with the proof that the hook ran since the kernel of the television started and with the entry of
 the certificate authority in the database of the set's browser (where the browser decides). The key file on the
-television holds exactly the keys named here: one given by hand is replaced.
+television holds exactly the keys named here: one given by hand is replaced. The hwid CLI runs on the set alone:
+the line it prints is the set's fingerprint, a note and not a comparison.
 USAGE
 }
 
@@ -61,6 +62,9 @@ files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../sh
 browser_version='@browserVersion@'
 browser_ipk=""
 if [[ -e $files/browser.ipk ]]; then browser_ipk="$files/browser.ipk"; fi
+# The `hwid` CLI of the set (pkgs/television.nix, `hwidArmv7lStatic`): there when the tree carries one.
+hwid_file=""
+if [[ -e $files/hwid ]]; then hwid_file="$files/hwid"; fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 : >"$work/authorized_keys"
@@ -146,8 +150,12 @@ browser2_flags=$(tr '\n' ' ' < "$browser2/browser.flags" 2>/dev/null | sed 's/ *
 if test -e /var/luna/preferences/webosbrew_block_updates; then updates=blocked; else updates=allowed; fi
 update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
 key_sha=$(sha256sum /home/root/.ssh/authorized_keys 2>/dev/null | cut -c1-64)
-printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\n' \
-    "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha" "$browser2_ca" "$browser2_flags" "$browser2_version"
+hwid_sha=$(sha256sum /var/lib/webosbrew/systemnix/hwid 2>/dev/null | cut -c1-64)
+[ -n "$hwid_sha" ] || hwid_sha=none
+arch=$(uname -m)
+printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\nhwid %s\narch %s\n' \
+    "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha" "$browser2_ca" "$browser2_flags" "$browser2_version" \
+    "$hwid_sha" "$arch"
 REMOTE
 }
 
@@ -348,6 +356,12 @@ if [[ $mode == apply ]]; then
 
   on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
   on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' <"$files/dnsblockd-ca.pem"
+  # The hwid CLI beside the certificate, or none where the tree carries none: the set holds what the tree carries.
+  if [[ -n $hwid_file ]]; then
+    on_television 'cat > /var/lib/webosbrew/systemnix/hwid && chmod 755 /var/lib/webosbrew/systemnix/hwid' <"$hwid_file"
+  else
+    on_television 'rm -f /var/lib/webosbrew/systemnix/hwid'
+  fi
   on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' <"$files/50-systemnix"
   on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' <"$work/authorized_keys"
   on_television "luna-send -f -n 1 luna://org.webosbrew.hbchannel.service/setConfiguration '{\"blockUpdates\": true}' > /dev/null 2>&1 || true"
@@ -376,6 +390,12 @@ expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
 expect shebang '#!/bin/sh'
 ran_this_boot check
 expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
+if [[ -n $hwid_file ]]; then
+  expect hwid "$(sha256sum "$hwid_file" | cut -c1-64)"
+elif [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
+  printf 'DIFF  %-13s the set carries a hwid the tree does not: the apply removes it\n' "hwid"
+  differences=1
+fi
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
 expect_at_least update_hosts 2
@@ -386,6 +406,24 @@ expect_at_least dropbear 1
 expect insecure 0
 browser_trust
 second_browser
+if [[ -n $hwid_file && ${state[hwid]-} == "$(sha256sum "$hwid_file" | cut -c1-64)" ]]; then
+  # The tool runs on the set alone: a stand-in of another architecture receives the file and cannot start it, and a
+  # set that is an armv7l machine and cannot start it is a difference, named with the kernel's words for it.
+  if [[ ${state[arch]-} == armv7l ]]; then
+    hwid_out=""
+    hwid_status=0
+    hwid_out="$(on_television '/var/lib/webosbrew/systemnix/hwid' 2>/dev/null)" || hwid_status=$?
+    hwid_first="${hwid_out%%$'\n'*}"
+    if ((hwid_status == 0)) && [[ $hwid_first == fingerprint:* ]]; then
+      printf 'note  %-13s the set says %s\n' "hwid" "$hwid_first"
+    else
+      printf 'DIFF  %-13s the tool did not run on the set (exit %s): %s\n' "hwid" "$hwid_status" "$hwid_first"
+      differences=1
+    fi
+  else
+    printf 'note  %-13s not run: the set is %s and the tool is built for armv7l\n' "hwid" "${state[arch]-<not read>}"
+  fi
+fi
 hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null || true')"
 if [[ -z $hook_log ]]; then
   printf 'ok    %-13s empty\n' "hook log"
