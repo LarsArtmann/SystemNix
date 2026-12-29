@@ -119,6 +119,9 @@ stdenvNoCC.mkDerivation {
     ${lib.optionalString (browserPackage != null) ''
       ln -s "${browserPackage}" "$out/share/television/browser.ipk"
     ''}
+    ${lib.optionalString (hwidArmv7lStatic != null) ''
+      ln -s "${hwidArmv7lStatic}/bin/hwid" "$out/share/television/hwid"
+    ''}
     makeWrapper "${apply}/bin/television-apply" "$out/bin/television-apply" \
       --set TELEVISION_FILES "${share}" --set-default TELEVISION_HOST "$television"
     makeWrapper "${open}/bin/television-open" "$out/bin/television-open" \
@@ -161,6 +164,21 @@ stdenvNoCC.mkDerivation {
     "${busybox}/bin/busybox" sh -n "$out/share/television/install-browser.sh"
     # The reader is Python: the interpreter of the package that ships it must be able to parse it.
     "${reader}/bin/python" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$out/share/television/read-page.py"
+    ${lib.optionalString (hwidArmv7lStatic != null) ''
+      # The hwid of the set must be an ELF of a 32-bit ARM machine (e_machine, bytes 18 and 19, little endian): a
+      # package of another platform lands on the set whole and fails there as "not found", the kernel's text for a
+      # foreign binary, which no reading of the package would show.
+      hwid="$out/share/television/hwid"
+      if [ "$(head -c 4 "$hwid")" != "$(printf '\177ELF')" ]; then
+        echo "the hwid carried to the television is not an ELF file" >&2
+        exit 1
+      fi
+      set -- $(od -An -tu1 -j18 -N2 "$hwid")
+      if [ "$(($1 + 256 * $2))" != 40 ]; then
+        echo "the hwid carried to the television is not an ARM binary (e_machine $(( $1 + 256 * $2 )), the set needs 40)" >&2
+        exit 1
+      fi
+    ''}
     # The Homebrew Channel spawns its startup script with three variables and no PATH, and that script ends with
     # run-parts: start the hook the same way. Its commands find nothing in this sandbox and fail one by one; what
     # this reads is whether the file starts at all (a broken shebang is "can't execute", and nothing else).
