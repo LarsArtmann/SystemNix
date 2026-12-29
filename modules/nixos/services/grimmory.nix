@@ -30,10 +30,13 @@
 # modules/nixos/services/sops.nix, gated on this service). This module
 # passes only its path to nixpkgs.
 #
-# BACKUP: the `backup` block of the registry entry names the nightly
-# MariaDB dump (grimmory-backup oneshot + timer). That pair is added to
-# this module by its own change (plan T06), together with the offsite
-# Borg paths; until it exists the backup freshness check reads red.
+# BACKUP: the nightly MariaDB dump is implemented here (plan T06):
+# grimmory-backup-dir creates the pool leaf, grimmory-backup (root oneshot)
+# dumps via mariadb-dump over the local unix socket — MariaDB's root@localhost
+# authenticates by socket peer, so no DB password appears in the unit text —
+# gzip + atomic rename, 14-day retention, timer 03:30 with OnBootSec 10min
+# pinned by an eval assertion. The offsite Borg paths and the
+# scripts/deploy.sh entry for -backup-dir are separate changes.
 { ... }:
 {
   flake.nixosModules.grimmory =
@@ -50,6 +53,7 @@
         harden
         mkPoolDirUnit
         serviceDefaults
+        serviceOneshotDefaults
         onFailure
         ioTier
         ports
@@ -91,6 +95,17 @@
       ];
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            # Self-pin (miniflux 2026-12-01 stale dump): read the RENDERED
+            # timer, so a later edit dropping the boot-settled trigger fails
+            # eval instead of silently consuming the next post-outage
+            # catch-up.
+            assertion = (config.systemd.timers.grimmory-backup.timerConfig.OnBootSec or null) == "10min";
+            message = "grimmory-backup.timer: OnBootSec must stay 10min - without it the Persistent catch-up fires at timers.target before the DAS enumerates, and a run lost behind the pool mount's device timeout is never replayed (miniflux 2026-12-01: 26 h stale dump)";
+          }
+        ];
+
         services.grimmory = {
           # Loopback only: Caddy proxies grimmory.<domain> to it.
           host = "127.0.0.1";
@@ -198,6 +213,84 @@
           # and writes continuously, so it gets the database tier, not the
           # metadata-only exemption.
           mysql = lib.mkIf cfg.database.createLocally { serviceConfig = ioTier.heavyDB; };
+
+          # Nightly backup of the Grimmory MariaDB database (the app keeps no
+          # other durable state besides the pool leaves). Root runs mariadb-dump
+          # over the local unix socket — MariaDB's root@localhost authenticates
+          # by socket peer, so no DB password appears in the unit text or the
+          # store (miniflux pg_dump peer-auth pattern). The dump binary lives in
+          # config.services.mysql.package (MariaDB ≥ 10.4 ships bin/
+          # mariadb-dump), never the ambient PATH.
+          grimmory-backup-dir = lib.mkMerge [
+            (mkPoolDirUnit {
+              description = "Create Grimmory backup directory on the HDD pool";
+              directory = backupDir;
+              # Owner omitted → root-owned 0755 (default mode): the dump runs
+              # as root and needs no service-user write access to the leaf.
+            })
+            # mkPoolDirUnit bakes no IO tier; the io-tier-coverage-audit
+            # requires one on every multi-user-wanted unit.
+            { serviceConfig = ioTier.background; }
+          ];
+
+          grimmory-backup = {
+            description = "Grimmory MariaDB backup (mariadb-dump gzip)";
+            after = [
+              "mysql.service"
+              "grimmory.service"
+              "grimmory-backup-dir.service"
+            ];
+            wants = [
+              "grimmory-backup-dir.service"
+              "mysql.service"
+            ];
+            # Order AFTER the pool mount: a detached DAS fails the run as a
+            # clean dependency error instead of 226/NAMESPACE (btrbk doctrine).
+            unitConfig.RequiresMountsFor = [ backupDir ];
+            inherit onFailure;
+            startLimitBurst = 5;
+            startLimitIntervalSec = 300;
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                ExecStart = pkgs.writeShellScript "grimmory-backup" ''
+                  set -euo pipefail
+                  # Atomic temp-then-mv: a killed run can never leave a torn
+                  # file at the freshness-checked name.
+                  dst="${backupDir}/grimmory-$(date +%Y-%m-%d).sql.gz"
+                  tmp="$dst.tmp"
+                  ${config.services.mysql.package}/bin/mariadb-dump \
+                    --single-transaction --routines --events --databases grimmory \
+                    | gzip -c > "$tmp"
+                  mv -f "$tmp" "$dst"
+                  chmod 0644 "$dst"
+                  # 14-day retention (miniflux/cv-backup pattern): full dump
+                  # each night.
+                  find ${backupDir} -name 'grimmory-*.sql.gz' -mtime +14 -delete
+                  echo "grimmory-backup: wrote $dst"
+                '';
+                ReadWritePaths = [ backupDir ];
+              }
+              (serviceOneshotDefaults { })
+              ioTier.background
+            ];
+          };
+        };
+
+        systemd.timers.grimmory-backup = {
+          description = "Nightly Grimmory MariaDB backup";
+          wantedBy = [ "timers.target" ];
+          after = [ "mnt-pool.mount" ];
+          timerConfig = {
+            # 03:30 — staggered after the ~02:45 miniflux pg_dump window.
+            OnCalendar = "*-*-* 03:30:00";
+            RandomizedDelaySec = "10min";
+            Persistent = true;
+            # Without it the Persistent catch-up fires at timers.target before
+            # the DAS enumerates (miniflux 2026-12-01); pinned by the
+            # assertion at the top of this config block.
+            OnBootSec = "10min";
+          };
         };
 
         # Service-integration registry entry: fans out to the Caddy vHost

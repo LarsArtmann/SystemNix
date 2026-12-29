@@ -300,7 +300,10 @@ true)
   # What a workflow writes after `runs-on`: each label without its type.
   runner_names=""
   for label in $RUNNER_LABELS; do runner_names="$runner_names ${label%%:*}"; done
-  runner_token_note="$([ "$RUNNER_TOKEN" = true ] && printf ' (registration token declared: the first start registers the runner)')"
+  runner_token_note=""
+  if [ "$RUNNER_TOKEN" = true ]; then
+    runner_token_note=" (registration token declared: the first start registers the runner)"
+  fi
   if [ "$RUNNER_SHARED" = true ]; then
     echo "runner         on: takes the jobs of evo-x2's labels first while it is idle (a job says runs-on: evo-x2 to stay off this machine), and runs-on${runner_names}, for ${RUNNER_URL}${runner_token_note}"
   else

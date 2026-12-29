@@ -193,6 +193,13 @@
             # session) — same remount-dropout class; the gate flagged it the
             # first eval after the float.
             "monitor365-server.service"
+            # grimmory's state lives on the pool (/mnt/pool/services/grimmory
+            # + its backups dir; gate flagged it at the first eval of the
+            # 2026-12-29 grimmory wave) — same remount-dropout class; added
+            # by the CI-triage session completing that wave's audit rows
+            # while its authoring session was paused, so every deploy could
+            # evaluate again.
+            "grimmory.service"
           ];
           description = ''
             Pool consumers to converge once the pool mount is healthy: FAILED

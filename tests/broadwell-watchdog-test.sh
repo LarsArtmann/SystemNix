@@ -147,6 +147,7 @@ say ping=fail
 run miss 1000
 check "a ping that fails twice reads fail" test "$verdict" = pending
 check "it asked ping twice for a miss" test "$(grep -c . "$calls/ping")" = 2
+fresh
 
 echo "== an outage, three runs deep"
 say ping=fail
