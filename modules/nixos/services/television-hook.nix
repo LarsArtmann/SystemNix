@@ -31,7 +31,7 @@
 #   services.television-hook.enable   on evo-x2
 #   the facts compared                read_state in pkgs/television/apply.sh
 #   the proof of the boot             /tmp/systemnix-hook-ran on the set (hook.log beside the certificate: one line per run)
-_: {
+{ inputs, ... }: {
   flake.nixosModules.television-hook =
     {
       config,
