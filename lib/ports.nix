@@ -483,6 +483,16 @@
         # this host sit in this block.
         business-networking = 8129;
 
+        # grimmory: the Grimmory ebook service (services.grimmory),
+        # loopback-only; Caddy proxies grimmory.<domain> to it. Not 6060:
+        # that port is occupied live by an unidentified Go pprof listener,
+        # and 6061 is taken by crowdsec-metrics.
+        grimmory = 8130;
+
+        # mysql: the local MariaDB database of services.grimmory, its
+        # nixpkgs default port, loopback-only.
+        mysql = 3306;
+
       };
       inRange = p: builtins.isInt p && p >= 1 && p <= 65535;
       invalid = builtins.concatLists (
