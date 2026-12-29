@@ -57,8 +57,13 @@
 #      environment with the PATH of the set, over its BusyBox tools: with the
 #      PATH this system gives a session, every remote part ran on the tools of
 #      this system and the service client was not found (2026-12-26). The same
-#      run found the script reading two equal certificates as different on a
-#      set whose openssl spells the label of a fingerprint in lower case.
+#   run found the script reading two equal certificates as different on a
+#   set whose openssl spells the label of a fingerprint in lower case.
+#   25. and 26. The hwid CLI the tree carries for the set: a build of the
+#      package with a file of the tool's shape puts it on the stand-in and
+#      reads it back by its hash, names a stale one, and does not run it on a
+#      machine that is no ARM; a build that carries none names the file the
+#      set still holds and removes it. The tool's real run is read on the set.
 #   23. and 24. The two ends of the apply path: a set that is off is named
 #      as such and nothing is written; an apply that fails halfway names the
 #      step and writes nothing past it, and one whose hook does not run is
@@ -95,14 +100,31 @@ let
       cp key key.pub $out/
       ssh-keygen -lf key.pub -E sha256 | awk '{print $2}' > $out/fingerprint
     '';
+  standinSrc = pkgs.runCommand "television-standin-src" { } ''
+    cp -r ${../pkgs/television} $out
+    chmod -R u+w $out
+    cp ${standinHostKey}/fingerprint $out/host-key.sha256
+  '';
   televisionStandin = pkgs.callPackage ../pkgs/television.nix {
-    src = pkgs.runCommand "television-standin-src" { } ''
-      cp -r ${../pkgs/television} $out
-      chmod -R u+w $out
-      cp ${standinHostKey}/fingerprint $out/host-key.sha256
-    '';
+    src = standinSrc;
     television = (import ../platforms/common/dns-local.nix).hostRecords.television;
     localNetworkModule = ../platforms/nixos/system/local-network.nix;
+  };
+
+  # A file with the shape of the hwid the tree carries for the set (pkgs/television.nix, `hwidArmv7lStatic`): an
+  # ELF of a 32-bit ARM machine and nothing that runs. The stand-in is no ARM machine, so legs 25 and 26 read that
+  # the file arrives whole and is read back by its hash and that the tool is not run there; its first real run is
+  # read on the set (docs/services/lg-tv.md, "The fingerprint of the set").
+  fakeHwid = pkgs.runCommand "hwid-standin" { } ''
+    mkdir -p $out/bin
+    printf '\177ELF\001\001\001\000\000\000\000\000\000\000\000\000\002\000\050\000' > $out/bin/hwid
+    echo "a stand-in for the tool, not the tool" >> $out/bin/hwid
+  '';
+  televisionStandinHwid = pkgs.callPackage ../pkgs/television.nix {
+    src = standinSrc;
+    television = (import ../platforms/common/dns-local.nix).hostRecords.television;
+    localNetworkModule = ../platforms/nixos/system/local-network.nix;
+    hwidArmv7lStatic = fakeHwid;
   };
 in
 {
@@ -561,12 +583,13 @@ in
     machine.succeed("mkdir -p " + browser2)
     machine.succeed("printf '{\\\"id\\\": \\\"%s\\\", \\\"version\\\": \\\"%s\\\"}\\n' " + app_id + " " + pinned_version + " > " + browser2 + "/appinfo.json")
 
-    def run_apply(mode):
-        # The apply script of the second build, as root on this host, traced and bounded: its exit code and its words.
-        # The words are the script's own; the trace is joined to them when the script does not end as a leg expects,
-        # and a hang reads as 124 with the last lines of the trace, which name its step.
+    def run_apply(mode, script=apply_standin):
+        # The apply script of a build of the package (the stand-in's by default), as root on this host, traced and
+        # bounded: its exit code and its words. The words are the script's own; the trace is joined to them when the
+        # script does not end as a leg expects, and a hang reads as 124 with the last lines of the trace, which name
+        # its step.
         status, text = machine.execute(
-            "env SHELLOPTS=xtrace timeout 150 " + apply_standin + " " + mode + " --host 127.0.0.1 --identity " + key + " 2>&1"
+            "env SHELLOPTS=xtrace timeout 150 " + script + " " + mode + " --host 127.0.0.1 --identity " + key + " 2>&1"
         )
         words = "\n".join(line for line in text.splitlines() if not line.startswith("+")) + "\n"
         if status not in (0, 1):
@@ -656,6 +679,44 @@ in
         # The next complete apply is read as done again.
         status, words = run_apply("")
         assert status == 0 and "DIFF" not in words, words
+        starts[0] += 1
+        assert_log_clean()
+
+    arch = machine.succeed("uname -m").strip()
+    hwid_file = "/var/lib/webosbrew/systemnix/hwid"
+    fake = "${fakeHwid}/bin/hwid"
+    not_run = "not run: the set is " + arch
+
+    with subtest("25. the apply carries the hwid the tree carries to the set and reads it back by its hash; on a stand-in that is no ARM machine the tool is not run"):
+        apply_with_hwid = "${televisionStandinHwid}/bin/television-apply"
+        machine.succeed("echo stale > " + hwid_file)
+        status, words = run_apply("--check", apply_with_hwid)
+        assert status == 1, words
+        assert "DIFF  hwid" in words, words
+        assert machine.succeed("cat " + hwid_file).strip() == "stale", "the compare wrote the hwid"
+        assert not_run not in words, "a set without the tool was read as one that carries it: " + words
+        status, words = run_apply("", apply_with_hwid)
+        assert status == 0 and "DIFF" not in words, words
+        assert "ok    hwid" in words, words
+        assert machine.succeed("sha256sum " + hwid_file + " " + fake + " | cut -c1-64 | uniq | wc -l").strip() == "1", "the hwid on the set is not the file of the tree"
+        assert machine.succeed("test -x " + hwid_file + " && echo executable").strip() == "executable", "the hwid on the set is not executable"
+        assert not_run in words, words
+        starts[0] += 1
+        assert_log_clean()
+        # A second apply changes nothing for that file, and the compare is quiet.
+        before = machine.succeed("sha256sum " + hwid_file)
+        status, words = run_apply("--check", apply_with_hwid)
+        assert status == 0 and "DIFF" not in words, words
+        assert machine.succeed("sha256sum " + hwid_file) == before
+
+    with subtest("26. a set that carries a hwid the tree does not is named, and the apply of a tree that carries none removes it"):
+        status, words = run_apply("--check")
+        assert status == 1, words
+        assert "DIFF  hwid" in words and "the tree does not" in words, words
+        assert machine.succeed("test -e " + hwid_file + " && echo kept").strip() == "kept", "the compare removed the hwid"
+        status, words = run_apply("")
+        assert status == 0 and "DIFF" not in words, words
+        assert machine.succeed("test -e " + hwid_file + " && echo kept || echo gone").strip() == "gone", "the apply left the hwid the tree does not carry"
         starts[0] += 1
         assert_log_clean()
   '';
