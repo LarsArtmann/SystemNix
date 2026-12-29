@@ -211,7 +211,10 @@ stdenvNoCC.mkDerivation {
       key, asks the Homebrew Channel to keep LG's updates blocked, starts the
       hook the way the boot does (BusyBox's run-parts) and compares every fact
       it can read with what the tree carries, among them that the hook ran
-      since the kernel of the television started. `--check` compares only.
+      since the kernel of the television started. It also puts the `hwid`
+      CLI of hardware-identity on the set, built statically for armv7l, reads
+      it back by its hash and runs it there for the set's fingerprint.
+      `--check` compares only.
       Runbook: docs/services/lg-tv.md.
     '';
     platforms = lib.platforms.unix;
