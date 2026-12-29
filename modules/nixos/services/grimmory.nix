@@ -20,15 +20,22 @@
 # catalog entry and the registry entry (plain vHost, Gatus checks,
 # dashboard tile, backup freshness, system-health monitoring).
 #
-# AUTH: vHost.layer = "plain" plus Grimmory's own local accounts (admin +
-# Kanyu). No Pocket ID OIDC and no oauth2-proxy in v1: OIDC is configured
-# in the app UI only (no provider keys in the environment or a config
-# file), and forward-auth would sign browser users in twice and break
-# OPDS and native readers. FORCE_DISABLE_OIDC=true pins that posture.
+# AUTH: vHost.layer = "plain" plus native Pocket ID OIDC (a public PKCE
+# client registered through services.integration.grimmory.oidc). No
+# oauth2-proxy: forward-auth would sign browser users in twice and break
+# OPDS and native readers. Upstream's setup wizard is local-only, so
+# grimmory-provision bootstraps the owner's local admin once, creates the
+# library, and converges the app's OIDC settings (enabled, auto-provision,
+# force-only); the sops admin password remains the /login?local=true
+# break-glass. Pocket ID is at auth.home.lan (private 192.168.1.150), so
+# OIDC_ALLOW_UNSAFE_HOSTS=true lets the OIDC RestTemplate reach it; the
+# other outbound client keeps its SSRF filter.
 #
-# SECRET: one, the sops key grimmory_db_password (declared in
-# modules/nixos/services/sops.nix, gated on this service). This module
-# passes only its path to nixpkgs.
+# SECRETS: two sops keys in grimmory.yaml, declared in
+# modules/nixos/services/sops.nix and gated on this service:
+# grimmory_db_password (MariaDB credential, LoadCredential) and
+# grimmory_admin_password (initial local admin / break-glass, read only by
+# grimmory-provision via LoadCredential; never in the unit's environment).
 #
 # BACKUP: the nightly MariaDB dump is implemented here (plan T06):
 # grimmory-backup-dir creates the pool leaf, grimmory-backup (root oneshot)
@@ -66,6 +73,96 @@
       backupDir = "/mnt/pool/backups/grimmory";
 
       healthPath = "/api/v1/healthcheck";
+
+      # Upstream has no OIDC env configuration: everything lives in
+      # app_settings, writable only by an authenticated admin, and the
+      # setup wizard creates only a LOCAL admin. grimmory-provision closes
+      # both gaps: it creates the owner's local admin (username matches the
+      # Pocket ID user so the first OIDC login links to this admin account),
+      # creates the read-only library, then configures OIDC via the admin
+      # API and turns on force-only mode. The admin password lives in sops
+      # as the /login?local=true break-glass.
+      adminUsername = "lars";
+      adminEmail = "lars@larsartmann.cloud";
+      adminName = "Lars Artmann";
+      libraryName = "Kanyu Library";
+
+      provisionScript = pkgs.writeShellApplication {
+        name = "grimmory-provision";
+        runtimeInputs = [
+          pkgs.curl
+          pkgs.coreutils
+          pkgs.jq
+        ];
+        text = ''
+          set -euo pipefail
+          api="http://127.0.0.1:8130"
+          admin_user=${lib.escapeShellArg adminUsername}
+          admin_email=${lib.escapeShellArg adminEmail}
+          admin_name=${lib.escapeShellArg adminName}
+          library_name=${lib.escapeShellArg libraryName}
+          library_path=${lib.escapeShellArg booksDir}
+          issuer_uri=${lib.escapeShellArg "https://auth.${domain}"}
+          admin_password="$(cat "''${CREDENTIALS_DIRECTORY}/admin-password")"
+
+          # A fresh JVM migrates the schema before the health endpoint can
+          # answer; wait up to five minutes.
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -fsS --max-time 5 "$api/api/v1/healthcheck" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 5
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "grimmory-provision: healthcheck did not answer after 5 minutes" >&2
+            exit 1
+          fi
+
+          setup_pending="$(curl -fsS --max-time 5 "$api/api/v1/setup/status" | jq -r '.data')"
+          if [ "$setup_pending" != "true" ]; then
+            setup_payload="$(jq -n --arg u "$admin_user" --arg e "$admin_email" --arg n "$admin_name" --arg p "$admin_password" '{username:$u,email:$e,name:$n,password:$p}')"
+            curl -fsS --max-time 15 -X POST "$api/api/v1/setup"               -H 'Content-Type: application/json' --data "$setup_payload" >/dev/null
+            echo "grimmory-provision: initial admin created ($admin_user)"
+          fi
+
+          login_payload="$(jq -n --arg u "$admin_user" --arg p "$admin_password" '{username:$u,password:$p}')"
+          login_response="$(curl -fsS --max-time 15 -X POST "$api/api/v1/auth/login" -H 'Content-Type: application/json' --data "$login_payload")"
+          token="$(jq -r '.accessToken // empty' <<<"$login_response")"
+          if [ -z "$token" ]; then
+            echo "grimmory-provision: admin login failed (grimmory_admin_password must match the local admin)" >&2
+            exit 1
+          fi
+          auth_header="Authorization: Bearer $token"
+
+          libraries="$(curl -fsS --max-time 15 -H "$auth_header" "$api/api/v1/libraries")"
+          library_id="$(jq -r --arg name "$library_name" '[.[] | select(.name == $name) | .id][0] // empty' <<<"$libraries")"
+          if [ -z "$library_id" ]; then
+            library_payload="$(jq -n --arg name "$library_name" --arg path "$library_path" '{name:$name,paths:[{path:$path}],watch:true,formatPriority:["EPUB","PDF","CBX","FB2","MOBI","AZW3","AUDIOBOOK"],allowedFormats:["EPUB","PDF","CBX","FB2","MOBI","AZW3","AUDIOBOOK"]}')"
+            library_response="$(curl -fsS --max-time 15 -X POST "$api/api/v1/libraries" -H "$auth_header" -H 'Content-Type: application/json' --data "$library_payload")"
+            library_id="$(jq -r '.id // empty' <<<"$library_response")"
+            echo "grimmory-provision: created library $library_name (id $library_id)"
+          fi
+          if [ -z "$library_id" ]; then
+            echo "grimmory-provision: could not resolve or create library $library_name" >&2
+            exit 1
+          fi
+
+          provider_payload="$(jq -n --arg issuer "$issuer_uri" '{providerName:"Pocket ID",clientId:"grimmory",issuerUri:$issuer,scopes:"openid profile email groups offline_access",claimMapping:{username:"preferred_username",email:"email",name:"name",groups:"groups"}}')"
+          auto_payload="$(jq -n --argjson library "$library_id" '{enableAutoProvisioning:true,allowLocalAccountLinking:true,defaultPermissions:["permissionDownload","permissionAccessOpds","permissionAccessLibraryStats","permissionAccessUserStats"],defaultLibraryIds:[$library]}')"
+          settings_payload="$(jq -n             --argjson provider "$provider_payload"             --argjson auto "$auto_payload"             '[
+              {name:"OIDC_PROVIDER_DETAILS",value:$provider},
+              {name:"OIDC_PROVIDER_CLIENT_SECRET",value:""},
+              {name:"OIDC_ENABLED",value:true},
+              {name:"OIDC_AUTO_PROVISION_DETAILS",value:$auto},
+              {name:"OIDC_SESSION_DURATION_HOURS",value:720},
+              {name:"OIDC_FORCE_ONLY_MODE",value:true}
+            ]')"
+          curl -fsS --max-time 20 -X PUT "$api/api/v1/settings"             -H "$auth_header" -H 'Content-Type: application/json'             --data "$settings_payload" >/dev/null
+          echo "grimmory-provision: Pocket ID OIDC converged (force-only on)"
+        '';
+      };
 
       # The two pool leaf creators declared below. Their names end in
       # `-dir`, not in a converger suffix (-dirs, -setup, -backup-dir):
@@ -128,10 +225,12 @@
           # APP_PATH_CONFIG, APP_BOOKDROP_FOLDER, DATABASE_*) into this
           # attrset with mkDefault.
           environment = {
-            # Upstream defaults, pinned: no OpenAPI docs, no OIDC (v1
-            # auth is local accounts only; see the header).
             API_DOCS_ENABLED = "false";
-            FORCE_DISABLE_OIDC = "true";
+            # Pocket ID resolves auth.home.lan to 192.168.1.150 (private
+            # range); the app's OIDC RestTemplate rejects private targets
+            # unless this is on. Only the OIDC client uses the unsafe
+            # request factory; other outbound calls keep the SSRF filter.
+            OIDC_ALLOW_UNSAFE_HOSTS = "true";
           }
           # The JVM reads its time zone from TZ when set (otherwise from
           # /etc/localtime); only a host that declares one gets the entry.
@@ -281,6 +380,49 @@
               ioTier.background
             ];
           };
+
+          # Upstream only accepts OIDC settings from an authenticated admin,
+          # and needs a local admin before OIDC can bootstrap. Timer-triggered
+          # at boot (see below) and explicitly started by scripts/deploy.sh,
+          # so it never holds the boot transaction behind the JVM start.
+          grimmory-provision = {
+            description = "Bootstrap Grimmory admin/library and converge Pocket ID OIDC";
+            after = [
+              "grimmory.service"
+              "pocket-id.service"
+            ];
+            wants = [
+              "grimmory.service"
+              "pocket-id.service"
+            ];
+            inherit onFailure;
+            startLimitBurst = 5;
+            startLimitIntervalSec = 300;
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                RemainAfterExit = true;
+                ExecStart = lib.getExe provisionScript;
+                LoadCredential = [
+                  "admin-password:${config.sops.secrets.grimmory_admin_password.path}"
+                ];
+                TimeoutStartSec = "10min";
+              }
+              # The script only talks to the loopback API; no pool writes.
+              (harden { MemoryMax = "256M"; })
+              (serviceOneshotDefaults { })
+              ioTier.background
+            ];
+          };
+        };
+
+        systemd.timers.grimmory-provision = {
+          description = "Converge Grimmory Pocket ID OIDC after boot";
+          wantedBy = [ "timers.target" ];
+          timerConfig = {
+            OnBootSec = "2min";
+            AccuracySec = "1min";
+          };
         };
 
         systemd.timers.grimmory-backup = {
@@ -300,14 +442,27 @@
         };
 
         # Service-integration registry entry: fans out to the Caddy vHost
-        # (plain: the app has its own login), the Gatus checks, the
-        # dashboard tile, the backup freshness check and system-health.
+        # (plain: native OIDC, so no double-auth layer), the Gatus checks,
+        # the dashboard tile, the backup freshness check, system-health and
+        # the Pocket ID OIDC client.
         services.integration = lib.optionalAttrs (options ? services.integration) {
           grimmory = {
             enable = true;
             subdomain = "grimmory";
             inherit (cfg) port;
             vHost.layer = "plain";
+            # Pocket ID docs require a public PKCE client (no secret). The
+            # browser auth redirect must origin-match the app and end in
+            # /oauth2-callback; launchURL is the Pocket ID UI shortcut.
+            oidc = {
+              name = "Grimmory";
+              clientId = "grimmory";
+              launchURL = "https://grimmory.${domain}";
+              callbackURLs = [ "https://grimmory.${domain}/oauth2-callback" ];
+              pkceEnabled = true;
+              isPublic = true;
+              logoFile = ../../../assets/grimmory.svg;
+            };
             checks = [
               {
                 name = "Grimmory";

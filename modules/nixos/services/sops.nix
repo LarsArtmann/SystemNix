@@ -754,6 +754,10 @@ in
                 sopsFile = lib.path.append secretsDir "grimmory.yaml";
                 restartUnits = [ "grimmory.service" ];
               };
+              grimmory_admin_password = {
+                sopsFile = lib.path.append secretsDir "grimmory.yaml";
+                restartUnits = [ "grimmory-provision.service" ];
+              };
             };
 
           templates =
