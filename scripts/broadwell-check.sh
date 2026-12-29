@@ -171,15 +171,17 @@ ln -sfn $(quote "$source") $(quote "${roots}/source")"
   done
   body+=$'\n''rc=0
 nix build --no-link --print-out-paths --print-build-logs '"$(quote "${source}#checks.x86_64-linux.${check}")"'|| rc=$?
-rm -rf '"$(quote "$roots")"$'\n''rm -- "$0"
-exit "$rc"'
+rm -rf '"$(quote "$roots")"$'\n'"rm -- \"\$0\""
+$'\n'"exit \"\$rc\""
   echo "--- ${check}: ${source}#checks.x86_64-linux.${check} on broadwell, as ${unit}"
   printf '%s\n' "$body" |
+    # shellcheck disable=SC2029  # the paths are this host's words, quoted here for the laptop
     ssh "${ssh_options[@]}" "$target" "mkdir -p /run/check-on-broadwell && cat > $(quote "$script")" ||
     die "broadwell could not be reached to write ${script}; nothing was started for ${check}"
   run_flags=(--collect --quiet)
   if [ "$detach" = true ]; then run_flags+=(--no-block); else run_flags+=(--wait --pipe); fi
   unit_rc=0
+  # shellcheck disable=SC2029  # the unit's name, bounds and paths are this host's words too
   ssh "${ssh_options[@]}" "$target" \
     "systemd-run ${run_flags[*]} --unit=$(quote "$unit") -p RuntimeMaxSec=${timeout} -p MemoryMax=6G $(quote /run/current-system/sw/bin/bash) $(quote "$script")" || unit_rc=$?
   started=$((started + 1))
