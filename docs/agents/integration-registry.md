@@ -223,6 +223,7 @@ drift red. Regenerate after any registry change:
 | gatus | status | 9410 | plain | gatus | — | — |
 | geometrikks | geo | 8102 | plain | geometrikks | 1 | /mnt/pool/backups/geometrikks |
 | gotenberg | — | — | none | gotenberg | — | — |
+| grimmory | grimmory | 8130 | plain | grimmory | 2 | /mnt/pool/backups/grimmory |
 | health-dashboard | health | 8103 | protected | health-dashboard | 2 | — |
 | hermes | — | — | none | hermes | — | — |
 | home-assistant | hass | 8117 | plain | home-assistant | 5 | — |
@@ -238,7 +239,8 @@ drift red. Regenerate after any registry change:
 | lead-engine | lead-engine | 8126 | protected | lead-engine.service | 1 | — |
 | llama-chat | llama | 8850 | protected | llama-chat | — | — |
 | llama-embeddings | — | — | none | llama-embeddings | — | — |
-| llama-rag | — | — | none | llama-rag | 3 | — |
+| llama-rag | — | — | none | llama-rag | 6 | — |
+| llama-reranker | — | — | none | llama-reranker | — | — |
 | mail-relay | — | — | none | postfix | 4 | — |
 | mail-server | — | — | — | — | — | — |
 | media-atlas | map | 8493 | plain | media-atlas | 5 | /mnt/pool/backups/media-atlas |
