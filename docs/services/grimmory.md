@@ -122,6 +122,14 @@ ISP WAN is down.
   auto-provisions the user with download, OPDS and stats permissions on
   `Kanyu Library`. Until that Pocket ID user exists, Kanyu gets the Pocket
   ID "user not found" path; add her in Pocket ID, then sign in.
+- **OPDS and native readers:** Grimmory's OPDS/Komga basic-auth chain
+  (`/api/v1/opds/**`, `/api/v2/opds/**`, `/komga/api/**`) uses separate
+  `opds_user_v2` credentials, not the OIDC account, and
+  `OPDS_SERVER_ENABLED` defaults to `false`. Force-only OIDC does not block
+  OPDS; to use an OPDS reader, enable the OPDS server in admin settings and
+  create an OPDS user (Settings > OPDS). Kanyu's Pocket ID account alone is
+  not an OPDS login; `permissionAccessOpds` on her OIDC user only allows
+  OPDS management, not Basic authentication.
 - **Setup endpoint is closed:** `/setup` redirects to `/login` once the
   provisioner has created the admin; `/api/v1/setup/status` reports
   `data: true`. Verify both the closed setup and the public OIDC config:
