@@ -227,7 +227,7 @@ run a-check b.check
 expect "two checks are two units" rc_is 0
 if [ "$(cat "$DIR/units")" = 2 ]; then ok "two units were started"; else bad "units started: $(cat "$DIR/units" 2>/dev/null)"; fi
 if has_text "$(cat "$DIR/ssh-2.args")" "mkdir -p /run/check-on-broadwell && cat > '/run/check-on-broadwell/check-a-check.sh'" &&
-  has_text "$(cat "$DIR/ssh-4.args")" "mkdir -p /run/check-on-broadwell && cat > '/run/check-on-broadwell/check-b-check.sh'"; then
+  has_text "$(cat "$DIR/ssh-4.args")" "mkdir -p /run/check-on-broadwell && cat > '/run/check-on-broadwell/check-b.check.sh'"; then
   ok "each unit's script is written under its own name (a dot stays a dot in a file name and a unit's name)"
 else
   bad "the scripts' names: $(cat "$DIR"/ssh-*.args | grep -o "cat > .*")"
@@ -292,7 +292,7 @@ expect "a detached unit that cannot be started fails the run" rc_is 1
 expect "the unit that may still run is named" says "a unit named check-a-check may still run there: ssh root@192.168.1.47 journalctl -u check-a-check -n 5"
 
 echo "--- the unit's script, run here with its paths moved"
-# The script of the first unit of a waiting run, with the roots directory, the
+# The script of the first unit of the waiting run before, with the roots directory, the
 # source path and the PATH line moved out of the laptop's world. A fake nix
 # records whether the roots exist while the build runs.
 scratch="$tmp/scratch"
@@ -301,7 +301,7 @@ cat >"$scratch/bin/nix" <<EOF
 #!$(command -v bash)
 printf 'nix %s\n' "\$*" >>"$scratch/calls"
 if [ -d "$scratch/gcroots/check-a-check" ]; then
-  echo "roots $(ls "$scratch/gcroots/check-a-check" | wc -l)" >"$scratch/roots-during"
+  echo "roots \$(ls "$scratch/gcroots/check-a-check" | wc -l)" >"$scratch/roots-during"
   [ -L "$scratch/gcroots/check-a-check/source" ] && echo "source linked" >>"$scratch/roots-during"
 else
   echo "no roots" >"$scratch/roots-during"
@@ -315,7 +315,7 @@ unit_run() {
   sed -e "s|^export PATH=.*|: PATH of the stand-in: $scratch/bin on the front; the real line is asserted above|" \
     -e "s|/nix/var/nix/gcroots/check-on-broadwell|$scratch/gcroots|g" \
     -e "s|/nix/store/00000000000000000000000000000000-source|$scratch/source|g" \
-    "$tmp/calls-1.d/ssh-2.stdin" >"$scratch/unit.sh"
+    "$DIR/ssh-2.stdin" >"$scratch/unit.sh"
   BODY_NIX_RC=$1 PATH="$scratch/bin:$PATH" bash "$scratch/unit.sh" >"$scratch/out" 2>&1
   BODY_RC=$?
 }
