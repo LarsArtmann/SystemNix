@@ -157,23 +157,33 @@ let
     c: builtins.filter (a: !a.assertion && lib.hasPrefix "integration:" a.message) c.assertions;
 
   # The assertions owned by the module under test and by the consumers its
-  # entry reaches (caddy renders the vHost, gatus-config validates the alert
-  # texts and endpoint names). Base-NixOS assertions (fileSystems root,
-  # bootloader, the sops key source) trip in this minimal eval and are not
-  # the subject.
-  serviceFailures = builtins.filter (
-    a:
-    !a.assertion
-    && builtins.any (p: lib.hasPrefix p (builtins.unsafeDiscardStringContext a.message)) [
-      "grimmory"
-      "caddy"
-      "gatus"
-      "catalog:"
-      "papdashboard"
-      "backup"
-      "system-health"
-    ]
-  ) enabled.assertions;
+  # entry reaches (the timer self-pin; caddy renders the vHost, gatus-config
+  # validates the alert texts and endpoint names). Two classes are left out
+  # on purpose: base-NixOS assertions (fileSystems root, bootloader, the sops
+  # key source) trip in this minimal eval, and caddy's blind-spot assertion
+  # names the hand-written auth/dnsblock/seo/tasks vHosts whose registry
+  # entries come from modules this fixture does not load.
+  serviceFailures =
+    let
+      owned = [
+        "grimmory"
+        "caddy"
+        "gatus"
+        "catalog:"
+        "papdashboard"
+        "backup"
+        "system-health"
+      ];
+      # The message of an assertion, context-free (the texts quote paths).
+      text = a: builtins.unsafeDiscardStringContext a.message;
+      isOwned = a: builtins.any (p: lib.hasPrefix p (text a)) owned;
+    in
+    builtins.filter (
+      a:
+      !a.assertion
+      && isOwned a
+      && !(lib.hasPrefix "caddy: vHost subdomain(s) with no services.integration entry" (text a))
+    ) enabled.assertions;
 
   # Disabled host + the one line that enables the service: what the module
   # itself contributes to the registry.
