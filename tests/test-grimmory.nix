@@ -9,8 +9,8 @@
 # through an eval-time build.
 #
 #   1. Enabled: the module adds exactly ONE registry entry, subdomain
-#      "grimmory", port 8130, a PLAIN vHost (the app has its own login: no
-#      forward-auth, no OIDC client), monitored, with the backup freshness
+#      "grimmory", port 8130, a PLAIN vHost with a public PKCE Pocket ID
+#      OIDC client (no forward-auth), monitored, with the backup freshness
 #      entry over the nightly MariaDB dump.
 #   2. The fan-out surfaces: Caddy renders a reverse_proxy vHost to the
 #      loopback port and no forward_auth; Gatus carries exactly two checks
@@ -23,10 +23,11 @@
 #      that runs nothing of the service keeps it.
 #   4. services.grimmory config: loopback bind, port 8130, the local MariaDB
 #      database on 127.0.0.1:3306, the pool leaves for books and BookDrop,
-#      the state dir; the six units (the app, three pool-leaf creators, the
-#      dump, MariaDB) with their mount gates and start limits; the 03:30
-#      timer with the boot-settled OnBootSec trigger; the dump runs as root
-#      over the unix socket, so no password value rides any unit text.
+#      the state dir; the units (the app, three pool-leaf creators, the
+#      dump, the local-admin/Pocket ID provisioner, MariaDB) with their
+#      gates and start limits; the 03:30 backup timer and the 2-min OIDC
+#      provisioner timer; the dump runs as root over the unix socket, so no
+#      password value rides any unit text.
 #   5. Disabled: none of the runtime surface exists, and the two hosts
 #      differ.
 #   6. The entry sits inside the DNS-consistency gate: moving it to an
