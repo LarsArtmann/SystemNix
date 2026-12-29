@@ -302,6 +302,7 @@ in
   broadwell-runner = makeTest (import ./test-broadwell-runner.nix { inherit pkgs inputs; });
   broadwell-netbird = makeTest (import ./test-broadwell-netbird.nix { inherit pkgs inputs; });
   broadwell-deploy = import ./test-broadwell-deploy.nix { inherit pkgs self; };
+  broadwell-check = import ./test-broadwell-check.nix { inherit pkgs self; };
   broadwell-watchdog = import ./test-broadwell-watchdog.nix { inherit pkgs inputs; };
   rpi3-deploy = import ./test-rpi3-deploy.nix { inherit pkgs self; };
   bench-redact = import ./test-bench-redact.nix { inherit pkgs; };
