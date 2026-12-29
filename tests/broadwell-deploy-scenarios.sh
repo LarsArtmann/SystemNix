@@ -929,6 +929,7 @@ runner_input_leg() {
     fail=0
     runner_declared="${LEG_DECLARED:-true}"
     runner_token="${LEG_TOKEN-false}"
+    runner_shared="${LEG_SHARED-false}"
     runner_url="${LEG_URL-https://forgejo.home.lan}"
     runner_unit=forgejo-runner-broadwell.service
     runner_state=/var/lib/forgejo-runner/broadwell
@@ -947,6 +948,9 @@ leg_passes "the inputs as the deploy app feeds them pass"
 LEG_OUT="$(LEG_URL= runner_input_leg)"
 LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
 leg_refuses "a missing RUNNER_URL" "RUNNER_URL is not set"
+LEG_OUT="$(LEG_SHARED=maybe runner_input_leg)"
+LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
+leg_refuses "a RUNNER_SHARED that is neither true nor false" "RUNNER_SHARED is 'maybe', not true or false"
 LEG_OUT="$(LEG_DECLARED=yes runner_input_leg)"
 LEG_FAILED="$(sed -n 's/^LEG_FAILED=//p' <<<"$LEG_OUT")"
 leg_refuses "a RUNNER that is neither true nor false" "RUNNER is 'yes', not true or false"
