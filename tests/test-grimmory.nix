@@ -1,0 +1,772 @@
+# Pure-eval test for services.grimmory (Kanyu's ebook, comic and audiobook
+# library at grimmory.<domain>, modules/nixos/services/grimmory.nix: the
+# host layer over the nixpkgs services.grimmory module). No VM boot:
+# assertions over the resolved config of minimal hosts built with
+# lib.nixosSystem (the tests/test-knowledge-graph.nix pattern), plus one
+# build-time read of the REALISED backup script inside the report
+# derivation (the test-integration services.json pattern): a script is a
+# store text file, so its content is read at build time, never through
+# an eval-time build.
+#
+#   1. Enabled: the module adds exactly ONE registry entry, subdomain
+#      "grimmory", port 8130, a PLAIN vHost (the app has its own login: no
+#      forward-auth, no OIDC client), monitored, with the backup freshness
+#      entry over the nightly MariaDB dump.
+#   2. The fan-out surfaces: Caddy renders a reverse_proxy vHost to the
+#      loopback port and no forward_auth; Gatus carries exactly two checks
+#      (loopback + vHost) on /api/v1/healthcheck, both pinning the app's own
+#      liveness body with a pat() that stays inside the monitoring.md escape
+#      rules, and each carries one Discord alert naming its causes; the
+#      dashboard tile ships the upstream brand mark (assets/grimmory.svg)
+#      through the icon pack (extraIcons).
+#   3. The catalog row is UNCONDITIONAL (ADR-008 platform truth): a host
+#      that runs nothing of the service keeps it.
+#   4. services.grimmory config: loopback bind, port 8130, the local MariaDB
+#      database on 127.0.0.1:3306, the pool leaves for books and BookDrop,
+#      the state dir; the six units (the app, three pool-leaf creators, the
+#      dump, MariaDB) with their mount gates and start limits; the 03:30
+#      timer with the boot-settled OnBootSec trigger; the dump runs as root
+#      over the unix socket, so no password value rides any unit text.
+#   5. Disabled: none of the runtime surface exists, and the two hosts
+#      differ.
+#   6. The entry sits inside the DNS-consistency gate: moving it to an
+#      unregistered subdomain fails eval.
+{
+  pkgs,
+  inputs,
+  system,
+}:
+let
+  lib = inputs.nixpkgs.lib;
+  shared = import ./shared.nix lib;
+  mod = shared.mod inputs;
+  inherit (shared)
+    portStubs
+    siblingEnableStubs
+    ;
+  inherit (import ../lib/default.nix lib) ports;
+  dnsLocal = (import ../platforms/common/dns-local.nix).localSubdomains;
+
+  healthPath = "/api/v1/healthcheck";
+  upPattern = "[BODY] == pat(*\"status\":\"UP\"*)";
+  booksDir = "/mnt/pool/services/grimmory/books";
+  bookdropDir = "/mnt/pool/services/grimmory/bookdrop";
+  backupDir = "/mnt/pool/backups/grimmory";
+
+  # The real consumer modules of the registry fan-out, loaded the way
+  # tests/test-integration.nix loads them; papdashboard stays in its
+  # load-only state (extraTiles/extraIcons are what is asserted).
+  baseModules = [
+    inputs.sops-nix.nixosModules.sops
+    (mod "caddy.nix" "caddy")
+    (mod "catalog.nix" "catalog")
+    (mod "gatus-config.nix" "gatus-config")
+    (mod "papdashboard.nix" "papdashboard")
+    (mod "pocket-id.nix" "pocket-id")
+    (mod "integration.nix" "integration")
+    (mod "grimmory.nix" "grimmory")
+    {
+      options = lib.recursiveUpdate (lib.recursiveUpdate shared.baseStubs portStubs) siblingEnableStubs;
+    }
+    {
+      networking.domain = "home.lan";
+      services.caddy.enable = true;
+      services.gatus-config.enable = true;
+      # Options the enabled consumer modules force (caddy TLS cert paths,
+      # gatus env template); content is irrelevant in an eval-only test.
+      sops.secrets.dnsblockd_server_cert.sopsFile = ./fixtures/sops-fixture.yaml;
+      sops.secrets.dnsblockd_server_key.sopsFile = ./fixtures/sops-fixture.yaml;
+      sops.templates."gatus-env".content = "";
+      # The service's ONE secret (modules/nixos/services/sops.nix declares
+      # it on real hosts, gated on the service): the module passes only its
+      # path to nixpkgs, so the fixture value is never read.
+      sops.secrets.grimmory_db_password.sopsFile = ./fixtures/sops-fixture.yaml;
+    }
+  ];
+
+  evalConfig =
+    extra:
+    (lib.nixosSystem {
+      inherit system;
+      modules = baseModules ++ [ { system.stateVersion = "26.11"; } ] ++ extra;
+    }).config;
+
+  enabled = evalConfig [ { services.grimmory.enable = true; } ];
+  disabled = evalConfig [ ];
+
+  entry = enabled.services.integration.grimmory or null;
+  cfg = enabled.services.grimmory;
+  vhost = enabled.services.caddy.virtualHosts."grimmory.home.lan".extraConfig or "";
+  vhostText = builtins.unsafeDiscardStringContext vhost;
+  gatusAll = enabled.services.gatus.settings.endpoints;
+  grimmoryChecks = lib.filter (ep: ep.name == "Grimmory" || ep.name == "Grimmory vHost") gatusAll;
+  loopCheck = lib.findFirst (ep: ep.name == "Grimmory") null gatusAll;
+  vhostCheck = lib.findFirst (ep: ep.name == "Grimmory vHost") null gatusAll;
+  extraChecks = lib.filter (
+    ep: ep.name == "Grimmory" || ep.name == "Grimmory vHost"
+  ) enabled.services.gatus-config.extraEndpoints;
+  tile = lib.findFirst (t: t.name == "Grimmory") null enabled.services.papdashboard.extraTiles;
+  tileCount = builtins.length (
+    lib.filter (t: t.name == "Grimmory") enabled.services.papdashboard.extraTiles
+  );
+  tileIcon = if tile == null then null else enabled.services.papdashboard.extraIcons.${tile.icon} or null;
+  pretty = lib.generators.toPretty { };
+
+  secretPath = enabled.sops.secrets.grimmory_db_password.path;
+  appUnit = enabled.systemd.services.grimmory or null;
+  appSc = appUnit.serviceConfig;
+  backupUnit = enabled.systemd.services.grimmory-backup or null;
+  backupSc = backupUnit.serviceConfig;
+  timer = enabled.systemd.timers.grimmory-backup or null;
+  poolUnits = map (n: enabled.systemd.services.${n} or null) [
+    "grimmory-books-dir"
+    "grimmory-bookdrop-dir"
+    "grimmory-backup-dir"
+  ];
+
+  # Every systemd unit-shaped namespace (the knowledge-graph helper): the
+  # first five are attrsets keyed by unit name; mounts is a list of unit
+  # definitions (its name is the mount point).
+  unitNames =
+    cfg_:
+    lib.concatLists (
+      map (kind: builtins.attrNames cfg_.systemd.${kind}) [
+        "services"
+        "timers"
+        "paths"
+        "sockets"
+        "slices"
+      ]
+    )
+    ++ map (mount: mount.where or "") cfg_.systemd.mounts;
+  grimmoryUnits = cfg_: builtins.filter (name: lib.hasPrefix "grimmory" name) (unitNames cfg_);
+
+  integrationFailures =
+    cfg_: builtins.filter (a: !a.assertion && lib.hasPrefix "integration:" a.message) cfg_.assertions;
+
+  # Disabled host + the one line that enables the service: what the module
+  # itself contributes to the registry.
+  addedEntries = builtins.attrNames (
+    builtins.removeAttrs enabled.services.integration (builtins.attrNames disabled.services.integration)
+  );
+
+  # The body of every pat() in a condition list (the monitoring.md escape
+  # rules: no ? and no + inside the pattern, filepath.Match reads both as
+  # one-character class and quantifier).
+  patBodies =
+    conditions:
+    lib.flatten (
+      map (
+        c:
+        lib.optionals (lib.hasInfix "pat(" c) [
+          (lib.head (lib.match ".*pat\\((.*)\\).*" c))
+        ]
+      ) conditions
+    );
+
+  # Negative case: the registry's DNS-consistency assertion must see this
+  # module's entry. The module sets the subdomain at plain priority, so the
+  # override needs mkForce.
+  unregisteredFires =
+    let
+      moved = evalConfig [
+        { services.grimmory.enable = true; }
+        { services.integration.grimmory.subdomain = lib.mkForce "ghost-zone"; }
+      ];
+    in
+    builtins.any (a: lib.hasInfix "ghost-zone" (builtins.unsafeDiscardStringContext a.message)) (
+      integrationFailures moved
+    );
+
+  cases = [
+    {
+      name = "one-registry-entry";
+      msg = "the module must add exactly the registry entry grimmory, got: ${pretty addedEntries}";
+      ok = addedEntries == [ "grimmory" ] && entry != null;
+    }
+    {
+      name = "subdomain-and-port";
+      msg = "subdomain must be grimmory on port ${toString ports.grimmory}, got: ${
+        pretty {
+          subdomain = entry.subdomain or "no entry";
+          port = entry.port or "no entry";
+        }
+      }";
+      ok =
+        entry != null
+        && entry.subdomain == "grimmory"
+        && entry.port == 8130
+        && ports.grimmory == 8130
+        && builtins.elem "grimmory" dnsLocal;
+    }
+    {
+      name = "layer-plain-no-oidc";
+      msg = "vHost.layer must be plain with no OIDC client (the app has its own login; a second auth layer would break OPDS and native readers), got: ${
+        pretty {
+          layer = entry.vHost.layer or "no entry";
+          lanOnly = entry.vHost.lanOnly or "no entry";
+          oidc = entry.oidc or "no entry";
+        }
+      }";
+      ok =
+        entry != null
+        && entry.vHost.layer == "plain"
+        && !entry.vHost.lanOnly
+        && entry.oidc == null
+        && entry.unit == null;
+    }
+    {
+      name = "monitored-and-backup-entry";
+      msg = "the entry must be monitored and carry the nightly-dump freshness entry (25 h), got: ${
+        pretty {
+          monitored = entry.monitored or "no entry";
+          backup = entry.backup or "no entry";
+        }
+      }";
+      ok =
+        entry != null
+        && entry.monitored == true
+        && entry.backup == {
+          directory = backupDir;
+          filePattern = "grimmory-*.sql.gz";
+          maxAgeHours = 25;
+        };
+    }
+    {
+      name = "caddy-plain-reverse-proxy-no-forward-auth";
+      msg = "grimmory.home.lan must be a plain reverse_proxy to the loopback port with no forward_auth, got: ${vhostText}";
+      ok =
+        lib.hasInfix "reverse_proxy localhost:${toString ports.grimmory} {" vhostText
+        && !lib.hasInfix "forward_auth" vhostText
+        && !lib.hasInfix "@outside" vhostText
+        # One proxy target only: the nixpkgs module's own caddy vHost
+        # (services.grimmory.caddy) stays off, so no second upstream.
+        && builtins.length (lib.filter (l: lib.hasInfix "reverse_proxy" l) (lib.splitString "\n" vhostText))
+        == 1
+        && !cfg.caddy.enable
+        && !cfg.nginx.enable;
+    }
+    {
+      name = "gatus-exactly-two-checks";
+      msg = "exactly two Gatus checks named Grimmory and Grimmory vHost must ride the seam and the full pipeline, got ${toString (builtins.length grimmoryChecks)}: ${
+        pretty (map (ep: ep.name) grimmoryChecks)
+      }";
+      ok =
+        builtins.length grimmoryChecks == 2
+        && builtins.length extraChecks == 2
+        && loopCheck != null
+        && vhostCheck != null
+        && loopCheck.group == "Media"
+        && vhostCheck.group == "Media";
+    }
+    {
+      name = "gatus-loopback-check";
+      msg = "the loopback check must probe http://127.0.0.1:8130${healthPath} every 30s for status, response time and the app's own liveness body, got: ${
+        pretty (
+          if loopCheck == null then { } else lib.removeAttrs loopCheck [ "alerts" ]
+        )
+      }";
+      ok =
+        loopCheck != null
+        && loopCheck.url == "http://127.0.0.1:${toString ports.grimmory}${healthPath}"
+        && loopCheck.interval == "30s"
+        && loopCheck.conditions == [
+          "[STATUS] == 200"
+          "[RESPONSE_TIME] < 1000"
+          upPattern
+        ];
+    }
+    {
+      name = "gatus-vhost-check";
+      msg = "the vHost check must probe https://grimmory.home.lan${healthPath} every 5m for status, response time and the same body, got: ${
+        pretty (
+          if vhostCheck == null then { } else lib.removeAttrs vhostCheck [ "alerts" ]
+        )
+      }";
+      ok =
+        vhostCheck != null
+        && vhostCheck.url == "https://grimmory.home.lan${healthPath}"
+        && vhostCheck.interval == "5m"
+        && vhostCheck.conditions == [
+          "[STATUS] == 200"
+          "[RESPONSE_TIME] < 2000"
+          upPattern
+        ];
+    }
+    {
+      name = "gatus-pat-escape-rules";
+      msg = "every pat() body must be *\"status\":\"UP\"* with no ? or + inside (filepath.Match reads both; a broken pattern is a chronic red), got: ${
+        pretty (
+          map (ep: {
+            inherit (ep) name;
+            pats = patBodies ep.conditions;
+          }) grimmoryChecks
+        )
+      }";
+      ok =
+        builtins.length grimmoryChecks == 2
+        && builtins.all (
+          ep:
+          patBodies ep.conditions == [ "*\"status\":\"UP\"*" ]
+          && builtins.all (b: !lib.hasInfix "?" b && !lib.hasInfix "+" b) (patBodies ep.conditions)
+        ) grimmoryChecks;
+    }
+    {
+      name = "gatus-alerts";
+      msg = "each check must carry ONE Discord alert, the module's own text (naming what to check and the runbook), with no double quote or backslash (Gatus refuses such a config whole), got: ${
+        pretty (map (ep: { inherit (ep) name alerts; }) grimmoryChecks)
+      }";
+      ok =
+        entry != null
+        && builtins.length entry.checks == 2
+        && loopCheck != null
+        && vhostCheck != null
+        && builtins.length loopCheck.alerts == 1
+        && builtins.length vhostCheck.alerts == 1
+        && (lib.head loopCheck.alerts).type == "discord"
+        && (lib.head loopCheck.alerts).description == (lib.head entry.checks).alert
+        && (lib.head vhostCheck.alerts).description == (lib.elemAt entry.checks 1).alert
+        && builtins.all (
+          c:
+          c.alert != null
+          && c.alert != ""
+          && lib.hasInfix "docs/services/grimmory.md" c.alert
+          && !lib.hasInfix "\"" c.alert
+          && !lib.hasInfix "\\" c.alert
+        ) entry.checks;
+    }
+    {
+      name = "dashboard-tile";
+      msg = "exactly one tile named Grimmory under Media linking https://grimmory.home.lan, got ${toString tileCount} named, first: ${
+        pretty (if tile == null then { } else lib.removeAttrs tile [ "outPath" ])
+      }";
+      ok =
+        tile != null
+        && tileCount == 1
+        && tile.href == "https://grimmory.home.lan"
+        && tile.group == "Media"
+        && tile.description == "Ebook library (Kanyu)"
+        && tile.icon == "grimmory.svg";
+    }
+    {
+      name = "dashboard-tile-icon-is-the-brand-mark";
+      msg = "the tile's icon name must be registered in the icon pack with the existing assets/grimmory.svg file, got: ${toString tileIcon}";
+      ok =
+        tileIcon != null
+        && tileIcon == ../assets/grimmory.svg
+        && builtins.pathExists tileIcon
+        && builtins.isString (builtins.match ".*<svg.*" (builtins.readFile ../assets/grimmory.svg))
+        && builtins.pathExists (enabled.services.papdashboard.extraIcons."grimmory.svg");
+    }
+    {
+      name = "catalog-row-unconditional";
+      msg = "services.catalog.grimmory must carry subdomain, port and healthPath on BOTH hosts (the platform truth outlives a disabled host), got enabled: ${
+        pretty (enabled.services.catalog.grimmory or { })
+      }, disabled: ${pretty (disabled.services.catalog.grimmory or { })}";
+      ok =
+        (enabled.services.catalog ? grimmory)
+        && (disabled.services.catalog ? grimmory)
+        && enabled.services.catalog.grimmory.subdomain == "grimmory"
+        && enabled.services.catalog.grimmory.port == 8130
+        && enabled.services.catalog.grimmory.healthPath == healthPath
+        && enabled.services.catalog.grimmory.description != ""
+        && disabled.services.catalog.grimmory == enabled.services.catalog.grimmory;
+    }
+    {
+      name = "service-config-loopback-and-database";
+      msg = "the service must bind 127.0.0.1:8130 with a locally created MariaDB database grimmory/user grimmory on 127.0.0.1:3306 and the pinned posture env, got: ${
+        pretty {
+          inherit (cfg)
+            host
+            port
+            stateDir
+            booksDir
+            bookdropDir
+            ;
+          database = removeAttrs cfg.database [ "passwordFile" ];
+          environment = cfg.environment;
+        }
+      }";
+      ok =
+        cfg.host == "127.0.0.1"
+        && cfg.port == 8130
+        && cfg.stateDir == "/var/lib/grimmory"
+        && cfg.booksDir == booksDir
+        && cfg.bookdropDir == bookdropDir
+        && cfg.database.createLocally == true
+        && cfg.database.name == "grimmory"
+        && cfg.database.user == "grimmory"
+        && cfg.database.host == "127.0.0.1"
+        && cfg.database.port == 3306
+        && ports.mysql == 3306
+        && cfg.environment.API_DOCS_ENABLED == "false"
+        && cfg.environment.FORCE_DISABLE_OIDC == "true"
+        && !(cfg.environment ? DATABASE_PASSWORD)
+        && !(cfg ? TZ);
+    }
+    {
+      name = "mariadb-enabled-loopback-only";
+      msg = "createLocally must enable MariaDB with the database and user, bound to the loopback address, got: ${
+        pretty {
+          enable = enabled.services.mysql.enable;
+          bind = enabled.services.mysql.settings.mysqld.bind-address or "unset";
+          databases = enabled.services.mysql.ensureDatabases;
+          users = map (u: u.name) enabled.services.mysql.ensureUsers;
+        }
+      }";
+      ok =
+        enabled.services.mysql.enable == true
+        && enabled.services.mysql.settings.mysqld.bind-address == "127.0.0.1"
+        && enabled.services.mysql.ensureDatabases == [ "grimmory" ]
+        && map (u: u.name) enabled.services.mysql.ensureUsers == [ "grimmory" ]
+        && enabled.services.mysql.ensureUsers == [
+          {
+            name = "grimmory";
+            ensurePermissions = { "grimmory.*" = "ALL PRIVILEGES"; };
+          }
+        ]
+        && !(disabled.services.mysql.enable);
+    }
+    {
+      name = "app-unit-exists-with-start-limits";
+      msg = "grimmory.service must exist on the enabled host with the 5/300 start limit, alert routing and the 2G ceiling, got: ${
+        pretty {
+          exists = appUnit != null;
+          onFailure = appUnit.onFailure or [ ];
+          startLimitBurst = appUnit.startLimitBurst or null;
+          startLimitIntervalSec = appUnit.startLimitIntervalSec or null;
+          memoryMax = appSc.MemoryMax or null;
+          wantedBy = appUnit.wantedBy or [ ];
+          user = appSc.User or null;
+        }
+      }";
+      ok =
+        appUnit != null
+        && appUnit.wantedBy == [ "multi-user.target" ]
+        && appUnit.onFailure == [ "notify-failure@%n.service" ]
+        && appUnit.startLimitBurst == 5
+        && appUnit.startLimitIntervalSec == 300
+        && appSc.MemoryMax == "2G"
+        && appSc.User == "grimmory"
+        && appSc.Group == "grimmory"
+        && appSc.StateDirectory == "grimmory"
+        && appSc.Restart == "always";
+    }
+    {
+      name = "app-unit-pool-mount-gate";
+      msg = "the app unit must be gated on the pool mount and ordered after the two pool-leaf creators, with both leaves writable and the background IO tier, got: ${
+        pretty {
+          requiresMountsFor = appUnit.unitConfig.RequiresMountsFor or [ ];
+          inherit (appUnit) after wants;
+          readWritePaths = appSc.ReadWritePaths or [ ];
+          io = {
+            class = appSc.IOSchedulingClass or null;
+            priority = appSc.IOSchedulingPriority or null;
+          };
+        }
+      }";
+      ok =
+        appUnit != null
+        && appUnit.unitConfig.RequiresMountsFor == [ "/mnt/pool" ]
+        && builtins.elem "grimmory-books-dir.service" appUnit.after
+        && builtins.elem "grimmory-bookdrop-dir.service" appUnit.after
+        && builtins.elem "grimmory-books-dir.service" appUnit.wants
+        && builtins.elem "grimmory-bookdrop-dir.service" appUnit.wants
+        && builtins.elem "mysql.service" appUnit.after
+        && builtins.elem booksDir appSc.ReadWritePaths
+        && builtins.elem bookdropDir appSc.ReadWritePaths
+        && builtins.elem "/mnt/pool/services/grimmory/books" appSc.ReadWritePaths
+        && appSc.IOSchedulingClass == "best-effort"
+        && appSc.IOSchedulingPriority == 6;
+    }
+    {
+      name = "app-unit-password-by-credential-only";
+      msg = "the DB password must reach the app as a LoadCredential from the sops path (never a value in unit text), and the ExecStartPre must be nixpkgs' root password setter, got: ${
+        pretty {
+          inherit (appSc) LoadCredential;
+          execStartPre = appSc.ExecStartPre or [ ];
+          environmentKeys = builtins.attrNames appUnit.environment;
+        }
+      }";
+      ok =
+        appUnit != null
+        && secretPath == "/run/secrets/grimmory_db_password"
+        && cfg.database.passwordFile == secretPath
+        && appSc.LoadCredential == [ "db-password:${secretPath}" ]
+        && (appSc.Environment or [ ]) == [ ]
+        && builtins.length appSc.ExecStartPre == 1
+        && lib.hasPrefix "+" (lib.head appSc.ExecStartPre)
+        && lib.hasSuffix "update-grimmory-password" (lib.head appSc.ExecStartPre)
+        && builtins.all (v: !lib.hasInfix "PASSWORD" v) (
+          builtins.attrValues appUnit.environment
+        )
+        && enabled.sops.secrets.grimmory_db_password.restartUnits == [ ];
+    }
+    {
+      name = "pool-dir-units";
+      msg = "the three pool-leaf creators must be mount-gated root oneshots (multi-user-wanted, RemainAfterExit, the mount root as their write path) creating the right leaves with the right ownership and the background IO tier, got: ${
+        pretty (
+          map (
+            u:
+            if u == null then
+              null
+            else
+              {
+                inherit (u) description script wantedBy;
+                type = u.serviceConfig.Type;
+                remain = u.serviceConfig.RemainAfterExit;
+                mounts = u.unitConfig.RequiresMountsFor;
+                write = u.serviceConfig.ReadWritePaths;
+                caps = u.serviceConfig.CapabilityBoundingSet or [ ];
+                mode = u.serviceConfig.MemoryMax;
+              }
+          ) poolUnits
+        )
+      }";
+      ok =
+        builtins.all (u: u != null) poolUnits
+        && (lib.head poolUnits).script == "mkdir -p ${booksDir}\nchown grimmory:grimmory ${booksDir}\nchmod 0750 ${booksDir}"
+        && (lib.elemAt poolUnits 1).script
+        == "mkdir -p ${bookdropDir}\nchown grimmory:grimmory ${bookdropDir}\nchmod 0750 ${bookdropDir}"
+        && (lib.elemAt poolUnits 2).script == "mkdir -p ${backupDir}\nchmod 0755 ${backupDir}"
+        && builtins.all (
+          u:
+          u != null
+          && u.wantedBy == [ "multi-user.target" ]
+          && u.unitConfig.RequiresMountsFor == [ "/mnt/pool" ]
+          && u.serviceConfig.Type == "oneshot"
+          && u.serviceConfig.RemainAfterExit == true
+          && u.serviceConfig.User == "root"
+          && u.serviceConfig.ReadWritePaths == [ "/mnt/pool" ]
+          && u.serviceConfig.MemoryMax == "128M"
+          && u.serviceConfig.IOSchedulingClass == "best-effort"
+          && u.serviceConfig.IOSchedulingPriority == 6
+        ) poolUnits
+        && (lib.head poolUnits).serviceConfig.CapabilityBoundingSet
+        == "CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE"
+        && (lib.elemAt poolUnits 2).serviceConfig.CapabilityBoundingSet == "";
+    }
+    {
+      name = "mysql-unit-exists-with-db-tier";
+      msg = "MariaDB must arrive through this service (the nixpkgs unit) with the database IO tier, got: ${
+        pretty {
+          exists = enabled.systemd.services ? mysql;
+          io = {
+            class = enabled.systemd.services.mysql.serviceConfig.IOSchedulingClass or null;
+            priority = enabled.systemd.services.mysql.serviceConfig.IOSchedulingPriority or null;
+          };
+        }
+      }";
+      ok =
+        enabled.systemd.services ? mysql
+        && enabled.systemd.services.mysql.serviceConfig.IOSchedulingClass == "best-effort"
+        && enabled.systemd.services.mysql.serviceConfig.IOSchedulingPriority == 5;
+    }
+    {
+      name = "backup-unit-mount-gate-and-ordering";
+      msg = "grimmory-backup must be a root oneshot gated on the backup dir, ordered after MariaDB, the app and the backup-dir creator, with the 5/300 start limit, alert routing, the dir as its only write path and no credential or env, got: ${
+        pretty {
+          inherit (backupUnit)
+            after
+            wants
+            startLimitBurst
+            startLimitIntervalSec
+            onFailure
+            ;
+          mounts = backupUnit.unitConfig.RequiresMountsFor;
+          type = backupSc.Type;
+          user = backupSc.User or null;
+          write = backupSc.ReadWritePaths;
+          credentials = backupSc.LoadCredential or [ ];
+          env = backupSc.Environment or [ ];
+        }
+      }";
+      ok =
+        backupUnit != null
+        && backupUnit.unitConfig.RequiresMountsFor == [ backupDir ]
+        && builtins.all (u: builtins.elem u backupUnit.after) [
+          "mysql.service"
+          "grimmory.service"
+          "grimmory-backup-dir.service"
+        ]
+        && builtins.all (u: builtins.elem u backupUnit.wants) [
+          "grimmory-backup-dir.service"
+          "mysql.service"
+        ]
+        && backupUnit.startLimitBurst == 5
+        && backupUnit.startLimitIntervalSec == 300
+        && backupUnit.onFailure == [ "notify-failure@%n.service" ]
+        && backupSc.Type == "oneshot"
+        && (backupSc.User or "root") == "root"
+        && backupSc.ReadWritePaths == [ backupDir ]
+        && (backupSc.LoadCredential or [ ]) == [ ]
+        && (backupSc.Environment or [ ]) == [ ]
+        && backupUnit.environment == { }
+        && backupSc.Restart == "no"
+        && lib.isString backupSc.ExecStart
+        && lib.hasSuffix "grimmory-backup" backupSc.ExecStart;
+    }
+    {
+      name = "backup-timer-0330-with-boot-trigger";
+      msg = "grimmory-backup.timer must fire nightly at 03:30, persist across downtime, sit 10 min after boot (the miniflux 2026-12-01 lesson the module pins by its own assertion) and order after the pool mount, got: ${
+        pretty (
+          if timer == null then
+            { }
+          else
+            {
+              inherit (timer) wantedBy after;
+              inherit (timer.timerConfig) OnCalendar OnBootSec RandomizedDelaySec Persistent;
+            }
+        )
+      }";
+      ok =
+        timer != null
+        && timer.wantedBy == [ "timers.target" ]
+        && timer.after == [ "mnt-pool.mount" ]
+        && timer.timerConfig.OnCalendar == "*-*-* 03:30:00"
+        && timer.timerConfig.RandomizedDelaySec == "10min"
+        && timer.timerConfig.Persistent == true
+        && timer.timerConfig.OnBootSec == "10min";
+    }
+    {
+      name = "backup-freshness-fan-out";
+      msg = "the backup entry must reach backup-coordination only through the registry (the module under test loads without that consumer): ${
+        pretty { entry = entry.backup or "no entry"; }
+      }";
+      ok = entry != null && entry.backup.directory == backupDir;
+    }
+    {
+      name = "disabled-host-runs-nothing";
+      msg = "with the service disabled there must be no registry entry, vHost, Gatus check, tile, icon, systemd unit or timer of the service, and no MariaDB, got: ${
+        pretty {
+          units = grimmoryUnits disabled;
+          entry = disabled.services.integration ? grimmory;
+          vhost = disabled.services.caddy.virtualHosts ? "grimmory.home.lan";
+          checks = map (ep: ep.name) (lib.filter (ep: lib.hasPrefix "Grimmory" ep.name) disabled.services.gatus.settings.endpoints);
+          tiles = map (t: t.name) (lib.filter (t: lib.hasPrefix "Grimmory" t.name) disabled.services.papdashboard.extraTiles);
+          icon = disabled.services.papdashboard.extraIcons ? "grimmory.svg";
+          mysql = disabled.systemd.services ? mysql;
+        }
+      }";
+      ok =
+        !(disabled.services.integration ? grimmory)
+        && !(disabled.services.caddy.virtualHosts ? "grimmory.home.lan")
+        && !(disabled.services.caddy-config.extraVHosts ? grimmory)
+        && !(builtins.any (ep: lib.hasPrefix "Grimmory" ep.name) disabled.services.gatus.settings.endpoints)
+        && !(builtins.any (ep: lib.hasPrefix "Grimmory" ep.name) disabled.services.gatus-config.extraEndpoints)
+        && !(builtins.any (t: t.name == "Grimmory") disabled.services.papdashboard.extraTiles)
+        && !(disabled.services.papdashboard.extraIcons ? "grimmory.svg")
+        && grimmoryUnits disabled == [ ]
+        && !(disabled.systemd.services ? mysql)
+        && !(disabled.users.users ? grimmory)
+        && !(disabled.services.mysql.ensureDatabases != [ ]);
+    }
+    {
+      # Branch distinctness: the two hosts differ in resolved VALUES, so a
+      # case that ignored services.grimmory.enable could not pass both
+      # branches.
+      name = "branches-distinct";
+      msg = "the enabled and disabled hosts must resolve to different configurations";
+      ok =
+        enabled.services.grimmory.enable != disabled.services.grimmory.enable
+        && vhost != (disabled.services.caddy.virtualHosts."grimmory.home.lan".extraConfig or "")
+        && (enabled.systemd.services ? grimmory) != (disabled.systemd.services ? grimmory)
+        && (enabled.services.integration ? grimmory) != (disabled.services.integration ? grimmory);
+    }
+    {
+      name = "no-failing-integration-assertions";
+      msg = "the enabled host must pass every integration assertion, failed: ${
+        lib.concatMapStrings (a: a.message + "; ") (integrationFailures enabled)
+      }";
+      ok = integrationFailures enabled == [ ] && integrationFailures disabled == [ ];
+    }
+    {
+      name = "no-failing-service-assertions";
+      msg = "the enabled host must pass every assertion of the module under test and its direct consumers (the timer self-pin, caddy, gatus), failed: ${
+        lib.concatMapStrings (
+          a: builtins.unsafeDiscardStringContext a.message + "; "
+        ) serviceFailures
+      }";
+      ok = serviceFailures == [ ];
+    }
+  ];
+
+  # The assertions owned by the module under test and by the consumers its
+  # entry reaches (caddy renders the vHost, gatus-config validates the alert
+  # texts). Base-NixOS assertions (fileSystems root, bootloader, the sops key
+  # source) trip in this minimal eval and are not the subject.
+  serviceFailures = builtins.filter (
+    a:
+    !a.assertion
+    && builtins.any (p: lib.hasPrefix p (builtins.unsafeDiscardStringContext a.message)) [
+      "grimmory"
+      "caddy"
+      "gatus"
+      "catalog:"
+      "papdashboard"
+    ]
+  ) enabled.assertions;
+
+  failed = builtins.filter (c: !c.ok) cases;
+  okLines = lib.concatStringsSep "\n" (map (c: "OK   ${c.name}") cases) + "\n";
+  # Failure messages quote store paths (the vHost text, the units); the
+  # report derivation only prints them, so the context is dropped.
+  report = builtins.unsafeDiscardStringContext (
+    "grimmory eval test FAILED: ${toString (builtins.length failed)} of"
+    + " ${toString (builtins.length cases)} cases\n"
+    + lib.concatMapStrings (c: "FAIL ${c.name}: ${c.msg}\n") failed
+  );
+in
+if failed != [ ] then
+  pkgs.runCommand "grimmory-eval-test"
+    {
+      inherit report;
+      passAsFile = [ "report" ];
+    }
+    ''
+      cat "$reportPath"
+      exit 1
+    ''
+else if !unregisteredFires then
+  pkgs.runCommand "grimmory-eval-test" { } ''
+    echo "grimmory eval test FAILED: the DNS-consistency assertion did not fire for the moved subdomain ghost-zone"
+    exit 1
+  ''
+else
+  pkgs.runCommand "grimmory-eval-test"
+    {
+      inherit okLines;
+      # The REAL dump script the unit runs (a store text file): read at
+      # build time from the realised artifact, never through an eval-time
+      # build. It is the unit's ExecStart, so a drift of the script moves
+      # this input and the check with it.
+      script = enabled.systemd.services.grimmory-backup.serviceConfig.ExecStart;
+      passAsFile = [ "okLines" ];
+    }
+    ''
+      # Dump binary from the MariaDB package, the database it dumps, the
+      # atomic tmp-then-mv and the 14-day retention (the runbook contract).
+      grep -q 'bin/mariadb-dump' "$script" || {
+        echo "FAIL backup-script: $script does not call mariadb-dump"
+        exit 1
+      }
+      grep -q -- '--databases grimmory' "$script" || {
+        echo "FAIL backup-script: $script does not dump the grimmory database"
+        exit 1
+      }
+      grep -q -- '-mtime +14 -delete' "$script" || {
+        echo "FAIL backup-script: $script lost the 14-day retention"
+        exit 1
+      }
+      # Peer auth over the unix socket: no password anywhere in the script
+      # (the service's password secret is a LoadCredential of the app unit
+      # alone; the sops file and its value are never referenced here).
+      if grep -i -q 'password' "$script"; then
+        echo "FAIL backup-script: $script mentions a password"
+        exit 1
+      fi
+      cat "$okLinesPath"
+      echo "OK   backup-script-dumps-with-mariadb-dump-no-password"
+      echo "grimmory eval test: all ${toString (builtins.length cases)} cases OK, DNS gate fires on a moved subdomain"
+      touch $out
+    ''
