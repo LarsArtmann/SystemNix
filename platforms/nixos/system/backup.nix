@@ -89,6 +89,9 @@ in
         "/mnt/pool/backups"
         "/mnt/pool/services/immich"
         "/mnt/pool/services/paperless"
+        # Kanyu's Grimmory ebook library + DB dumps (3-2-1 copy)
+        "/mnt/pool/services/grimmory"
+        "/mnt/pool/backups/grimmory"
       ];
     };
 
