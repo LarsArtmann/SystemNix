@@ -171,11 +171,10 @@ ln -sfn $(quote "$source") $(quote "${roots}/source")"
   done
   body+=$'\n''rc=0
 nix build --no-link --print-out-paths --print-build-logs '"$(quote "${source}#checks.x86_64-linux.${check}")"'|| rc=$?
-rm -rf '"$(quote "$roots")"$'\n'"rm -- \"\$0\""
-$'\n'"exit \"\$rc\""
+rm -rf '"$(quote "$roots")"$'\n'"rm -- \"\$0\""$'\n'"exit \"\$rc\""
   echo "--- ${check}: ${source}#checks.x86_64-linux.${check} on broadwell, as ${unit}"
+  # shellcheck disable=SC2029  # the paths are this host's words, quoted here for the laptop
   printf '%s\n' "$body" |
-    # shellcheck disable=SC2029  # the paths are this host's words, quoted here for the laptop
     ssh "${ssh_options[@]}" "$target" "mkdir -p /run/check-on-broadwell && cat > $(quote "$script")" ||
     die "broadwell could not be reached to write ${script}; nothing was started for ${check}"
   run_flags=(--collect --quiet)
