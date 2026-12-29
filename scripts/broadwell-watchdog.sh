@@ -58,13 +58,20 @@ number "$fail_after" "the bad runs before the first page"
 number "$remind_after" "the seconds between two pages"
 number "$now" "the time of this run"
 
-# ok or fail, and nothing of what the command printed.
+# ok or fail, and nothing of what the command printed. A failed probe is
+# asked once more after a second: a switch that changes the machine's network
+# profile activates it again, and the reading of that moment says nothing
+# about evo-x2 (the first run after the switch of 2026-12-29 read ping and
+# ssh fail beside a dns that answered).
 tries() {
+  local verdict=fail
   if "$@" > /dev/null 2>&1; then
-    echo ok
+    verdict=ok
   else
-    echo fail
+    sleep 1
+    if "$@" > /dev/null 2>&1; then verdict=ok; fi
   fi
+  echo "$verdict"
 }
 
 answered() {
