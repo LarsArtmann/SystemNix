@@ -425,9 +425,10 @@
                 src = root + "/pkgs/television";
                 television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
                 localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
+                hwidArmv7lStatic = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
               }
             }/bin/television-apply";
-            meta.description = "Put SystemNix's files on the rooted television (boot hook, dnsblockd certificate, key), run the hook there and read everything back; --check compares only";
+            meta.description = "Put SystemNix's files on the rooted television (boot hook, dnsblockd certificate, key, hwid CLI), run the hook there and read everything back; --check compares only";
           };
           television-open = {
             type = "app";
@@ -436,6 +437,7 @@
                 src = root + "/pkgs/television";
                 television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
                 localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
+                hwidArmv7lStatic = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
               }
             }/bin/television-open";
             meta.description = "Wake the rooted television and open the dashboard in its second browser (the set proves its host key first); takes the screen of the set";
