@@ -2,7 +2,7 @@
 
 `grimmory.home.lan` — self-hosted ebook, comic and audiobook library on
 evo-x2, so Kanyu can read her DRM-free books on her iPad over the home LAN
-while the ISP WAN is down. Wraps the nixpkgs `grimmory` 3.7.0 package and its
+while the ISP WAN is down. Wraps the nixpkgs-locked `grimmory` 3.6.0 package and its
 `services.grimmory` NixOS module (`modules/nixos/services/grimmory.nix`):
 native systemd units, no container, no WAN exposure. Auth is Grimmory's own
 local accounts; the Caddy vHost is plain (no oauth2-proxy, no Pocket ID OIDC
