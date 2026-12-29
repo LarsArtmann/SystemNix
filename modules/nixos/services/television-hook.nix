@@ -50,11 +50,13 @@ _: {
       cfg = config.services.television-hook;
       dnsLocal = import ../../../platforms/common/dns-local.nix;
 
-      # The script and the files of the running generation.
+      # The script and the files of the running generation, the hwid CLI of the set among them: the same arguments
+      # as the flake app and the package of the same name, so the store path is one.
       apply = pkgs.callPackage ../../../pkgs/television.nix {
         src = ../../../pkgs/television;
         television = dnsLocal.hostRecords.television;
         localNetworkModule = ../../../platforms/nixos/system/local-network.nix;
+        hwidArmv7lStatic = inputs.hardware-identity.packages.${pkgs.stdenv.hostPlatform.system}.hwid-armv7l-static or null;
       };
 
       unit = "television-hook";
