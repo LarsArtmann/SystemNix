@@ -1505,11 +1505,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798558391,
-        "narHash": "sha256-uHq2MHn9PO/JotGrFvBhWzzhpBChInvMf/M9bPgSkms=",
+        "lastModified": 1798566550,
+        "narHash": "sha256-4I7TYjW2QYlpiIo1NDnpoZTFiJKLR33nTfQGlMDsXqY=",
         "owner": "LarsArtmann",
         "repo": "emeet-pixyd",
-        "rev": "9089baa0aa00b7102c53218f16dd0733fbcbb9e6",
+        "rev": "3d9117c3de52ec23d638c0f4b389a12f8edea556",
         "type": "github"
       },
       "original": {
@@ -6129,11 +6129,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798411770,
-        "narHash": "sha256-Fq6dx5k1qIfEomYQ8AI6b6bGb654LTu9h2vHEw7RZeE=",
+        "lastModified": 1798560109,
+        "narHash": "sha256-ne9AGKDSeXO0wPx9gVxiqzxYqrwkGW2SnZK8N5KFZOU=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "3162f22b2dec3fb49ae04d8b03f50a3cc251f086",
+        "rev": "0b8ed64e63c69c08426845e583ea89c4f117bb5f",
         "type": "github"
       },
       "original": {
@@ -7336,11 +7336,11 @@
     },
     "nixpkgs_12": {
       "locked": {
-        "lastModified": 1798271609,
-        "narHash": "sha256-RyqXT19cGiIB62mtaHsO+FqelbvC+LbF0q211xQyCxY=",
+        "lastModified": 1798465808,
+        "narHash": "sha256-5MIUMnEVzI7fB5zVYtp7fVQCyDzDlwexov826oEZs/E=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "08188e72276848880a783b2a36619fe3766f3173",
+        "rev": "c4761e97a7a1219b83355ea42658cecc5f6d9b40",
         "type": "github"
       },
       "original": {
@@ -7617,11 +7617,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798566428,
-        "narHash": "sha256-5kvqjZBrjy19sNS22Rk+BtgHbYvM1mVVWJxorwxD08A=",
+        "lastModified": 1798567901,
+        "narHash": "sha256-X+r0eTp8sLC72pXEucg/8mANWUD0ZQ2gxEf6F+J50TA=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "2941c73f0827e9b5ef140bdefb0d4da0772e9b66",
+        "rev": "e71cf312f3314e1562441c49b8d4ba12a10e5734",
         "type": "github"
       },
       "original": {
@@ -7946,11 +7946,11 @@
         "templ": "templ_4"
       },
       "locked": {
-        "lastModified": 1798550273,
-        "narHash": "sha256-aY4Jz2eKVDyaUA2TkXiNoxV4WUQw2HDvkWtx0UyYaZc=",
+        "lastModified": 1798566564,
+        "narHash": "sha256-EAFm6MaTC8HqytaJoY/zPw0iHIPyBe3gnjH2guS13/Q=",
         "ref": "refs/heads/master",
-        "rev": "ed8fc968e6cf07806e66b1ef27b97ec30288d49a",
-        "revCount": 1828,
+        "rev": "412084e02586824308a5f99f22ccc028bf014a8a",
+        "revCount": 1830,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/project-dependency-graph"
       },
