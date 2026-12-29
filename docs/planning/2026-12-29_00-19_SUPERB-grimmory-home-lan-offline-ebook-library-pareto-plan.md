@@ -1,6 +1,7 @@
 # SUPERB Grimmory home.lan: Kanyu's offline ebook library
 
 - **Created:** 2026-12-29 00:19 CET
+- **EXECUTING (instance grimmory-v1, 2026-12-29 13:27 CET, HEAD `1eaf985d6`):** executing (see AGENTS.md plan-execution tombstone)
 - **HEAD at authoring:** `70a73c71c`
 - **Status:** PROPOSED (plan only; this commit changes no runtime configuration)
 - **Owner request:** Make a plan to setup `grimmory.home.lan` so Kanyu can read her ebooks on her iPad when the ISP drops internet.
