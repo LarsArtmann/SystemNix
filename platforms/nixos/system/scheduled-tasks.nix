@@ -1127,7 +1127,10 @@ in
                 rustCleanup = pkgs.writeShellApplication {
                   name = "rust-target-cleanup";
                   runtimeInputs = [
-                    pkgs.cargo-sweep
+                    # cargo-sweep was removed from nixpkgs (abandoned upstream);
+                    # cargo-clean-all is its declared replacement and skips
+                    # projects compiled within --keep-days.
+                    pkgs.cargo-clean-all
                     pkgs.findutils
                     pkgs.coreutils
                     pkgs.libnotify
@@ -1158,9 +1161,8 @@ in
                         project=$(dirname "$target_dir")
 
                         if [ -f "$project/Cargo.toml" ]; then
-                          log "cargo-sweep --time 7d in $project ($dir_size_human)"
-                          if cargo-sweep --time 7d --installed 2>/dev/null \
-                             || cargo-sweep --time 7d; then
+                          log "cargo-clean-all --keep-days 7 in $project ($dir_size_human)"
+                          if cargo-clean-all --yes --keep-days 7 "$project"; then
                             new_size_kb=$(du -sk "$target_dir" 2>/dev/null | cut -f1 || true)
                             new_size_kb=''${new_size_kb:-0}
                             freed_kb=$((dir_size_kb - new_size_kb))
@@ -1169,7 +1171,7 @@ in
                             freed_human=$(numfmt --to=iec --suffix=B "$((freed_kb * 1024))")
                             log "Cleaned $project — freed $freed_human"
                           else
-                            log "cargo-sweep failed for $project, falling back to full removal"
+                            log "cargo-clean-all failed for $project, falling back to full removal"
                             rm -rf "$target_dir"
                             TOTAL_FREED_KB=$((TOTAL_FREED_KB + dir_size_kb))
                             CLEANED=$((CLEANED + 1))
