@@ -4,10 +4,12 @@
 evo-x2, so Kanyu can read her DRM-free books on her iPad over the home LAN
 while the ISP WAN is down. Wraps the nixpkgs-locked `grimmory` 3.6.0 package and its
 `services.grimmory` NixOS module (`modules/nixos/services/grimmory.nix`):
-native systemd units, no container, no WAN exposure. Auth is Grimmory's own
-local accounts; the Caddy vHost is plain (no oauth2-proxy, no Pocket ID OIDC
-in v1) so the browser reader, OPDS and native clients work offline without
-double authentication.
+native systemd units, no container, no WAN exposure. Auth is native Pocket
+ID OIDC (a public PKCE client registered through the integration registry)
+plus a sops-backed local break-glass admin; the Caddy vHost is plain (no
+oauth2-proxy), so the browser reader, OPDS and native clients avoid double
+authentication. Pocket ID runs on the same LAN, so SSO still works while the
+ISP WAN is down.
 
 ## Surface
 
@@ -15,10 +17,11 @@ double authentication.
 | -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Subdomain      | `grimmory.home.lan`                                                                                 | `platforms/common/dns-local.nix` (`grimmory`); answered by dnsblockd on `192.168.1.150`, failover `192.168.1.151`                                 |
 | Port           | `8130`                                                                                              | `lib/ports.nix` `grimmory`; app listens on `127.0.0.1:8130` loopback only                                                                          |
-| Units          | `grimmory.service` + `mysql.service`, oneshots `grimmory-books-dir` / `grimmory-bookdrop-dir` / `grimmory-backup-dir`, `grimmory-backup.service` + `grimmory-backup.timer` | the Java app plus its local MariaDB (first DB daemon on this host); three mount-gated pool-dir creators and the nightly dump                    |
+| Units          | `grimmory.service` + `mysql.service`, oneshots `grimmory-books-dir` / `grimmory-bookdrop-dir` / `grimmory-backup-dir`, `grimmory-provision.service` + `grimmory-provision.timer`, `grimmory-backup.service` + `grimmory-backup.timer` | the Java app plus its local MariaDB (first DB daemon on this host); pool-dir creators, the idempotent local-admin + Pocket ID provisioner, and the nightly dump |
 | Database       | local MariaDB `grimmory`                                                                            | `services.grimmory.database.createLocally = true`; `127.0.0.1:3306` (`lib/ports.nix` `mysql`), bind-address pinned to 127.0.0.1 in the module     |
-| Secret         | `grimmory_db_password`                                                                              | sops file `platforms/nixos/secrets/grimmory.yaml`, declared in `modules/nixos/services/sops.nix` with `restartUnits = [ "grimmory.service" ]`     |
-| VHost layer    | `plain`                                                                                             | Caddy `reverse_proxy 127.0.0.1:8130`; never protectedVHost, local app accounts are the auth                                                        |
+| Secrets        | `grimmory_db_password`, `grimmory_admin_password`                                                   | sops file `platforms/nixos/secrets/grimmory.yaml`, declared in `modules/nixos/services/sops.nix`; DB secret restarts `grimmory.service`, admin secret restarts `grimmory-provision.service` |
+| VHost layer    | `plain`                                                                                             | Caddy `reverse_proxy 127.0.0.1:8130`; native Pocket ID OIDC on the app login, never protectedVHost (no double-auth)                                      |
+| OIDC           | Pocket ID client `grimmory` (public, PKCE)                                                          | registry entry `services.integration.grimmory.oidc`; callback `https://grimmory.home.lan/oauth2-callback`; issuer `https://auth.home.lan`; provisioned into Pocket ID by `pocket-id-provision.service` |
 | Gatus          | `Grimmory` (loopback, 30s) + `Grimmory vHost` (5m)                                                  | both hit `/api/v1/healthcheck`, assert 200 and body `pat(*"status":"UP"*)`; the pair says whether the app or the serving chain is at fault. The healthcheck does not query MariaDB: a dead DB shows as a broken library in the UI, not as a red check |
 | Dashboard tile | `Grimmory`                                                                                          | group Media, icon `assets/grimmory.svg` (upstream `assets/logo.svg`; the pinned homarr icon pack has no Grimmory mark)                             |
 | Monitoring     | `monitored = true`                                                                                  | system-health watched units                                                                                                                        |
@@ -40,11 +43,14 @@ double authentication.
 - The DB password is `grimmory_db_password` in
   `platforms/nixos/secrets/grimmory.yaml` (sops). The unit reads it via
   `passwordFile`/`LoadCredential`; it never appears in unit text, store paths
-  or this repo. Never print decrypted values. Key-presence smoke without
+  or this repo. The second key, `grimmory_admin_password`, is the local admin
+  break-glass password read only by `grimmory-provision` via
+  `LoadCredential`. Never print decrypted values. Key-presence smoke without
   printing:
 
   ```bash
-  sops -d --extract '["grimmory_db_password"]' platforms/nixos/secrets/grimmory.yaml > /dev/null && echo key-present
+  sops -d --extract '["grimmory_db_password"]' platforms/nixos/secrets/grimmory.yaml > /dev/null && echo db-key-present
+  sops -d --extract '["grimmory_admin_password"]' platforms/nixos/secrets/grimmory.yaml > /dev/null && echo admin-key-present
   ```
 
 - **Backup** (`grimmory-backup.service` + `grimmory-backup.timer`, implemented
@@ -84,17 +90,50 @@ double authentication.
 
 ## Auth and iPad access
 
-- **Accounts:** local Grimmory accounts only (one admin, one user for Kanyu).
-  No Pocket ID OIDC and no oauth2-proxy in v1.
-- **First run:** the setup wizard at `/api/v1/setup` is open only until the
-  first user exists; `GET /api/v1/setup/status` reports whether setup is
-  complete. Complete the wizard immediately after deploy (admin password into
-  the password manager, never the repo or a log), create the Kanyu user, then
-  verify the setup endpoint is closed:
+- **Pocket ID SSO (primary):** the module registers the public PKCE client
+  `grimmory` through `services.integration.grimmory.oidc`; Pocket ID's
+  provisioner creates/updates it with callback
+  `https://grimmory.home.lan/oauth2-callback` and launch URL
+  `https://grimmory.home.lan`. Grimmory's OIDC provider, enabled flag,
+  auto-provisioning details and force-only mode are stored in its
+  `app_settings` table (upstream has no provider env keys) and converged by
+  `grimmory-provision`. The app's OIDC client needs
+  `OIDC_ALLOW_UNSAFE_HOSTS=true` because `auth.home.lan` resolves to the
+  private address `192.168.1.150`; the rest of the app's outbound HTTP keeps
+  its SSRF filter.
+- **Why a local admin exists:** upstream's setup wizard is local-only
+  (`POST /api/v1/setup` creates a LOCAL admin) and OIDC settings can only be
+  written by an authenticated admin. `grimmory-provision` closes that gap:
+  on first run it creates the local admin `lars`
+  (`lars@larsartmann.cloud`) with the sops `grimmory_admin_password`, creates
+  the library `Kanyu Library` at `/mnt/pool/services/grimmory/books`, then
+  enables Pocket ID OIDC with auto-provisioning and force-only mode. The
+  local admin username matches the Pocket ID user `lars`, so the first
+  Pocket ID sign-in links to and keeps the admin permissions.
+- **Kanyu's account:** Pocket ID must contain a user for Kanyu (with her
+  passkey/iPad registered in Pocket ID). Her first Grimmory sign-in
+  auto-provisions the user with download, OPDS and stats permissions on
+  `Kanyu Library`. Until that Pocket ID user exists, Kanyu gets the Pocket
+  ID "user not found" path; add her in Pocket ID, then sign in.
+- **Setup endpoint is closed:** `/setup` redirects to `/login` once the
+  provisioner has created the admin; `/api/v1/setup/status` reports
+  `data: true`. Verify both the closed setup and the public OIDC config:
 
   ```bash
-  curl -fsS https://grimmory.home.lan/api/v1/setup/status   # setup completed
+  curl -fsS https://grimmory.home.lan/api/v1/setup/status
+  curl -fsS https://grimmory.home.lan/api/v1/public-settings \
+    | jq '{oidcEnabled, oidcForceOnlyMode, provider: .oidcProviderDetails.providerName, issuer: .oidcProviderDetails.issuerUri, clientId: .oidcProviderDetails.clientId}'
+  curl -fsS https://grimmory.home.lan/api/v1/auth/oidc/state
   ```
+
+- **Break-glass local login:** force-only mode auto-redirects `/login` to
+  Pocket ID. If Pocket ID is unavailable or you need the local admin, open
+  `https://grimmory.home.lan/login?local=true`, sign in as `lars` with
+  `grimmory_admin_password` from sops, then fix Pocket ID. Never put this
+  password in a unit, log, repo or chat.
+- **No oauth2-proxy:** the vHost stays `plain`; Pocket ID OIDC is native to
+  Grimmory. Forward-auth would double-authenticate browser users and break
+  OPDS/native clients.
 
 - **iPad DNS:** router DHCP DNS is firmware-inert (trap 3 in
   [router.md](./router.md)), so the iPad needs manual DNS on the home SSID
@@ -129,23 +168,36 @@ double authentication.
 - **Port 6060 is occupied live** by a Go pprof listener and `6061` is
   crowdsec-metrics. Grimmory uses `8130`; never move it to 6060 to "fix" a
   conflict.
-- **First-run setup stays open on the LAN** until the first admin exists.
-  Provision immediately after deploy and verify `/api/v1/setup/status` says
-  completed before leaving the host.
+- **First-run setup:** `/api/v1/setup` is open on the LAN only until the
+  first user exists. `grimmory-provision` bootstraps that admin automatically
+  (deploy-time explicit run plus a 2-minute boot timer); verify
+  `/api/v1/setup/status` reports `data: true` and
+  `systemctl is-active grimmory-provision.service` is `active` after deploy.
+  If it failed, read `journalctl -u grimmory-provision` before touching the
+  setup endpoint manually.
 - **`PrivateUsers`/pool permissions:** the unit runs hardened and the pool
   dirs are `grimmory:grimmory` 0750. If imports or BookDrop fail with
   permission denied, check dir ownership and the unit's `ReadWritePaths`
   before loosening any hardening.
 - **MariaDB dump auth is socket-based:** the backup runs as root over the
   unix socket and needs no password. Do not add one to the backup unit.
-- **No OIDC env:** upstream configures OIDC in its UI only (provider name,
-  client ID, issuer URI, JWKS URL); there are no provider env keys. v1 pins
-  `FORCE_DISABLE_OIDC = true` and `API_DOCS_ENABLED = false`; flipping OIDC on
-  later is the stretch task and keeps the local admin as break-glass.
+- **OIDC is DB-configured, not env-configured:** upstream has only
+  `FORCE_DISABLE_OIDC` and `OIDC_ALLOW_UNSAFE_HOSTS` in the environment;
+  provider name, client ID, issuer URI and claim mapping live in
+  `app_settings` and are written by `grimmory-provision` through the admin
+  API. `FORCE_DISABLE_OIDC` is not set (default false) and
+  `API_DOCS_ENABLED = false`; `OIDC_ALLOW_UNSAFE_HOSTS = true` is required
+  for the private-LAN Pocket ID issuer. Editing OIDC in the UI is overwritten
+  on the next provisioner run; change the module/provisioner instead.
+- **Pocket ID client is public PKCE:** `isPublic = true` and
+  `pkceEnabled = true`; there is no Grimmory client secret to rotate, and
+  `OIDC_PROVIDER_CLIENT_SECRET` stays empty. The callback path is exactly
+  `/oauth2-callback` (upstream origin checks reject any other path).
 - **Gatus `pat()` is a GLOB, not a regex:** `[BODY] == pat(*"status":"UP"*)`
   is shell-glob syntax; regex quantifiers silently never match.
-- **No secret in the repo:** the DB password lives only in the sops file.
-  `systemctl cat grimmory` shows a credential path, never a value.
+- **No secret in the repo:** the DB and admin passwords live only in the
+  sops file. `systemctl cat grimmory` and `systemctl cat grimmory-provision`
+  show credential paths, never values.
 - **`MemoryMax = 2G` is a plan value, not a measurement:** the JVM derives its
   default heap from the cgroup limit (a quarter of it). Read the unit's RSS
   after a few library sessions before changing it; a larger heap needs
@@ -155,10 +207,14 @@ double authentication.
 
 ```bash
 systemctl is-active mysql.service grimmory.service                 # active / active
+systemctl is-active grimmory-provision.service grimmory-provision.timer  # active / active
 curl -fsS http://127.0.0.1:8130/api/v1/healthcheck                 # 200, "status":"UP"
 curl -fsS https://grimmory.home.lan/api/v1/healthcheck             # 200, same body
 curl -sS -o /dev/null -w '%{http_code}\n' https://grimmory.home.lan/login   # 200
-curl -fsS https://grimmory.home.lan/api/v1/setup/status            # setup completed
+curl -fsS https://grimmory.home.lan/api/v1/setup/status            # data:true
+curl -fsS https://grimmory.home.lan/api/v1/public-settings | jq '{oidcEnabled, oidcForceOnlyMode, provider: .oidcProviderDetails.providerName}'
+curl -fsS https://grimmory.home.lan/api/v1/auth/oidc/state          # {"state":"..."}
+systemctl cat grimmory-provision | grep -i password                 # credential path only, no value
 dig @192.168.1.150 grimmory.home.lan +short                        # 192.168.1.150
 openssl s_client -connect 192.168.1.150:443 -servername grimmory.home.lan </dev/null 2>/dev/null \
   | openssl x509 -noout -ext subjectAltName                        # includes DNS:*.home.lan
@@ -181,9 +237,11 @@ rollback; re-enabling brings the library back as it was.
 
 ## Future (optional)
 
-- **Pocket ID OIDC stretch:** create the client (callback
-  `https://grimmory.home.lan/oauth2-callback`, verify the exact path in the
-  upstream code/UI), configure the provider in Grimmory's UI, flip
-  `FORCE_DISABLE_OIDC`, keep the local admin as break-glass.
+- **Kanyu's Pocket ID user and passkey:** create Kanyu's Pocket ID user and
+  register her passkey on the iPad, then confirm her first Grimmory sign-in
+  auto-provisions the account into `Kanyu Library`.
+- **Seed books:** drop DRM-free EPUB/PDF/CBZ files into
+  `/mnt/pool/services/grimmory/books` or
+  `/mnt/pool/services/grimmory/bookdrop`, then rescan or let BookDrop import.
 - **iPad device registry:** add the iPad (MAC from the live lease/ARP) to
   `platforms/common/dns-blocker-devices.nix` for attribution and pause.

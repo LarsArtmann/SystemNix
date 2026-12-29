@@ -21,7 +21,7 @@
 
 - **No Docker/Podman/OCI container.** nixpkgs already packages `grimmory` 3.7.0 with a NixOS module (`services.grimmory`); SystemNix runs native systemd units.
 - **No Apple FairPlay DRM circumvention.** Apple Books purchases cannot be imported into Grimmory. Existing Apple Books purchases must be downloaded inside the Apple Books app for offline reading; Grimmory serves DRM-free EPUB/PDF/MOBI/AZW/FB2/CBZ/CBR/M4B/M4A/MP3/OPUS files.
-- **No Pocket ID OIDC or oauth2-proxy in v1.** Grimmory OIDC is configured through its UI only (provider name, client ID, issuer URI, JWKS URL), not env/config file, and forward-auth would double-authenticate browser users and break OPDS/native readers. Local app accounts are the reliable offline path. Pocket ID SSO is an optional stretch task (T17).
+- **No oauth2-proxy in v1** (superseded 2026-12-29: Pocket ID OIDC is now the primary auth; see addendum at the end). Grimmory OIDC is stored in `app_settings`, not env/config file, and forward-auth would double-authenticate browser users and break OPDS/native readers. The local admin stays as the sops break-glass the upstream local-only setup bootstrap needs; Pocket ID SSO was originally deferred as optional T17.
 - **No router DHCP/DNS edit.** The Compal gateway's LAN DNS fields are firmware-inert (`docs/services/router.md` trap 3). The iPad gets manual DNS on the home SSID only.
 - **No WAN exposure, port forwarding, public DNS, or firewall opening.** LAN/VPN access plus Grimmory's own login is enough.
 - **No KanyuNix changes.** This is a SystemNix server service; Kanyu's MacBook config is untouched.
@@ -445,3 +445,30 @@ _Plan author: Crush session, 2026-12-29. No runtime change in this commit._
 - **Backup fix:** The first activation exposed `gzip: command not found` because the systemd PATH omits gzip. The backup script now calls `${pkgs.gzip}/bin/gzip` and cleans temp files with coreutils `unlink`; after redeploy, manual `grimmory-backup.service` succeeded and wrote `/mnt/pool/backups/grimmory/grimmory-2026-12-29.sql.gz` (gzip -t OK). The restore drill into a scratch database restored 73 tables and dropped the scratch database. The Gatus backup-freshness alert fired before the first dump and should clear on the next probe.
 - **Deploy smoke noise:** The deploy helper exited non-zero on activation because pre-existing `llama-embeddings`/`llama-reranker` standing failures and a transient `Pocket ID - SQLITE_BUSY` smoke failure were present; the configuration activated and the profile/boot anchor was repaired. Grimmory was not among the failed units.
 - **Owner gates still open:** Complete the first-run wizard at `https://grimmory.home.lan` (`/api/v1/setup/status` currently reports setup pending), create Kanyu's account, seed DRM-free books, and install the dnsblockd CA + manual DNS `192.168.1.150`/`192.168.1.151` on the iPad; optional Pocket ID OIDC (T17) and iPad device registry (T18) remain optional.
+
+
+## Addendum 2026-12-29: Pocket ID OIDC enabled
+
+Owner request: leverage Pocket ID for Grimmory's login instead of the local
+first-run wizard. D1/T17 are updated by this addendum; the historical sections
+above remain the dated plan text.
+
+- Pocket ID client registered through `services.integration.grimmory.oidc`:
+  public, PKCE, client ID `grimmory`, callback
+  `https://grimmory.home.lan/oauth2-callback`, launch URL
+  `https://grimmory.home.lan`.
+- Upstream constraints: `POST /api/v1/setup` only creates a LOCAL admin and
+  OIDC settings are DB rows writable only by an authenticated admin. The
+  setup page still exists upstream; it redirects to `/login` once the
+  provisioner creates the admin.
+- `grimmory-provision.service` (deploy-time explicit start + 2-min boot timer)
+  bootstraps the local admin (`lars`, sops `grimmory_admin_password`), creates
+  `Kanyu Library` on `/mnt/pool/services/grimmory/books`, and converges
+  `OIDC_PROVIDER_DETAILS`, `OIDC_ENABLED`, `OIDC_AUTO_PROVISION_DETAILS`
+  (download/OPDS/stats + that library) and `OIDC_FORCE_ONLY_MODE` via the
+  admin API. `OIDC_ALLOW_UNSAFE_HOSTS=true` is required because
+  `auth.home.lan` resolves into a private range; `FORCE_DISABLE_OIDC` is
+  removed.
+- Break-glass: `/login?local=true` with the sops admin password. Kanyu must
+  have a Pocket ID user/passkey; her first Grimmory sign-in auto-provisions a
+  read/download account.
