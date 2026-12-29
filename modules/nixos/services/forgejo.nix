@@ -230,6 +230,9 @@ _: {
         civiewForgejoToken
         civiewForgejoTokenDeliver
         civiewCfg
+        ciCheckoutForgejoToken
+        ciCheckoutForgejoTokenDeliver
+        ciCheckoutCredHelper
         genRunnerToken
         provisionRunner
         oidcSetupScript
@@ -1257,6 +1260,49 @@ _: {
           script = lib.getExe civiewForgejoToken;
         };
 
+        # Mints (or reuses) the narrow read-only token the CI runner's git
+        # credential helper answers checkouts with — the 2026-12-29
+        # host-mode diagnosis: actions/checkout's fetch of the internal
+        # server URL had no credentials and every job of every repository
+        # died at its first step. The runner unit takes the staged file as
+        # a systemd credential (LoadCredential below), so no delivery leg
+        # is needed. The runner orders after this unit (wants + after),
+        # because LoadCredential fails the start when the file is missing.
+        systemd.services.forgejo-ci-checkout-token = {
+          description = "Mint the read-only Forgejo token the CI runner checks out with";
+          after = [ "forgejo.service" ];
+          wants = [ "forgejo.service" ];
+          wantedBy = [ "forgejo.service" ];
+          startLimitBurst = 5;
+          startLimitIntervalSec = 300;
+          inherit onFailure;
+          restartTriggers = [
+            (lib.getExe ciCheckoutForgejoToken)
+            (lib.getExe ciCheckoutForgejoTokenDeliver)
+            (lib.getExe ciCheckoutCredHelper)
+          ];
+          unitConfig.RequiresMountsFor = lib.optionals dedicated [ stateDir ];
+          unitConfig.ConditionPathExists = subvolMigratedCondition;
+          serviceConfig = lib.mkMerge [
+            {
+              Type = "oneshot";
+              User = "forgejo";
+              Group = "forgejo";
+              TimeoutStartSec = "5min";
+              RemainAfterExit = true;
+              # "+" = full-privilege step: installs the staged token as
+              # 0440 root:gitea-runner-cache in /run, on every boot and on
+              # every restart of this unit (deploy.sh restarts it when its
+              # scripts change). The runner unit reads it there through the
+              # credential helper.
+              ExecStartPost = [ ("+" + lib.getExe ciCheckoutForgejoTokenDeliver) ];
+            }
+            (harden { })
+            (serviceOneshotDefaults { })
+          ];
+          script = lib.getExe ciCheckoutForgejoToken;
+        };
+
         systemd.services.forgejo-generate-token = {
           description = "Generate Forgejo API token";
           after = [ "forgejo.service" ];
@@ -1704,7 +1750,13 @@ _: {
         users.groups.gitea-runner-cache = { }; # legacy family name kept (docs/todo/services.md decision row)
 
         systemd.services."forgejo-runner-${utils.escapeSystemdPath hostName}" = {
-          after = [ "forgejo.service" ];
+          after = [
+            "forgejo.service"
+            # The credential the checkout helper answers with is minted by
+            # this unit; LoadCredential fails the runner's start when the
+            # staged file does not exist yet.
+            "forgejo-ci-checkout-token.service"
+          ];
           wants = [
             "forgejo.service"
             # Parallel pull of the repair walks (see the cache-repair unit
@@ -1713,6 +1765,7 @@ _: {
             # the runner comes back — with NO ordering edge, so a starved
             # repair never delays the runner's start chain.
             "forgejo-runner-${utils.escapeSystemdPath hostName}-cache-repair.service"
+            "forgejo-ci-checkout-token.service"
           ];
           # wantedBy forgejo.service, NOT the nixpkgs default multi-user.target:
           # a long-running unit in multi-user.wants gets an implicit
@@ -1784,7 +1837,26 @@ _: {
                 "GOMODCACHE=${runnerCacheRoot}/gomodcache"
                 "GOCACHE=${runnerCacheRoot}/gocache"
                 "npm_config_cache=${runnerCacheRoot}/npm"
+                # Host-mode jobs inherit the unit env, and git inside the
+                # checkout action consults these for the internal server
+                # URL — without them the fetch dies "could not read
+                # Username" (the 2026-12-29 diagnosis: every job of every
+                # repository failed at checkout). The helper reads the
+                # token from $CREDENTIALS_DIRECTORY, never an argv.
+                "GIT_CONFIG_COUNT=2"
+                "GIT_CONFIG_KEY_0=credential.http://localhost:3000.helper"
+                "GIT_CONFIG_VALUE_0=${lib.getExe ciCheckoutCredHelper}"
+                "GIT_CONFIG_KEY_1=credential.http://127.0.0.1:3000.helper"
+                "GIT_CONFIG_VALUE_1=${lib.getExe ciCheckoutCredHelper}"
               ];
+              # The token itself is delivered to /run/forge-ci-checkout-token
+              # (0440 root:gitea-runner-cache) by forgejo-ci-checkout-token's
+              # root ExecStartPost leg — NOT a systemd LoadCredential: the
+              # mkForce'd empty list below exists because a credential whose
+              # source is written DURING the start chain fails the start on
+              # a fresh host (2026-10-16 class). A missing /run file only
+              # degrades to the old "could not read Username" behavior; the
+              # runner stays up and the next mint run heals it.
               # The v13 module no longer sets ProtectSystem=strict (the
               # gitea-actions-runner module did); kept as inert armor for a
               # future sandbox re-add — the cache env needs the exemption
