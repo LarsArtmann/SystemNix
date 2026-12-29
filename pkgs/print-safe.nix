@@ -60,9 +60,6 @@ writeShellApplication {
     FILTER_DIR="''${PRINT_SAFE_FILTER_DIR:-/var/lib/cups/path/lib/cups/filter}"
     export PPD="/etc/cups/ppd/''${PRINTER}.ppd"
 
-    [ -f "$1" ] || { echo "print-safe: file not found: $1" >&2; exit 1; }
-    [ -x "$FILTER_DIR/imagetoraster" ] || { echo "print-safe: imagetoraster missing" >&2; exit 1; }
-    [ -x "$FILTER_DIR/rastertogutenprint.5.3" ] || { echo "print-safe: rastertogutenprint missing" >&2; exit 1; }
     # Row 154 verify mode: print-safe --verify [job-id] polls lpstat -W
     # completed until the job appears (or the wait elapses) - the completion
     # half of the held-job release ritual becomes one command. Read-only:
@@ -85,7 +82,9 @@ writeShellApplication {
     # Row 153 filter pin: the PPD drives imagetoraster's media options — a
     # missing or emptied PPD fails loudly here instead of mid-raster.
     [ -s "$PPD" ] || { echo "print-safe: PPD missing or empty: $PPD" >&2; exit 1; }
-
+    [ -f "$1" ] || { echo "print-safe: file not found: $1" >&2; exit 1; }
+    [ -x "$FILTER_DIR/imagetoraster" ] || { echo "print-safe: imagetoraster missing" >&2; exit 1; }
+    [ -x "$FILTER_DIR/rastertogutenprint.5.3" ] || { echo "print-safe: rastertogutenprint missing" >&2; exit 1; }
     # print-log ledger hook: every phase is recorded best-effort; logging
     # must NEVER break printing (every call is guarded and || true'd).
     # Failure paths BEFORE the requested event (file/filter checks above)
