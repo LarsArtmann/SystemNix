@@ -53,6 +53,16 @@ writeShellApplication {
     # Row 140: the version line makes log rows and post-mortems rebuild-aware.
     echo "print-safe: v2 (2026-12-29 hardening: stderr persistence, debug dir, PPD pin, verify mode)"
 
+    PRINTER="Canon_MG2500_series"
+    COPIES="''${2:-1}"
+    # Overridable for fault-injection tests (stub filter dir); production
+    # keeps the host CUPS filter path.
+    FILTER_DIR="''${PRINT_SAFE_FILTER_DIR:-/var/lib/cups/path/lib/cups/filter}"
+    export PPD="/etc/cups/ppd/''${PRINTER}.ppd"
+
+    [ -f "$1" ] || { echo "print-safe: file not found: $1" >&2; exit 1; }
+    [ -x "$FILTER_DIR/imagetoraster" ] || { echo "print-safe: imagetoraster missing" >&2; exit 1; }
+    [ -x "$FILTER_DIR/rastertogutenprint.5.3" ] || { echo "print-safe: rastertogutenprint missing" >&2; exit 1; }
     # Row 154 verify mode: print-safe --verify [job-id] polls lpstat -W
     # completed until the job appears (or the wait elapses) - the completion
     # half of the held-job release ritual becomes one command. Read-only:
@@ -72,16 +82,6 @@ writeShellApplication {
       exit 1
     fi
 
-    PRINTER="Canon_MG2500_series"
-    COPIES="''${2:-1}"
-    # Overridable for fault-injection tests (stub filter dir); production
-    # keeps the host CUPS filter path.
-    FILTER_DIR="''${PRINT_SAFE_FILTER_DIR:-/var/lib/cups/path/lib/cups/filter}"
-    export PPD="/etc/cups/ppd/''${PRINTER}.ppd"
-
-    [ -f "$1" ] || { echo "print-safe: file not found: $1" >&2; exit 1; }
-    [ -x "$FILTER_DIR/imagetoraster" ] || { echo "print-safe: imagetoraster missing" >&2; exit 1; }
-    [ -x "$FILTER_DIR/rastertogutenprint.5.3" ] || { echo "print-safe: rastertogutenprint missing" >&2; exit 1; }
     # Row 153 filter pin: the PPD drives imagetoraster's media options — a
     # missing or emptied PPD fails loudly here instead of mid-raster.
     [ -s "$PPD" ] || { echo "print-safe: PPD missing or empty: $PPD" >&2; exit 1; }
