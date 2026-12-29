@@ -65,10 +65,10 @@ cat >"$DIR/ssh-$count.stdin"
 [ "${UNREACHABLE:-0}" = 1 ] && exit 255
 case "$*" in
 *" true") exit "${PROBE_EXIT:-0}" ;;
-"mkdir -p /run/check-on-broadwell && cat > "*)
+*" mkdir -p /run/check-on-broadwell && cat > "*)
   exit "${WRITE_EXIT:-0}"
   ;;
-"systemd-run "*)
+*"systemd-run "*)
   units="$(( $(cat "$DIR/units" 2>/dev/null || echo 0) + 1 ))"
   echo "$units" >"$DIR/units"
   eval 'exit ${UNIT_EXIT_'"$units"':-${UNIT_EXIT:-0}}'
@@ -133,7 +133,14 @@ run_in() {
 expect() {
   local name=$1 kind=$2 text=$3
   case "$kind" in
-  rc_is) if [ "$RC" -eq "$text" ]; then ok "$name"; else bad "$name: exit $RC, not $text"; fi ;;
+  rc_is)
+    if [ "$RC" -eq "$text" ]; then
+      ok "$name"
+    else
+      bad "$name: exit $RC, not $text"
+      show "$OUT"
+    fi
+    ;;
   says)
     if has_text "$OUT" "$text"; then ok "$name"; else
       bad "$name: the output does not carry: $text"
@@ -169,6 +176,8 @@ expect "the name is called what it is not" says "'../etc' is not a check's name 
 run "a check"
 expect "a space in a name is refused" rc_is 1
 expect "nothing was run" says "nothing was run"
+run "a..b"
+expect "two dots in a name are refused" rc_is 1
 run_in "$tmp" a-check
 expect "a directory without a flake is refused" rc_is 1
 expect "the directory is named" says "'.' is not a flake (no flake.nix there); nothing was run"
@@ -219,12 +228,13 @@ expect "two checks are two units" rc_is 0
 if [ "$(cat "$DIR/units")" = 2 ]; then ok "two units were started"; else bad "units started: $(cat "$DIR/units" 2>/dev/null)"; fi
 if has_text "$(cat "$DIR/ssh-2.args")" "mkdir -p /run/check-on-broadwell && cat > '/run/check-on-broadwell/check-a-check.sh'" &&
   has_text "$(cat "$DIR/ssh-4.args")" "mkdir -p /run/check-on-broadwell && cat > '/run/check-on-broadwell/check-b-check.sh'"; then
-  ok "each unit's script is written under its own name (a dot becomes the name as it is)"
+  ok "each unit's script is written under its own name (a dot stays a dot in a file name and a unit's name)"
 else
   bad "the scripts' names: $(cat "$DIR"/ssh-*.args | grep -o "cat > .*")"
 fi
 body="$(cat "$DIR/ssh-2.stdin")"
-if [ "$(printf '%s\n' "$body" | head -n 1)" = "set -u"; then ok "the unit's script starts without errexit, so a failed check reaches its own end"; else bad "the unit's script does not start with set -u"; fi
+body_first_line="$(printf '%s\n' "$body" | head -n 1)"
+if [ "$body_first_line" = "set -u" ]; then ok "the unit's script starts without errexit, so a failed check reaches its own end"; else bad "the unit's script does not start with set -u"; fi
 if has_text "$body" "export PATH=/run/current-system/sw/bin:/usr/local/bin:/usr/bin:/bin"; then ok "the unit's script sets the PATH of a unit"; else bad "the unit's script sets no PATH"; fi
 if has_text "$body" "mkdir -p '/nix/var/nix/gcroots/check-on-broadwell/check-a-check'
 ln -sfn '/nix/store/00000000000000000000000000000000-source' '/nix/var/nix/gcroots/check-on-broadwell/check-a-check/source'
@@ -312,7 +322,7 @@ unit_run() {
 run a-check
 unit_run 0
 if [ "$BODY_RC" -eq 0 ]; then ok "a check that builds leaves the unit with 0"; else bad "a check that builds left the unit with $BODY_RC: $(cat "$scratch/out")"; fi
-if [ "$(cat "$scratch/roots-during" 2>/dev/null | tr '\n' ' ')" = "roots 3 source linked "]; then ok "the source and both inputs are held while the build runs"; else
+if [ "$(cat "$scratch/roots-during" 2>/dev/null | tr '\n' ' ')" = "roots 3 source linked " ]; then ok "the source and both inputs are held while the build runs"; else
   bad "the roots during the build: $(cat "$scratch/roots-during" 2>/dev/null | tr '\n' ' ')"
 fi
 if has_text "$(cat "$scratch/calls")" "nix build --no-link --print-out-paths --print-build-logs $scratch/source#checks.x86_64-linux.a-check"; then ok "the unit builds the named check"; else
