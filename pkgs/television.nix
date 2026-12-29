@@ -44,6 +44,11 @@
     name = "io.github.sarahahzub.chromium_${browserVersion}_arm.ipk";
     hash = "sha256-j4j2KBL5tnk73HnCEtZfu4nXw8/iFImx8iIofDZRDoc=";
   },
+  # The `hwid` CLI for the set (github:LarsArtmann/hardware-identity, its package `hwid-armv7l-static`): the set
+  # runs no Nix and its glibc (2.28) is older than any of ours, so the tool arrives as a file, statically linked for
+  # armv7l. `television-apply` puts it beside the certificate, reads it back by its hash and, on the set alone, runs
+  # it for the set's fingerprint; `null` carries none (the stand-in of the tests is no ARM machine).
+  hwidArmv7lStatic ? null,
 }:
 let
   share = "$out/share/television";
