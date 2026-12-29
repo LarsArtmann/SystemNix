@@ -24,6 +24,7 @@ _: {
         ;
 
       nodePort = config.services.prometheus.exporters.node.port;
+      broadwellAddress = (import ../../../platforms/common/dns-local.nix).hostRecords.broadwell;
 
       checkGatusEnv = mkSecretCheck pkgs {
         name = "gatus-env";
@@ -296,7 +297,7 @@ _: {
         })
       ];
 
-      # broadwell (the laptop at 192.168.1.47) is evo-x2's off-box watchdog
+      # broadwell (the laptop at `hostRecords.broadwell`) is evo-x2's off-box watchdog
       # and its second CI runner (2026-12-28): while it is away nothing pages
       # for evo-x2 and its runner takes no job, so its absence is worth a page.
       # The text names the deliberate case (the owner shut the laptop) beside
@@ -306,10 +307,10 @@ _: {
         (mkHttpCheck {
           name = "broadwell SSH";
           group = "Infrastructure";
-          url = "tcp://192.168.1.47:22";
+          url = "tcp://${broadwellAddress}:22";
           interval = "2m";
           conditions = [ "[CONNECTED] == true" ];
-          alerts = discordAlert "broadwell (192.168.1.47) does not answer on its SSH port: it is off, asleep or off the LAN. While it is away nothing watches evo-x2 (the off-box watchdog pages from there) and its runner takes no CI job. Expected when the laptop was shut down by hand; otherwise check its power, its cable and whether it answers a ping at 192.168.1.47.";
+          alerts = discordAlert "broadwell (${broadwellAddress}) does not answer on its SSH port: it is off, asleep or off the LAN. While it is away nothing watches evo-x2 (the off-box watchdog pages from there) and its runner takes no CI job. Expected when the laptop was shut down by hand; otherwise check its power, its cable and whether it answers a ping at 192.168.1.47.";
         })
       ];
 
