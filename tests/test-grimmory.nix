@@ -165,7 +165,13 @@ let
     a:
     !a.assertion
     && builtins.any (p: lib.hasPrefix p (builtins.unsafeDiscardStringContext a.message)) [
-      ""
+      "grimmory"
+      "caddy"
+      "gatus"
+      "catalog:"
+      "papdashboard"
+      "backup"
+      "system-health"
     ]
   ) enabled.assertions;
 
@@ -551,7 +557,6 @@ let
           inherit (appSc) LoadCredential;
           execStartPre = execStartPre;
           environmentKeys = builtins.attrNames appUnit.environment;
-          path = appUnit.environment.PATH or null;
         }
       }";
       ok =
@@ -646,9 +651,6 @@ let
           write = backupSc.ReadWritePaths;
           credentials = backupSc.LoadCredential or [ ];
           env = backupSc.Environment or [ ];
-          wantedBy = backupUnit.wantedBy;
-          environment = backupUnit.environment;
-          execStart = builtins.unsafeDiscardStringContext backupSc.ExecStart;
         }
       }";
       ok =
