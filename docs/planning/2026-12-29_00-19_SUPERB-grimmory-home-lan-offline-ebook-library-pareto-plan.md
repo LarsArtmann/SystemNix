@@ -1,9 +1,9 @@
 # SUPERB Grimmory home.lan: Kanyu's offline ebook library
 
 - **Created:** 2026-12-29 00:19 CET
-- **EXECUTING (instance grimmory-v1, 2026-12-29 13:27 CET, HEAD `1eaf985d6`):** executing (see AGENTS.md plan-execution tombstone)
+- **EXECUTED (instance grimmory-v1, 2026-12-29 18:37 CET, HEAD `40b0b5fd3`):** execution finished
 - **HEAD at authoring:** `70a73c71c`
-- **Status:** PROPOSED (plan only; this commit changes no runtime configuration)
+- **Status:** EXECUTED (code, eval checks, deploy and live service verified; owner first-run/iPad steps remain in section 12)
 - **Owner request:** Make a plan to setup `grimmory.home.lan` so Kanyu can read her ebooks on her iPad when the ISP drops internet.
 - **Target host:** `evo-x2` (primary NixOS workstation/server, LAN `192.168.1.150`, domain `home.lan`)
 - **Repo:** `~/projects/SystemNix` (`github:LarsArtmann/SystemNix`, branch `master`)
@@ -434,3 +434,14 @@ No blocking open questions beyond these gates; defaults in section 2 are deliber
 ---
 
 _Plan author: Crush session, 2026-12-29. No runtime change in this commit._
+
+---
+
+## 12. Execution closeout
+
+- **Code and checks:** All flake checks passed (`nix flake check --no-build`), `checks.x86_64-linux.grimmory` passed all 27 eval cases, `registry-matrix-drift` and `doc-counts` passed, and the service matrix was regenerated with the `grimmory | grimmory | 8130 | plain | grimmory | 2 | /mnt/pool/backups/grimmory` row.
+- **Deployed generation:** `kl5zcz9gds1y2slzyc68w98wybhfmflx-nixos-system-evo-x2-27.05.20261216.23bf328`, anchored to `/run/current-system` and `/nix/var/nix/profiles/system`. The locked nixpkgs ships **grimmory 3.6.0** (not the registry nixpkgs 3.7.0 the plan first probed); the runbook and FEATURES row state 3.6.0. The upstream logo is byte-identical at v3.6.0 and v3.7.0.
+- **Live verification:** `mysql.service` and `grimmory.service` active; loopback and `https://grimmory.home.lan/api/v1/healthcheck` return 200 with `"status":"UP"` and version `v3.6.0`; `grimmory.home.lan` resolves to `192.168.1.150`; TLS SAN covers `home.lan`, `*.home.lan`, `larsartmann.cloud`, `*.larsartmann.cloud`; listeners are loopback-only (`127.0.0.1:8130` and `127.0.0.1:3306`); the sops secret is rendered root-only at `/run/secrets/grimmory_db_password`; the backup timer is active (next 03:30).
+- **Backup fix:** The first activation exposed `gzip: command not found` because the systemd PATH omits gzip. The backup script now calls `${pkgs.gzip}/bin/gzip` and cleans temp files with coreutils `unlink`; after redeploy, manual `grimmory-backup.service` succeeded and wrote `/mnt/pool/backups/grimmory/grimmory-2026-12-29.sql.gz` (gzip -t OK). The restore drill into a scratch database restored 73 tables and dropped the scratch database. The Gatus backup-freshness alert fired before the first dump and should clear on the next probe.
+- **Deploy smoke noise:** The deploy helper exited non-zero on activation because pre-existing `llama-embeddings`/`llama-reranker` standing failures and a transient `Pocket ID - SQLITE_BUSY` smoke failure were present; the configuration activated and the profile/boot anchor was repaired. Grimmory was not among the failed units.
+- **Owner gates still open:** Complete the first-run wizard at `https://grimmory.home.lan` (`/api/v1/setup/status` currently reports setup pending), create Kanyu's account, seed DRM-free books, and install the dnsblockd CA + manual DNS `192.168.1.150`/`192.168.1.151` on the iPad; optional Pocket ID OIDC (T17) and iPad device registry (T18) remain optional.
