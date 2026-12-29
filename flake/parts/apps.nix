@@ -235,6 +235,15 @@
               }/bin/deploy-broadwell";
               meta.description = "Deploy broadwell (the Latitude E5450 laptop) over SSH: build on this host, copy the closure, switch there, probe the result; verify proves the installed machine with a verdict (target root@broadwell.lanAddress; says whether the ai-meter client key is armed and proves the machine's host key can decrypt it)";
             };
+          check-on-broadwell = mkApp "check-on-broadwell"
+            "Run one or more of this flake's checks (checks.x86_64-linux.<name>) on broadwell, the Latitude E5450 laptop: copies the flake and its inputs into the laptop's store, starts one transient unit per check there under a time and a memory bound, and reports each verdict (target root@broadwell.lanAddress; --detach leaves the units running)"
+            [
+              pkgs.coreutils
+              pkgs.jq
+              pkgs.nix
+              pkgs.openssh
+            ]
+            (root + "/scripts/broadwell-check.sh");
           migrate-rust-cache =
             mkApp "migrate-rust-cache"
               "One-time setup of the dedicated Rust cache SSD (/mnt/rust-cache, second SanDisk SDSSDA240G): format btrfs, mount, and move rust/sccache/cargo off /mnt/buildcache. Run BEFORE the first deploy of services.rust-cache"
