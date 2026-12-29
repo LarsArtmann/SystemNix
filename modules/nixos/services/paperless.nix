@@ -1414,12 +1414,15 @@ _: {
                     Type = "oneshot";
                     User = "postgres";
                     Group = "postgres";
+                    # The dump carries the auth-token table (superuser
+                    # tokens): owner-only from birth, not by a later chmod.
+                    UMask = "0077";
                     ExecStart = pkgs.writeShellScript "paperless-db-backup" ''
                       set -euo pipefail
                       dst="${pgBackupDir}/paperless-db-$(date +%Y-%m-%d).dump"
                       ${config.services.postgresql.package}/bin/pg_dump \
                         --format=custom --file="$dst" ${cfg.settings.PAPERLESS_DBNAME or "paperless"}
-                      chmod 0644 "$dst"
+                      chmod 0600 "$dst"
                       # 14-day retention (cv/miniflux pattern): full dump nightly.
                       find ${pgBackupDir} -name "paperless-db-*.dump" -mtime +14 -delete
                       echo "paperless-db-backup: wrote $dst"
