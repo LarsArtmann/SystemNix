@@ -12,9 +12,9 @@
 # this repository switches off.
 #
 # The component declares no Python requirement (aiohttp is Home Assistant's
-# own). Its card is served by the component itself and loaded as an extra
-# frontend module, so configuration.yaml declares no Lovelace resource for
-# it.
+# own), so the package needs no dependency and no version exception. Its
+# card is served by the component itself and loaded as an extra frontend
+# module: configuration.yaml declares no Lovelace resource for it.
 #
 # The source is pinned to a release tag. Upstream is young (its first
 # release is of 2026-11, one maintainer): bump deliberately, read the diff
@@ -22,30 +22,22 @@
 # scratch instance before a deploy (docs/services/lg-tv.md).
 {
   lib,
-  stdenvNoCC,
+  buildHomeAssistantComponent,
   fetchFromGitHub,
 }:
-stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "home-assistant-webos-pointer";
+buildHomeAssistantComponent (finalAttrs: {
+  owner = "vandalon";
+  domain = "webos_pointer";
   version = "1.5.0";
 
   src = fetchFromGitHub {
     owner = "vandalon";
     repo = "ha-lg-webos-remote";
-    rev = "v${finalAttrs.version}";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-fTyGAmBJmkMEvIrNfGu1tqcaT/ymOlVY0UlxBHuwOTw=";
   };
 
-  installPhase = ''
-    runHook preInstall
-    mkdir -p $out/custom_components
-    cp -r custom_components/webos_pointer $out/custom_components/
-    runHook postInstall
-  '';
-
   passthru = {
-    # The directory the unit links into custom_components/.
-    component = "webos_pointer";
     # The card the dashboard names, and the file of the component that
     # defines it (the config gate reads the type from it).
     card = "webos-touchpad";
@@ -54,7 +46,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   meta = {
     description = "LG webOS pointer services and touchpad card for Home Assistant";
+    homepage = "https://github.com/vandalon/ha-lg-webos-remote";
+    changelog = "https://github.com/vandalon/ha-lg-webos-remote/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
-    platforms = lib.platforms.all;
   };
 })
