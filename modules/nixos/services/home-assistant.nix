@@ -967,6 +967,10 @@ _: {
           ln -sfn /etc/home-assistant/${dashboard.filename} ${cfg.configDir}/${dashboard.filename}
         fi
       '') yamlDashboards;
+
+      dashboardFilesNotRendered = builtins.filter (
+        file: !(config.environment.etc ? "home-assistant/${file}")
+      ) (map (dashboard: dashboard.filename) yamlDashboards);
       heading = text: {
         type = "heading";
         heading = text;
