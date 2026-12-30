@@ -200,7 +200,7 @@ expect_lines "a real directory in place of the link" "$(
 )" \
   "FAIL	Airspace card link - www/community/airspace-3d-card is a real path in the state directory, not a link to the package (the page keeps the file of an older generation; runbook docs/services/home-assistant.md)" \
   "FAIL	Airspace card resource - no module entry in .storage/lovelace_resources names /local/community/airspace-3d-card/airspace-3d-card.js (the page cannot load the card; runbook docs/services/home-assistant.md)" \
-  "FAIL	Airspace card file - the page's URL answers 200 with a body that is not the card's module (no customElements.define(\"airspace-3d-card\" banner); runbook docs/services/home-assistant.md)" \
+  "FAIL	Airspace card file - the page's URL answers 200 with a body that is not the card's module (it does not carry customElements.define(\"airspace-3d-card\"); runbook docs/services/home-assistant.md)" \
   "WARN	sensor.flightradar24_current_in_area - not on this instance: the Flightradar24 entry is missing, so the Airspace card shows demo traffic (Settings, Devices and services, Add integration, Flightradar24; the radius is in metres, 25000 fills the card's 20 km ring; the coordinates are the home location's and stay out of the repository)"
 
 expect_lines "no link, two entries, a served 404, a sensor without a number" "$(

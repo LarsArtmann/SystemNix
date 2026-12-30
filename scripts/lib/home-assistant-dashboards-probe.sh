@@ -232,7 +232,7 @@ if not served_http:
 elif served_http == "200" and card_mark in body(served_body_file):
     emit("PASS", "Airspace card file - the page's URL answers 200 with the card's module")
 elif served_http == "200":
-    emit("FAIL", f"Airspace card file - the page's URL answers 200 with a body that is not the card's module (no {card_mark} banner); {runbook}")
+    emit("FAIL", f"Airspace card file - the page's URL answers 200 with a body that is not the card's module (it does not carry {card_mark}); {runbook}")
 else:
     emit("FAIL", f"Airspace card file - the page's URL answers {served_http}, not 200 (the dashboard resources are not served; {runbook})")
 
