@@ -27,7 +27,7 @@ The display watchdog did not fire: it restarts the display manager on its displa
 ## c. Recovery (16:30 to 16:35)
 
 1. 16:30:19, `systemctl --user stop graphical-session.target` (the recipe the module's own comment names): the polkit loop ended, every PartOf member inactive, `XDG_SESSION_ID` gone from the user manager.
-2. 16:33:40, the old session's orphaned main-profile browser: `systemctl --user stop app-org.chromium.Chromium-652246.scope run-p652243-i4881496.scope`; eleven processes, all gone on SIGTERM. Left alone: the headless Helium instances that `ha-touchpad-driver-<n>.service` starts and ends (another subsystem's transient units).
+2. 16:33:40, the old session's orphaned main-profile browser: `systemctl --user stop app-org.chromium.Chromium-652246.scope run-p652243-i4881496.scope`; eleven processes, all gone on SIGTERM. Left alone: the Helium instances that the transient units `ha-touchpad-driver-<n>.service` start and end every few minutes (not declared in this tree, each gone after 8 to 15 minutes, none of them the old session's).
 3. 16:34:52, `sudo systemctl restart display-manager.service` (rc 0 in 7 s): `Greeter session started successfully` at 16:35:00; session `c4` (sddm, seat0, `tty1`) active since then and still active at 17:50. The greeter runs the new generation's SDDM.
 
 What the owner sees: the login screen. The next login starts everything from generation 1101 and `niri-session-manager` restores the windows it saved at teardown. Not verified, because no login has happened yet: the login-phase heal (`display-manager-heal` through PAM) and the greeter reap on a real login.
