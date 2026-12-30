@@ -814,12 +814,14 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - **A VM test cannot read a file of the driver's store closure by its store path** (five runs of five through the door,
   2026-12-30 01:19 to 02:40, each at the test's `openssl verify`; evo-x2 four runs in a row on 2026-12-19 and none
   since). The guest's `/nix/store` is an overlay over the host store's share (`/nix/.ro-store`, virtiofs), and on the
-  laptop that overlay listed 894 of the share's 939 entries: the 45 it left out were the part of the build sandbox's
-  store that lies outside the guest system's own closure (none of the 45 is among the 1269 paths of broadwell's
-  system; the test script, the driver, the python packages it reads and the certificate the boot test verifies are among
-  them); the certificate and the twelve others probed were readable through `/nix/.ro-store` and
-  `No such file or directory` through `/nix/store`. The cause is not established (the upper layer is an empty tmpfs and the lower the share; the guest
-  kernel is the test's own on both hosts). The driver hands such a file over, `machine.copy_from_host` through the
+  laptop that overlay listed 894 of the share's 939 entries at one boot and 900 at another of the same build (45 and
+  39 left out, 37 of them the same: mostly what the guest's own system does not contain, among them the test script,
+  the driver, the python packages it reads and the certificate the boot test verifies, but ten of the 39 are in
+  broadwell's system closure, so the line is not the system's closure); the certificate and the twelve others probed
+  were readable through `/nix/.ro-store` and `No such file or directory` through `/nix/store`. The cause is not
+  established (the upper layer is an empty tmpfs and the lower the share; the guest kernel is the test's own on both
+  hosts). A first reading that day said none of the hidden entries was in the system's closure: that came from a
+  compare of two lists that differed by a trailing blank, so a compare gets one name known to be on both sides first. The driver hands such a file over, `machine.copy_from_host` through the
   shared directory `/tmp/xchg`, as `tests/test-broadwell-boot.nix` does for the certificate and the verify script since
   2026-12-30. The same error on evo-x2 is still rerun once before it is read as a change.
 
