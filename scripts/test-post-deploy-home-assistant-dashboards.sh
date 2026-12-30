@@ -232,7 +232,12 @@ ln -s "$etc/home-assistant/airspace.yaml" "$state/airspace.yaml"
 ln -s "$etc/home-assistant/energy-cost.yaml" "$state/energy-cost.yaml"
 export HD_ROOT=env HD_CONFIG_DIR="$state" HD_ETC_DIR="$etc/home-assistant" HD_CONFIG_FILE="$config"
 export HD_AIRSPACE_LINK="$scratch/www/community/airspace-3d-card" HD_RESOURCES_STORE="$store"
+# No integration manifest: the port lookup finds nothing on a host that has
+# one, so the two HTTP reads take their not-read branch here.
 export HD_TOKEN_FILE=/nonexistent/home-assistant-api-token HD_HA_LOAD_STATE=loaded
+export SYSTEMNIX_MANIFEST=/nonexistent/integration-manifest.json
+# The section itself runs in this shell, where the report_* stubs count.
+load_lib "$LIB"
 VERDICTS=()
 home_assistant_dashboards_section 2>/dev/null
 checks=$((checks + 1))
