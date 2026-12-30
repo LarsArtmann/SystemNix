@@ -1001,9 +1001,11 @@ _: {
       malformedConditionals =
         value:
         if builtins.isAttrs value then
-          (lib.optionals (value.type or null == "conditional" && !builtins.isList (value.conditions or null)) [
-            value
-          ])
+          (lib.optionals (value.type or null == "conditional" && !builtins.isList (value.conditions or null))
+            [
+              value
+            ]
+          )
           ++ lib.concatMap malformedConditionals (builtins.attrValues value)
         else if builtins.isList value then
           lib.concatMap malformedConditionals value

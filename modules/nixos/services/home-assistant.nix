@@ -3557,10 +3557,7 @@ _: {
             # from /etc/home-assistant (dashboardLinkCommands): one whose file
             # nothing renders would open empty, with no cause named anywhere.
             assertion = dashboardFilesNotRendered == [ ];
-            message = ''
-              services.home-assistant: a dashboard in YAML mode names a file nothing renders under /etc/home-assistant: ${
-                lib.concatStringsSep ", " dashboardFilesNotRendered
-              }. Render it (environment.etc."home-assistant/<file>".source) or the dashboard opens empty.'';
+            message = ''services.home-assistant: a dashboard in YAML mode names a file nothing renders under /etc/home-assistant: ${lib.concatStringsSep ", " dashboardFilesNotRendered}. Render it (environment.etc."home-assistant/<file>".source) or the dashboard opens empty.'';
           }
           {
             # The upstream module's config type fills latitude and longitude
@@ -3856,54 +3853,54 @@ _: {
           # Home Assistant owns the store file from then on. To apply changed
           # settings from Nix again: stop the unit, delete the file, start.
           preStart = ''
-            if [ ! -e ${cfg.configDir}/.storage/http ]; then
-              mkdir -p ${cfg.configDir}/.storage
-              cp /etc/home-assistant/http-store.json ${cfg.configDir}/.storage/http
-              chmod 0600 ${cfg.configDir}/.storage/http
-            fi
-            # Every YAML dashboard is a link, so every generation's file shows
-            # without a copy step. A real file there is the owner's and stays.
-            # Home Assistant reads the file at every request and names no
-            # cause when it is missing: the Airspace dashboard opened empty
-            # from its first generation on because no step linked it.
-${dashboardLinkCommands}
-            ${lib.optionalString cfg.location.enable ''
-              ${pythonWithHa}/bin/python ${locationScript} ${cfg.configDir} \
-                ${config.sops.secrets.home_assistant_latitude.path} \
-                ${config.sops.secrets.home_assistant_longitude.path} \
-                ${config.sops.secrets.home_assistant_elevation.path} || echo "home-assistant: the location was not applied; starting with the location Home Assistant has" >&2
-            ''}
-            ${lib.optionalString cfg.zones.enable ''
-              ${pythonWithHa}/bin/python ${zonesScript} ${cfg.configDir} \
-                ${config.sops.secrets.home_assistant_zones.path} || echo "home-assistant: the zones were not applied; starting with the zones Home Assistant has" >&2
-            ''}
-            ${lib.optionalString (cfg.labsPreviewFeatures != [ ]) ''
-              ${pythonWithHa}/bin/python ${labsScript} ${cfg.configDir} || echo "home-assistant: the labs preview features were not applied; starting with the state Home Assistant has" >&2
-            ''}
-            ${lib.optionalString cfg.overview.enable ''
-              ${pythonWithHa}/bin/python ${overviewScript} ${cfg.configDir} || echo "home-assistant: the Overview was not applied; starting with the Overview Home Assistant has" >&2
-              ${pythonWithHa}/bin/python ${overviewLabelsScript} ${cfg.configDir} || echo "home-assistant: the Overview labels were not applied; starting with the names Home Assistant has" >&2
-            ''}
-            ${lib.optionalString cfg.energyDashboard.enable ''
-              # First start only, like the HTTP settings store above.
-              if [ ! -e ${cfg.configDir}/.storage/energy ]; then
-                mkdir -p ${cfg.configDir}/.storage
-                cp /etc/home-assistant/energy-store.json ${cfg.configDir}/.storage/energy
-                chmod 0600 ${cfg.configDir}/.storage/energy
-              fi
-            ''}
-            ${lib.concatMapStringsSep "\n" (resource: ''
-              # The card's file is served from a link under the config dir's
-              # www, like the dashboard file: every generation's file, no
-              # copy step. A real directory there is the owner's and stays.
-              mkdir -p ${cfg.configDir}/www/${dirOf resource.directory}
-              if [ ! -e ${cfg.configDir}/www/${resource.directory} ] || [ -L ${cfg.configDir}/www/${resource.directory} ]; then
-                ln -sfn ${resource.package} ${cfg.configDir}/www/${resource.directory}
-              fi
-            '') lovelaceResources}
-            ${lib.optionalString (lovelaceResources != [ ]) ''
-              ${pythonWithHa}/bin/python ${resourcesScript} ${cfg.configDir} || echo "home-assistant: the dashboard resources were not applied; starting with the resources Home Assistant has" >&2
-            ''}
+                        if [ ! -e ${cfg.configDir}/.storage/http ]; then
+                          mkdir -p ${cfg.configDir}/.storage
+                          cp /etc/home-assistant/http-store.json ${cfg.configDir}/.storage/http
+                          chmod 0600 ${cfg.configDir}/.storage/http
+                        fi
+                        # Every YAML dashboard is a link, so every generation's file shows
+                        # without a copy step. A real file there is the owner's and stays.
+                        # Home Assistant reads the file at every request and names no
+                        # cause when it is missing: the Airspace dashboard opened empty
+                        # from its first generation on because no step linked it.
+            ${dashboardLinkCommands}
+                        ${lib.optionalString cfg.location.enable ''
+                          ${pythonWithHa}/bin/python ${locationScript} ${cfg.configDir} \
+                            ${config.sops.secrets.home_assistant_latitude.path} \
+                            ${config.sops.secrets.home_assistant_longitude.path} \
+                            ${config.sops.secrets.home_assistant_elevation.path} || echo "home-assistant: the location was not applied; starting with the location Home Assistant has" >&2
+                        ''}
+                        ${lib.optionalString cfg.zones.enable ''
+                          ${pythonWithHa}/bin/python ${zonesScript} ${cfg.configDir} \
+                            ${config.sops.secrets.home_assistant_zones.path} || echo "home-assistant: the zones were not applied; starting with the zones Home Assistant has" >&2
+                        ''}
+                        ${lib.optionalString (cfg.labsPreviewFeatures != [ ]) ''
+                          ${pythonWithHa}/bin/python ${labsScript} ${cfg.configDir} || echo "home-assistant: the labs preview features were not applied; starting with the state Home Assistant has" >&2
+                        ''}
+                        ${lib.optionalString cfg.overview.enable ''
+                          ${pythonWithHa}/bin/python ${overviewScript} ${cfg.configDir} || echo "home-assistant: the Overview was not applied; starting with the Overview Home Assistant has" >&2
+                          ${pythonWithHa}/bin/python ${overviewLabelsScript} ${cfg.configDir} || echo "home-assistant: the Overview labels were not applied; starting with the names Home Assistant has" >&2
+                        ''}
+                        ${lib.optionalString cfg.energyDashboard.enable ''
+                          # First start only, like the HTTP settings store above.
+                          if [ ! -e ${cfg.configDir}/.storage/energy ]; then
+                            mkdir -p ${cfg.configDir}/.storage
+                            cp /etc/home-assistant/energy-store.json ${cfg.configDir}/.storage/energy
+                            chmod 0600 ${cfg.configDir}/.storage/energy
+                          fi
+                        ''}
+                        ${lib.concatMapStringsSep "\n" (resource: ''
+                          # The card's file is served from a link under the config dir's
+                          # www, like the dashboard file: every generation's file, no
+                          # copy step. A real directory there is the owner's and stays.
+                          mkdir -p ${cfg.configDir}/www/${dirOf resource.directory}
+                          if [ ! -e ${cfg.configDir}/www/${resource.directory} ] || [ -L ${cfg.configDir}/www/${resource.directory} ]; then
+                            ln -sfn ${resource.package} ${cfg.configDir}/www/${resource.directory}
+                          fi
+                        '') lovelaceResources}
+                        ${lib.optionalString (lovelaceResources != [ ]) ''
+                          ${pythonWithHa}/bin/python ${resourcesScript} ${cfg.configDir} || echo "home-assistant: the dashboard resources were not applied; starting with the resources Home Assistant has" >&2
+                        ''}
           '';
           # The sandbox is upstream's (ProtectSystem=strict, closed device
           # policy, its own capability set); this adds the fleet's memory
