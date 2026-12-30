@@ -356,11 +356,10 @@ if [[ $mode == apply ]]; then
 
   on_television 'mkdir -p /var/lib/webosbrew/systemnix /var/lib/webosbrew/init.d /home/root/.ssh && chmod 700 /home/root/.ssh'
   on_television 'cat > /var/lib/webosbrew/systemnix/dnsblockd-ca.pem && chmod 644 /var/lib/webosbrew/systemnix/dnsblockd-ca.pem' <"$files/dnsblockd-ca.pem"
-  # The hwid CLI beside the certificate, or none where the tree carries none: the set holds what the tree carries.
+  # The hwid CLI beside the certificate, where the tree carries one. A tree that carries none leaves the file of the
+  # set alone (the hardware-identity input of a lock may be older than the output): it is named below, not removed.
   if [[ -n $hwid_file ]]; then
     on_television 'cat > /var/lib/webosbrew/systemnix/hwid && chmod 755 /var/lib/webosbrew/systemnix/hwid' <"$hwid_file"
-  else
-    on_television 'rm -f /var/lib/webosbrew/systemnix/hwid'
   fi
   on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' <"$files/50-systemnix"
   on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' <"$work/authorized_keys"
@@ -393,8 +392,7 @@ expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
 if [[ -n $hwid_file ]]; then
   expect hwid "$(sha256sum "$hwid_file" | cut -c1-64)"
 elif [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
-  printf 'DIFF  %-13s the set carries a hwid the tree does not: the apply removes it\n' "hwid"
-  differences=1
+  printf 'note  %-13s the tree carries none; the set keeps its file (%s)\n' "hwid" "${state[hwid]}"
 fi
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
@@ -406,7 +404,7 @@ expect_at_least dropbear 1
 expect insecure 0
 browser_trust
 second_browser
-if [[ -n $hwid_file && ${state[hwid]-} == "$(sha256sum "$hwid_file" | cut -c1-64)" ]]; then
+if [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
   # The tool runs on the set alone: a stand-in of another architecture receives the file and cannot start it, and a
   # set that is an armv7l machine and cannot start it is a difference, named with the kernel's words for it.
   if [[ ${state[arch]-} == armv7l ]]; then
