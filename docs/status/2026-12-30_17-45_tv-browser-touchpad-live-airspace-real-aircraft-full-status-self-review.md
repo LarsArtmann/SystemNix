@@ -66,6 +66,7 @@ The owner's two asks of 2026-12-29: make `hass.home.lan/tv-browser/0` better (an
 3. **Stage 2 (Aim and Travel onto `webos_pointer.move`)**: deliberately not harvested as its own row, because it is the second half of row 1 and waits on the same read.
 4. **[watch] The one warning line per page load while the set is off**: deliberately not harvested as its own row: it ends with the set on, and row 1 reads the call when it does.
 5. **The Airspace page in the owner's own browser**: no row; the page is live and the owner looks at it.
+6. **[blocked:deploy] The touchpad card's height rule** (added at 18:25, after the first writing of this report: the pad filled a third of a desktop column): one row in `docs/todo/services.md`, "TV browser: deploy the touchpad card's height rule and read the pad's size on the live page"; proven on a scratch instance at three sizes (91 checks), the config gate and the toplevel green.
 
 ## g) Questions I cannot figure out myself (up to 3)
 
