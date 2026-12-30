@@ -7,10 +7,10 @@
 #    crash-sensitive SQLite behind while the library is still small.
 #  - Tika + Gotenberg (configureTika) — Office documents and e-mail become
 #    consumable, not just PDFs/images.
-#  - Paperless AI (v3 flagship) against the local NPU LLM (FastFlowLM):
-#    title/tag/correspondent suggestions, AI chat, and — once the embedding
-#    model is pulled — semantic search over the archive. All traffic stays
-#    on localhost.
+#  - Paperless AI (v3 flagship) on the local LLM (llama-chat through ai-meter,
+#    services.paperless.llmUpstream): title/tag/correspondent suggestions,
+#    AI chat, and — once the embedding model is pulled — semantic search over
+#    the archive. All traffic stays on localhost.
 #  - Trash: deletions park in ${dataDir}/trash for 30 days instead of
 #    vanishing instantly.
 #  - Barcode separation (PATCHT) + Code-39 ASN tagging for scanner workflows.
@@ -21,7 +21,9 @@
 #    paperless-oidc-setup oneshot, Caddy on plain reverse_proxy.
 #  - Declarative dashboards (services.paperless-dashboard): saved views +
 #    visibility provisioned through the REST API by the
-#    paperless-dashboard-provision oneshot (create-only; UI edits stick).
+#    paperless-dashboard-provision oneshot (create-only; UI edits stick), and
+#    since 2026-12-30 the workflows the same way (the "Apply AI suggestions"
+#    action included).
 _: {
   flake.nixosModules.paperless =
     {
@@ -44,7 +46,26 @@ _: {
       cfg = config.services.paperless;
       inherit (cfg) dataDir;
       pgBackupDir = "/mnt/pool/backups/paperless";
-      llmEndpoint = "http://127.0.0.1:${toString ports.fastflowlm}/v1";
+      # Native AI (title/tag/correspondent suggestions, the "Apply AI
+      # suggestions" workflow action). llama-chat through ai-meter when the
+      # meter is on, direct otherwise; FastFlowLM stays selectable for a host
+      # that runs it. Until 2026-12-30 this endpoint named FastFlowLM's port
+      # unconditionally, dead on evo-x2 since the owner directive of
+      # 2026-11-05 (no FastFlowLM AI on this host), so every native AI call
+      # failed at the connection.
+      llamaChatPort = config.services.llama-chat.port or ports.llama-chat;
+      llamaChatAlias = config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored";
+      llmEndpoint =
+        if aiMeterEnabled then
+          "http://127.0.0.1:${toString ports.ai-meter}/v1/${cfg.llmUpstream}"
+        else if cfg.llmUpstream == "llama-chat" then
+          "http://127.0.0.1:${toString llamaChatPort}/v1"
+        else
+          "http://127.0.0.1:${toString ports.fastflowlm}/v1";
+      # Forced only on the FastFlowLM route: a host without that module
+      # (every VM test on the default route) never reads it.
+      llmModel =
+        if cfg.llmUpstream == "llama-chat" then llamaChatAlias else config.services.fastflowlm.model;
       aiMeterEnabled = config.services.ai-meter.enable or false;
       # Embeddings route through ai-meter when the metering proxy is on
       # (owner single-endpoint direction, 2026-10-27): the `llama-embeddings`
@@ -143,12 +164,17 @@ _: {
         EnvironmentFile = [ "-${oidcEnvFile}" ];
       };
 
-      # ai-meter proxy key for embeddings: attached like the OIDC env —
-      # EnvironmentFile beats the dummy PAPERLESS_AI_LLM_EMBEDDING_API_KEY
-      # in `environment`. Bare path (no `-`): a missing mint fails loud
-      # instead of silently 401-ing every embedding call.
+      # ai-meter proxy keys, attached like the OIDC env — EnvironmentFile
+      # beats the dummy PAPERLESS_AI_LLM_*_API_KEY values in `environment`.
+      # Two keys, one per consumer env var: the embeddings index
+      # (paperless.env) and the native chat suggestions (paperless-ai.env,
+      # 2026-12-30). Bare paths (no `-`): a missing mint fails loud instead
+      # of silently 401-ing every call.
       aiMeterEnvFragment = lib.optionalAttrs aiMeterEnabled {
-        EnvironmentFile = [ "/run/ai-meter-keys/paperless.env" ];
+        EnvironmentFile = [
+          "/run/ai-meter-keys/paperless.env"
+          "/run/ai-meter-keys/paperless-ai.env"
+        ];
       };
       # The mint must have run before any paperless unit reads its env.
       aiMeterUnitFragment = lib.optionalAttrs aiMeterEnabled {
@@ -227,8 +253,55 @@ _: {
       appTitleFile = pkgs.writeText "paperless-dashboard-app-title" (
         if dcfg.appTitle == null then "" else dcfg.appTitle
       );
+
+      # ── Declarative workflows ──────────────────────────────────────────────
+      # The declared workflows in the shape POST /api/workflows/ takes.
+      # Trigger and action types are paperless's integer choices
+      # (documents/models.py: WorkflowTriggerType 1 consumption started,
+      # 2 document added, 3 document updated, 5 manual; WorkflowActionType
+      # 8 apply AI suggestions), read at 3.6.2.
+      workflowTriggerTypes = {
+        consumption = 1;
+        "document-added" = 2;
+        "document-updated" = 3;
+        manual = 5;
+      };
+      workflowsJson = pkgs.writeText "paperless-dashboard-workflows.json" (
+        builtins.toJSON (
+          map (
+            wf:
+            {
+              inherit (wf) name order enabled;
+              triggers = map (t: {
+                type = workflowTriggerTypes.${t};
+              }) wf.triggers;
+              actions = map (a: {
+                type = 8;
+                ai_suggestion_fields = a.fields;
+                ai_create_missing = a.createMissing;
+                ai_overwrite_existing = a.overwriteExisting;
+              }) wf.actions;
+            }
+          ) dcfg.workflows
+        )
+      );
     in
     {
+      options.services.paperless.llmUpstream = lib.mkOption {
+        type = lib.types.enum [
+          "llama-chat"
+          "fastflowlm"
+        ];
+        default = "llama-chat";
+        description = ''
+          The local LLM behind paperless's native AI (title, tags and
+          correspondent suggestions, the "Apply AI suggestions" workflow
+          action, AI chat). Through ai-meter when it is enabled
+          (/v1/<upstream>), direct otherwise. llama-chat takes its port and
+          alias from services.llama-chat; fastflowlm takes its port from the
+          registry and its model from services.fastflowlm.
+        '';
+      };
       options.services.paperless-dashboard = {
         enable = lib.mkOption {
           type = lib.types.bool;
