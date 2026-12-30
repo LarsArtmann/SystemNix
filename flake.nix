@@ -1665,6 +1665,7 @@
     # docs-gates override above never reaches crm's subtree and the same
     # deep treefmt copy regrew there (audit failure 2026-11-06).
     emeet-pixyd.inputs.nixpkgs.follows = "nixpkgs";
+    emeet-pixyd.inputs.home-manager.follows = "home-manager";
     erraudit.inputs.go-nix-helpers.follows = "go-nix-helpers";
     erraudit.inputs.nixpkgs.follows = "nixpkgs";
     file-and-image-renamer.inputs.flake-parts.follows = "flake-parts";
