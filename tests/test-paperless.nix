@@ -433,9 +433,9 @@ in
       " | jq -e '.results[] | select(.name == \"AI suggestions\")"
       " | (.enabled == false) and (.triggers | map(.type) == [2])"
       "   and (.actions | map(.type) == [8, 8])"
-      "   and (.actions[0].ai_suggestion_fields == [\"title\", \"tags\"])
+      "   and (.actions[0].ai_suggestion_fields == [\"title\", \"tags\"])"
       "   and (.actions[0].ai_create_missing == true) and (.actions[0].ai_overwrite_existing == true)"
-      "   and (.actions[1].ai_suggestion_fields == [\"correspondent\"])
+      "   and (.actions[1].ai_suggestion_fields == [\"correspondent\"])"
       "   and (.actions[1].ai_create_missing == false) and (.actions[1].ai_overwrite_existing == false)'"
     )
 
