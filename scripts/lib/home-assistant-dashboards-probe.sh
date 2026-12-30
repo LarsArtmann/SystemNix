@@ -254,17 +254,17 @@ PYEOF
 # served file and the sensor, through the unit's own surfaces; each read is
 # skipped with a reason when its surface is not there.
 home_assistant_airspace_leg() {
-  local link_state="" link_target="" served_http="$HD_SERVED_HTTP" served_body="" sensor_http="$HD_SENSOR_HTTP" sensor_body=""
-  local token="" port="" workdir=""
-  workdir="$(mktemp -d "${TMPDIR:-/tmp}/ha-dashboards.XXXXXX" 2>/dev/null || true)"
-  if [ -n "$workdir" ]; then
-    # shellcheck disable=SC2064  # the name is fixed here and expanded once
-    trap 'rm -rf "$workdir"' RETURN
-  fi
-  served_body="${HD_SERVED_REPLY:+$workdir/served}"
-  sensor_body="${HD_SENSOR_REPLY:+$workdir/sensor}"
-  printf '%s' "$HD_SERVED_REPLY" >"$served_body" 2>/dev/null || true
-  printf '%s' "$HD_SENSOR_REPLY" >"$sensor_body" 2>/dev/null || true
+  local link_state="" link_target="" served_http="$HD_SERVED_HTTP" sensor_http="$HD_SENSOR_HTTP"
+  local served_body="" sensor_body="" token="" port="" workdir=""
+  # The HTTP bodies go to files of a scratch directory (the card's module is
+  # too long for an argument); the directory goes before this prints.
+  workdir="$(mktemp -d "${TMPDIR:-/tmp}/ha-dashboards.XXXXXX")"
+  served_body="$workdir/served"
+  sensor_body="$workdir/sensor"
+  : >"$served_body"
+  : >"$sensor_body"
+  printf '%s' "$HD_SERVED_REPLY" >"$served_body"
+  printf '%s' "$HD_SENSOR_REPLY" >"$sensor_body"
   if hd_root test -L "$HD_AIRSPACE_LINK"; then
     link_state=link
     link_target="$(hd_root readlink -f "$HD_AIRSPACE_LINK" 2>/dev/null || true)"
@@ -284,16 +284,12 @@ home_assistant_airspace_leg() {
   "" | *[!0-9]*) port="" ;;
   esac
   if [ -z "$served_http" ] && [ -n "$port" ]; then
-    # The status code is the last line of curl's output.
-    served_body="$workdir/served"
     served_http="$(curl -s --max-time 10 -o "$served_body" -w '%{http_code}' "http://127.0.0.1:${port}/local/community/airspace-3d-card/airspace-3d-card.js" 2>/dev/null || true)"
     [ -n "$served_http" ] || served_http=none
   fi
   if [ -z "$sensor_http" ] && [ -n "$port" ] && [ -r "$HD_TOKEN_FILE" ]; then
     token="$(tr -d '[:space:]' <"$HD_TOKEN_FILE" 2>/dev/null || true)"
     if [ -n "$token" ]; then
-      # The status code is the last line of curl's output.
-      sensor_body="$workdir/sensor"
       sensor_http="$(curl -s --max-time 10 -o "$sensor_body" -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:${port}/api/states/${HD_SENSOR_ENTITY}" 2>/dev/null || true)"
       [ -n "$sensor_http" ] || sensor_http=none
     fi
@@ -301,6 +297,7 @@ home_assistant_airspace_leg() {
   # Captured first: the caller's verdict loop must not run in a pipeline
   # subshell, where the counters it bumps would be lost.
   home_assistant_airspace_verdicts "$link_state" "$link_target" "$HD_RESOURCES_STORE" "$served_http" "$served_body" "$sensor_http" "$sensor_body"
+  rm -rf "$workdir"
 }
 
 # home_assistant_dashboards_section — §32. The unit is gated by its load
