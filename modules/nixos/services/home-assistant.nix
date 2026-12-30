@@ -959,7 +959,7 @@ _: {
       # into the state directory before every start, below; a dashboard that
       # is declared without its file rendered fails the evaluation.
       yamlDashboards = builtins.filter (
-        dashboard: (dashboard.mode or null) == "yaml" && dashboard ? filename
+        dashboard: (dashboard.mode or null) == "yaml" && lib.isString (dashboard.filename or null)
       ) (builtins.attrValues (cfg.config.lovelace.dashboards or { }));
 
       dashboardLinkCommands = lib.concatMapStringsSep "\n" (dashboard: ''
@@ -3500,6 +3500,16 @@ _: {
           {
             assertion = httpConfig.server_host == "127.0.0.1";
             message = "services.home-assistant: http.server_host must stay \"127.0.0.1\": the registry vHost is the only way in, and a wider bind puts the not-yet-onboarded server on every interface";
+          }
+          {
+            # The start links a YAML dashboard's file into the state directory
+            # from /etc/home-assistant (dashboardLinkCommands): one whose file
+            # nothing renders would open empty, with no cause named anywhere.
+            assertion = dashboardFilesNotRendered == [ ];
+            message = ''
+              services.home-assistant: a dashboard in YAML mode names a file nothing renders under /etc/home-assistant: ${
+                lib.concatStringsSep ", " dashboardFilesNotRendered
+              }. Render it (environment.etc."home-assistant/<file>".source) or the dashboard opens empty.'';
           }
           {
             # The upstream module's config type fills latitude and longitude
