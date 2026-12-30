@@ -129,7 +129,7 @@ let
   }) knownHosts;
 
   # A pending case is a line, not a failure; it names what is not there and what makes it arrive.
-  failed = builtins.filter (c: !c.ok && !(c ? pending)) cases;
+  failed = builtins.filter (c: !(c ? pending) && !c.ok) cases;
   pending = builtins.filter (c: c ? pending) cases;
   describeCase =
     c:
