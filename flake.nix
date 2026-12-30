@@ -506,6 +506,19 @@
       url = "git+ssh://git@github.com/LarsArtmann/business-networking?ref=refs/heads/master";
     };
 
+    # stargazer-log: the GitHub stars log of the fleet's public repositories
+    # (github:LarsArtmann/stargazer-log, a Go dashboard: the census of every
+    # stargazer of the owner's public repositories, swept from the GitHub API
+    # behind a ten-minute TTL and served at stargazer-log.<domain>).
+    # Consumed for its `packages.<system>.default` (bin/stargazer-log) and
+    # its `passthru.brandAssets` (the dashboard tile's mark, which rides the
+    # same rev as the binary). The unit, the vHost, the checks and the
+    # runbook stay in this repo (modules/nixos/services/stargazer-log.nix).
+    # PUBLIC repo, so https.
+    stargazer-log = {
+      url = "github:LarsArtmann/stargazer-log?ref=refs/heads/master";
+    };
+
     quotaboard = {
       # LOCK REVERTED 2026-11-06 (0161f384 → 61801b11, unproven-float
       # rollback per the float doctrine): the peer-daemon float to
@@ -2078,6 +2091,14 @@
     touchbase.inputs.nixpkgs.follows = "nixpkgs";
     touchbase.inputs.go-nix-helpers.follows = "go-nix-helpers";
     touchbase.inputs.docs-gates.follows = "docs-gates";
+    # stargazer-log (2026-12-30): the three lines the audit printed at its
+    # locking. Its own lock holds the root nixpkgs, go-nix-helpers and
+    # flake-parts revs, so all three are identity merges (the nested
+    # treefmt-nix and nix2container copies under go-nix-helpers go with the
+    # follow).
+    stargazer-log.inputs.nixpkgs.follows = "nixpkgs";
+    stargazer-log.inputs.go-nix-helpers.follows = "go-nix-helpers";
+    stargazer-log.inputs.flake-parts.follows = "flake-parts";
   };
 
   outputs =

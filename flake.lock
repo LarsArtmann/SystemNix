@@ -8624,6 +8624,7 @@
         "signoz-src": "signoz-src",
         "silent-sddm": "silent-sddm",
         "sops-nix": "sops-nix",
+        "stargazer-log": "stargazer-log",
         "storage-collector": "storage-collector_2",
         "storbi": "storbi",
         "summit-planner": "summit-planner",
@@ -8981,6 +8982,33 @@
       "original": {
         "owner": "LarsArtmann",
         "repo": "SKILLS",
+        "type": "github"
+      }
+    },
+    "stargazer-log": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "go-nix-helpers": [
+          "go-nix-helpers"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798653827,
+        "narHash": "sha256-SKKX8mOfI3hMxVoDSr69UsO0ogBuhlQnsv58OUELisc=",
+        "owner": "LarsArtmann",
+        "repo": "stargazer-log",
+        "rev": "d371daefd0d3412e76ccae2b163c3796c4529953",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "stargazer-log",
         "type": "github"
       }
     },
