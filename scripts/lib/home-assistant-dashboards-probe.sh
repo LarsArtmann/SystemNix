@@ -31,14 +31,14 @@
 # post-deploy-home-assistant-dashboards-selftest). Every surface is
 # env-overridable, so the section-only runner and the fixtures never need
 # the live instance: HD_ROOT takes a command in place of the elevation
-# (the fixtures pass the empty string `true`).
+# (the fixtures pass `env`, which runs what follows it unchanged).
 #
 # Sourced by post-deploy-check.sh; needs its report_* helpers.
 
 HD_CONFIG_DIR="${HD_CONFIG_DIR:-/var/lib/hass}"
 HD_CONFIG_FILE="${HD_CONFIG_FILE:-/etc/home-assistant/configuration.yaml}"
 HD_ETC_DIR="${HD_ETC_DIR:-/etc/home-assistant}"
-HD_ROOT="${HD_ROOT:-}" # fixture override: the elevation prefix ("" = none)
+HD_ROOT="${HD_ROOT:-}" # fixture override: a command run before each read ("" = sudo -n, or root)
 HD_AIRSPACE_LINK="${HD_AIRSPACE_LINK:-/var/lib/hass/www/community/airspace-3d-card}"
 HD_RESOURCES_STORE="${HD_RESOURCES_STORE:-/var/lib/hass/.storage/lovelace_resources}"
 HD_AIRSPACE_URL_PATH="${HD_AIRSPACE_URL_PATH:-airspace-3d}"
