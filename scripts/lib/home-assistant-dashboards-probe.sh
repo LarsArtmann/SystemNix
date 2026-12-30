@@ -43,7 +43,9 @@ HD_AIRSPACE_LINK="${HD_AIRSPACE_LINK:-/var/lib/hass/www/community/airspace-3d-ca
 HD_RESOURCES_STORE="${HD_RESOURCES_STORE:-/var/lib/hass/.storage/lovelace_resources}"
 HD_AIRSPACE_URL_PATH="${HD_AIRSPACE_URL_PATH:-airspace-3d}"
 HD_AIRSPACE_RESOURCE_PATH="${HD_AIRSPACE_RESOURCE_PATH:-/local/community/airspace-3d-card/airspace-3d-card.js}"
-HD_AIRSPACE_CARD_MARK="${HD_AIRSPACE_CARD_MARK:-AIRSPACE-3D-CARD}"
+# What the served module is known by: its own element definition (the
+# module is one minified line of 658 KB; its banner is printed at run time).
+HD_AIRSPACE_CARD_MARK="${HD_AIRSPACE_CARD_MARK:-customElements.define(\"airspace-3d-card\"}"
 HD_SERVED_REPLY="${HD_SERVED_REPLY:-}" # fixture override: the served body
 HD_SERVED_HTTP="${HD_SERVED_HTTP:-}"   # fixture override: the status code
 HD_SENSOR_ENTITY="${HD_SENSOR_ENTITY:-sensor.flightradar24_current_in_area}"
@@ -159,10 +161,11 @@ home_assistant_dashboard_verdicts() {
   done <<<"$rows"
 }
 
-# home_assistant_airspace_verdicts <link state> <link target> <resources store> <served status> <served body file> <sensor status> <sensor body file>
+# home_assistant_airspace_verdicts <link state> <link target> <resources store copy> <served status> <served body file> <sensor status> <sensor body file>
 # Prints the Airspace card's verdicts: the resource link into www/community
 # (its state and target, read by the caller), the resource entry by URL
-# path (without the store hash), the served file (a status and a body
+# path (without the store hash; the store is read by the caller into a file
+# the service user owns the original of), the served file (a status and a body
 # carrying the card's own banner), and the sensor of the Flightradar24
 # integration. The bodies are files, never arguments: the card's module is
 # some 200 KB, over the length one argument may have. An empty served or
@@ -211,7 +214,7 @@ try:
     if not isinstance(items, list):
         raise TypeError("items is not a list")
 except (OSError, ValueError, KeyError, TypeError) as err:
-    emit("FAIL", f"Airspace card resource - the store {store} cannot be read ({type(err).__name__}); the dashboard scripts merge the declared resources into it; {runbook}")
+    emit("FAIL", f"Airspace card resource - the store .storage/lovelace_resources cannot be read ({type(err).__name__}); the dashboard scripts merge the declared resources into it; {runbook}")
 else:
     entries = [item for item in items if isinstance(item, dict) and item.get("type") == "module" and str(item.get("url", "")).split("?")[0] == resource_path]
     if len(entries) == 1:
@@ -223,7 +226,7 @@ else:
 
 if not served_http:
     emit("SKIP", "Airspace card file - not read this run (no port for home-assistant)")
-elif served_http == "200" and card_mark in body(served_body_file, 65536):
+elif served_http == "200" and card_mark in body(served_body_file):
     emit("PASS", "Airspace card file - the page's URL answers 200 with the card's module")
 elif served_http == "200":
     emit("FAIL", f"Airspace card file - the page's URL answers 200 with a body that is not the card's module (no {card_mark} banner); {runbook}")
@@ -255,12 +258,14 @@ PYEOF
 # skipped with a reason when its surface is not there.
 home_assistant_airspace_leg() {
   local link_state="" link_target="" served_http="$HD_SERVED_HTTP" sensor_http="$HD_SENSOR_HTTP"
-  local served_body="" sensor_body="" token="" port="" workdir=""
+  local served_body="" sensor_body="" store="" token="" port="" workdir=""
   # The HTTP bodies go to files of a scratch directory (the card's module is
   # too long for an argument); the directory goes before this prints.
   workdir="$(mktemp -d "${TMPDIR:-/tmp}/ha-dashboards.XXXXXX")"
   served_body="$workdir/served"
   sensor_body="$workdir/sensor"
+  store="$workdir/resources.json"
+  hd_root cat "$HD_RESOURCES_STORE" >"$store" 2>/dev/null || true
   : >"$served_body"
   : >"$sensor_body"
   printf '%s' "$HD_SERVED_REPLY" >"$served_body"
@@ -296,7 +301,7 @@ home_assistant_airspace_leg() {
   fi
   # Captured first: the caller's verdict loop must not run in a pipeline
   # subshell, where the counters it bumps would be lost.
-  home_assistant_airspace_verdicts "$link_state" "$link_target" "$HD_RESOURCES_STORE" "$served_http" "$served_body" "$sensor_http" "$sensor_body"
+  home_assistant_airspace_verdicts "$link_state" "$link_target" "$store" "$served_http" "$served_body" "$sensor_http" "$sensor_body"
   rm -rf "$workdir"
 }
 
