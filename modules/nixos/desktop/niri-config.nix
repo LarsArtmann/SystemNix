@@ -145,7 +145,8 @@ _: {
                                   # lingering boot must NEVER run the compositor
                                   # — a headless niri blocks the next real login
                                   # with "A niri session is already running".
-                                  ConditionEnvironment=XDG_SESSION_ID''
+                                  ConditionEnvironment=XDG_SESSION_ID
+                                  X-RestartIfChanged=false''
                               ]
                               noBindsTo;
                           reclaimFloor = lib.optionalString (
@@ -226,11 +227,17 @@ _: {
             # Restart=on-failure heals (niri-drm-healthcheck). The target
             # never stops mid-session (niri.service only Wants= it; Wants
             # does not propagate stop), so the gate fires at real session
-            # teardown only.
+            # teardown only. A NixOS switch, though, restarts every unit whose
+            # file changed, so the gate and niri.service opt out of that
+            # (restartIfChanged = false, X-RestartIfChanged=false): the switch
+            # to generation 1101 (2026-12-30 14:11) restarted both after a
+            # nixpkgs bump, the scrub ran mid-session, niri's own restart was
+            # skipped by its condition, and the live desktop was logged out.
             services.niri-session-env-gate = {
               description = "Scrub sticky XDG_SESSION_ID from the user manager at graphical-session teardown";
               partOf = [ "graphical-session.target" ];
               wantedBy = [ "graphical-session.target" ];
+              restartIfChanged = false;
               serviceConfig = lib.mkMerge [
                 (hardenUser { MemoryMax = "64M"; })
                 {
