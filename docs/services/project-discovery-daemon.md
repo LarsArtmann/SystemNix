@@ -23,8 +23,12 @@ socket-start contract, portable hardening) lives in the upstream
   user cannot. Search path: `~/projects` (the Samsung subvol — the unit
   carries a `RequiresMountsFor` mount gate so it never indexes the stale
   `@` shadow).
-- **Cache**: hot-cache TTL 24h (ceiling only — the file watcher + 60s
-  background refresh keep entries fresh per-change).
+- **Cache**: hot-cache TTL 24h. The 60 s background refresh loop
+  (`PROJECT_DISCOVERY_REFRESH_INTERVAL=60s`) is dormant in v0.24.1: it
+  never marks an entry dirty, so `project_discovery_daemon_
+  refresh_latency_seconds_count` stays 0. What refreshes a cache key is
+  its TTL: one FULL discovery per key per 24 h (three keys on
+  2026-12-30, 273 projects, about 120 s for the three).
 - **Socket mode**: `0666` — preserves the PMA-era access model until
   consumer users are group-managed (then tighten to `0660` + a shared
   group).
@@ -33,7 +37,15 @@ socket-start contract, portable hardening) lives in the upstream
   `CPUQuota=400%`, ioTier **BE/6 background** — this daemon is the top
   sustained root-NVMe reader on the host (discovery latency is invisible
   to consumers behind the 5m+ TTL cache, but its bursts starve the
-  desktop if untiered).
+  desktop if untiered). **Measured 2026-12-30** (v0.24.1, unit restarted
+  14:10:03, read from the unit's cgroup `io.stat`): about 10.0 GB read on
+  the Samsung (`259:0`, the disk behind `~/projects`) within 2.5 min of
+  the start — the three full discoveries — then 168 MB over the next
+  13 min (about 216 KB/s, the idle watchers). No `io.max` by decision:
+  the tier (`IOSchedulingClass=best-effort`, prio 6) already puts the
+  burst behind the desktop, and an `io.max` ceiling only stretches the
+  same bytes over a longer window. Fewer bytes need fewer full
+  discoveries (a working refresh loop, upstream).
 
 ## Admin WebUI bridge (`project-discovery-admin.service`)
 

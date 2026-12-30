@@ -688,7 +688,7 @@ The ten rows worth the first hour of a session, re-ranked at every session start
 - [ ] [ready] **paperless: publish the app_config AI overrides as a textfile metric so the precedence probe needs no sudo** — the `paperless-tasks-collector` already runs psql as the paperless user; add one read of the AI columns of `paperless_applicationconfiguration` (`ai_enabled`, `llm_backend`, `llm_endpoint`, `llm_model`, `llm_embedding_backend`, `llm_embedding_model`; the two `*_api_key` columns as a set/unset flag only, never the value) emitting `paperless_appconfig_ai_override{field}` (1 = the DB holds a value that beats the env, paperless config.py `app_config.x or settings.X`), read it live after the deploy and close the app_config precedence probe → [docs/todo/services.md](docs/todo/services.md) (Source: task 000001a2c713e5f37a501cdfc93400000000, 2026-12-30)
 
 - [ ] **`projects-management-automation` Environment= splitting** → [docs/todo/services.md](docs/todo/services.md)
-- [ ] **project-discovery-daemon IO taming** → [docs/todo/services.md](docs/todo/services.md)
+- [x] **project-discovery-daemon IO taming** → [docs/todo/services.md](docs/todo/services.md) — done 2026-12-30 (measured: about 10 GB per start in 2.5 min on the Samsung behind ~/projects, then idle; the cadence is one full discovery per cache key per 24 h TTL, the 60 s refresh loop is dormant; ioTier on, no io.max by decision; docs/services/project-discovery-daemon.md)
 - [ ] **Hermes deferred-cleanups cluster (partly PAST DUE)** → [docs/todo/services.md](docs/todo/services.md)
 - [ ] **DNS-blocker h2 block-page coverage + ALPN gotcha** → [docs/todo/services.md](docs/todo/services.md)
 - [ ] **Forgejo mirror monitoring depth** → [docs/todo/services.md](docs/todo/services.md)
