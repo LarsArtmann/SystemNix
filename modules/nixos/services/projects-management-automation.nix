@@ -150,7 +150,7 @@
           package =
             inputs.projects-management-automation.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs
               {
-                vendorHash = "sha256-JknSBOcCeZXUImpffGi4+NfYlO9sxP1hb8QPiMhPcpQ=";
+                vendorHash = "sha256-pEBnTTvFwK+e7949kyzvL8bn6WZ0K/fyzjV3QfkKT7s=";
               };
           user = primaryUser;
           group = "users";

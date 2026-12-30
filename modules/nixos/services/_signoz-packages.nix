@@ -121,7 +121,7 @@ let
   # RE-STALE 2026-11-27 lock wave to rev 92583fe: spec R0nm9HFa, got
   # 7hR35BnA — the regenerated sonic-go126 patch (go.sum context moved)
   # plus the moved graph, first-hand `nix build .#signoz-otel-collector`.
-  collectorVendorHash = "sha256-yPmMs5GrajJj4tzJynAi1rkhM2fZN6GojNHH2x3mw2M=";
+  collectorVendorHash = "sha256-FRriIf87Y7TL5HQANqoCr5IPobZaPN9Ut4QoCSrkiLc=";
 
   # The standalone signoz-schema-migrator binary is GONE upstream (rev
   # 92583fe): cmd/signozschemamigrator is a library package now and the
@@ -164,7 +164,7 @@ let
     # RE-STALE 2026-12-22 b578dad float (sonic patch retired, go 1.27):
     # spec XaC3OHUk, got vglYw+8T (first-hand realise,
     # sib-signoz-realise.log).
-    vendorHash = "sha256-vglYw+8TEjFEmvNJdDM79hnJet4XmDtNoWmI45OSr1M=";
+    vendorHash = "sha256-rZqK8aUTfR0zEWIJCa/hIkLSYX+Ift3E5/0UEhOgbnc=";
     subPackages = [ "cmd/community" ];
     proxyVendor = true;
     tags = [ "timetzdata" ];
