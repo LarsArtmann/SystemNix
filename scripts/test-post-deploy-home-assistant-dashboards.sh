@@ -254,14 +254,14 @@ checks=$((checks + 1))
 HD_HA_LOAD_STATE=not-found
 VERDICTS=()
 home_assistant_dashboards_section
-expect_lines "no Home Assistant on this system" "${VERDICTS[*]}" "SKIP Dashboards in YAML mode - not deployed (no home-assistant unit on this system)"
+expect_lines "no Home Assistant on this system" "$(printf '%s\n' "${VERDICTS[@]}")" "SKIP Dashboards in YAML mode - not deployed (no home-assistant unit on this system)"
 
 # A tree without the Airspace dashboard: the card's legs are not deployed.
 sed '/airspace-3d:/,/title: Airspace/d' "$config" >"$scratch/no-airspace.yaml"
 HD_HA_LOAD_STATE=loaded HD_CONFIG_FILE="$scratch/no-airspace.yaml"
 VERDICTS=()
 home_assistant_dashboards_section 2>/dev/null
-expect_lines "the Airspace dashboard not deployed" "${VERDICTS[*]}" \
+expect_lines "the Airspace dashboard not deployed" "$(printf '%s\n' "${VERDICTS[@]}")" \
   "PASS Dashboard energy-cost - airspace.yaml in the state directory is a link to the rendered file" \
   "SKIP Airspace card - not deployed (enable services.home-assistant.airspace)"
 
