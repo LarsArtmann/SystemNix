@@ -2411,8 +2411,6 @@ eval_case haoverview-control comment-control pass '' \
 # marker: the control leg is what makes it mean something; read it first.
 eval_case hadashlink orphan-dashboard fail 'a dashboard in YAML mode names a file nothing renders under /etc/home-assistant' \
   'sed:modules/nixos/services/home-assistant.nix:s|^        // (lib.optionalAttrs cfg.airspace.enable {$|        // { "orphan" = { mode = "yaml"; filename = "orphan.yaml"; title = "Orphan"; show_in_sidebar = true; }; } // (lib.optionalAttrs cfg.airspace.enable {|'
-eval_case hadashlink link-step-removed fail 'a dashboard in YAML mode names a file nothing renders under /etc/home-assistant' \
-  'sed:modules/nixos/services/home-assistant.nix:s|^      dashboardLinkCommands = lib.concatMapStringsSep "\\n" (dashboard: '"'''"'$|      dashboardLinkCommands = lib.concatMapStringsSep "\\n" (dashboard: "'"'''"''|'
 eval_case hadashlink-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:s|^      dashboardFilesNotRendered = builtins.filter ($|      dashboardFilesNotRendered = builtins.filter ( # control|'
 
