@@ -287,3 +287,48 @@
 - `GET /api/v1/auth/oidc/state` returns a state; `/api/v1/auth/oidc/redirect` contract is ready. A constructed PKCE authorize request to `https://auth.home.lan/authorize` for `grimmory` returns 302 to Pocket ID `/interaction` (client accepted, no invalid-client/redirect error).
 - Java truststore `/var/lib/grimmory/truststore/cacerts` exists (mode 644, owned grimmory) and contains trusted entry `dnsblockd-ca`.
 - Still open: real browser sign-in as `lars` and Kanyu's Pocket ID user/passkey; OPDS reader credentials; backlog items 1–50 above remain the follow-up list.
+
+## Post-login follow-up — 2026-12-30 14:55 CET
+
+The owner logged in successfully and asked three follow-up questions.
+
+1. **Pocket ID profile picture is not displayed (upstream gap, proven).**
+   - Grimmory stored the claim: `grimmory.users.avatar_url` for `lars` is
+     `https://auth.home.lan/api/users/88bec46e-57cd-41c3-b768-e1a9e00425fb/profile-picture.png`.
+   - The URL is public and returns HTTP 200 `image/png` (105176 bytes).
+   - Grimmory 3.7.0's `BookLoreUser` DTO has no avatar field and the frontend
+     renders only letter monograms (`user.username.charAt(0)`); `GET
+     /api/v1/users/me` has keys `assignedLibraries, defaultPassword, email,
+     id, locale, name, permissions, provisioningMethod, theme, themeAccent,
+     themeSyncEnabled, uiFont, userSettings, username` — no `avatarUrl`.
+   - Nothing to fix in Pocket ID/scopes; the UI feature is upstream-incomplete.
+
+2. **Non-stop animation was a frozen JVM, not a CSS loop (root cause proven).**
+   - A pre-restart thread dump (`SIGQUIT`, 14:42:49) showed every Tomcat
+     virtual thread blocked on Spring Boot's nested-JAR
+     `UrlNestedJarFile` monitor while loading classes during the post-OIDC
+     request burst; `healthcheck` and all APIs hung with HTTP 000.
+   - Live mitigation applied via a temporary systemd drop-in
+     (`/run/systemd/system/grimmory.service.d/override.conf`):
+     `SPRING_THREADS_VIRTUAL_ENABLED=false` and
+     `SERVER_TOMCAT_THREADS_MAX=200`; service restarted at 14:47:14.
+   - Verified after restart: `/api/v1/healthcheck` UP, `/api/v1/version`
+     returns `v3.7.0`, local login 200, `/api/v1/libraries` 200, 30 parallel
+     `/api/v1/version` requests all answered, healthcheck stayed UP.
+   - Persistent change committed in `modules/nixos/services/grimmory.nix`
+     (plus `tests/test-grimmory.nix` assertions); `nix build
+     .#checks.x86_64-linux.grimmory` passed 28/28. The module change still
+     needs the next `nix run .#deploy` switch (the running deploy is blocked
+     in `post-crash-calm-gate`; memory-emergency-guard tripped 14:51).
+
+3. **Audiblesync archive imported live (no data copied).**
+   - Added `Audible Library` (id 2) at `/mnt/pool/services/audible/books`,
+     `AUDIOBOOK` formats, `BOOK_PER_FILE`, `watch=true`, `metadataSource=EMBEDDED`.
+   - Mapped `lars` (id 1) to libraries 1 and 2 and updated
+     `OIDC_AUTO_PROVISION_DETAILS.defaultLibraryIds` to `[1,2]`.
+   - Scan completed: `grimmory.book` 72, `book_file` 72 `AUDIOBOOK` rows.
+     Scanner warns `No embedded cover image found` for files without embedded
+     art; `library.json` cover URLs are not imported yet.
+   - Provisioner (`grimmory-provision`) extended to create/ensure the audio
+     library and admin mapping idempotently, and to put both libraries in
+     OIDC auto-provision defaults; docs updated in `docs/services/grimmory.md`.
