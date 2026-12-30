@@ -973,6 +973,38 @@ in
           ];
         }
       ];
+      # Native "Apply AI suggestions" workflow (2026-12-30), created
+      # DISABLED: the runbook's gate A4 (a green stage-0 eval of the
+      # suggestion quality on the live archive,
+      # scripts/paperless-ai-stage0-eval.sh) has not been run, and the
+      # go-live is one switch in the UI (docs/services/paperless.md, "The
+      # Apply AI suggestions workflow"). Two actions because the switches
+      # are per action: title + tags create the tags they name and
+      # overwrite the file-name title; the correspondent is matched against
+      # existing correspondents only, never created (a wrongly created one
+      # would stay in the vocabulary for the classifier).
+      paperless-dashboard.workflows = [
+        {
+          name = "AI suggestions";
+          enabled = false;
+          triggers = [ "document-added" ];
+          actions = [
+            {
+              fields = [
+                "title"
+                "tags"
+              ];
+              createMissing = true;
+              overwriteExisting = true;
+            }
+            {
+              fields = [ "correspondent" ];
+              createMissing = false;
+              overwriteExisting = false;
+            }
+          ];
+        }
+      ];
       # paperless-gpt — AI enrichment bridge (custom-field extraction +
       # tag-gated background processing) on llama-chat by default (the NPU
       # FastFlowLM route hangs and core-dumps above ~1k prompt tokens, audit
@@ -1098,6 +1130,13 @@ in
         paperless = {
           user = "paperless";
           envKey = "PAPERLESS_AI_LLM_EMBEDDING_API_KEY";
+        };
+        # Native AI suggestions (title/tags/correspondent, the "Apply AI
+        # suggestions" workflow) ride the llama-chat upstream through the
+        # proxy: one key per consumer env var (2026-12-30).
+        paperless-ai = {
+          user = "paperless";
+          envKey = "PAPERLESS_AI_LLM_API_KEY";
         };
       }
       // lib.optionalAttrs (config.services.inboxclean.enable or false) {
