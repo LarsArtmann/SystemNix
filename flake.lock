@@ -286,11 +286,11 @@
         "wise-go": "wise-go"
       },
       "locked": {
-        "lastModified": 1798652508,
-        "narHash": "sha256-OcdWMjog8Uf+kRRSE9OW91GSuHoxQLQvcc+L7KYyI64=",
+        "lastModified": 1798669269,
+        "narHash": "sha256-HCNnhrc7XW9nFo0asioytkfxUGTrI3iHuJsQ3BbdrFs=",
         "ref": "refs/heads/master",
-        "rev": "c52a68c53b56fb185f732801986a3d60738223ce",
-        "revCount": 3330,
+        "rev": "d390d62d1028416256566a278a37ca695bcbf84f",
+        "revCount": 3376,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/bank-sync"
       },
@@ -6109,11 +6109,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798668677,
-        "narHash": "sha256-5TuqAV8E2fqEAP1l6ugIQ+cwD6pz/gHjt99+NWcFpog=",
+        "lastModified": 1798669207,
+        "narHash": "sha256-m1DYufOvZWUIvd4Zp73xYeZ0lvILsEAJe6Pgp+UguU4=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "1660e1a2441cafc8709f6f939829ffd441295d25",
+        "rev": "ff2d3e618e215dd2a507d5b97516b617629f2b46",
         "type": "github"
       },
       "original": {
@@ -6183,11 +6183,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1798661124,
-        "narHash": "sha256-QYGMc3MbinFfK6+4ZqO0NcEHYAjSTmCL1SZXHYKH77c=",
+        "lastModified": 1798669014,
+        "narHash": "sha256-L/79p7eWyPTNId+5T030R56u/kvG8S5dtW1yRHIVO6Q=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "3fe2e1f6edbc8dbe7697ce1e8acdbb2e2912b250",
+        "rev": "269134a94d7ebd718f5da62b6829aadc63223fc4",
         "type": "github"
       },
       "original": {
@@ -7598,11 +7598,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798668547,
-        "narHash": "sha256-rssxT/OxTJQ72ADcK+ReXMXXI2zPGSgMwIgKGEQqpF0=",
+        "lastModified": 1798669197,
+        "narHash": "sha256-H4gUs/Hba11rQuhfY/okkfz/oJ+CtNWQe2ymQBaRVVg=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "68f9f91b2ad4bc40c9639a1e1c73a433eb058cb6",
+        "rev": "7e9cc814b5ff9ed63ad622fe8e201a6b2c84ff11",
         "type": "github"
       },
       "original": {
@@ -7767,11 +7767,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798654812,
-        "narHash": "sha256-5YrM6IQyA1i/DHRCyZKqKCGeIlKytHupf99ISeF5K4w=",
+        "lastModified": 1798669160,
+        "narHash": "sha256-e5ejr/9Zbsfiiw1nkT6sUkkNDSkv0Ev1dl+wFfN4fIw=",
         "ref": "refs/heads/master",
-        "rev": "fb46755478ad8996161a920a20665f5ffd9f537d",
-        "revCount": 913,
+        "rev": "b749cf706018ecca88552cceacc9fe100d86af7a",
+        "revCount": 965,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/paperless-facts"
       },
