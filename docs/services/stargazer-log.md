@@ -1,0 +1,88 @@
+# stargazer-log (the GitHub stars log of the fleet's public repositories)
+
+**In tree since 2026-12-30: enabled on evo-x2 behind `stargazer-log.<domain>`, with a liveness check, a census check and a dashboard tile. NOT live at authoring (deploy pending). The census check reads RED by design until the owner sets the GitHub token: [The token](#the-token-owner-step).** `stargazer-log` (github:LarsArtmann/stargazer-log, public) is a small dashboard that answers one question about the `LarsArtmann` account: who starred what, and when. It sweeps the GitHub API once, keeps the census, and renders the newest star events in one feed, the per-repository rollup beside GitHub's own counts, and the totals. SystemNix adds three things to the repository's own tool: the unit, the token, and the vHost.
+
+## How it works
+
+| Part                          | What it does                                                                                                                                                                                                                                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stargazer-log.service`       | `stargazer-log serve` behind the token launcher, as `Type=notify` with `WatchdogSec=30s` (the app sends `READY=1` and `WATCHDOG=1`), a dynamic user with no directory, a read-only system, an inaccessible home and a 256M memory cap. It writes nothing: the census lives in memory and is swept again |
+| the launcher                  | A `writeShellApplication` in front of the binary: it reads the credential `github_token`, trims it, and exports it as `GITHUB_TOKEN` only when it is shaped like a token (`github_pat_…`, `ghp_…`, `gho_…`). The placeholder exports nothing and the journal says why in one line |
+| the sweep                     | The first page render and every render after `APP_STARS_TTL` (10 minutes) sweep GitHub: about a hundred requests for a hundred-repo fleet, then the census is served behind its TTL. Without a token the sweep fails (401) and the census API answers 503; the page still renders, with a banner that says what the missing token costs |
+| `stargazer-log.<domain>`      | The registry's protected vHost: forward-auth for clients outside the LAN, free inside it. The page has no sign-in of its own, and `POST /api/sweeps` forces a sweep, so the door is the LAN's                                                                                                 |
+
+**Why loopback and a sign-in.** The dashboard shows the stargazers of public repositories (public data), but it also takes a command (`/api/sweeps`) that spends the token's API budget, and the page loads its script from a CDN. It listens on `127.0.0.1:8131` only; Caddy serves it as `stargazer-log.<domain>` behind oauth2-proxy, the posture of [business-networking](business-networking.md).
+
+**Why the token is a credential.** The sops secret is root-owned (`sops.secrets.stargazer_log_github_token`, from `platforms/nixos/secrets/stargazer-log.yaml`) and PID 1 hands it to the unit as `LoadCredential=github_token`: the unit never reads under `/etc` or `/home` (the [television hook](lg-tv.md) lesson). With `services.stargazer-log.tokenFile = null` the unit starts with no credential at all.
+
+**Two checks, not one.** Liveness (`/healthz`, every 60 s) never touches the sweep: it answers from the process alone, in milliseconds. The census (`/api/stars`, every 5 minutes, pages after three failures) answers 200 only behind a sweep that succeeded, so it is the one line that turns red when the token is missing, expired or wrong. A check of the page was rejected on purpose: a fast failed sweep renders the page with its banner (200), a slow one ends in a 500 or an empty reply, so the page is not a signal. The tile's `checkUrl` is the liveness path for the same reason (the probe of a tile runs every 30 seconds; a page probe would sweep GitHub sixty times an hour or wait on a sweep).
+
+## Integration surfaces
+
+| Surface        | Where                                                                                                    | Notes                                                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| flake input    | `flake.nix` (`stargazer-log`, `github:LarsArtmann/stargazer-log?ref=refs/heads/master`)                   | master-tracking float, never pinned (owner-pin doctrine): a broken tip is fixed upstream. Three identity follows (nixpkgs, go-nix-helpers, flake-parts) keep one node per source |
+| package        | `inputs.stargazer-log.packages.<system>.default` (`bin/stargazer-log`, `brandAssets`)                     | evo-x2 alone enables it; no other host has the package on its PATH                                                                                    |
+| module         | `modules/nixos/services/stargazer-log.nix` (enabled in `configuration.nix`)                               | `services.stargazer-log.{enable,package,port,tokenFile,starsTtl}`                                                                                                     |
+| port           | `lib/ports.nix` (`stargazer-log` = 8131)                                                                  | loopback only; upstream's `:8080` is not this host's block                                                                                                            |
+| vHost          | registry entry, `subdomain = "stargazer-log"`, `vHost.layer = "protected"`                                | oauth2-proxy forward-auth outside the LAN                                                                                                                              |
+| DNS            | `platforms/common/dns-local.nix` (`stargazer-log`)                                                        | resolves on evo-x2 and its failover peer                                                                                                                              |
+| dashboard tile | "stargazer-log", group "Development", `stargazer-log.svg`                                                 | the package's own mark (`brandAssets/mark.svg`) rides into the icon pack; the dot probes `/healthz`                                                                     |
+| Gatus          | "stargazer-log" (`/healthz`, every 60 s) and "stargazer-log census" (`/api/stars`, every 5 min)           | liveness by the go-health pass document; the census by `200` and the owner in the body; `client.timeout` 45 s for the census                                          |
+| health hub     | a remote line in `services.health-dashboard.remotes` (`/health`)                                           | the go-health page of the app; without the line the nightly rediscover fails on a live endpoint                                                                       |
+| secret         | `platforms/nixos/secrets/stargazer-log.yaml`, key `github_token`                                          | a `PLACEHOLDER` until the owner mints the token; declared in `modules/nixos/services/sops.nix` with `restartUnits = [ "stargazer-log.service" ]`                       |
+| catalog        | `services.catalog.stargazer-log`                                                                          | platform truth (ADR-008)                                                                                                                                              |
+| tests          | `tests/test-stargazer-log.nix` (the resolved shape, and the launcher run with four credential files), `tests/test-stargazer-log-vm.nix` (one VM: the notify start, the credential path, a stop), `stargazer-log-bin` (the locked package builds and prints its version) | the VM test is the proof that the unit starts under its real sandbox; the census behind an accepted token is proven on the host only |
+
+## The token (owner step)
+
+The service runs without a token and says so; the census needs one. A fine-grained PAT with read-only access to public repositories is enough (a classic `ghp_` token works too); it raises the API budget from 60 to 5,000 requests an hour, and the ETag cache keeps a re-sweep mostly at 304s, which cost nothing.
+
+```bash
+# in a terminal of the owner (the value never lands on a command line):
+# replace PLACEHOLDER under github_token, save, close
+cd ~/projects/SystemNix
+SOPS_AGE_KEY=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key) \
+  sops platforms/nixos/secrets/stargazer-log.yaml
+
+# the rendered secret changes at the next activation, and the switch
+# restarts the unit on it (restartUnits)
+nix run .#deploy
+
+# then the census reads 200 and the check turns green within three probes
+curl -fsS http://127.0.0.1:8131/api/stars | jq '{owner, repoCount, starCount, fetchedAt}'
+```
+
+A rotation is the same two steps. A token that was revoked reads like a missing one: the census check red, `401` in the journal, the page with its banner.
+
+## Ops
+
+```bash
+# the unit: active (running) once READY=1 arrived; the watchdog stamp moves
+systemctl status stargazer-log.service
+journalctl -u stargazer-log.service -n 30 --no-pager
+ss -ltnp | grep 8131
+
+# the documents, as Gatus reads them
+curl -fsS http://127.0.0.1:8131/healthz
+curl -fsS http://127.0.0.1:8131/version
+
+# the census, and a sweep by hand (the button "Sweep again" does the same)
+curl -fsS http://127.0.0.1:8131/api/stars | jq '.repos | length'
+curl -fsS -X POST -d '{}' http://127.0.0.1:8131/api/sweeps | jq '{fetchedAt, starCount}'
+
+# the page, inside the LAN
+curl -fsS https://stargazer-log.home.lan/ | grep -o '<title>[^<]*'
+
+# what the unit was handed (names and types, never values)
+systemctl show -p LoadCredential -p WatchdogUSec -p MemoryMax -p DynamicUser stargazer-log.service
+```
+
+- **`stargazer-log: the token file holds no GitHub token` in the journal, and the census check red**: the secret is still the placeholder (or empty). Nothing is broken; [set the token](#the-token-owner-step).
+- **`fetch stars: … 401` in the journal**: the token is wrong, expired or revoked. Set a new one the same way.
+- **The census check red while liveness is green**: that pair is the design. Liveness says the process answers; the census says GitHub answered. Read the journal for the sweep's own error before touching the unit.
+- **`GET /` answers 500 after 30 seconds, or an empty reply**: a sweep is hanging (a rate-limited IP waits for the window to reset, bounded by the app's three-minute budget) and the server's write timeout ends the response first. `/healthz` stays green throughout. The sweep sits on the request path of the page and the census API (the service's mutex is held while it runs), so a hanging GitHub slows exactly those two paths. Restart the unit to drop a stuck sweep; the rate limit lifts on its own.
+- **A sweep that outlasts 30 seconds behind a valid token** (a large fleet, a cold cache) would meet the same write timeout on the page: an upstream question (the server's write timeout against a sweep on the request path), queued against the repository ([docs/todo/upstream.md](../todo/upstream.md)).
+- **`status=500` in the access log for `/api/stars` during a deploy**: the unit restarted and the first request swept; it answers 200 on the next request once the census is in memory.
+- **A broken upstream tip** (owner-pin doctrine: the input is never pinned): fix it in the repository, push, and re-float.
+- **The launcher's shapes are a guard, not a validator**: any `github_pat_…`, `ghp_…` or `gho_…` value is handed to GitHub as it is; GitHub says whether it is valid (401).
