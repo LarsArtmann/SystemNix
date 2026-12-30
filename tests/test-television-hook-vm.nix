@@ -73,11 +73,13 @@
 #      set still holds and leaves it. The tool's real run is read on the set.
 {
   pkgs,
+  inputs,
   ...
 }:
 let
   hookModule =
-    (import ../modules/nixos/services/television-hook.nix { }).flake.nixosModules.television-hook;
+    # The module reads the hardware-identity input (the hwid CLI of the set), so it gets the flake's inputs here.
+    (import ../modules/nixos/services/television-hook.nix { inherit inputs; }).flake.nixosModules.television-hook;
 
   # The key as it is on evo-x2: a file of a user, 0600, not root's. The test
   # makes it after the boot and gives it to nobody.
