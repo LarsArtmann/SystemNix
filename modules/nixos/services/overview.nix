@@ -41,6 +41,27 @@
 
       primaryUser = config.users.primaryUser;
 
+      # overview@b560694 and index@91a3026 have placeholder templ CLI and
+      # vendorHash values committed upstream (2026-12-29 lock wave). Rebuild
+      # the templ CLI from the go.mod version and override the package so the
+      # deploy does not touch either upstream input; drop this shim when the
+      # upstream lock moves past the fixed revisions.
+      templCli = pkgs.templ.overrideAttrs (_old: rec {
+        version = "0.3.1100";
+        src = pkgs.fetchFromGitHub {
+          owner = "a-h";
+          repo = "templ";
+          tag = "v${version}";
+          hash = "sha256-QViQAMtCqaXS4GodlSCW/nE4Sox+EF49sbb7h9RBIS0=";
+        };
+        vendorHash = "sha256-MMAoHofeZzGNFsjxY4nrPRyaiKOk4fLYY+kIVmdAL3g=";
+      });
+      overviewBase = inputs.overview.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      overviewPackage = overviewBase.overrideAttrs {
+        nativeBuildInputs = map (p: if (p.pname or "") == "templ" then templCli else p) (overviewBase.nativeBuildInputs or [ ]);
+        vendorHash = "sha256-M/XS1mi/7BTMWYiezS3HA+hJ9NxQHNnztzbVY1aLAbM=";
+      };
+
       # ── Compliance evidence (BuildFlow) ───────────────────────────────────
       # The unprivileged overview user cannot read BuildFlow's state DB (it
       # lives under the primary user's 0700 home), so the documented daemon
@@ -130,6 +151,8 @@
       imports = [ inputs.overview.nixosModules.default ];
 
       config = lib.mkIf cfg.enable {
+        services.overview.package = lib.mkForce overviewPackage;
+
         # The "Overview vHost" check below asks an absolute URL. Its name is
         # pinned here, read through /etc/hosts before any resolver is asked
         # (nsswitch: files before dns), so a dnsblockd restart no longer
@@ -140,11 +163,9 @@
           ${config.networking.local.lanIP} = [ "overview.${domain}" ];
         };
 
-        # No vendorHash shim: the input floats on master (2026-10-25 owner
-        # directive) and upstream's own vendorHash.nix is correct under the
-        # pinned nixpkgs — first-hand probe at e7b2cbb: specified + got both
-        # sha256-NQ0ICMtk+bY9fQDcLR8AkVEVaOv6/jmXv3kQHjS5dMM=. The old
-        # NXdLbWt+ shim belonged to the rolled-back 4b48040 rev.
+        # The package is pinned to the placeholder-free override at the top of
+        # this module; upstream currently commits sha256-AAAA placeholders for
+        # both its templ CLI and vendorHash.nix at the locked revision.
 
         assertions = lib.optional daemonMode {
           assertion =

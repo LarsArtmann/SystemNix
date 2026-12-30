@@ -56,6 +56,26 @@
           chmod 0600 "$key"
         '';
       };
+
+      # index@91a3026 commits placeholder templ CLI source/vendor hashes and a
+      # placeholder package vendorHash. Build the 0.3.1118 templ CLI with the
+      # probed values and override the package without touching the input;
+      # drop this shim when upstream fixes the locked revision.
+      templCli = pkgs.templ.overrideAttrs (_old: rec {
+        version = "0.3.1118";
+        src = pkgs.fetchFromGitHub {
+          owner = "a-h";
+          repo = "templ";
+          rev = "v${version}";
+          hash = "sha256-4ARBfwLD37FSCC3pgYWomsXRThl8NkHLte8awD0/Ddo=";
+        };
+        vendorHash = "sha256-SI3Y7eqw+sLvBmRi7r4Oc30ovIKvFRGxdXF8fyKog9g=";
+      });
+      indexerBase = inputs.index.packages.${pkgs.stdenv.hostPlatform.system}.indexer-web;
+      indexerPackage = indexerBase.overrideAttrs {
+        nativeBuildInputs = map (p: if (p.pname or "") == "templ" then templCli else p) (indexerBase.nativeBuildInputs or [ ]);
+        vendorHash = "sha256-QQ1l/1EWodaz7ZeimEXrzlscBE4Va8NIn/tA0PhvCl0=";
+      };
     in
     {
       imports = [
@@ -78,7 +98,7 @@
           # Explicit pin: SystemNix's nixpkgs carries no indexer-web attr
           # (upstream's mkPackageOption default cannot resolve — bank-sync
           # precedent).
-          package = inputs.index.packages.${pkgs.stdenv.hostPlatform.system}.indexer-web;
+          package = indexerPackage;
           addr = "127.0.0.1:${toString ports.indexer-web}";
           searchPaths = [ "/home/${primaryUser}/projects" ];
           apiKeyFile = "/run/credentials/indexer-web.service/admin-key";
