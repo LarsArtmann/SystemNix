@@ -37,12 +37,31 @@ let
   paperlessNixosModule = paperlessFlakeOutput.flake.nixosModules.paperless;
 
   # Options-only imports: the paperless module reads
-  # config.services.fastflowlm.model (AI model name) and
-  # config.services.llama-rag.embeddingsAlias (embedding model name).
+  # config.services.llama-rag.embeddingsAlias (embedding model name) and,
+  # on the default llmUpstream, config.services.llama-chat (.enable for
+  # its assertion, .port and .alias for the AI endpoint and model).
   fastflowlmNixosModule =
     (import ../modules/nixos/services/fastflowlm.nix { }).flake.nixosModules.fastflowlm;
   llamaRagNixosModule =
     (import ../modules/nixos/services/llama-rag.nix { }).flake.nixosModules.llama-rag;
+  # Option-only mock (the pattern of test-paperless-triage.nix): no chat
+  # server runs in the VM and no document reaches the AI workflow there.
+  llamaChatOptionsMock = { lib, ... }: {
+    options.services.llama-chat = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+      };
+      port = lib.mkOption {
+        type = lib.types.port;
+        default = 8850;
+      };
+      alias = lib.mkOption {
+        type = lib.types.str;
+        default = "vm-mock-chat";
+      };
+    };
+  };
 
   # fastflowlm.nix sets services.gatus-coverage-audit.allowPorts under
   # mkIf — the option PATH must exist in every eval importing the module,
@@ -120,6 +139,7 @@ in
         paperlessNixosModule
         fastflowlmNixosModule
         llamaRagNixosModule
+        llamaChatOptionsMock
         # co-import: the module declares a services.integration entry (mkIf-wrapped options?-guard caveat, 2026-09-15)
         (import ../modules/nixos/services/integration.nix { }).flake.nixosModules.integration
         # co-import: the paperless-db registry entry fans into
@@ -184,6 +204,34 @@ in
       # proves create-only idempotency.
       services.paperless-dashboard.enable = true;
 
+      # The native AI route of the default llmUpstream (2026-12-30): the
+      # mock's enable satisfies the module's assertion; its port and alias
+      # are asserted on the web unit's environment in step 3.
+      services.llama-chat.enable = true;
+
+      # One declared workflow (step 12b): created DISABLED by the boot run
+      # of the provisioner and left alone by every later run.
+      services.paperless-dashboard.workflows = [
+        {
+          name = "AI suggestions";
+          enabled = false;
+          triggers = [ "document-added" ];
+          actions = [
+            {
+              fields = [
+                "title"
+                "tags"
+              ];
+              createMissing = true;
+              overwriteExisting = true;
+            }
+            {
+              fields = [ "correspondent" ];
+            }
+          ];
+        }
+      ];
+
       # Relay gate ON via the option-only mock (step 8) — renders the
       # PAPERLESS_EMAIL_* block without postfix.
       services.mail-relay.enable = true;
@@ -210,8 +258,12 @@ in
 
     # 3. v3 settings present in the web unit environment
     env = machine.succeed("systemctl show paperless-web --property=Environment")
-    assert "PAPERLESS_AI_LLM_ENDPOINT=http://127.0.0.1:52625/v1" in env, "AI endpoint missing from unit env"
-    assert "PAPERLESS_AI_LLM_MODEL=qwen3.6-moe:35b-a3b" in env, "AI model missing from unit env"
+    #    The native AI route is the default llmUpstream (llama-chat, direct
+    #    here because ai-meter is off in this VM): port and model alias
+    #    come from services.llama-chat.
+    assert "PAPERLESS_AI_LLM_ENDPOINT=http://127.0.0.1:8850/v1" in env, "AI endpoint missing from unit env"
+    assert "PAPERLESS_AI_LLM_MODEL=vm-mock-chat" in env, "AI model missing from unit env"
+    assert "PAPERLESS_AI_LLM_ENDPOINT=http://127.0.0.1:52625/v1" not in env, "AI endpoint still names the FastFlowLM port"
     assert "PAPERLESS_AI_LLM_EMBEDDING_BACKEND=openai-like" in env, "embedding backend missing from unit env"
     assert "PAPERLESS_AI_LLM_EMBEDDING_ENDPOINT=http://127.0.0.1:8848/v1" in env, "embedding endpoint missing from unit env"
     assert "PAPERLESS_AI_LLM_EMBEDDING_MODEL=bge-m3" in env, "embedding model missing from unit env"
@@ -361,6 +413,31 @@ in
     ).strip()
     assert count == "1", f"expected exactly 1 saved view, got {count}"
     machine.succeed("test -z \"$(ls -A /var/lib/paperless-dashboard)\" ")
+
+    # 12b. Declarative workflows (2026-12-30), create-only by name: the boot
+    #     run created the declared "AI suggestions" workflow DISABLED (its
+    #     go-live is a switch in the UI), every later run skipped it, and
+    #     the API holds what the option rendered: trigger 2 (document
+    #     added), two Apply AI suggestions actions (type 8) with their own
+    #     create-missing and overwrite switches.
+    machine.succeed("journalctl -u paperless-dashboard-provision.service --no-pager | grep -F \"created workflow 'AI suggestions'\"")
+    machine.succeed("journalctl -u paperless-dashboard-provision.service --no-pager | grep -F \"workflow 'AI suggestions' already exists - skipping\"")
+    machine.succeed("journalctl -u paperless-dashboard-provision.service --no-pager | grep -F 'ensured_workflows=1 workflow_skipped=0'")
+    machine.succeed("journalctl -u paperless-dashboard-provision.service --no-pager | grep -F 'ensured_workflows=0 workflow_skipped=1'")
+    machine.succeed(
+      f"curl -sf -H 'Authorization: Token {token}' 'http://localhost:2892/api/workflows/?page_size=100000'"
+      " | jq -e '[.results[] | select(.name == \"AI suggestions\")] | length == 1"
+    )
+    machine.succeed(
+      f"curl -sf -H 'Authorization: Token {token}' 'http://localhost:2892/api/workflows/?page_size=100000'"
+      " | jq -e '.results[] | select(.name == \"AI suggestions\")"
+      " | (.enabled == false) and (.triggers | map(.type) == [2])"
+      "   and (.actions | map(.type) == [8, 8])"
+      "   and (.actions[0].ai_suggestion_fields == [\"title\", \"tags\"])
+      "   and (.actions[0].ai_create_missing == true) and (.actions[0].ai_overwrite_existing == true)"
+      "   and (.actions[1].ai_suggestion_fields == [\"correspondent\"])
+      "   and (.actions[1].ai_create_missing == false) and (.actions[1].ai_overwrite_existing == false)'"
+    )
 
     # 13. PG-dump DR wiring (2026-09-21): nightly timer + peer-auth service
     #     + mount-gated dir creator + the backup-coordination paperless-db
