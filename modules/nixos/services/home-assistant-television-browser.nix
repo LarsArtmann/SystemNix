@@ -7,15 +7,22 @@
 # scroll on a second websocket, the input socket, that only a paired client
 # reaches; one frame is one step and gets no answer.
 #
-# So one run of one client is one command: it opens a session with the key
-# of Home Assistant's own pairing record, registers, asks for the input
-# socket, sends its frames, answers a ping, waits and closes (about 0.6 s on
-# the set). A shell_command runs it; six scripts and a dashboard of their own
-# put it in reach.
+# The dashboard is the touchpad: the card of the webos_pointer component
+# (pkgs/home-assistant-webos-pointer.nix) keeps one socket of its own to the
+# set through the stock integration's pairing and sends a pointer's every
+# frame as it is dragged, a click as it is tapped; its buttons take the set's
+# sources and keys from the player's own list. That component types nothing
+# and scrolls by no gesture, so the six scripts stay for those: one run of one
+# client is one command (it opens a session with the key of Home Assistant's
+# own pairing record, registers, asks for the input socket, sends its frames
+# and closes) behind a shell_command, and the view "Browser" puts them under
+# the pad. The arrows of the first dashboard are the second view, "Arrows",
+# until the pad is proven on the set.
 #
 #   services.home-assistant.television-browser.enable   on evo-x2, next to services.home-assistant.television.enable
 #   the scripts                                   script.television_browser_{open,move,scroll,click,key,type}
-#   the dashboard                                 /tv-browser ("TV browser")
+#   the component                                 webos_pointer (its config entry is imported from its YAML block; the side channel stays off: HA itself serves no TLS)
+#   the dashboard                                 /tv-browser ("TV browser"): the views "Remote" and "Arrows"
 #   runbook                                       docs/services/lg-tv.md, "The browser remote"
 _: {
   flake.nixosModules.home-assistant-television-browser =
