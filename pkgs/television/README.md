@@ -1,14 +1,15 @@
 # The television, as SystemNix declares it
 
 The LG 65UP75003LF (webOS 6.5.3) on the desk is a rooted machine of its own. It runs no Nix, so this folder holds
-the three files that live on it and the script that puts them there:
+the files that live on it and the script that puts them there:
 
 | File               | Lives on the television at                      | What it does                                                                                                                                                                                                                                        |
 | ------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `50-systemnix`     | `/var/lib/webosbrew/init.d/50-systemnix`        | The boot hook the Homebrew Channel's startup script runs at every boot through `run-parts`: DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the authority of dnsblockd put into the database of the set's browser |
 | `dnsblockd-ca.pem` | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem` | The certificate authority of dnsblockd on evo-x2: the dashboard and the block page answer HTTPS with certificates minted from it                                                                                                                    |
+| `hwid`             | `/var/lib/webosbrew/systemnix/hwid`             | The `hwid` CLI of hardware-identity, built statically for armv7l by its own flake (`hwidArmv7lStatic` of `pkgs/television.nix`): the fingerprint of the set                                                                                         |
 | `host-key.sha256`  | nowhere                                         | The fingerprint of the television's SSH host key; the script proves it before it sends anything                                                                                                                                                     |
-| `apply.sh`         | nowhere (it becomes `bin/television-apply`)     | Puts the three above on the television, starts the hook the way the boot does and reads every fact back, among them whether the hook ran since the kernel of the set started; `--check` compares only                                               |
+| `apply.sh`         | nowhere (it becomes `bin/television-apply`)     | Puts the files above on the television, starts the hook the way the boot does and reads every fact back, among them whether the hook ran since the kernel of the set started and the set's fingerprint; `--check` compares only                     |
 
 `pkgs/television.nix` renders them: the hook and the script take the television's address from
 `platforms/common/dns-local.nix` (`hostRecords.television`) and the two addresses of evo-x2 and dnsblockd from the
@@ -30,9 +31,9 @@ reads that file back. `television-hook.service` on evo-x2 runs the same comparis
 When something does not work, the script says what: a session the set did not run is named with the words that
 were sent, a set that cannot be read is named as that (not as facts that read as missing), and the label of a
 fingerprint is read whatever its spelling (it is the tool's, not the set's: `sha256 Fingerprint=` from OpenSSL 3.5
-on, `SHA256 Fingerprint=` before). Legs 20 to 24 of `tests/test-television-hook-vm.nix` run this script over ssh
+on, `SHA256 Fingerprint=` before). Legs 20 to 26 of `tests/test-television-hook-vm.nix` run this script over ssh
 against a stand-in of the set: the compare from a difference, the apply, the compare after it, a set that is off,
-an apply that fails halfway, and one whose hook does not run.
+an apply that fails halfway, one whose hook does not run, and the hwid file put there, read back and removed again.
 
 ## The hook's first line
 
@@ -49,6 +50,17 @@ environment before it leaves the builder.
 `platforms/nixos/system/dns-blocker-config.nix` and the sops secret `dnsblockd_ca_cert`). The script compares it
 with this host's trust bundle before every apply and refuses on a difference, so a rotation of the authority in
 the tree must come with a new copy here.
+
+## The hwid of the set
+
+The set has no package of its own and runs nothing of the store, so the `hwid` CLI of hardware-identity (on every
+computer of the fleet, owner 2026-12-19) arrives as one file: the input's `hwid-armv7l-static` package, linked
+statically against musl for 32-bit ARM, named by the three call sites of this package as `hwidArmv7lStatic`. The
+script puts it beside the certificate, reads it back by its hash (the fact `hwid`) and runs it on the set alone:
+`note hwid the set says fingerprint: <hex>` is the set's fingerprint, a note and not a comparison. The build refuses
+a file that is not an ELF of a 32-bit ARM machine, and the legs 25 and 26 run the path against the stand-in with a
+file of the tool's shape (the stand-in is no ARM machine and is not asked to run it). What the tool reads on the
+set, and its line: [docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The fingerprint of the set".
 
 ## Where the browser's trust lives
 
@@ -86,7 +98,7 @@ Nothing of this lives on a partition of its own. On the television:
 
 ```sh
 rm /var/lib/webosbrew/init.d/50-systemnix          # the next boot runs without the hook
-rm -r /var/lib/webosbrew/systemnix                 # the certificate
+rm -r /var/lib/webosbrew/systemnix                 # the certificate and the hwid CLI
 certutil -D -d sql:/mnt/lg/cache/webbrowser/chrome/nssdb -n dnsblockd-CA   # the browser's database without the entry
 iptables -F SYSTEMNIX_OUT; iptables -F SYSTEMNIX_IN  # right now: DNS and the telnet shell are open again
 ```
