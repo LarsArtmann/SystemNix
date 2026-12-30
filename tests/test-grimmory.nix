@@ -27,7 +27,9 @@
 #      dump, the local-admin/Pocket ID provisioner, MariaDB) with their
 #      gates and start limits; the 03:30 backup timer and the 2-min OIDC
 #      provisioner timer; the dump runs as root over the unix socket, so no
-#      password value rides any unit text.
+#      password value rides any unit text, and every command of the dump
+#      script is a store path (the module's bareCommands self-pin, read
+#      again on the realized script for the tool that failed live).
 #   5. Disabled: none of the runtime surface exists, and the two hosts
 #      differ.
 #   6. The entry sits inside the DNS-consistency gate: moving it to an
@@ -595,15 +597,18 @@ let
         appUnit != null
         && secretPath == "/run/secrets/grimmory_db_password"
         && cfg.database.passwordFile == secretPath
-        && appSc.LoadCredential == [
-          "db-password:${secretPath}"
-          "dnsblockd-ca:${dnsblockdCaPath}"
-        ]
+        &&
+          appSc.LoadCredential == [
+            "db-password:${secretPath}"
+            "dnsblockd-ca:${dnsblockdCaPath}"
+          ]
         && dnsblockdCaPath == "/run/secrets/dnsblockd_ca_cert"
         && (appSc.Environment or [ ]) == [ ]
         && builtins.length execStartPre == 2
         && builtins.any (p: lib.hasPrefix "+" p && lib.hasSuffix "-update-grimmory-password" p) execStartPre
-        && builtins.any (p: !lib.hasPrefix "+" p && lib.hasSuffix "-grimmory-oidc-truststore" p) execStartPre
+        && builtins.any (
+          p: !lib.hasPrefix "+" p && lib.hasSuffix "-grimmory-oidc-truststore" p
+        ) execStartPre
         && builtins.all (v: !lib.hasInfix "PASSWORD" v) (builtins.attrValues appUnit.environment);
     }
     {
@@ -899,6 +904,19 @@ else
         echo "FAIL backup-script: $script lost the 14-day retention"
         exit 1
       }
+      # gzip by store path, never bare: the PATH of a system unit holds
+      # coreutils, findutils, grep, sed and systemd alone, and the first
+      # live run died `gzip: command not found` (127) with no dump
+      # (2026-12-29, the Backup Freshness page). The module's own assertion
+      # reads every command; this reads the artifact the unit runs.
+      grep -q '/bin/gzip -c' "$script" || {
+        echo "FAIL backup-script: $script does not gzip through a store path"
+        exit 1
+      }
+      if grep -qE '(^|[^/])gzip -c' "$script"; then
+        echo "FAIL backup-script: $script names gzip bare (resolved through the unit PATH)"
+        exit 1
+      fi
       # Peer auth over the unix socket: no password anywhere in the script
       # (the service's password secret is a LoadCredential of the app unit
       # alone; the sops file and its value are never referenced here).
@@ -926,6 +944,7 @@ else
       }
       cat "$okLinesPath"
       echo "OK   backup-script-dumps-with-mariadb-dump-no-password"
+      echo "OK   backup-script-gzip-by-store-path"
       echo "OK   provision-script-bootstraps-admin-and-forces-pocket-id"
       echo "grimmory eval test: all ${toString (builtins.length cases)} cases OK, DNS gate fires on a moved subdomain"
       touch $out
