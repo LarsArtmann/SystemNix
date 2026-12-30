@@ -13,6 +13,10 @@
 #      another package under its name, fails the same leg.
 #   4. The binary runs: the package of the building system is executed in
 #      the sandbox and prints its usage.
+#   5. The rooted television runs no Nix and is no system of this flake:
+#      its package (pkgs/television.nix) carries the tool as a file built
+#      statically for armv7l, and television-apply puts it on the set. Read
+#      from the derivation the flake builds for this system, on Linux alone.
 #
 # A host added to the flake fails the first leg until its name and platform
 # are listed here; the per-host legs below already read it.
@@ -81,6 +85,13 @@ let
     touch $out
   '';
 
+  # The package of the television and the static package it must carry (the same one the call sites of
+  # pkgs/television.nix name). A derivation lists what it needs to be built among its inputDrvs, so the leg reads
+  # the build, not a file that exists only after it.
+  television = inputs.self.packages.${system}.television;
+  staticHwid = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
+  televisionInputs = builtins.attrNames television.inputDrvs;
+
   cases = [
     {
       name = "the-fleets-hosts";
@@ -93,6 +104,13 @@ let
       ok = !onPath system [ ] && !onPath system [ impostor ];
     }
   ]
+  ++ lib.optional pkgs.stdenv.hostPlatform.isLinux {
+    name = "the-television-carries-hwid";
+    msg =
+      "the television package must be built with the input's hwid-armv7l-static among its derivation inputs "
+      + "(pkgs/television.nix, hwidArmv7lStatic); its inputs: ${lib.concatStringsSep ", " televisionInputs}";
+    ok = staticHwid != null && builtins.hasAttr staticHwid.drvPath television.inputDrvs;
+  }
   ++ builtins.map (name: {
     name = "hwid-on-${name}";
     msg = describe name;
