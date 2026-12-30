@@ -147,8 +147,11 @@
         services.integration.${unit} = lib.optionalAttrs (options ? services.integration) {
           enable = true;
           inherit subdomain;
+          # The bare unit name, the convention of the registry (`unitOf`
+          # keys systemd.services, the otel shapes and system-health by it;
+          # a ".service" suffix would name a unit that does not exist).
+          inherit unit;
           inherit (cfg) port;
-          unit = "${unit}.service";
           # Protected layer: the dashboard has no sign-in of its own, and
           # POST /api/sweeps spends the token's rate limit. Clients outside
           # the loopback range and the LAN pass through Pocket ID
