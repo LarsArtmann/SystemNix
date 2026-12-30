@@ -489,15 +489,15 @@ _: {
 
           lfs.enable = true;
 
-          dump = {
-            # Disabled 2026-10-27 (storage-crisis plan S3): the weekly stateDir
-            # dump is a REDUNDANT third backup leg (daily pool zip + 8h btrbk
-            # subvol + Sunday restore drill remain) that hoards 123G on the
-            # Samsung and grows +27G/week. Re-enable only if a leg audit
-            # (docs/services/forgejo.md Storage section, S13) re-justifies it.
-            enable = false;
-            interval = "weekly";
-          };
+          # NO `dump` block: nixpkgs removed services.forgejo.dump on the
+          # root rev of 2026-12-29 (0a961f2b), and a definition of a removed
+          # option fails every host evaluation ("no longer has any effect").
+          # Nothing is lost: that weekly stateDir dump was a REDUNDANT third
+          # backup leg and had been off since 2026-10-27 (storage-crisis
+          # plan S3: it hoarded 123G on the Samsung and grew +27G/week). The
+          # daily pool zip (forgejo-dump below), the 8h btrbk subvol and the
+          # Sunday restore drill remain (docs/services/forgejo.md Storage
+          # section, S13).
 
           stateDir = "/var/lib/forgejo";
 
