@@ -867,4 +867,4 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - The CMOS coin cell is probably dead (clock was five years off at boot; NTP fixes the clock after every boot).
   The box lists the LAN time server `192.168.1.151` before the public pool since generation 13
   ([time-server.md](./time-server.md); read on 18, 2026-12-30 15:30: `Server: 192.168.1.151`, leap normal), and its
-  re-anchor timer runs there since generation 18; a Pi without time answers `stratum 0` and is skipped.
+  re-anchor timer runs there too (read on 18); a Pi without time answers `stratum 0` and is skipped.
