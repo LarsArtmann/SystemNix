@@ -426,7 +426,7 @@ in
     machine.succeed("journalctl -u paperless-dashboard-provision.service --no-pager | grep -F 'ensured_workflows=0 workflow_skipped=1'")
     machine.succeed(
       f"curl -sf -H 'Authorization: Token {token}' 'http://localhost:2892/api/workflows/?page_size=100000'"
-      " | jq -e '[.results[] | select(.name == \"AI suggestions\")] | length == 1"
+      " | jq -e '[.results[] | select(.name == \"AI suggestions\")] | length == 1'"
     )
     machine.succeed(
       f"curl -sf -H 'Authorization: Token {token}' 'http://localhost:2892/api/workflows/?page_size=100000'"
