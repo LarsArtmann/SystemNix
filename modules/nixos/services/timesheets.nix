@@ -41,6 +41,7 @@
         ;
       primaryUser = config.users.primaryUser;
       dbPath = "${cfg.dataDir}/timesheets.db";
+      historyDir = "${cfg.dataDir}/history";
       backupDir = "/mnt/pool/backups/timesheets";
     in
     {
@@ -162,6 +163,17 @@
                       exit 0
                     fi
                     stamp=$(date +%Y-%m-%d)
+                    history_dir="${historyDir}"
+                    if [ -d "$history_dir" ]; then
+                      hist_dst="${backupDir}/timesheets-history-$stamp.tar.gz"
+                      if [ ! -s "$hist_dst" ]; then
+                        ${lib.getExe' pkgs.gnutar "tar"} -czf "$hist_dst.part" -C "$(dirname "$history_dir")" "$(basename "$history_dir")"
+                        mv "$hist_dst.part" "$hist_dst"
+                        echo "timesheets-backup: wrote $hist_dst ($(du -h "$hist_dst" | cut -f1))"
+                      fi
+                      find ${backupDir} -name "timesheets-history-*.tar.gz" -mtime +14 -delete
+                      find ${backupDir} -name "timesheets-history-*.part" -mtime +2 -delete
+                    fi
                     raw="${backupDir}/.timesheets-db-$stamp.raw"
                     dst="${backupDir}/timesheets-db-$stamp.db.gz"
                     if [ -s "$dst" ]; then
