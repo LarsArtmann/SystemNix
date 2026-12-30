@@ -68,8 +68,9 @@
 #   25. and 26. The hwid CLI the tree carries for the set: a build of the
 #      package with a file of the tool's shape puts it on the stand-in and
 #      reads it back by its hash, names a stale one, and does not run it on a
-#      machine that is no ARM; a build that carries none names the file the
-#      set still holds and removes it. The tool's real run is read on the set.
+#      machine that is no ARM; a build that carries none (a lock whose
+#      hardware-identity input is older than the output) names the file the
+#      set still holds and leaves it. The tool's real run is read on the set.
 {
   pkgs,
   ...
@@ -709,14 +710,15 @@ in
         assert status == 0 and "DIFF" not in words, words
         assert machine.succeed("sha256sum " + hwid_file) == before
 
-    with subtest("26. a set that carries a hwid the tree does not is named, and the apply of a tree that carries none removes it"):
+    with subtest("26. a set that carries a hwid the tree does not is named as a note, and the apply of a tree that carries none leaves the file"):
+        # The build without hwid against the set that now carries one: nothing to compare, so no difference and no exit 1.
         status, words = run_apply("--check")
-        assert status == 1, words
-        assert "DIFF  hwid" in words and "the tree does not" in words, words
-        assert machine.succeed("test -e " + hwid_file + " && echo kept").strip() == "kept", "the compare removed the hwid"
+        assert status == 0, words
+        assert "note  hwid" in words and "the tree carries none" in words and "DIFF" not in words, words
         status, words = run_apply("")
         assert status == 0 and "DIFF" not in words, words
-        assert machine.succeed("test -e " + hwid_file + " && echo kept || echo gone").strip() == "gone", "the apply left the hwid the tree does not carry"
+        assert machine.succeed("test -x " + hwid_file + " && echo kept").strip() == "kept", "the apply removed the hwid the tree does not carry"
+        assert not_run in words, words
         starts[0] += 1
         assert_log_clean()
   '';
