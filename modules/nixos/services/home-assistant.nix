@@ -3800,11 +3800,12 @@ _: {
               cp /etc/home-assistant/http-store.json ${cfg.configDir}/.storage/http
               chmod 0600 ${cfg.configDir}/.storage/http
             fi
-            # The dashboard is a link, so every generation's file shows without
-            # a copy step. A real file there is the owner's and stays.
-            if [ ! -e ${cfg.configDir}/${dashboardFile} ] || [ -L ${cfg.configDir}/${dashboardFile} ]; then
-              ln -sfn /etc/home-assistant/${dashboardFile} ${cfg.configDir}/${dashboardFile}
-            fi
+            # Every YAML dashboard is a link, so every generation's file shows
+            # without a copy step. A real file there is the owner's and stays.
+            # Home Assistant reads the file at every request and names no
+            # cause when it is missing: the Airspace dashboard opened empty
+            # from its first generation on because no step linked it.
+${dashboardLinkCommands}
             ${lib.optionalString cfg.location.enable ''
               ${pythonWithHa}/bin/python ${locationScript} ${cfg.configDir} \
                 ${config.sops.secrets.home_assistant_latitude.path} \
