@@ -4009,6 +4009,35 @@
               touch $out
             '';
 
+        # Post-deploy §32 (scripts/lib/home-assistant-dashboards-probe.sh):
+        # the dashboards of Home Assistant that are files, and what the
+        # Airspace card needs. The Airspace dashboard opened empty for a
+        # week behind a file no step linked into the state directory
+        # (2026-12-22 to 2026-12-29): the shapes of that class are fixtures
+        # of scripts/test-post-deploy-home-assistant-dashboards.sh, beside
+        # the card's own reads and the section's wiring in the battery.
+        # coreutils: the link reads (test, readlink, mktemp); jq: the port
+        # lookup; python3: the configuration's dashboards and the verdict
+        # table.
+        post-deploy-home-assistant-dashboards-selftest =
+          pkgs.runCommand "post-deploy-home-assistant-dashboards-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.jq
+                pkgs.python3
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-post-deploy-home-assistant-dashboards.sh "$scratch/scripts/test-post-deploy-home-assistant-dashboards.sh"
+              cp ${root}/scripts/lib/home-assistant-dashboards-probe.sh "$scratch/scripts/lib/home-assistant-dashboards-probe.sh"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/post-deploy-check.sh"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-home-assistant-dashboards.sh"
+              touch $out
+            '';
+
         # The desk witness of the Home Assistant sleep detection: the built
         # wrapper, with the stand-in of
         # tests/fixtures/home-assistant-desk-activity in place of its
