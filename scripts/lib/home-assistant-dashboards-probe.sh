@@ -33,8 +33,7 @@
 # the live instance: HD_ROOT takes a command in place of the elevation
 # (the fixtures pass the empty string `true`).
 #
-# Sourced by post-deploy-check.sh; needs its report_* helpers and
-# unit_enabled (lib/unit-enabled-probe.sh).
+# Sourced by post-deploy-check.sh; needs its report_* helpers.
 
 HD_CONFIG_DIR="${HD_CONFIG_DIR:-/var/lib/hass}"
 HD_CONFIG_FILE="${HD_CONFIG_FILE:-/etc/home-assistant/configuration.yaml}"
@@ -160,21 +159,32 @@ home_assistant_dashboard_verdicts() {
   done <<<"$rows"
 }
 
-# home_assistant_airspace_verdicts <link state> <link target> <resources store> <served status> <served body> <sensor status> <sensor body>
+# home_assistant_airspace_verdicts <link state> <link target> <resources store> <served status> <served body file> <sensor status> <sensor body file>
 # Prints the Airspace card's verdicts: the resource link into www/community
 # (its state and target, read by the caller), the resource entry by URL
 # path (without the store hash), the served file (a status and a body
 # carrying the card's own banner), and the sensor of the Flightradar24
-# integration. An empty served or sensor status is "not read this run" and
-# is a SKIP. The sensor is the owner's step: a missing entity, or one
-# without a number, is a WARN, never a FAIL.
+# integration. The bodies are files, never arguments: the card's module is
+# some 200 KB, over the length one argument may have. An empty served or
+# sensor status is "not read this run" and is a SKIP. The sensor is the
+# owner's step: a missing entity, or one without a number, is a WARN,
+# never a FAIL.
 home_assistant_airspace_verdicts() {
   python3 - "$@" <<'PYEOF'
 import json
 import os
 import sys
 
-link_state, link_target, store, served_http, served_body, sensor_http, sensor_body = sys.argv[1:8]
+link_state, link_target, store, served_http, served_body_file, sensor_http, sensor_body_file = sys.argv[1:8]
+
+
+def body(path, limit=None):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            return handle.read(limit) if limit else handle.read()
+    except OSError:
+        return ""
+
 resource_path = os.environ.get("HD_AIRSPACE_RESOURCE_PATH", "/local/community/airspace-3d-card/airspace-3d-card.js")
 card_mark = os.environ.get("HD_AIRSPACE_CARD_MARK", "AIRSPACE-3D-CARD")
 sensor_entity = os.environ.get("HD_SENSOR_ENTITY", "sensor.flightradar24_current_in_area")
@@ -213,7 +223,7 @@ else:
 
 if not served_http:
     emit("SKIP", "Airspace card file - not read this run (no port for home-assistant)")
-elif served_http == "200" and card_mark in served_body:
+elif served_http == "200" and card_mark in body(served_body_file, 65536):
     emit("PASS", "Airspace card file - the page's URL answers 200 with the card's module")
 elif served_http == "200":
     emit("FAIL", f"Airspace card file - the page's URL answers 200 with a body that is not the card's module (no {card_mark} banner); {runbook}")
@@ -230,7 +240,7 @@ if sensor_http != "200":
     emit("WARN", f"{sensor_entity} - Home Assistant's API answered {sensor_http} (the Airspace card's data source could not be read this run)")
     sys.exit(0)
 try:
-    state = json.loads(sensor_body).get("state")
+    state = json.loads(body(sensor_body_file)).get("state")
 except ValueError:
     state = None
 if isinstance(state, str) and state.isdigit():
@@ -244,9 +254,17 @@ PYEOF
 # served file and the sensor, through the unit's own surfaces; each read is
 # skipped with a reason when its surface is not there.
 home_assistant_airspace_leg() {
-  local link_state="" link_target="" served_http="$HD_SERVED_HTTP" served_body="$HD_SERVED_REPLY"
-  local sensor_http="$HD_SENSOR_HTTP" sensor_body="$HD_SENSOR_REPLY"
-  local token="" port="" out=""
+  local link_state="" link_target="" served_http="$HD_SERVED_HTTP" served_body="" sensor_http="$HD_SENSOR_HTTP" sensor_body=""
+  local token="" port="" workdir=""
+  workdir="$(mktemp -d "${TMPDIR:-/tmp}/ha-dashboards.XXXXXX" 2>/dev/null || true)"
+  if [ -n "$workdir" ]; then
+    # shellcheck disable=SC2064  # the name is fixed here and expanded once
+    trap 'rm -rf "$workdir"' RETURN
+  fi
+  served_body="${HD_SERVED_REPLY:+$workdir/served}"
+  sensor_body="${HD_SENSOR_REPLY:+$workdir/sensor}"
+  printf '%s' "$HD_SERVED_REPLY" >"$served_body" 2>/dev/null || true
+  printf '%s' "$HD_SENSOR_REPLY" >"$sensor_body" 2>/dev/null || true
   if hd_root test -L "$HD_AIRSPACE_LINK"; then
     link_state=link
     link_target="$(hd_root readlink -f "$HD_AIRSPACE_LINK" 2>/dev/null || true)"
@@ -267,18 +285,16 @@ home_assistant_airspace_leg() {
   esac
   if [ -z "$served_http" ] && [ -n "$port" ]; then
     # The status code is the last line of curl's output.
-    out="$(curl -s --max-time 10 -w '\n%{http_code}' "http://127.0.0.1:${port}/local/community/airspace-3d-card/airspace-3d-card.js" 2>/dev/null || true)"
-    served_http="${out##*$'\n'}"
-    served_body="${out%$'\n'*}"
+    served_body="$workdir/served"
+    served_http="$(curl -s --max-time 10 -o "$served_body" -w '%{http_code}' "http://127.0.0.1:${port}/local/community/airspace-3d-card/airspace-3d-card.js" 2>/dev/null || true)"
     [ -n "$served_http" ] || served_http=none
   fi
   if [ -z "$sensor_http" ] && [ -n "$port" ] && [ -r "$HD_TOKEN_FILE" ]; then
     token="$(tr -d '[:space:]' <"$HD_TOKEN_FILE" 2>/dev/null || true)"
     if [ -n "$token" ]; then
       # The status code is the last line of curl's output.
-      out="$(curl -s --max-time 10 -w '\n%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:${port}/api/states/${HD_SENSOR_ENTITY}" 2>/dev/null || true)"
-      sensor_http="${out##*$'\n'}"
-      sensor_body="${out%$'\n'*}"
+      sensor_body="$workdir/sensor"
+      sensor_http="$(curl -s --max-time 10 -o "$sensor_body" -w '%{http_code}' -H "Authorization: Bearer $token" "http://127.0.0.1:${port}/api/states/${HD_SENSOR_ENTITY}" 2>/dev/null || true)"
       [ -n "$sensor_http" ] || sensor_http=none
     fi
   fi
