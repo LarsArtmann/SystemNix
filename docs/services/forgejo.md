@@ -438,6 +438,44 @@ rebuildable derived data and index churn never bloats pool sends; outside QLC
 First-enable indexing of ~470 repos runs as a background queue; disk is ~595G
 free on the Samsung. Index loss = rebuild (derived artifact).
 
+## The CI runner's checkout credentials (2026-12-29)
+
+Host-mode jobs have no credential plumbing of their own, and
+`actions/checkout`'s fetch of the internal server URL died with
+`could not read Username for 'http://localhost:3000'` on every job of
+every repository until 2026-12-29 (with or without the workflow's
+run-token input — Forgejo does not wire it into the action in host mode).
+The fix is runner-side:
+
+- `forgejo-ci-checkout-token.service` mints, or reuses (scope-marker
+  keyed, like the ciview mint), a narrow read-only token of the owner:
+  `read:repository`, plus `read:user` only because the validity probe
+  (`/api/v1/user/repos`) composes both categories. Staged at
+  `/var/lib/forgejo/ci-checkout.token`, 0400 forgejo.
+- A `+`-prefixed ExecStartPost delivers it to
+  `/run/forge-ci-checkout-token`, 0440 `root:gitea-runner-cache` (the
+  ciview deliver idiom: the runner's DynamicUser reads it across
+  switch-renumbered uids; a missing file only degrades to the old
+  checkout failure, never a dead runner).
+- The runner unit registers a git credential helper through `GIT_CONFIG_*`
+  env for the two internal forge URLs (`localhost:3000`,
+  `127.0.0.1:3000`). Host-mode jobs inherit the unit env, and git inside
+  the checkout action consults the helper, which reads the token file per
+  checkout — the token is never on an argv or in a unit file.
+- The deploy battery re-runs the mint through the ciview-pattern gated
+  restart block in `scripts/deploy.sh`; a changed token needs no consumer
+  restart (the helper reads the file at every checkout).
+- `broadwell`'s runner is NOT covered: its jobs fetch evo-x2's forge over
+  the LAN URL, which the helper does not answer. Give it the same shape
+  if CI there ever needs checkouts.
+
+Repo-side note: the workflows of the four mirrored repos carry a
+`with: token:` line on checkout (inert on the forge, correct on real
+GitHub runners). The next friction layer after checkout is repo content:
+private GitHub modules in pinned-binary install steps need job-level
+auth of their own (2026-12-30 probe: `could not read Username for
+'https://github.com'` in pim-sync's gates job).
+
 ## Runner warm-cache (2026-10-16)
 
 Host-mode jobs inherit the runner unit's env: `GOMODCACHE`/`GOCACHE`/
