@@ -128,8 +128,8 @@ rows="$(
 )"
 expect_lines "the link verdicts" "$rows" \
   "PASS	Dashboard airspace-3d - airspace.yaml in the state directory is a link to the rendered file" \
-  "FAIL	Dashboard broken - the link broken.yaml names $etc/home-assistant/broken.yaml, which does not exist (the unit answers config_not_found and the page is empty; runbook docs/services/home-assistant.md)" \
-  "FAIL	Dashboard elsewhere - the link elsewhere.yaml in the state directory names $state/elsewhere.yaml, not the rendered file $etc/home-assistant/elsewhere.yaml (the pre-start links the rendered file; a link that names another target is a hand-made one; runbook docs/services/home-assistant.md)" \
+  "FAIL	Dashboard broken - the link broken.yaml names $etc/home-assistant/broken.yaml, which does not exist (the unit answers config_not_found and the page is empty; runbook docs/services/home-assistant.md" \
+  "FAIL	Dashboard elsewhere - the link elsewhere.yaml in the state directory names $state/elsewhere.yaml, not the rendered file $etc/home-assistant/elsewhere.yaml (the pre-start links the rendered file; a link that names another target is a hand-made one; runbook docs/services/home-assistant.md" \
   "WARN	Dashboard mine - mine.yaml in the state directory is a real file (the owner's: the pre-start leaves it, and the rendered file of this generation stays aside)"
 
 # The shape of the outage: the declared file is not in the state directory
@@ -190,7 +190,7 @@ expect_lines "the Airspace card whole" "$(
 expect_lines "a link that names another package" "$(
   airspace_verdicts link "$scratch/elsewhere" "$store" "" "$other" "" "$other"
 )" \
-  "FAIL	Airspace card link - www/community/airspace-3d-card names $scratch/elsewhere, not the package (the pre-start links the package of the generation; runbook docs/services/home-assistant.md)" \
+  "FAIL	Airspace card link - www/community/airspace-3d-card names $scratch/elsewhere, not the package (the pre-start links the package of the generation; runbook docs/services/home-assistant.md" \
   "PASS	Airspace card resource - one module entry in .storage/lovelace_resources names the card's URL path" \
   "SKIP	Airspace card file - not read this run (no port for home-assistant)" \
   "SKIP	sensor.flightradar24_current_in_area - not read this run (no port for home-assistant, or no token file)"
@@ -198,17 +198,17 @@ expect_lines "a link that names another package" "$(
 expect_lines "a real directory in place of the link" "$(
   airspace_verdicts real "" "$empty_store" 200 "$other" 404 "$other"
 )" \
-  "FAIL	Airspace card link - www/community/airspace-3d-card is a real path in the state directory, not a link to the package (the page keeps the file of an older generation; runbook docs/services/home-assistant.md)" \
-  "FAIL	Airspace card resource - no module entry in .storage/lovelace_resources names /local/community/airspace-3d-card/airspace-3d-card.js (the page cannot load the card; runbook docs/services/home-assistant.md)" \
-  "FAIL	Airspace card file - the page's URL answers 200 with a body that is not the card's module (it does not carry customElements.define(\"airspace-3d-card\"); runbook docs/services/home-assistant.md)" \
+  "FAIL	Airspace card link - www/community/airspace-3d-card is a real path in the state directory, not a link to the package (the page keeps the file of an older generation; runbook docs/services/home-assistant.md" \
+  "FAIL	Airspace card resource - no module entry in .storage/lovelace_resources names /local/community/airspace-3d-card/airspace-3d-card.js (the page cannot load the card; runbook docs/services/home-assistant.md" \
+  "FAIL	Airspace card file - the page's URL answers 200 with a body that is not the card's module (it does not carry customElements.define(\"airspace-3d-card\"); runbook docs/services/home-assistant.md" \
   "WARN	sensor.flightradar24_current_in_area - not on this instance: the Flightradar24 entry is missing, so the Airspace card shows demo traffic (Settings, Devices and services, Add integration, Flightradar24; the radius is in metres, 25000 fills the card's 20 km ring; the coordinates are the home location's and stay out of the repository)"
 
 expect_lines "no link, two entries, a served 404, a sensor without a number" "$(
   airspace_verdicts missing "" "$double_store" 404 "$other" 200 "$unknown_sensor"
 )" \
-  "FAIL	Airspace card link - www/community/airspace-3d-card is missing (the pre-start's link step did not run or failed; runbook docs/services/home-assistant.md)" \
-  "FAIL	Airspace card resource - 2 entries in .storage/lovelace_resources name /local/community/airspace-3d-card/airspace-3d-card.js (one is the shape the scripts keep; runbook docs/services/home-assistant.md)" \
-  "FAIL	Airspace card file - the page's URL answers 404, not 200 (the dashboard resources are not served; runbook docs/services/home-assistant.md)" \
+  "FAIL	Airspace card link - www/community/airspace-3d-card is missing (the pre-start's link step did not run or failed; runbook docs/services/home-assistant.md" \
+  "FAIL	Airspace card resource - 2 entries in .storage/lovelace_resources name /local/community/airspace-3d-card/airspace-3d-card.js (one is the shape the scripts keep; runbook docs/services/home-assistant.md" \
+  "FAIL	Airspace card file - the page's URL answers 404, not 200 (the dashboard resources are not served; runbook docs/services/home-assistant.md" \
   "WARN	sensor.flightradar24_current_in_area - reads 'unknown', not a number: the Flightradar24 integration has not answered since the instance started, or is rate-limited (journalctl -u home-assistant -n 50; runbook docs/services/home-assistant.md)"
 
 expect_lines "an API that answers 503 is a WARN, never a FAIL" "$(
