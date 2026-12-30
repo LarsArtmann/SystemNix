@@ -15,12 +15,13 @@
 #      the sandbox and prints its usage.
 #   5. The rooted television runs no Nix and is no system of this flake:
 #      its package (pkgs/television.nix) carries the tool as a file built
-#      statically for armv7l, and television-apply puts it on the set. Read
-#      from the derivation the flake builds for this system, on Linux alone.
-#      A lock whose hardware-identity input carries no such output yet (its
-#      master not pushed, the input not floated) reads PENDING, a line and
-#      not a failure: the input's rev decides, and the leg fails only when
-#      the input carries the package and the television derivation does not.
+#      statically for armv7l, and television-apply puts it on the set. When
+#      the input of this lock carries that output, building this check builds
+#      the television package and proves that its share/television/hwid is
+#      the static package's file (a derivation gives no list of its inputs
+#      to a pure evaluation). A lock whose hardware-identity input carries no
+#      such output yet (its master not pushed, the input not floated) reads
+#      PENDING, a line and not a failure: the input's rev decides.
 #
 # A host added to the flake fails the first leg until its name and platform
 # are listed here; the per-host legs below already read it.
@@ -90,11 +91,19 @@ let
   '';
 
   # The package of the television and the static package it must carry (the same one the call sites of
-  # pkgs/television.nix name). A derivation lists what it needs to be built among its inputDrvs, so the leg reads
-  # the build, not a file that exists only after it.
+  # pkgs/television.nix name). The proof is the package's own link, read after both are built: it resolves to
+  # the static package's binary, or the build of the check fails.
   television = inputs.self.packages.${system}.television;
   staticHwid = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
-  televisionInputs = builtins.attrNames television.inputDrvs;
+  televisionCarries = pkgs.runCommand "hwid-on-the-television-package" { } ''
+    carried="$(readlink -f ${television}/share/television/hwid)"
+    wanted="$(readlink -f ${staticHwid}/bin/hwid)"
+    if [ "$carried" != "$wanted" ]; then
+      echo "the television package carries $carried, not the input's static hwid ($wanted)" >&2
+      exit 1
+    fi
+    echo "$carried" > $out
+  '';
 
   cases = [
     {
@@ -108,22 +117,12 @@ let
       ok = !onPath system [ ] && !onPath system [ impostor ];
     }
   ]
-  ++ lib.optional pkgs.stdenv.hostPlatform.isLinux (
-    if staticHwid == null then {
-      name = "the-television-carries-hwid";
-      pending =
-        "the hardware-identity input of this lock carries no hwid-armv7l-static (its master must be pushed and "
-        + "the input floated); the television package carries nothing to the set until then";
-    } else {
-      name = "the-television-carries-hwid";
-      msg =
-        "the television package must be built with the input's hwid-armv7l-static among its derivation inputs "
-        + "(pkgs/television.nix, hwidArmv7lStatic); its inputs: ${lib.concatStringsSep ", " televisionInputs}";
-      # A derivation path is a string with a context, and a lookup by name takes none: compared as the plain
-      # path it spells.
-      ok = builtins.hasAttr (builtins.unsafeDiscardStringContext staticHwid.drvPath) television.inputDrvs;
-    }
-  )
+  ++ lib.optional (pkgs.stdenv.hostPlatform.isLinux && staticHwid == null) {
+    name = "the-television-carries-hwid";
+    pending =
+      "the hardware-identity input of this lock carries no hwid-armv7l-static (its master must be pushed and "
+      + "the input floated); the television package carries nothing to the set until then";
+  }
   ++ builtins.map (name: {
     name = "hwid-on-${name}";
     msg = describe name;
@@ -156,6 +155,9 @@ if failed == [ ] then
       cat "$okLinesPath"
       # Building this line built the package for ${system} and ran it.
       test -e ${runs}
+      # And on Linux, when the input carries the static package, this one built the television package and read
+      # its hwid link.
+      ${lib.optionalString (pkgs.stdenv.hostPlatform.isLinux && staticHwid != null) "test -e ${televisionCarries}"}
       echo "hardware-identity eval test: ${summary} of ${toString (builtins.length cases)}"
       touch $out
     ''
