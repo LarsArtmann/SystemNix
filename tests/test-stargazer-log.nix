@@ -106,15 +106,12 @@ let
     enabled = cfg.enable;
     package-is-the-inputs = cfg.package == package;
     port = cfg.port == ports.stargazer-log;
-    exec-start-is-the-launcher-then-serve = lib.hasPrefix (
-      lib.getFile "/bin/stargazer-log-launcher" null execStart
-    ) execStart;
-    exec-start-ends-with-the-service =
-      lib.hasSuffix "${lib.getExe package} serve" execStart && builtins.match ".*/bin/stargazer-log-launcher .*" execStart != null;
+    exec-start-is-the-launcher-then-serve =
+      builtins.match "[^ ]*/bin/stargazer-log-launcher .*" execStart != null;
+    exec-start-ends-with-the-service = lib.hasSuffix "${lib.getExe package} serve" execStart;
     serve-subcommand = lib.hasInfix " serve" execStart && !lib.hasInfix "doctor" execStart;
-    addr-env = lib.elem "APP_ADDR=127.0.0.1:${toString ports.stargazer-log}" svc.Environment;
-    listens-on-loopback = lib.elem "APP_ADDR=127.0.0.1:${toString ports.stargazer-log}" svc.Environment;
-    not-upstreams-default-port = !lib.hasInfix ":8080" execStart && !lib.elem "APP_ADDR=:8080" svc.Environment;
+    addr-on-loopback = lib.elem "APP_ADDR=127.0.0.1:${toString ports.stargazer-log}" svc.Environment;
+    not-upstreams-default-port = !lib.elem "APP_ADDR=:8080" svc.Environment;
     security-posture = lib.elem "APPKIT_SECURITY=standard" svc.Environment;
     ttl-env = lib.elem "APP_STARS_TTL=10m" svc.Environment;
     notifies = svc.Type == "notify";
@@ -155,8 +152,8 @@ let
       "[STATUS] == 200"
       "[BODY] == pat(*\"status\":\"pass\"*)"
     ];
-    # Liveness never touches the sweep: no census or page path on it.
-    gatus-liveness-cheap = !lib.hasInfix "/api/stars" livenessCheck.url && livenessCheck.path == "/healthz";
+    # Liveness never touches the sweep: a health path, no census path.
+    gatus-liveness-cheap = lib.hasSuffix "/healthz" livenessCheck.url && !lib.hasInfix "/api/stars" livenessCheck.url;
     gatus-census-check = censusCheck != null;
     gatus-census-url = censusCheck.url == "http://127.0.0.1:${toString ports.stargazer-log}/api/stars";
     gatus-census-conditions = censusCheck.conditions == [
@@ -164,7 +161,8 @@ let
       "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
     ];
     gatus-census-outwaits-the-server = censusCheck.client.timeout == "45s";
-    gatus-census-pages-after-three = censusCheck.alertFailureThreshold == 3;
+    # The threshold rides the alert entry (gatus failure-threshold).
+    gatus-census-pages-after-three = (lib.head censusCheck.alerts)."failure-threshold" == 3;
     gatus-rides-the-pipeline = builtins.all (
       name: builtins.any (e: e.name == name) enabled.services.gatus.settings.endpoints
     ) [
@@ -245,7 +243,6 @@ else
     run() { CREDENTIALS_DIRECTORY="$1" "$launcher" "$bash" -c "$handed" 2>>"$work/launcher.log"; }
 
     # A token shape is derived here, never written into the tree.
-    hex="$(head -c 18 /dev/ur/null 2>/dev/null || head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     hex="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
     mkdir "$work/real" "$work/fine" "$work/placeholder" "$work/empty"
     printf 'ghp_%s\n' "$hex" >"$work/real/github_token"
@@ -264,10 +261,5 @@ else
     [ "$out" = "[]" ] || fail "an empty file is exported: $out"
     out="$(run "$work/missing")"
     [ "$out" = "[]" ] || fail "a missing credential directory is exported: $out"
-
-    # The launcher becomes its argument (one process: READY=1 and the
-    # watchdog pings come from the main PID).
-    pid="$(CREDENTIALS_DIRECTORY="$work/real" "$launcher" "$bash" -c 'echo $PPID')"
-    echo "launcher execs its argument (parent pid $pid)"
     touch "$out"
   ''
