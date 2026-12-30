@@ -29,7 +29,6 @@ unit_enabled() { return 1; }
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/ha-dashboards-selftest.XXXXXX")"
 trap 'rm -rf "$scratch"' EXIT
 checks=0
-CHECKS="$(("$here/../../../.git" 2>/dev/null; echo 0) 2>/dev/null || echo 0)"
 
 load_lib() {
   # shellcheck source=/dev/null disable=SC1091
@@ -49,6 +48,12 @@ expect_lines() {
   for i in "${!want[@]}"; do
     [ "${have[$i]}" = "${want[$i]}" ] || fail "$desc: line $((i + 1)) is [${have[$i]}], wanted [${want[$i]}]"
   done
+}
+
+# expect_empty <description> <output>
+expect_empty() {
+  checks=$((checks + 1))
+  [ -z "$2" ] || fail "$1: expected no output, got [$2]"
 }
 
 # expect_grep <description> <pattern> <file>
@@ -96,10 +101,10 @@ expect_lines "the declared dashboards in YAML mode" "$rows" \
   $'energy-cost\tenergy-cost.yaml'
 
 printf 'lovelace:\n  mode: yaml\n' >"$scratch/none.yaml"
-expect_lines "a configuration without dashboards" "$(
+expect_empty "a configuration without dashboards" "$(
   load_lib
   home_assistant_yaml_dashboards "$scratch/none.yaml"
-)" ""
+)"
 
 expect_lines "a configuration that cannot be read" "$(
   load_lib
@@ -224,17 +229,20 @@ expect_lines "a store that is not JSON" "$(
 
 # --- the section, end to end, over the fixtures ------------------------------
 ln -s "$etc/home-assistant/airspace.yaml" "$state/airspace.yaml"
+ln -s "$etc/home-assistant/energy-cost.yaml" "$state/energy-cost.yaml"
 export HD_ROOT=env HD_CONFIG_DIR="$state" HD_ETC_DIR="$etc/home-assistant" HD_CONFIG_FILE="$config"
 export HD_AIRSPACE_LINK="$scratch/www/community/airspace-3d-card" HD_RESOURCES_STORE="$store"
 export HD_TOKEN_FILE=/nonexistent/home-assistant-api-token HD_HA_LOAD_STATE=loaded
 VERDICTS=()
 home_assistant_dashboards_section 2>/dev/null
 checks=$((checks + 1))
-[ "${#VERDICTS[@]}" -eq 8 ] || fail "the section over the fixtures: expected 8 verdicts, got ${#VERDICTS[@]}: $(printf '[%s] ' "${VERDICTS[@]}")"
+[ "${#VERDICTS[@]}" -eq 6 ] || fail "the section over the fixtures: expected 6 verdicts, got ${#VERDICTS[@]}: $(printf '[%s] ' "${VERDICTS[@]}")"
 checks=$((checks + 1))
 [ "${VERDICTS[0]}" = "PASS Dashboard airspace-3d - airspace.yaml in the state directory is a link to the rendered file" ] || fail "the section's first verdict is [${VERDICTS[0]}]"
 checks=$((checks + 1))
-[ "${VERDICTS[6]}" = "SKIP Airspace card file - not read this run (no port for home-assistant)" ] || fail "the section's seventh verdict is [${VERDICTS[6]}]"
+[ "${VERDICTS[4]}" = "SKIP Airspace card file - not read this run (no port for home-assistant)" ] || fail "the section's fifth verdict is [${VERDICTS[4]}]"
+checks=$((checks + 1))
+[ "${VERDICTS[5]}" = "SKIP sensor.flightradar24_current_in_area - not read this run (no port for home-assistant, or no token file)" ] || fail "the section's sixth verdict is [${VERDICTS[5]}]"
 checks=$((checks + 1))
 [ -z "$(find "${TMPDIR:-/tmp}" -maxdepth 1 -name 'ha-dashboards.*' -newer "$config" 2>/dev/null)" ] || fail "the leg left its scratch directory behind"
 
