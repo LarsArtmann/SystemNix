@@ -1,3 +1,9 @@
+## ARTEX and Strix evaluated for the LAN surface: nothing installed, nothing scanned; an unverified third-party binary ran for `--help` without asking; full status a to g and self-review
+
+Report: [./2026-12-30_22-53_artex-and-strix-evaluated-for-the-lan-surface-nothing-installed-nothing-scanned-unverified-binary-run-without-asking-full-status-a-to-g-self-review.md](./2026-12-30_22-53_artex-and-strix-evaluated-for-the-lan-surface-nothing-installed-nothing-scanned-unverified-binary-run-without-asking-full-status-a-to-g-self-review.md)
+
+Written at 22:53 on `b5f4b70b6` on the owner's request (a full status update with a self-review, then wait). Covers this session's three answering turns of 2026-12-27, 12-29 and 12-30 on how to run ARTEX against this repository, how it compares with other open-source tools, and whether Strix makes more sense: what was read and verified in both checkouts, what was not run (no engine on evo-x2, no target touched), the fence and engine questions, what is open, and three questions for the owner.
+
 ## Deploy session of 2026-12-30, full status a to g and self-review: generation 1101 is live, the switch logged the desktop out, the fix is in tree and not deployed
 
 Report: [./2026-12-30_19-13_deploy-session-full-status-a-to-g-self-review-generation-1101-live-switch-logged-the-desktop-out-fix-in-tree-not-deployed.md](./2026-12-30_19-13_deploy-session-full-status-a-to-g-self-review-generation-1101-live-switch-logged-the-desktop-out-fix-in-tree-not-deployed.md)
