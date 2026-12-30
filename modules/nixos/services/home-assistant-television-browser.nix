@@ -34,6 +34,11 @@ _: {
       # step writes, so the remote needs no pairing of its own.
       keyFile = "${television.stateDirectory}/client_key";
 
+      # The component of the touchpad card (its pointer socket goes through
+      # the stock integration's own pairing, so it holds no key either); the
+      # base module puts it among the custom components.
+      webosPointer = pkgs.callPackage ../../../pkgs/home-assistant-webos-pointer.nix { };
+
       inputClient = pkgs.writeText "home-assistant-television-input.py" ''
         """Send pointer, scroll and click input to the television's browser.
 
@@ -970,7 +975,47 @@ _: {
         lib.unique (entitiesNamedIn dashboard.views)
       );
 
+      # Every `custom:` card type the dashboard names must be one the base
+      # module has a defining file for (services.home-assistant.customCards):
+      # the page shows "Custom element doesn't exist" and nothing fails at
+      # build time otherwise.
+      customTypesNamedIn =
+        value:
+        if builtins.isAttrs value then
+          (lib.optionals (builtins.isString (value.type or null) && lib.hasPrefix "custom:" value.type) [
+            (lib.removePrefix "custom:" value.type)
+          ])
+          ++ lib.concatMap customTypesNamedIn (builtins.attrValues value)
+        else if builtins.isList value then
+          lib.concatMap customTypesNamedIn value
+        else
+          [ ];
+      registeredCards = map (card: card.type) ha.customCards;
+      unregisteredCards = builtins.filter (type: !builtins.elem type registeredCards) (
+        lib.unique (customTypesNamedIn dashboard.views)
+      );
+
+      # A conditional card takes a list of conditions: the page iterates
+      # it, so one bare condition object in its place is a card that shows
+      # on no state and names no error.
+      malformedConditionals =
+        value:
+        if builtins.isAttrs value then
+          (lib.optionals (value.type or null == "conditional" && !builtins.isList (value.conditions or null)) [
+            value
+          ])
+          ++ lib.concatMap malformedConditionals (builtins.attrValues value)
+        else if builtins.isList value then
+          lib.concatMap malformedConditionals value
+        else
+          [ ];
+
       browserConfig = {
+        # The component of the touchpad card. Its YAML block makes it set
+        # itself up as one config entry at the first start (nothing is added
+        # in the interface); the side channel, a websocket of its own on a
+        # port, is off: the card speaks through Home Assistant's socket.
+        webos_pointer.side_channel = false;
         shell_command = {
           television_input_move = lib.trim (
             inputCommand "move {{ dx | default(0) | int }} {{ dy | default(0) | int }} {{ times | default(1) | int }}"
@@ -1074,9 +1119,33 @@ _: {
               this module does not define: ${toString unknownEntities}
             '';
           }
+          {
+            assertion = unregisteredCards == [ ];
+            message = ''
+              The dashboard of the television's browser remote names a custom
+              card no registered file defines (services.home-assistant.customCards):
+              ${toString unregisteredCards}
+            '';
+          }
+          {
+            assertion = malformedConditionals dashboard.views == [ ];
+            message = ''
+              A conditional card of the television's browser remote carries its
+              conditions as one object: the page iterates a list, so the card
+              shows on no state. Write conditions = [ { ... } ].
+            '';
+          }
         ];
 
         services.home-assistant.config = browserConfig;
+        # The touchpad card the dashboard names, and the file of the component
+        # that defines it, for the config gate's check of the custom cards.
+        services.home-assistant.customCards = [
+          {
+            type = webosPointer.passthru.card;
+            file = "${webosPointer}/${webosPointer.passthru.cardFile}";
+          }
+        ];
         # The three services exist only at run time (shell_command registers
         # one per command); the config gate accepts them by name.
         services.home-assistant.configCheckAllowActions = [
