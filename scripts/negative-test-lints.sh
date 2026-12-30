@@ -2432,14 +2432,22 @@ eval_case toastcause-control comment-control pass '' \
 
 # ── television browser remote: the 2026-12-21 module home-assistant-television-browser ──
 # Pure-eval contract: the remote needs the pairing module (it reads the key of
-# Home Assistant's pairing record and sends through its media player), and its
+# Home Assistant's pairing record and sends through its media player); its
 # dashboard names only entities the module defines (a mistyped name is a card
-# that runs nothing). A fail leg passes on ANY eval failure that carries its
-# marker: the control leg is what makes the two mean something.
+# that runs nothing); a custom card it names is one a registered file defines
+# (the touchpad of 2026-12-30; the page says "Custom element doesn't exist"
+# and nothing fails otherwise); and a conditional card carries its conditions
+# as a list (the notice of a set that is off showed on no state for a week in
+# the shape of one bare object). A fail leg passes on ANY eval failure that
+# carries its marker: the control leg is what makes them mean something.
 eval_case hatv needs-pairing fail 'home-assistant.television-browser needs' \
   'sed:platforms/nixos/system/configuration.nix:s|^        television.enable = true;$|        television.enable = false;|'
 eval_case hatv unknown-dashboard-entity fail 'browser remote names an entity' \
-  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^                  "input_text.television_browser_text"$|                  "input_text.television_browser_texxt"|'
+  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^            "input_text.television_browser_text"$|            "input_text.television_browser_texxt"|'
+eval_case hatv unregistered-card fail 'browser remote names a custom' \
+  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^            type = webosPointer.passthru.card;$|            type = "webos-touchpad-absent";|'
+eval_case hatv conditional-one-object fail 'carries its conditions as one object' \
+  'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^        conditions = \[$|        conditions.head = [|'
 eval_case hatv-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^      dashboardId = "tv-browser";$|      dashboardId = "tv-browser"; # control|'
 
