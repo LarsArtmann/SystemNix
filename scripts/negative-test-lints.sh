@@ -2398,6 +2398,24 @@ eval_case haoverview sleep-flag-another-name fail 'the sleep module is on and th
 eval_case haoverview-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:s|^      # Nix adds and sets, it never removes: a declared tile or shortcut$|      # Nix adds and sets, it never removes (control): a declared tile or shortcut|'
 
+# ── home-assistant dashboards in YAML mode (the Airspace dashboard's empty week) ──
+# A dashboard declared in YAML mode is a file a module renders under
+# /etc/home-assistant and the unit's pre-start links into its state
+# directory. The Airspace dashboard was declared from generation 1080
+# (2026-12-22) and its file was rendered, but no step linked it: Home
+# Assistant answered config_not_found to every request and the page was one
+# empty card for a week, with no cause named anywhere. The assertion makes a
+# declared dashboard whose file nothing renders fail the evaluation, and the
+# pre-start links every declared file from one list (the four per-module link
+# lines are gone). A fail leg passes on ANY eval failure that carries its
+# marker: the control leg is what makes it mean something; read it first.
+eval_case hadashlink orphan-dashboard fail 'a dashboard in YAML mode names a file nothing renders under /etc/home-assistant' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^        // (lib.optionalAttrs cfg.airspace.enable {$|        // { "orphan" = { mode = "yaml"; filename = "orphan.yaml"; title = "Orphan"; show_in_sidebar = true; }; } // (lib.optionalAttrs cfg.airspace.enable {|'
+eval_case hadashlink link-step-removed fail 'a dashboard in YAML mode names a file nothing renders under /etc/home-assistant' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^      dashboardLinkCommands = lib.concatMapStringsSep "\\n" (dashboard: '"'''"'$|      dashboardLinkCommands = lib.concatMapStringsSep "\\n" (dashboard: "'"'''"''|'
+eval_case hadashlink-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:s|^      dashboardFilesNotRendered = builtins.filter ($|      dashboardFilesNotRendered = builtins.filter ( # control|'
+
 # ── the cause of the failure toast (notify-failure@) has its mask ──────────
 # The toast quotes a line of the failed unit's journal and masks it with the
 # redaction program of the crush-config input. Without that program the toast
