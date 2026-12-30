@@ -651,10 +651,12 @@ each verdict here:
 A name is one check's under `checks.x86_64-linux` (letters, digits, dots, underscores and hyphens; two dots in a row
 are refused), so `nix run .#check-on-broadwell -- broadwell-config broadwell-runner` builds two. What it does not do:
 judge pressure here or there (a check that outgrows the laptop fails there with the cap in its log, and stays on
-evo-x2), run a check that needs evo-x2's GPU or disks, or write anything under `/home`. The first real one:
-`research-index`, 3 min 46 s on 2026-12-29 (`/nix/store/xxlkamb31hakrb6p2m9bbwimd9bijqbn-research-index`). The VM
-checks are the point (KVM in the sandbox there, proven 2026-12-28), and the first of them through the door is not run
-yet.
+evo-x2), run a check that needs evo-x2's GPU or disks, or write anything under `/home`. The first real ones:
+`research-index`, 3 min 46 s on 2026-12-29 (`/nix/store/xxlkamb31hakrb6p2m9bbwimd9bijqbn-research-index`), and the
+first VM check, `broadwell-boot`, on 2026-12-30 07:06: the laptop built the three derivations that had changed and ran
+the guest twice under KVM in 2 min 40 s (2.2 GB at the peak; the certificate chain verified before and after the
+reboot, 34 checks each), and the door printed `built on broadwell` after 175 s in all. Five failing runs came before
+it, each on one line of the test (the first trap under [Traps](#traps)).
 
 ## Checks
 
@@ -806,10 +808,16 @@ hardware is what `deploy-broadwell verify --calls` proves.
   away and nothing when it answers again. Read a poller's errors by their age (the runner's: its last five minutes),
   and list the older ones. The old rule, any error since the runner's last declaration, failed a healthy laptop for
   eight hours after twenty seconds of a restarting Forgejo (2026-12-19).
-- **One run of the boot VM lost a store path in the guest**: `openssl: No such file or directory` at the test's
-  `openssl verify` (2026-12-19 10:26), the same derivations green half an hour before and after, the host store
-  under other sessions' builds. The cause is not established; rerun a red VM check once before reading it as a
-  change.
+- **A VM test cannot read a file of the driver's store closure by its store path** (five runs of five through the door,
+  2026-12-30 01:19 to 02:40, each at the test's `openssl verify`; evo-x2 four runs in a row on 2026-12-19 and none
+  since). The guest's `/nix/store` is an overlay over the host store's share (`/nix/.ro-store`, virtiofs), and on the
+  laptop that overlay listed 894 of the share's 939 entries: the 45 it left out were the part of the build sandbox's
+  store that belongs to the driver alone (the test script, the driver, the python packages it reads, the certificate
+  the boot test verifies), each readable through `/nix/.ro-store` and `No such file or directory` through
+  `/nix/store`. The cause is not established (the upper layer is an empty tmpfs and the lower the share; the guest
+  kernel is the test's own on both hosts). The driver hands such a file over, `machine.copy_from_host` through the
+  shared directory `/tmp/xchg`, as `tests/test-broadwell-boot.nix` does for the certificate and the verify script since
+  2026-12-30. The same error on evo-x2 is still rerun once before it is read as a change.
 
 ## Open items
 
