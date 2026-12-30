@@ -952,6 +952,21 @@ _: {
       );
 
       dashboardFile = "energy-cost.yaml";
+
+      # Every dashboard in YAML mode, from the configuration as it is merged
+      # (this module's two and those of the health, sleep and browser
+      # modules). Its file is rendered under /etc/home-assistant and linked
+      # into the state directory before every start, below; a dashboard that
+      # is declared without its file rendered fails the evaluation.
+      yamlDashboards = builtins.filter (
+        dashboard: (dashboard.mode or null) == "yaml" && dashboard ? filename
+      ) (builtins.attrValues (cfg.config.lovelace.dashboards or { }));
+
+      dashboardLinkCommands = lib.concatMapStringsSep "\n" (dashboard: ''
+        if [ -e /etc/home-assistant/${dashboard.filename} ] && { [ ! -e ${cfg.configDir}/${dashboard.filename} ] || [ -L ${cfg.configDir}/${dashboard.filename} ]; }; then
+          ln -sfn /etc/home-assistant/${dashboard.filename} ${cfg.configDir}/${dashboard.filename}
+        fi
+      '') yamlDashboards;
       heading = text: {
         type = "heading";
         heading = text;
