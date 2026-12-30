@@ -42,9 +42,16 @@ ISP WAN is down.
   library. Nothing is copied or moved; the provisioner creates the library if
   missing and maps the local admin (and Kanyu's `defaultLibraryIds`) to both
   `Kanyu Library` and `Audible Library`. The first scan indexed all 72 files
-  (2026-12-30); metadata came from the embedded m4b tags, and the scanner
-  logs `No embedded cover image` for files without embedded art (no sidecar
-  import yet).
+  (2026-12-30). Metadata was then backfilled from
+  `/mnt/pool/services/audible/library/library.json`: title, subtitle, authors,
+  narrator, categories/genres, publish date, Audible rating/review count,
+  ASIN/audibleId, and series where present (4 books), plus the 72 covers from
+  `/mnt/pool/services/audible/downloads/<ASIN>_*.jpg` uploaded through the
+  audiobook-cover API. All 72 books have at least one author, a narrator and
+  a cover/thumbnail (verified 200 `image/jpeg`); the archive files stay
+  `audible-sync`-owned and untouched. `Propaganda`'s duplicate file shares
+  ASIN `B0741DTNNT`; the three split `The Laws of Human Nature` files use the
+  shared Audible entry (`1782835571`) with subtitles `Teil 1/2/3`.
 - MariaDB binds `127.0.0.1:3306` (nixpkgs default). Verify after deploy:
   `ss -ltn | grep 3306` must show loopback only. Keep 3306 out of the firewall
   and off `lib/ports.nix` WAN assumptions; it is registered there for the
@@ -232,7 +239,11 @@ ISP WAN is down.
   public `https://auth.home.lan/api/users/.../profile-picture.png`, HTTP 200
   `image/png`), but Grimmory 3.7.0's `BookLoreUser` DTO has no avatar field
   and the frontend renders only letter monograms (`user.username.charAt(0)`).
-  This is an upstream UI gap, not a claim, scope or token problem.
+  This is an upstream UI gap, not a claim, scope or token problem. Tracked in
+  the existing feature-request Discussion
+  [grimmory-tools#2508](https://github.com/orgs/grimmory-tools/discussions/2508)
+  (LarsArtmann commented 2026-12-30; no Issue or PR exists, upstream routes
+  feature requests to Discussions).
 - **OIDC is DB-configured, not env-configured:** upstream has only
   `FORCE_DISABLE_OIDC` and `OIDC_ALLOW_UNSAFE_HOSTS` in the environment;
   provider name, client ID, issuer URI and claim mapping live in
@@ -310,7 +321,8 @@ rollback; re-enabling brings the library back as it was.
 - **Seed books:** drop DRM-free EPUB/PDF/CBZ files into
   `/mnt/pool/services/grimmory/books` or
   `/mnt/pool/services/grimmory/bookdrop`, then rescan or let BookDrop import.
-  Audiblesync books are already indexed in `Audible Library`; import cover art
-  from `/mnt/pool/services/audible/library/library.json` if desired.
+  Audiblesync books are already indexed and metadata-enriched in
+  `Audible Library`; new Audiblesync files scanned later need a metadata rerun
+  against `library.json` and the download covers.
 - **iPad device registry:** add the iPad (MAC from the live lease/ARP) to
   `platforms/common/dns-blocker-devices.nix` for attribution and pause.

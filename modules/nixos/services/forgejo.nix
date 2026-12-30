@@ -1807,6 +1807,11 @@ _: {
             pkgs.gnutar
             pkgs.gcc
             pkgs.curl
+            # unzip: the dprint installer action execs it (or 7z) to unpack
+            # its release archive — the 2026-12-30 go-compliance
+            # "dprint + actionlint" job died "either unzip or 7z is
+            # required to install dprint" without it.
+            pkgs.unzip
           ];
           # Render the real connection config the daemon runs with: copy the
           # module-generated yaml (uuid/token as @PLACEHOLDER@s — valueless

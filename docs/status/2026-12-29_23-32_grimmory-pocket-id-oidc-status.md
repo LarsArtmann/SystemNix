@@ -332,3 +332,20 @@ The owner logged in successfully and asked three follow-up questions.
    - Provisioner (`grimmory-provision`) extended to create/ensure the audio
      library and admin mapping idempotently, and to put both libraries in
      OIDC auto-provision defaults; docs updated in `docs/services/grimmory.md`.
+
+4. **Audible metadata + covers backfilled (2026-12-30 15:50 CET).**
+   - All 72 Audiobook rows updated via `PUT /api/v1/books/{id}/metadata`
+     (`replaceMode=REPLACE_WHEN_PROVIDED`) from
+     `/mnt/pool/services/audible/library/library.json`: title, subtitle,
+     authors (86 authors, 95 mappings), narrator (72/72), categories
+     (75 categories, 72/72 books), publish date (72/72), Audible rating and
+     review count (72/72), ASIN/audibleId (72/72), series (4 books); 3 split
+     `The Laws of Human Nature` files share entry `1782835571` with
+     `Teil 1/2/3` subtitles.
+   - All 72 covers uploaded via `POST /api/v1/books/{id}/metadata/audiobook-cover/upload`
+     from `/mnt/pool/services/audible/downloads/<ASIN>_*.jpg`; 72/72
+     `audiobook-cover` and `audiobook-thumbnail` endpoints verified HTTP 200
+     JPEG. Source m4b files remain owned `audible-sync`, mtimes unchanged
+     (e.g. `B0741DTNNT` 2026-11-11).
+   - Generic `rating` stays NULL (Grimmory's updater ignores it); Audible's
+     rating is stored in `audible_rating` and shown as Audible Rating.

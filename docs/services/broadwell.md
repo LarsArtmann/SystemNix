@@ -602,7 +602,10 @@ four things of the LAN: a ping of evo-x2 (`192.168.1.150`; one packet, two secon
 closed again without a word), the virtual DNS address (`192.168.1.53`) for `forgejo.home.lan`, and evo-x2's own address
 for the same name. A probe that fails is asked once more after a second: a switch that changes the network profile of
 the laptop activates it again, and the first run after the switch of 2026-12-29 read ping and ssh fail beside a DNS
-that answered (read at 16:43 that day: 124 runs since, that one `pending`, the rest `good`).
+that answered (read at 16:43 that day: 124 runs since, that one `pending`, the rest `good`). The retry is live since
+generation 18 (2026-12-30 15:16): its eight runs up to 15:22 read seven times `good` with every probe answering
+and once `good` with evo-x2's own address silent for the name, the minute evo-x2 switched itself; three probes
+decide, the fourth is written down.
 
 The verdicts: `good` when ping, ssh and the DNS answer; otherwise one failure counted per run: `pending` for the first
 two, `alert` on the third (the page), `bad` while it stays so inside the half hour, `remind` for the page that is
@@ -825,11 +828,15 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - The real lid movement is not seen yet (see [Desktop](#desktop)).
 - `verify --calls` depends on z.ai having a slot on evo-x2: its first run of 2026-12-15 (08:23) was dropped after the door's
   270 s with 51 calls waiting, its second (13:01) was served. Read the queue before a run ([Traps](#traps)).
-- The laptop runs generation 17 since 2026-12-29 14:38 (master at `b71e1cb50`, deployed from a clean worktree: the
-  off-box watchdog armed, the nix daemon's caps, the runner's shared-label option off; generation 13 of 2026-12-20 had
-  carried `hwid` to it and started the time client's units), switched, not booted: the running boot is still the one of
-  2026-12-18 20:38 into generation 9, and a boot into 17 is not seen yet (the window is proven at two boots into 7 and
-  9). What the main tree gains after that reaches it with the next deploy.
+- The laptop runs generation 18 since 2026-12-30 15:16 (master at `3d0cb8f4a`, deployed from a clean worktree after its
+  four cheap checks passed through the check door: the watchdog's retry, the runner's checkout credentials (its uuid and
+  token as two files of the runner's, `verify` reads them), kernel 6.18.71 installed; generation 17 of 2026-12-29 14:38
+  (`b71e1cb50`) had brought the armed watchdog, the nix daemon's caps and the runner's shared-label option off, and
+  generation 13 of 2026-12-20 `hwid` and the time client's units), switched, not booted: the running boot is still the
+  one of 2026-12-18 20:38 into generation 9 (kernel 6.18.68), and a boot into 18 is not seen yet (the window is proven
+  at two boots into 7 and 9, and the boot test boots the configuration of 18 twice under KVM on the laptop itself,
+  34 checks each, 2026-12-30 07:06). The boot entry of 18 is the loader's default (read 15:24). `verify` passed on it
+  at 15:22 (`VERIFY PASS`, 20 s). What the main tree gained after `3d0cb8f4a` reaches it with the next deploy.
 - The NetBird key's file stays armed: whether it is retired is the owner's call ([NetBird](#netbird)).
 - The watchdog's first real page is not sent yet: its paging is proven by the scenario suite, with a recorded curl
   ([The watchdog](#the-watchdog)). The first outage, or reboot, of evo-x2 is the proof still open.
@@ -856,5 +863,6 @@ hardware is what `deploy-broadwell verify --calls` proves.
 - No battery warning in the session (labwc has no bar).
 - TLP or power-profiles not configured.
 - The CMOS coin cell is probably dead (clock was five years off at boot; NTP fixes the clock after every boot).
-  In tree since 2026-12-19 (deploy pending) the box lists the LAN time server `192.168.1.151` before the public
-  pool ([time-server.md](./time-server.md)); a Pi without time answers `stratum 0` and is skipped.
+  The box lists the LAN time server `192.168.1.151` before the public pool since generation 13
+  ([time-server.md](./time-server.md); read on 18, 2026-12-30 15:30: `Server: 192.168.1.151`, leap normal), and its
+  re-anchor timer runs there since generation 18; a Pi without time answers `stratum 0` and is skipped.
