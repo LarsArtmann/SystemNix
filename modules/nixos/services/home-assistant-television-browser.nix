@@ -815,6 +815,11 @@ _: {
         # phone's app) stays shut: the card speaks through Home Assistant's
         # socket behind the proxy, and 0 is its "never".
         side_port = 0;
+        # The card's height as the browser reads it: on a phone what its rows
+        # need (the browser's cards stay on the first screen), on a larger
+        # screen most of the window's height, so the pad fills the column
+        # beside them instead of a third of it.
+        height = "max(520px, min(72vh, 52vw, 760px))";
       };
 
       # The browser's own cards: a page's address, text, and scrolling (the
