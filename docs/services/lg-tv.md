@@ -84,7 +84,9 @@ ssh root@television.home.lan /var/lib/webosbrew/systemnix/hwid
 journalctl -u television-hook.service -n 5 --no-pager | grep hwid   # the line of the last run of the watch
 ```
 
-The fingerprint is a note, not a pin: nothing compares it with a value in the tree (the set is proven by its SSH host key, `pkgs/television/host-key.sha256`).
+The fingerprint is a note, not a pin: nothing compares it with a value in the tree (the set is proven by its SSH host key, `pkgs/television/host-key.sha256`). A tree that carries no hwid (a lock whose hardware-identity input is older than the output) leaves the file of the set alone and names it as a note: the script replaces and never removes.
+
+**Read on the set (2026-12-30 01:47).** The static binary (1,215,308 bytes, `ELF 32-bit LSB executable, ARM, EABI5`, no interpreter and no dynamic section; sha256 `25815835…`) was put there by hand in the form the apply writes and ran as root: `fingerprint: b282420d19431298d1f61b4c5a82cfbe`, the same line three times. Its twelve sources: the eMMC serial (`0x7900c05e`), the Wi-Fi address of `wlan0`, the machine-id of the set's dbus (`/etc/machine-id` is empty there; the collector takes the first non-empty file), the model and the two `compatible` lines of the SoC, the CPU, the input and NIC inventories, `wifi_phy`, 1 GB of RAM and 7 GB of disk. The tree carries none until the input floats, so until the first deploy of a lock with `hwid-armv7l-static` the file is the hand-installed one: a generation built from this tree names it as its note (`the tree carries none; the set keeps its file`), and the generations before this change neither read nor touch it.
 
 ## The certificate of the dashboard
 
