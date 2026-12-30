@@ -2446,7 +2446,7 @@ eval_case hatv unknown-dashboard-entity fail 'browser remote names an entity' \
   'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^            "input_text.television_browser_text"$|            "input_text.television_browser_texxt"|'
 eval_case hatv unregistered-card fail 'browser remote names a custom' \
   'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^            type = webosPointer.passthru.card;$|            type = "webos-touchpad-absent";|'
-eval_case hatv conditional-one-object fail 'carries its conditions as one object' \
+eval_case hatv conditional-one-object fail 'browser remote carries its' \
   'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^        conditions = \[$|        conditions.head = [|'
 eval_case hatv-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant-television-browser.nix:s|^      dashboardId = "tv-browser";$|      dashboardId = "tv-browser"; # control|'
