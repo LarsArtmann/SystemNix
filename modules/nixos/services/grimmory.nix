@@ -75,6 +75,13 @@
       bookdropDir = "${poolRoot}/bookdrop";
       backupDir = "/mnt/pool/backups/grimmory";
 
+      # Audiblesync's decrypted archive (services.audiblesync.libraryDir,
+      # 72 m4b files): read directly as Grimmory's AUDIOBOOK-only library,
+      # never copied. The directory is owned audible-sync and world-readable,
+      # so Grimmory can only read it.
+      audibleBooksDir = "/mnt/pool/services/audible/books";
+      audibleLibraryName = "Audible Library";
+
       healthPath = "/api/v1/healthcheck";
 
       # The nightly dump as text. Every command is a store path: the PATH of
@@ -280,6 +287,8 @@
           admin_name=${lib.escapeShellArg adminName}
           library_name=${lib.escapeShellArg libraryName}
           library_path=${lib.escapeShellArg booksDir}
+          audio_library_name=${lib.escapeShellArg audibleLibraryName}
+          audio_library_path=${lib.escapeShellArg audibleBooksDir}
           issuer_uri=${lib.escapeShellArg "https://auth.${domain}"}
           admin_password="$(cat "''${CREDENTIALS_DIRECTORY}/admin-password")"
 
@@ -327,8 +336,33 @@
             exit 1
           fi
 
+          audio_library_id="$(jq -r --arg name "$audio_library_name" '[.[] | select(.name == $name) | .id][0] // empty' <<<"$libraries")"
+          if [ -z "$audio_library_id" ]; then
+            audio_library_payload="$(jq -n --arg name "$audio_library_name" --arg path "$audio_library_path" '{name:$name,paths:[{path:$path}],watch:true,formatPriority:["AUDIOBOOK"],allowedFormats:["AUDIOBOOK"],metadataSource:"EMBEDDED",organizationMode:"BOOK_PER_FILE"}')"
+            audio_library_response="$(curl -fsS --max-time 30 -X POST "$api/api/v1/libraries" -H "$auth_header" -H 'Content-Type: application/json' --data "$audio_library_payload")"
+            audio_library_id="$(jq -r '.id // empty' <<<"$audio_library_response")"
+            echo "grimmory-provision: created library $audio_library_name (id $audio_library_id)"
+          fi
+          if [ -z "$audio_library_id" ]; then
+            echo "grimmory-provision: could not resolve or create library $audio_library_name" >&2
+            exit 1
+          fi
+
+          me_response="$(curl -fsS --max-time 15 -H "$auth_header" "$api/api/v1/users/me")"
+          admin_id="$(jq -r '.id // empty' <<<"$me_response")"
+          if [ -z "$admin_id" ]; then
+            echo "grimmory-provision: could not read admin user id" >&2
+            exit 1
+          fi
+          admin_profile_name="$(jq -r '.name // ""' <<<"$me_response")"
+          admin_profile_email="$(jq -r '.email // ""' <<<"$me_response")"
+          assigned_libraries="$(jq -c --argjson primary "$library_id" --argjson audio "$audio_library_id" '([.assignedLibraries[]? | .id] + [$primary, $audio]) | unique' <<<"$me_response")"
+          user_update_payload="$(jq -n --arg name "$admin_profile_name" --arg email "$admin_profile_email" --argjson libraries "$assigned_libraries" '{name:$name,email:$email,assignedLibraries:$libraries}')"
+          curl -fsS --max-time 15 -X PUT "$api/api/v1/users/$admin_id" -H "$auth_header" -H 'Content-Type: application/json' --data "$user_update_payload" >/dev/null
+          echo "grimmory-provision: mapped admin user to libraries ($library_id, $audio_library_id)"
+
           provider_payload="$(jq -n --arg issuer "$issuer_uri" '{providerName:"Pocket ID",clientId:"grimmory",issuerUri:$issuer,scopes:"openid profile email groups offline_access",claimMapping:{username:"preferred_username",email:"email",name:"name",groups:"groups"}}')"
-          auto_payload="$(jq -n --argjson library "$library_id" '{enableAutoProvisioning:true,allowLocalAccountLinking:true,defaultPermissions:["permissionDownload","permissionAccessOpds","permissionAccessLibraryStats","permissionAccessUserStats"],defaultLibraryIds:[$library]}')"
+          auto_payload="$(jq -n --argjson library "$library_id" --argjson audio "$audio_library_id" '{enableAutoProvisioning:true,allowLocalAccountLinking:true,defaultPermissions:["permissionDownload","permissionAccessOpds","permissionAccessLibraryStats","permissionAccessUserStats"],defaultLibraryIds:[$library,$audio]}')"
           settings_payload="$(jq -n             --argjson provider "$provider_payload"             --argjson auto "$auto_payload"             '[
               {name:"OIDC_PROVIDER_DETAILS",value:$provider},
               {name:"OIDC_PROVIDER_CLIENT_SECRET",value:""},
@@ -417,6 +451,14 @@
             # unless this is on. Only the OIDC client uses the unsafe
             # request factory; other outbound calls keep the SSRF filter.
             OIDC_ALLOW_UNSAFE_HOSTS = "true";
+            # Platform threads, not virtual: on JDK 25 the OIDC login burst
+            # (sidebar version check + bookdrop + library calls) deadlocked
+            # every Tomcat virtual thread behind Spring Boot's nested-JAR
+            # UrlNestedJarFile monitor (thread dump 2026-12-30, app frozen,
+            # endless dashboard skeleton). application.yaml's tomcat max 10
+            # assumes virtual threads; raise it for platform threads.
+            SPRING_THREADS_VIRTUAL_ENABLED = "false";
+            SERVER_TOMCAT_THREADS_MAX = "200";
             # PKIX trust for the dnsblockd-CA-signed auth.<domain> issuer; the
             # keystore is rebuilt by the root ExecStartPre below. changeit is
             # the public default truststore password, not a secret.
