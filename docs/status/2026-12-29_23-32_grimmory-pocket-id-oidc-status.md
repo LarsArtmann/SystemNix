@@ -275,3 +275,15 @@
 1. **Kanyu's Pocket ID identity:** what username, email and display name should I use for Kanyu in Pocket ID, and do you want me to create the user/invite once you provide the email, or will you create her account and register her iPad passkey yourself?
 2. **Force-only auth and reader clients:** should Grimmory stay in `OIDC_FORCE_ONLY_MODE=true` immediately, or should we keep local login/ app-password support available alongside Pocket ID for OPDS/KOReader/Kobo/native readers until tested? This is a user-facing auth policy choice.
 3. **Collateral changes in the shared repo:** the shared tree had unrelated breakages (`emeet-pixyd` lock pin, `nix-email` hash, `television-hook.nix` `inputs`, `cargo-sweep` removal). Should I keep those repairs in this branch/worktree, or revert/isolate any of them so another session can own them?
+
+## Live deployment verified — 2026-12-30 14:20 CET
+
+- Deploy activation landed generation `jwbj6nxq7lw92sy7hzqf9c572ascwwmh` (Grimmory 3.7.0); `grimmory.service`, `grimmory-provision.service`, `grimmory-provision.timer`, and `pocket-id.service` are active.
+- `GET https://grimmory.home.lan/api/v1/setup/status` -> `data: true` ("Initial setup has already been completed"); `GET /api/v1/healthcheck` -> UP, version `v3.7.0`.
+- `grimmory-provision` logs: initial admin created, library `Kanyu Library` created (id 1), Pocket ID OIDC converged (force-only on).
+- Grimmory MariaDB `app_settings` holds `oidc_enabled=true`, `oidc_force_only_mode=true`, Pocket ID provider details, auto-provision on with `allowLocalAccountLinking=true` and library id 1, session 720h; client secret empty (public PKCE client).
+- Pocket ID client `grimmory` exists: public, PKCE enabled, callback `https://grimmory.home.lan/oauth2-callback`, launch URL `https://grimmory.home.lan`, Grimmory logo uploaded. `pocket-id-provision.service` was manually restarted once to run the new unit script (the running deploy skipped its oneshot restart).
+- `GET /api/v1/public-settings` returns `oidcEnabled:true`, `oidcForceOnlyMode:true`, issuer `https://auth.home.lan`, clientId `grimmory`.
+- `GET /api/v1/auth/oidc/state` returns a state; `/api/v1/auth/oidc/redirect` contract is ready. A constructed PKCE authorize request to `https://auth.home.lan/authorize` for `grimmory` returns 302 to Pocket ID `/interaction` (client accepted, no invalid-client/redirect error).
+- Java truststore `/var/lib/grimmory/truststore/cacerts` exists (mode 644, owned grimmory) and contains trusted entry `dnsblockd-ca`.
+- Still open: real browser sign-in as `lars` and Kanyu's Pocket ID user/passkey; OPDS reader credentials; backlog items 1–50 above remain the follow-up list.
