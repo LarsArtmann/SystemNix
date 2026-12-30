@@ -217,6 +217,18 @@ in
   business-networking-vm = makeTest (
     import ./test-business-networking-vm.nix { inherit pkgs inputs; }
   );
+  stargazer-log = import ./test-stargazer-log.nix { inherit pkgs inputs system; };
+  # The stars log under its real unit: the notify start, the credential
+  # path, a placeholder that exports nothing and a token that does.
+  stargazer-log-vm = makeTest (import ./test-stargazer-log-vm.nix { inherit pkgs inputs; });
+  # Realises stargazer-log through the locked input's own pins (its
+  # go-modules vendorHash and toolchain), so a lock float that re-stales the
+  # vendorHash fails `nix flake check` here instead of the deploy. It runs
+  # the binary once.
+  stargazer-log-bin = pkgs.runCommand "stargazer-log-bin-check" { } ''
+    ${inputs.stargazer-log.packages.${system}.default}/bin/stargazer-log version | grep -x 'stargazer-log .*'
+    touch "$out"
+  '';
   # Realises dotgen through the locked input's own pins (its go-modules
   # vendorHash and toolchain), so a lock float that re-stales the vendorHash
   # fails `nix flake check` here instead of the deploy. It runs the binary
