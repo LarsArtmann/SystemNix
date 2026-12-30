@@ -262,7 +262,7 @@ HD_HA_LOAD_STATE=loaded HD_CONFIG_FILE="$scratch/no-airspace.yaml"
 VERDICTS=()
 home_assistant_dashboards_section 2>/dev/null
 expect_lines "the Airspace dashboard not deployed" "$(printf '%s\n' "${VERDICTS[@]}")" \
-  "PASS Dashboard energy-cost - airspace.yaml in the state directory is a link to the rendered file" \
+  "PASS Dashboard energy-cost - energy-cost.yaml in the state directory is a link to the rendered file" \
   "SKIP Airspace card - not deployed (enable services.home-assistant.airspace)"
 
 # --- the battery wires the section ------------------------------------------
