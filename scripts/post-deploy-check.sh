@@ -11,6 +11,7 @@
 #        ./scripts/post-deploy-check.sh --section-29-only   (the display telemetry sampler and Home Assistant's render of it)
 #        ./scripts/post-deploy-check.sh --section-30-only   (Hydra: server, queue runner, evaluator, gauges, dump)
 #        ./scripts/post-deploy-check.sh --section-31-only   (every timer the running generation wants is running)
+#        ./scripts/post-deploy-check.sh --section-32-only   (Home Assistant: the dashboards in YAML mode, the Airspace card)
 set -euo pipefail
 
 DOMAIN="${SYSTEMNIX_DOMAIN:-home.lan}"
@@ -644,8 +645,20 @@ case "${1:-}" in
   if [ "$FAIL" -gt 0 ]; then exit 1; fi
   exit 0
   ;;
+--section-32-only)
+  # The probe library is sourced here as well as in the sources block
+  # below: that block sits under the first live probe.
+  # shellcheck source=scripts/lib/home-assistant-dashboards-probe.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/home-assistant-dashboards-probe.sh"
+  echo "=== §32 Home Assistant dashboards (section-only run) ==="
+  home_assistant_dashboards_section
+  echo ""
+  echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}"
+  if [ "$FAIL" -gt 0 ]; then exit 1; fi
+  exit 0
+  ;;
 --section-*-only)
-  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only, --section-31-only)" >&2
+  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only, --section-31-only, --section-32-only)" >&2
   exit 2
   ;;
 esac
@@ -881,6 +894,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/hydra-probe.sh"
 # post-deploy-wanted-timers-selftest flake check).
 # shellcheck source=scripts/lib/wanted-timers-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/wanted-timers-probe.sh"
+
+# Home Assistant's dashboards in YAML mode and the Airspace card (§32; the
+# Airspace dashboard opened empty for a week behind a file no step linked;
+# fixture-tested by scripts/test-post-deploy-home-assistant-dashboards.sh +
+# the post-deploy-home-assistant-dashboards-selftest flake check).
+# shellcheck source=scripts/lib/home-assistant-dashboards-probe.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/home-assistant-dashboards-probe.sh"
 
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
@@ -3904,6 +3924,17 @@ hydra_section "$PORT_HYDRA" "$PORT_HYDRA_QUEUE_RUNNER"
 echo ""
 echo "=== §31 timers the generation wants ==="
 wanted_timers_section
+
+# --- §32 Home Assistant dashboards (services.home-assistant) ---
+# A dashboard in YAML mode is a file the unit links into its state
+# directory before every start. Home Assistant names no cause when the
+# file is missing: the page is one empty card (the Airspace dashboard,
+# from generation 1080 to 2026-12-29). The section reads every declared
+# file's link, then what the Airspace card needs beside it
+# (lib/home-assistant-dashboards-probe.sh).
+echo ""
+echo "=== §32 Home Assistant dashboards ==="
+home_assistant_dashboards_section
 
 # --- Summary ---
 echo ""
