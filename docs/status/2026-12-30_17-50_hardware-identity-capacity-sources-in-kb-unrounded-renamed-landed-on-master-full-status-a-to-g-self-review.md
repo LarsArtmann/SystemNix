@@ -13,8 +13,8 @@ then wait). Pins: SystemNix `ca1cec5cd`, hardware-identity `a44ec3c`. I read
 
 - The rename is on hardware-identity master: 35 files, carried by the
   auto-commit daemon as nine `chore: auto-commit` commits (`98cb36f` to
-  `d6a22c7`, 17:06), tree clean at `a44ec3c`.
-- A 15-step script on a detached worktree whose 35 files were compared
+  `d6a22c7`, 17:06 to 17:08), tree clean at `a44ec3c`.
+- A 13-step script on a detached worktree whose 35 files were compared
   byte for byte with the landed ones (`cmp`, 35 compared, the one
   difference being the other session's import hunk in
   `src/collect_deep.rs`): `cargo fmt`, the Go registry table and
@@ -84,9 +84,10 @@ then wait). Pins: SystemNix `ca1cec5cd`, hardware-identity `a44ec3c`. I read
 
 ## b) PARTIALLY DONE
 
-- The hardware-identity merge gate: 13 of its legs ran green through my
-  script; the MSRV battery, `cargo machete`, the wasm32 check and the
-  fuzz crate did not run (named above).
+- The hardware-identity merge gate: my script's 13 steps ran green; the
+  gate's own legs that my script does not have (the MSRV battery,
+  `cargo machete`, the wasm32 check) and the fuzz crate did not run
+  (named above).
 - The macOS arm: written, not executed.
 - `README.md` of hardware-identity: one line of an older excerpt
   (`sources (94)`, 2026-10) now reads `mem_total_kb:129963376`; the
@@ -107,9 +108,10 @@ then wait). Pins: SystemNix `ca1cec5cd`, hardware-identity `a44ec3c`. I read
 - The television hook's browser step: found failing at 03:02 (the tree
   pins WebOS Chromium 1.1.39, the set has 1.1.38; the bare-path
   `appInstallService` call answers nothing; a 118 MB copy stays on the
-  set's 422 MB partition). In the last three hours the unit ended
-  `Finished` on 18 of 18 runs, which says only that the set was not
-  reached; the failure is neither fixed nor re-observed.
+  set's 422 MB partition). In the last three hours 18 of 18 runs ended
+  `Finished` with the line `the television does not answer (switched off,
+  or its network is down): nothing to compare`, which says only that the
+  set was not reached; the failure is neither fixed nor re-observed.
 
 ## c) NOT STARTED
 
@@ -163,7 +165,8 @@ session part, in the order in which they happened.
    is what saved the hour.
 6. **An overclaim in my final message.** I listed markdownlint among the
    checks on the landed bytes; it had run on the first base only. It ran
-   on `a44ec3c` at 17:44, rc 0, while this report was being written.
+   on `a44ec3c` at 17:44, rc 0, while this report was being written. In
+   the same message I wrote "15 steps"; the script has 13.
 7. **No attribution in history.** One logical change is nine footless
    `chore: auto-commit` commits; the CHANGELOG entry is its only record.
 
