@@ -261,10 +261,15 @@ in
         broadwell.fail("test -e /run/secrets/ai-meter-client-key")
         # The system trust bundle carries the dnsblockd CA: it verifies the
         # chain of the certificate the LAN door served on 2026-12-13, at a
-        # fixed time inside that certificate's validity.
+        # fixed time inside that certificate's validity. The certificate is
+        # handed over like the verify script is (the_script): read from the
+        # store inside the guest, it was one of the 45 of 939 entries that the
+        # guest's store overlay did not list, on every run on broadwell.
+        leaf = "/etc/broadwell-test/door-leaf.pem"
+        broadwell.copy_from_host("${doorLeafFile}", leaf)
         broadwell.succeed(
             "${pkgs.openssl}/bin/openssl verify -attime ${toString doorLeaf.verifyAt}"
-            " -CAfile /etc/ssl/certs/ca-certificates.crt ${doorLeafFile}"
+            " -CAfile /etc/ssl/certs/ca-certificates.crt " + leaf
         )
         # The kernel carries the short name (first boot on the machine,
         # 2026-12-12: `hostname` printed "broadwell"); the fully qualified one
