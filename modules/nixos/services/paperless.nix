@@ -566,6 +566,114 @@ _: {
             AUTO values back.
           '';
         };
+
+        workflows = lib.mkOption {
+          type = lib.types.listOf (
+            lib.types.submodule {
+              options = {
+                name = lib.mkOption {
+                  type = lib.types.str;
+                  description = "Workflow name; unique among the declared workflows (the create-only key).";
+                };
+                order = lib.mkOption {
+                  type = lib.types.ints.positive;
+                  default = 1;
+                  description = "Run order among the workflows (paperless's default 1; lower runs first).";
+                };
+                enabled = lib.mkOption {
+                  type = lib.types.bool;
+                  default = true;
+                  description = ''
+                    Whether the workflow is created enabled. Create-only: the
+                    switch of an existing workflow is never written again, so
+                    a disable made in the UI during an incident sticks across
+                    every deploy (the 2026-10-19 Queue Bills lesson).
+                  '';
+                };
+                triggers = lib.mkOption {
+                  type = lib.types.listOf (
+                    lib.types.enum [
+                      "consumption"
+                      "document-added"
+                      "document-updated"
+                      "manual"
+                    ]
+                  );
+                  default = [ "document-added" ];
+                  description = ''
+                    When the workflow runs: consumption started (1), document
+                    added (2, after consumption when the text exists),
+                    document updated (3) or manual (5). Sources stay at
+                    paperless's default (consume folder, API upload, mail
+                    fetch).
+                  '';
+                };
+                actions = lib.mkOption {
+                  type = lib.types.listOf (
+                    lib.types.submodule {
+                      options = {
+                        fields = lib.mkOption {
+                          type = lib.types.listOf (
+                            lib.types.enum [
+                              "title"
+                              "tags"
+                              "correspondent"
+                              "document_type"
+                              "storage_path"
+                              "created"
+                            ]
+                          );
+                          default = [
+                            "title"
+                            "tags"
+                            "correspondent"
+                          ];
+                          description = ''
+                            The suggestion fields one "Apply AI suggestions"
+                            action applies. Every action is one classification
+                            round of the LLM; two actions with disjoint fields
+                            give title/tags and correspondent their own
+                            create-missing and overwrite switches.
+                          '';
+                        };
+                        createMissing = lib.mkOption {
+                          type = lib.types.bool;
+                          default = false;
+                          description = ''
+                            Create tags, correspondents, document types or
+                            storage paths the suggestion names and that do not
+                            exist yet.
+                          '';
+                        };
+                        overwriteExisting = lib.mkOption {
+                          type = lib.types.bool;
+                          default = false;
+                          description = ''
+                            Overwrite a value the document already carries.
+                            A document added by consumption always carries a
+                            title (its file name), so a title suggestion only
+                            lands with this on; tags are added either way.
+                          '';
+                        };
+                      };
+                    }
+                  );
+                  default = [ ];
+                  description = "The workflow's actions; each one an Apply AI suggestions round.";
+                };
+              };
+            }
+          );
+          default = [ ];
+          description = ''
+            Workflows ensured to exist through the REST API by the
+            paperless-dashboard-provision oneshot, in the store path the
+            first switch restarts it on. Create-only by name: an existing
+            workflow of that name is never modified, so a change here lands
+            only for a workflow that is not there yet (rename it, or remove
+            it in the UI first).
+          '';
+        };
       };
 
       # Incident-remediation surface (2026-10-19 Wave-6: the hot-db flip left
@@ -611,6 +719,39 @@ _: {
                 || !(options ? services.pocket-id-config)
                 || builtins.any (g: g.name == oidcAdminGroup) config.services.pocket-id-config.provision.userGroups;
               message = "services.paperless: OIDC superuser/staff group '${oidcAdminGroup}' is not declared in services.pocket-id-config.provision.userGroups";
+            }
+            {
+              assertion =
+                !cfg.enable
+                || cfg.llmUpstream != "llama-chat"
+                || !(options ? services.llama-chat)
+                || config.services.llama-chat.enable;
+              message = "services.paperless.llmUpstream = \"llama-chat\" needs services.llama-chat.enable = true: every native AI suggestion would call a port nothing serves";
+            }
+            {
+              assertion =
+                !cfg.enable
+                || cfg.llmUpstream != "fastflowlm"
+                || !(options ? services.fastflowlm)
+                || config.services.fastflowlm.enable;
+              message = "services.paperless.llmUpstream = \"fastflowlm\" needs services.fastflowlm.enable = true: every native AI suggestion would call a port nothing serves";
+            }
+            {
+              assertion =
+                (builtins.length dcfg.workflows)
+                == (builtins.length (lib.unique (map (wf: wf.name) dcfg.workflows)));
+              message = "services.paperless-dashboard.workflows: duplicate workflow names are not allowed (create-only convergence keys on the name)";
+            }
+            {
+              # The rule of paperless's WorkflowSerializer: suggestions are made
+              # from the document content, which does not exist until after
+              # consumption has finished, so the API refuses a workflow whose
+              # only trigger is consumption started. Refused at eval instead
+              # of by a failed provisioner run.
+              assertion = builtins.all (
+                wf: wf.actions == [ ] || builtins.any (t: t != "consumption") wf.triggers
+              ) dcfg.workflows;
+              message = "services.paperless-dashboard.workflows: an Apply AI suggestions action needs a trigger other than consumption (document-added, document-updated or manual)";
             }
           ];
         }
@@ -720,21 +861,25 @@ _: {
               # ledger entry, so a rejected duplicate never re-uploads.
               PAPERLESS_CONSUMER_DELETE_DUPLICATES = true;
 
-              # --- Paperless AI (v3) on the local NPU LLM -------------------
-              # FastFlowLM is OpenAI-compatible and ignores the Authorization
-              # header entirely (verified: no auth handling in the binary), so
-              # a static dummy key satisfies llama-index's "key required"
-              # guard without a sops secret. LLM_ALLOW_INTERNAL_ENDPOINTS
-              # defaults to true (localhost endpoints allowed).
+              # --- Paperless AI (v3) on the local LLM ------------------------
+              # Backend "openai-like" against services.paperless.llmUpstream:
+              # llama-chat by default (through ai-meter when it is on; the
+              # minted key then arrives through the EnvironmentFile below and
+              # replaces this dummy). llama-server and FastFlowLM ignore the
+              # Authorization header, so a dummy satisfies llama-index's
+              # "key required" guard without a sops secret.
+              # LLM_ALLOW_INTERNAL_ENDPOINTS defaults to true (localhost
+              # endpoints allowed).
               PAPERLESS_AI_ENABLED = true;
               PAPERLESS_AI_LLM_BACKEND = "openai-like";
               PAPERLESS_AI_LLM_ENDPOINT = llmEndpoint;
-              PAPERLESS_AI_LLM_MODEL = config.services.fastflowlm.model;
-              PAPERLESS_AI_LLM_API_KEY = "fastflowlm-local-no-auth";
-              # Socket activation cold-loads the 21.6 GB model in 2-5 min; the
-              # default 120s timeout would abort the first AI request after an
-              # idle unload. 480s matches the fastflowlm proxy deadline (v1.0.2
-              # weights grew 13.6 GB → 21.6 GB — 300s sat exactly at the boundary).
+              PAPERLESS_AI_LLM_MODEL = llmModel;
+              PAPERLESS_AI_LLM_API_KEY = "local-llm-no-auth";
+              # The brain loads on demand: 111-202 s to /health for the Qwen4
+              # cold load in the unit-shaped sandbox, far longer inside an IO
+              # storm, and the default 120s timeout would abort the first AI
+              # request of an idle period. 480 s was FastFlowLM's cold-load
+              # budget and covers llama-chat's the same way.
               PAPERLESS_AI_LLM_REQUEST_TIMEOUT = 480;
               # Pin suggestion output to German — the archive's majority
               # language (DE docs/receipts + PL statements + EN manuals).
