@@ -690,12 +690,14 @@ in
 
     with subtest("25. the apply carries the hwid the tree carries to the set and reads it back by its hash; on a stand-in that is no ARM machine the tool is not run"):
         apply_with_hwid = "${televisionStandinHwid}/bin/television-apply"
+        # A set without the file: the compare names it missing and prints no line about running it.
+        status, words = run_apply("--check", apply_with_hwid)
+        assert status == 1 and "DIFF  hwid" in words and not_run not in words, words
+        assert machine.succeed("test -e " + hwid_file + " && echo present || echo absent").strip() == "absent", "the compare wrote the hwid"
         machine.succeed("echo stale > " + hwid_file)
         status, words = run_apply("--check", apply_with_hwid)
-        assert status == 1, words
-        assert "DIFF  hwid" in words, words
+        assert status == 1 and "DIFF  hwid" in words, words
         assert machine.succeed("cat " + hwid_file).strip() == "stale", "the compare wrote the hwid"
-        assert not_run not in words, "a set without the tool was read as one that carries it: " + words
         status, words = run_apply("", apply_with_hwid)
         assert status == 0 and "DIFF" not in words, words
         assert "ok    hwid" in words, words
