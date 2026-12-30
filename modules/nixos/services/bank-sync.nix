@@ -674,6 +674,64 @@
                 };
               };
 
+          # Mercury transaction attachments ride the same weekly timer
+          # (2026-12-30): `paperless --provider` takes ONE provider per run,
+          # so the provider that files its documents as attachments on its
+          # transaction rows gets a unit of its own beside the Wise run. It
+          # is ordered AFTER that run so two archive runs never pile their
+          # consumption tasks on Paperless at once, and it requires nothing
+          # of it: a failed Wise run must not skip Mercury. The Mercury API
+          # key comes from the daemon env file (BANK_SYNC_MERCURY_API_KEY, a
+          # read-only token is enough); the provider serves no statements,
+          # so the unit passes --receipts only. First live count
+          # (2026-12-29): 23 attachments on 22 of 620 transactions, 21 of
+          # them on one ARCHIVED account.
+          systemd.services.bank-sync-paperless-mercury =
+            lib.mkIf (config.services.bank-sync.paperlessArchive.enable && paperlessEnabled)
+              {
+                description = "Bank-Sync weekly Paperless-ngx archival of Mercury transaction attachments";
+                after = [
+                  "network-online.target"
+                  "bank-sync-storage-dir.service"
+                  "bank-sync-paperless-token.service"
+                  "bank-sync-paperless.service"
+                ];
+                wants = [
+                  "network-online.target"
+                  "bank-sync-storage-dir.service"
+                ];
+                requires = [ "bank-sync-paperless-token.service" ];
+                unitConfig.RequiresMountsFor = [ cfg.dataDir ];
+                inherit onFailure;
+                startLimitBurst = 5;
+                startLimitIntervalSec = 300;
+                # Started by the weekly archival timer alone, never a job of
+                # the switch transaction (the qonto-import lesson of
+                # 2026-12-19).
+                wantedBy = [ "bank-sync-paperless.timer" ];
+                serviceConfig = lib.mkMerge [
+                  {
+                    Type = "oneshot";
+                    User = "bank-sync";
+                    Group = "bank-sync";
+                    ExecStart = "${lib.getExe cfg.package} paperless --provider mercury --receipts";
+                    Environment = [
+                      "BANK_SYNC_DATABASE_PATH=${cfg.dataDir}/data.db"
+                      "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString ports.paperless}"
+                    ];
+                    EnvironmentFile = [
+                      envTemplate.path
+                      "/run/bank-sync-paperless/env"
+                    ];
+                    TimeoutStartSec = "6h";
+                  }
+                  (harden {
+                    ReadWritePaths = [ cfg.dataDir ];
+                  })
+                  (serviceOneshotDefaults { })
+                ];
+              };
+
           # ── Qonto historical statements: import + Paperless archival ──
           #
           # The pre-Wise era lives as Qonto CSV exports in the bank-sync
