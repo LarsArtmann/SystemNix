@@ -100,6 +100,17 @@ _: {
           fi
         '';
 
+        assertions = [
+          {
+            assertion = config.systemd.user.services.niri-session-env-gate.restartIfChanged == false;
+            message = "niri-config: niri-session-env-gate must keep restartIfChanged = false. Its ExecStop scrubs XDG_SESSION_ID from the user manager, so a switch that restarts the unit mid-session leaves niri.service's ConditionEnvironment unmet (generation 1101, 2026-12-30 14:11: the compositor never came back and the live desktop was logged out).";
+          }
+          {
+            assertion = lib.hasInfix "X-RestartIfChanged=false" config.systemd.user.units."niri.service".text;
+            message = "niri-config: niri.service must keep X-RestartIfChanged=false. A switch that restarts the compositor is a logout of the live desktop (generation 1101, 2026-12-30 14:11).";
+          }
+        ];
+
         systemd = {
           user = {
             units =
