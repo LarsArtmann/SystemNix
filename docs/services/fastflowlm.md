@@ -40,7 +40,7 @@ queues in-socket, the slot is held from accept to close).
 
 | Consumer                                                 | Concurrency | Notes                                                                                                          |
 | -------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
-| paperless celery ×2 workers (`PAPERLESS_TASK_WORKERS=2`) | ≤2          | native AI suggestions (v3.1 workflow); one in-flight LLM call per worker                                       |
+| paperless celery ×2 workers (`PAPERLESS_TASK_WORKERS=2`) | ≤2          | former consumer: the native AI moved to llama-chat on 2026-12-30 (services.paperless.llmUpstream)              |
 | paperless-gpt daemon (:8106)                             | ≤1          | langchaingo client, rate-limited (default 120 rpm, 3 retries, 30s backoff cap) — sequential per document batch |
 | papdashboard PAP_INSIGHT enricher                        | ≤1          | periodic insight generation                                                                                    |
 | PMA go-commit daemon                                     | ≤1          | commit-message generation, bursty                                                                              |

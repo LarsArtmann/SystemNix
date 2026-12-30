@@ -34,7 +34,8 @@ crush provider gemini      → http://127.0.0.1:8107/v1/gemini/v1beta/models/<m>
 crush provider synthetic   → http://127.0.0.1:8107/v1/synthetic/chat/completions   → https://api.synthetic.new/openai/v1
 crush lenses llama-chat,   → http://127.0.0.1:8107/v1/llama-chat/chat/completions  → 127.0.0.1:8850 (llama.cpp)
 llama-chat-thinking
-paperless-gpt             → http://127.0.0.1:8107/v1/fastflowlm/chat/completions  → 127.0.0.1:52625 (FastFlowLM)
+paperless-gpt             → http://127.0.0.1:8107/v1/llama-chat/chat/completions  → 127.0.0.1:8850 (llama.cpp)
+paperless native AI       → http://127.0.0.1:8107/v1/llama-chat/chat/completions  → 127.0.0.1:8850 (llama.cpp, client paperless-ai)
 inboxclean chat           → http://127.0.0.1:8107/v1/llama-chat/chat/completions  → 127.0.0.1:8850 (llama.cpp)
 browser-history AI        → http://127.0.0.1:8107/v1/llama-chat/chat/completions  → 127.0.0.1:8850 (llama.cpp)
 cv coaching + tailor      → http://127.0.0.1:8107/v1/synthetic/chat/completions   → https://api.synthetic.new/openai/v1

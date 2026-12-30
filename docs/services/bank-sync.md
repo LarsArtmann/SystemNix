@@ -244,3 +244,33 @@ arrives on every account row, is not stored. So this tree names providers and
 secret keys and never the entity behind them; a name read from the dashboard,
 an export or the mesh log is "a business profile" in every file here
 (owner, 2026-12-14).
+
+**Prod shows one "Unassigned" row and no entity, and that is construction,
+not drift (read 2026-12-30).** `/banks` (ADR-028) always renders the card
+and rolls every account into `Unassigned` (28 accounts, 4 closed) because
+the daemon loads NO config file: the unit passes no `--config` and sets
+`WorkingDirectory` to the data directory, which holds no `bank-sync.yaml`;
+the upstream module (`deploy/nixos/bank-sync.nix`) configures the daemon
+through environment files alone and declares no option for a config file;
+and the `entities:` block is config-file only by design (`pkg/config`: a
+list of structs has no environment seam, unlike `BANK_SYNC_MESH_NATS_URL`).
+The eight mappings of `~/books/journal.yaml` never reach bank-sync, and
+neither repository carries a row for the gap. An entity with accounts is a
+deploy change: a module option that renders a config file into the store
+and passes `--config` (the two entities of the books are already named in
+this tree; every other account stays Unassigned under the ruling above), or
+an environment seam upstream (`BANK_SYNC_ENTITIES_FILE`, the shape the demo
+takes through `BANK_SYNC_DEMO_ENTITIES`). Until one exists the card counts
+unowned accounts.
+
+**The unit's `BANK_SYNC_SYNC_INTERVAL=5m` reaches no config key
+(2026-12-30).** The key is `sync.sync_interval`, whose environment name is
+`BANK_SYNC_SYNC_SYNC_INTERVAL`; the upstream module's `syncInterval`
+renders the shorter name, which lands on nothing, and its module eval test
+pins that name. The journal says what runs: `starting continuous sync
+interval=15m0s`, the application default (the rendered env file carries
+four keys, none for the interval). The sentinel arithmetic above (4 cycles
+≈ 1h) is right; the module's "5m" and its "prod de facto runs 5m" comment
+are not. Which interval is wanted is an owner decision (the module's own
+comment defers it to its ROADMAP Q16): 5m means three times the API calls
+and SCA exposure.

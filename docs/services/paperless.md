@@ -17,7 +17,7 @@
 | Secret bridge   | `paperless-oidc-setup.service` oneshot: reads the Pocket ID client secret via `LoadCredential`, writes the allauth provider JSON (single-line via `jq -c`) + `PAPERLESS_DISABLE_REGULAR_LOGIN=true` + `PAPERLESS_REDIRECT_LOGIN_TO_SSO=true` into `/var/lib/paperless-oidc/oidc.env` |
 | Env attach      | `EnvironmentFile = ["-/var/lib/paperless-oidc/oidc.env"]` — attached DIRECTLY via systemd, **never** via the nixpkgs `environmentFile` option (bash `source` strips JSON quotes — the reason the bridge exists)                                                                      |
 | Caddy           | plain `reverse_proxy` (native OIDC ⇒ `protectedVHost` would double-auth). `/admin/*` AND exact `/admin` → 403                                                                                                                                                                        |
-| Sidecars        | Tika (:9998) + Gotenberg (:3199) for Office/E-Mail consume; paperless-ai on FastFlowLM + llama-rag embeddings                                                                                                                                                                        |
+| Sidecars        | Tika (:9998) + Gotenberg (:3199) for Office/E-Mail consume; native AI behind llama-chat + llama-rag embeddings                                                                                                                                                                       |
 | Deploy ordering | deploy.sh restarts `paperless-oidc-setup` BEFORE `paperless-web` (env file read at process start only)                                                                                                                                                                               |
 
 ## SSO-only semantics (the non-obvious parts)
@@ -262,6 +262,64 @@ journalctl -u paperless-dashboard-provision.service -o cat --no-pager | tail -20
 # view was confirmed present in dashboard_views_visible_ids
 ```
 
+## The Apply AI suggestions workflow (native AI, 2026-12-30)
+
+Paperless's native AI applies its suggestions by itself only through a
+workflow that carries the `Apply AI suggestions` action (3.1.0+, #13639);
+without one, the suggestions of
+`GET /api/documents/<id>/ai_suggestions/` stay manual. The workflow is
+declared, not clicked together: `services.paperless-dashboard.workflows`
+renders each entry into the body `POST /api/workflows/` takes (the trigger
+types and the action type 8 are paperless's integer choices, read at
+3.6.2) and the `paperless-dashboard-provision` oneshot creates it,
+**create-only by name**: a workflow that exists is left alone, its enabled
+switch included, so a disable made in the UI during an incident survives
+every deploy (the 2026-10-19 Queue Bills lesson), and a change to a
+declared entry lands only after the workflow of that name was removed in
+the UI or renamed here.
+
+The route of the suggestions is `services.paperless.llmUpstream`
+(`llama-chat` by default: through ai-meter at `/v1/llama-chat` when the
+proxy is on, direct at `:8850/v1` otherwise; `fastflowlm` for a host that
+runs it). Until 2026-12-30 the endpoint named FastFlowLM's port
+unconditionally, dead on evo-x2 since the owner directive of 2026-11-05,
+so every native AI call failed at the connection. The proxy key is the
+ai-meter client `paperless-ai` (`PAPERLESS_AI_LLM_API_KEY`,
+`/run/ai-meter-keys/paperless-ai.env`); the embeddings key stays the
+client `paperless`.
+
+**State on evo-x2:** one workflow, "AI suggestions", declared DISABLED.
+The provisioner creates it switched off at the first deploy that carries
+this, and the go-live is one switch in the UI (the workflows page of the
+settings). Disabled on purpose: gate A4 of the AI-max plan (a green
+stage-0 eval, the paperless-gpt section below) has not been run against
+the llama-chat route, and no live suggestion round was made on 2026-12-30
+(the brain was unloaded inside an IO storm, and a session does not wake
+it).
+
+The entry holds two actions because paperless keeps `create missing` and
+`overwrite existing` per action, and every action is one classification
+round of the LLM (plus one localization call: the output language is
+German):
+
+- title + tags, create-missing ON, overwrite ON: a document always
+  carries a title after consumption (its file name), so the title
+  suggestion only lands with overwrite on; the tags it names are created.
+- correspondent, create-missing OFF, overwrite OFF: matched against the
+  existing correspondents only, never created (a wrongly created one
+  would stay in the vocabulary of the classifier).
+
+The trigger is document added (2), the sources at paperless's default
+(consume folder, API upload, mail fetch). Paperless skips a document
+with empty content by itself.
+
+Reads: the done line of the provisioner carries `ensured_workflows=N
+workflow_skipped=N`, and the workflow lives at `/api/workflows/`. Once it
+is switched on, each arriving document costs two llama-chat rounds, and
+a cold brain makes the first one wait for the load (minutes inside a
+storm; `PAPERLESS_AI_LLM_REQUEST_TIMEOUT` is 480 s): the task-queue unit
+logs a round that runs out of time.
+
 ## Known traps (pointers)
 
 - Engine-switch bootstrap (sqlite→PG `src-version`/`superuser-state` survival) — AGENTS Paperless section
@@ -283,7 +341,7 @@ Knowledge below moved verbatim from the root AGENTS.md restructure — it is the
 - **`PAPERLESS_CONSUMER_DELETE_DUPLICATES=true` (2026-09-06):** paperless's DEFAULT only WARNS on duplicate content and stores it anyway — the same bank statement mailed to two mailboxes arrived via InboxClean's PER-ACCOUNT ledgers within seconds and every byte-identical copy was archived (journal: "Consuming duplicate … 1 existing document(s) share the same content", then succeeded with a NEW document_id). Rejection at the door is correct for an automated archive; papersync's fire-and-forget upload already ledgered the task, so a rejected duplicate never re-uploads. Cleanup of the 2 dupes: `inboxclean paperless --backfill --prune` (keeps oldest per checksum)
 - **Layer 1 SSO (native OIDC via Pocket ID, 2026-09-02):** django-allauth `openid_connect` provider; client `paperless` registered in `pocket-id.nix` (callback `/accounts/oidc/pocket-id/login/callback/`, PKCE both sides — allauth URL routing fixes the callback path). `PAPERLESS_SOCIAL_AUTO_SIGNUP=true` provisions the user on first login (first passkey login verified live 2026-09-02). **SSO-ONLY (user decision: "I do not like password logins"):** `PAPERLESS_DISABLE_REGULAR_LOGIN=true` + `PAPERLESS_REDIRECT_LOGIN_TO_SSO=true` ride in the SAME runtime env file as the client secret — a degraded bridge (secret missing → condition-skip → file absent) AUTOMATICALLY restores the password form as break-glass; SSO fully on or fully off, never a locked-out middle. **`REDIRECT_LOGIN_TO_SSO` is a CLIENT-SIDE redirect** — the login template auto-submits the first provider form via JS; there is NO 302. The login page answers 200 with provider form + `getElementById` auto-submit script and NO `type="password"` input — exactly the Gatus + post-deploy smoke signals (a password field reappearing = bridge degraded = break-glass serving). `DISABLE_REGULAR_LOGIN` does NOT cover the Django admin nor API password login: Caddy hard-blocks `/admin/*` (403, live-verified); the REST API keeps password auth for mobile-app compatibility. The provider JSON carries the client secret, so the `paperless-oidc-setup` oneshot (LoadCredential → jq injection) writes `/var/lib/paperless-oidc/pocket-id.env`, attached to all 4 paperless units via `EnvironmentFile = [-...]`. **The env file must NEVER go through the nixpkgs module's `environmentFile` option** — the `paperless-manage` wrapper bash-`source`s that file, and bash strips the inner quotes of raw JSON (`{"a":"b"}` → `{a:b}`, verified) which then fails `json.loads` in Django settings and breaks every manage command incl. the daily exporter; systemd's EnvironmentFile parser takes unquoted values literally, hence direct unit attachment. `server_url` is the BARE issuer (allauth's `wk_server_url` appends `/.well-known/openid-configuration` when the URL lacks `/.well-known/`); `token_auth_method = client_secret_basic` pinned per the paperless v3 migration note. Break-glass without redeploy (root): `rm /var/lib/pocket-id/client-secrets/paperless && systemctl restart paperless-oidc-setup paperless-web` → password form returns; restore via `systemctl restart pocket-id-provision paperless-oidc-setup paperless-web`. <!-- format:allow -->
 - **PostgreSQL backend** (`database.createLocally`, shared with Immich, peer-auth unix socket — no password secret). **The engine-switch bootstrap trap (live incident 2026-08-18):** the nixpkgs scheduler preStart gates `manage.py migrate` on `${dataDir}/src-version` and `manage_superuser` on `${dataDir}/superuser-state` — BOTH survive an engine swap and match (same package version/password), so a fresh PG DB gets NO tables and NO admin: scheduler crash-loops `UndefinedTable: relation "auth_user" does not exist` and web/consumer/task-queue fail as dependencies. `paperless-sqlite-to-pg-migration` oneshot (ConditionPathExists on legacy `db.sqlite3`) drops BOTH files so the bootstrap re-runs once; remove `db.sqlite3*` after PG proves stable to self-neutralize it
-- **Paperless AI on the NPU LLM:** `PAPERLESS_AI_LLM_*` → FastFlowLM (`:52625/v1`, model from `config.services.fastflowlm.model`), dummy API key `fastflowlm-local-no-auth` (llama-index requires a key; flm ignores Authorization entirely — binary-verified). `PAPERLESS_AI_LLM_REQUEST_TIMEOUT = 480` because socket-activation cold-loads 21.6 GB (2-5 min; raised from 300s with v1.0.2 — the old value sat exactly at the worst-case boundary). **UI-saved values OVERRIDE env vars** (`paperless/config.py`: `app_config.x or settings.X` — DB rows beat env), so env-var changes appear dead if the settings UI ever saved a value. **AI capability audit + adoption roadmap (2026-10-02): `docs/research/2026-10-02_paperless-ngx-ai-deep-dive.html`** — adoption score 42/100; the actionable items are queued in TODO_LIST.md/docs/todo/services.md (workflow automation, paperless-gpt extraction, env hygiene, vision OCR); Azure remote OCR + clusterzx/paperless-ai were evaluated and rejected there (finding #7)
+- **Paperless AI on llama-chat:** `PAPERLESS_AI_LLM_*` → `services.paperless.llmUpstream` (default `llama-chat`: `http://127.0.0.1:8107/v1/llama-chat` through ai-meter, direct `:8850/v1` without it; `fastflowlm` for a host that runs it — until 2026-12-30 the endpoint named FastFlowLM's `:52625/v1` unconditionally, dead on evo-x2 since 2026-11-05). Dummy API key `local-llm-no-auth` in the unit environment (llama-index requires a key; the local servers ignore Authorization), replaced by the minted proxy key of the ai-meter client `paperless-ai` through `/run/ai-meter-keys/paperless-ai.env`. `PAPERLESS_AI_LLM_REQUEST_TIMEOUT = 480` because the brain loads on demand (111-202 s to `/health` for the Qwen4 cold load in the sandbox, far longer inside an IO storm; the value was FastFlowLM's cold-load budget). The native suggestions apply themselves only through the workflow described under "The Apply AI suggestions workflow". **UI-saved values OVERRIDE env vars** (`paperless/config.py`: `app_config.x or settings.X` — DB rows beat env), so env-var changes appear dead if the settings UI ever saved a value. **AI capability audit + adoption roadmap (2026-10-02): `docs/research/2026-10-02_paperless-ngx-ai-deep-dive.html`** — adoption score 42/100; the actionable items are queued in TODO_LIST.md/docs/todo/services.md (workflow automation, paperless-gpt extraction, env hygiene, vision OCR); Azure remote OCR + clusterzx/paperless-ai were evaluated and rejected there (finding #7)
 - **Embeddings (RAG semantic search) on llama-server (GPU):** `PAPERLESS_AI_LLM_EMBEDDING_*` → llama-server embeddings instance (`:8848/v1`, model `bge-m3`), dummy API key `llama-server-no-auth`. Served by the `llama-rag` module — two lightweight llama-server instances (embeddings + reranker) on the GPU (ROCm). See the llama-rag section below. **llama-rag config-DISABLED 2026-09-16** (mid-load spin regression, see the llama-rag section) — these env vars now point at a dead endpoint; paperless-ai disables RAG gracefully until the module is re-enabled
 - **Outbound email rides the mail relay (2026-09-02):** `PAPERLESS_EMAIL_*` → `127.0.0.1:25` when `services.mail-relay` is enabled (VM tests / relay-less hosts omit the block entirely — Django keeps its inert localhost default). Share links + account mails; see the Mail Relay section. **Inbound mail consumption is UI-configured** (Settings → Mail accounts/rules; poll cron `PAPERLESS_EMAIL_TASK_CRON`, default */10) — needs a mailbox decision, nothing to deploy
 - **Every `paperless-manage` invocation runs a deployment WRITE-PROBE into DATA_DIR (2026-09-16):** paperless-ngx 3.1.x `src/paperless/checks.py:33` writes `__paperless_write_test_<pid>__` into DATA_DIR on EVERY manage call — any unit that execs `paperless-manage` under `ProtectSystem=strict` needs `ReadWritePaths = [ cfg.dataDir ]` (+ `unitConfig.RequiresMountsFor`, which also satisfies mount-gating-audit). Symptom when missing: `OSError: [Errno 30] Read-only file system: …__paperless_write_test_…` killing every manage call downstream — the 2026-09-16 `paperless-dashboard-provision` failure (`token mint failed for 'admin'` was pure collateral: the mint rides the same manage wrapper)

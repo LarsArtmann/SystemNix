@@ -652,6 +652,12 @@ beside the plain entry, and a turn shows the reasoning as a block with
 
 ## Consumers
 
+- **paperless native AI** (`modules/nixos/services/paperless.nix`,
+  `services.paperless.llmUpstream = "llama-chat"`, since 2026-12-30; ai-meter
+  client `paperless-ai`): the title, tag and correspondent suggestions of the
+  "Apply AI suggestions" workflow, two classification rounds per arriving
+  document once the workflow is switched on (declared disabled on evo-x2,
+  `docs/services/paperless.md`).
 - **crush** (`platforms/nixos/users/home.nix`, lines rendered by
   `modules/nixos/services/_llama-chat-crush.nix`): two model entries over the
   same served id. The **plain lens** `llama-chat/<alias>` never thinks (the
