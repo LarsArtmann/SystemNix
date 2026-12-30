@@ -94,7 +94,9 @@ let
   # the build, not a file that exists only after it.
   television = inputs.self.packages.${system}.television;
   staticHwid = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
-  televisionInputs = builtins.attrNames television.inputDrvs;
+  # For the message of a failure alone: a derivation path carries its context, and a context that names a .drv
+  # may not sit in the attribute of another derivation.
+  televisionInputs = map builtins.unsafeDiscardStringContext (builtins.attrNames television.inputDrvs);
 
   cases = [
     {
