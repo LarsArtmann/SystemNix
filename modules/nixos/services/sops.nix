@@ -217,6 +217,24 @@ in
                   hermes_github_read_token = "github_read_token";
                 }
             )
+            // lib.optionalAttrs (svcEnabled "stargazer-log") (
+              # The GitHub token of the stars log: a fine-grained PAT that
+              # reads public repositories (the census lists every stargazer
+              # of every repository, which answers 401 to an anonymous
+              # client). Own file, like hermes-github-token.yaml: created
+              # public-key-only, so the user sets the real token after
+              # minting the PAT. Ships as a PLACEHOLDER: the unit's launcher
+              # exports a token only when the file holds one
+              # (modules/nixos/services/stargazer-log.nix). Root-owned on
+              # purpose: the unit takes it as a credential (PID 1 reads it).
+              mkKeyedSecrets "stargazer-log.yaml"
+                {
+                  restartUnits = [ "stargazer-log.service" ];
+                }
+                {
+                  stargazer_log_github_token = "github_token";
+                }
+            )
             // lib.optionalAttrs (svcEnabled "crush-daily") (
               mkSecrets "crush-daily.yaml" {
                 owner = primaryUser;
