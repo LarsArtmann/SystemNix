@@ -22,6 +22,9 @@
 #      by the timer alone, and it opens the database only through its gate
 #      (the stamp ExecCondition, the wait for bank-sync.service, the stamp
 #      ExecStartPost). The stage copy stays in the boot transaction.
+#   7. (2026-12-30) Mercury transaction attachments: a second oneshot on
+#      the SAME weekly timer, ordered after the Wise run, requiring only
+#      the token mint; absent whenever the Wise units are absent.
 {
   pkgs,
   inputs,
@@ -146,6 +149,7 @@ let
   oneshot = archivalOn.systemd.services.bank-sync-paperless;
   envFiles = oneshot.serviceConfig.EnvironmentFile;
   mint = archivalOn.systemd.services.bank-sync-paperless-token;
+  mercuryOneshot = archivalOn.systemd.services.bank-sync-paperless-mercury;
 
   # 6: the Qonto import's wiring (the gate script itself is driven by
   # scripts/test-bank-sync-qonto-import-gate.sh; this pins that the unit
@@ -241,18 +245,33 @@ let
         && archivalOn.systemd.timers.bank-sync-paperless.timerConfig.Persistent;
     }
     {
+      # 7 (2026-12-30): Mercury transaction attachments ride the same timer.
+      name = "mercury-attachments-unit-runs-receipts-on-the-weekly-timer";
+      pass =
+        lib.hasSuffix "paperless --provider mercury --receipts" mercuryOneshot.serviceConfig.ExecStart
+        && builtins.elem "bank-sync-paperless.timer" archivalOn.systemd.services.bank-sync-paperless-mercury.wantedBy
+        && builtins.elem "bank-sync-paperless.service" archivalOn.systemd.services.bank-sync-paperless-mercury.after
+        && builtins.elem "bank-sync-paperless-token.service" archivalOn.systemd.services.bank-sync-paperless-mercury.requires
+        && !(builtins.elem "bank-sync-paperless.service" archivalOn.systemd.services.bank-sync-paperless-mercury.requires)
+        && builtins.elem "/run/bank-sync-paperless/env" archivalOn.systemd.services.bank-sync-paperless-mercury.serviceConfig.EnvironmentFile
+        && archivalOn.systemd.services.bank-sync-paperless-mercury.serviceConfig.User == "bank-sync"
+        && archivalOn.systemd.services.bank-sync-paperless-mercury.serviceConfig.TimeoutStartSec == "6h";
+    }
+    {
       name = "default-off-no-units";
       pass =
         !(archivalOff.systemd.services ? "bank-sync-paperless")
         && !(archivalOff.systemd.services ? "bank-sync-paperless-token")
-        && !(archivalOff.systemd.timers ? "bank-sync-paperless");
+        && !(archivalOff.systemd.timers ? "bank-sync-paperless")
+        && !(archivalOff.systemd.services ? "bank-sync-paperless-mercury");
     }
     {
       name = "service-disabled-no-units";
       pass =
         !(serviceOff.systemd.services ? "bank-sync-paperless")
         && !(serviceOff.systemd.services ? "bank-sync-paperless-token")
-        && !(serviceOff.systemd.timers ? "bank-sync-paperless");
+        && !(serviceOff.systemd.timers ? "bank-sync-paperless")
+        && !(serviceOff.systemd.services ? "bank-sync-paperless-mercury");
     }
     {
       name = "archival-with-paperless-disabled-gates-units-and-fails-assertion";
@@ -260,7 +279,8 @@ let
         builtins.any (a: !a.assertion) archivalPaperlessOff.assertions
         && !(archivalPaperlessOff.systemd.services ? "bank-sync-paperless")
         && !(archivalPaperlessOff.systemd.services ? "bank-sync-paperless-token")
-        && !(archivalPaperlessOff.systemd.timers ? "bank-sync-paperless");
+        && !(archivalPaperlessOff.systemd.timers ? "bank-sync-paperless")
+        && !(archivalPaperlessOff.systemd.services ? "bank-sync-paperless-mercury");
     }
     {
       # The import used to sit in multi-user.target's want set, so every
