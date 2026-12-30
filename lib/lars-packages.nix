@@ -69,7 +69,9 @@ lib.filterAttrs (_: v: v != null) {
   # shim that used to live here existed only because bare `templ generate`
   # claimed a hand-written *_templ.go name — do not bring it back.
   art-dupl = flakePkg inputs.art-dupl;
-  branching-flow = flakePkg inputs.branching-flow;
+  branching-flow =
+    flakePkgShim inputs.branching-flow "default"
+      "sha256-vapbKuoQOf4EfRdL/nO+ZyP9JCKl8f6epsnVLrEhxEY=";
   # Input is called brandid-lint, not go-branded-id — that name is taken by an
   # older non-flake source pin in flake.nix. CV's change gate takes the binary
   # from PATH.
@@ -83,7 +85,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-VJ798pfUiJK+ke/G1pZstf0WbeJvYtYMQvvSgqRF+ew=";
+      "sha256-xRra4AvQ/E4E6SZVHr7crpjPZV7mdTTaIFJEwzwxUCU=";
   # The birthday-driven networking CLI (`bn`), and `bn web`, which
   # modules/nixos/services/business-networking.nix serves on loopback behind
   # the protected bn.<domain> vHost (runbook docs/services/business-networking.md).
@@ -100,7 +102,9 @@ lib.filterAttrs (_: v: v != null) {
   # `mkCli`. They stay null until the go-cqrs-lite lock moves past that
   # flake.nix change.
   cqrs-gen = flakePkgNamed inputs.go-cqrs-lite "cqrs-gen";
-  cqrs-upgrade = flakePkgNamed inputs.go-cqrs-lite "cqrs-upgrade";
+  cqrs-upgrade =
+    flakePkgShim inputs.go-cqrs-lite "cqrs-upgrade"
+      "sha256-XKzOYfmjGLOMO+BD3IKASMhK2nqnX/j+NdYhZorz9E0=";
   # NOT SHIPPED 2026-12-12: upstream's package of cqrs-bench does not build at
   # 6115f036. Its go.mod takes Result.CPUShare, SysShare and PeakRSSBytes from
   # the unreleased benchkit tree through a sibling replace ("stripped by
@@ -122,7 +126,7 @@ lib.filterAttrs (_: v: v != null) {
   # this shim re-fires. Watch row lives in lib/lock-audit.nix.
   erraudit =
     flakePkgShim inputs.erraudit "default"
-      "sha256-xOh5adav+K85E/Yn+LonbH9F+DLSn2C64ot7l8oCv24=";
+      "sha256-Vw01tv4dUoV7D5sT9DMxTY+/VXdNQISytUmNzhH3igs=";
   go-auto-upgrade =
     flakePkgShim inputs.go-auto-upgrade "default"
       "sha256-01j8b6TsdzYyEWmvimzmzlCjudEW0YbrhmmHR0G08Jw=";
@@ -131,7 +135,7 @@ lib.filterAttrs (_: v: v != null) {
   # (docs/todo/pipeline.md lock-wave row; got in ~/.cache/lc-deploy/build.log).
   go-humanize-linter =
     flakePkgShim inputs.go-humanize-linter "default"
-      "sha256-sOtIVHGrQEpDP/VaRK4xlJUHsKCsWO2W27gY1w2/O20=";
+      "sha256-d9TQFDfPNkt5HqzemcesQwwt09nVC0qLu8f6qS9dE+4=";
   # Churn × complexity hotspot CLI, the code-risk evidence source for
   # Overview's /risk matrix. Non-follower input. The fix is committed but
   # unpushed in ~/projects/go-hotspot (d647f65); drop the shim once it reaches
@@ -176,8 +180,10 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-9VIJ++r2N+r5mSZE07hCqimKBL3UHZ33lvUwJmE/Hi4=";
-  library-policy = flakePkg inputs.library-policy;
+      "sha256-YZI574bvkhOLS+iPEITqKCy1TxdapmQI4lF5Ki+DgBE=";
+  library-policy =
+    flakePkgShim inputs.library-policy "default"
+      "sha256-14kA6j415Xrp8DwtQs0tbtkNCpapLZ1i2mlG7xCjaEo=";
   # The sales-lead engine CLI (ingest, enrich, review, sync, serve;
   # github:LarsArtmann/lead-engine), the binary lead-engine.service also runs.
   lead-engine = flakePkg inputs.lead-engine;
@@ -189,7 +195,7 @@ lib.filterAttrs (_: v: v != null) {
   # input + CI deploy key).
   project-dependency-graph =
     flakePkgShim inputs.project-dependency-graph "default"
-      "sha256-+mjUiBnV3c8Ne0xE6k2H0pV4nFikFKzZNcRCsXZIiYU=";
+      "sha256-KkyCFyHhppo5+W2FdvUVT6hMsVQJ+FSqVOYiRTGTrdU=";
   # Keeps ~/.mrconfig in sync with GitHub repos; the PATH binary and
   # modules/nixos/services/mr-sync.nix ride the same input.
   mr-sync = flakePkg inputs.mr-sync;
@@ -206,7 +212,7 @@ lib.filterAttrs (_: v: v != null) {
   # keep-going enumeration, ~/.cache/lc-deploy/build.log).
   projects-management-automation =
     flakePkgShim inputs.projects-management-automation "default"
-      "sha256-JknSBOcCeZXUImpffGi4+NfYlO9sxP1hb8QPiMhPcpQ=";
+      "sha256-pEBnTTvFwK+e7949kyzvL8bn6WZ0K/fyzjV3QfkKT7s=";
   samber-linter =
     flakePkgShim inputs.samber-linter "default"
       "sha256-CTZrTFlLxMO1vjHPmuiMGwKCS+AOMqoc9eqfqSvPDp8=";
