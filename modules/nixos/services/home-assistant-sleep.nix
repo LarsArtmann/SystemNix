@@ -871,9 +871,6 @@ _: {
         };
 
         systemd.services.home-assistant.preStart = ''
-          if [ ! -e ${ha.configDir}/${dashboardFile} ] || [ -L ${ha.configDir}/${dashboardFile} ]; then
-            ln -sfn /etc/home-assistant/${dashboardFile} ${ha.configDir}/${dashboardFile}
-          fi
           mkdir -p ${ha.configDir}/custom_templates
           if [ ! -e ${ha.configDir}/custom_templates/sleep.jinja ] || [ -L ${ha.configDir}/custom_templates/sleep.jinja ]; then
             ln -sfn /etc/home-assistant/custom_templates/sleep.jinja ${ha.configDir}/custom_templates/sleep.jinja
