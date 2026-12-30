@@ -1196,6 +1196,13 @@ in
       miniflux.oidcLink.enable = true;
       # Grimmory ebook library for Kanyu; runbook: docs/services/grimmory.md
       grimmory.enable = true;
+      # stargazer-log: the GitHub stars log of the fleet's public
+      # repositories at stargazer-log.<domain>. It sweeps the GitHub API with
+      # the token of the sops file stargazer-log.yaml — a PLACEHOLDER until
+      # the owner mints the PAT, and until then every sweep fails and the
+      # census check is red by design.
+      # Runbook: docs/services/stargazer-log.md.
+      stargazer-log.enable = true;
       # Explicit, not auto: auto mode requires exactly ONE Pocket ID user and
       # one miniflux user; prod Pocket ID's user count is not guaranteed to
       # stay 1. 'lars' matches both the Pocket ID username and the break-glass
@@ -2658,6 +2665,9 @@ in
           # lead-engine `serve` answers the go-health document on /readyz
           # (200 only while its journal copy is current).
           "lead-engine=http://127.0.0.1:${toString ports.lead-engine-web}/readyz"
+          # stargazer-log answers the go-health document on /health (the
+          # rich page) and on /healthz, /readyz, /startupz (its JSON).
+          "stargazer-log=http://127.0.0.1:${toString ports.stargazer-log}/health"
         ];
       };
 

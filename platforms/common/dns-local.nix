@@ -64,6 +64,7 @@
     "tv"
     "lead-engine"
     "grimmory"
+    "stargazer-log"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is
