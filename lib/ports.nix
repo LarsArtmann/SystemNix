@@ -489,6 +489,12 @@
         # and 6061 is taken by crowdsec-metrics.
         grimmory = 8130;
 
+        # stargazer-log: the GitHub stars log of the fleet's public
+        # repositories (services.stargazer-log), loopback-only; Caddy
+        # proxies stargazer-log.<domain> to it. Not upstream's 8080: the
+        # loopback services of this host sit in this block.
+        stargazer-log = 8131;
+
         # mysql: the local MariaDB database of services.grimmory, its
         # nixpkgs default port, loopback-only.
         mysql = 3306;
