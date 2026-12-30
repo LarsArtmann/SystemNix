@@ -2531,5 +2531,22 @@ run_case driveingest walk-error-uncounted drive-ingest-fixture fail \
   'leg10: a walk that reports errors must fail the run' \
   'sed:modules/nixos/services/drive-paperless.nix:s|walk_errors=$((walk_errors + 1))|true|'
 
+# ── Grimmory dump script (grimmory-backup) ──
+# Every command of the nightly dump is a store path: the PATH of a system
+# unit holds coreutils, findutils, grep, sed and systemd alone, and the
+# first live run died `gzip: command not found` (127) with no dump
+# (2026-12-29 18:02; "Backup Freshness: grimmory" paged 18:17 to 18:47)
+# while the grimmory eval check was green. Leg 1 puts the bare gzip back,
+# leg 2 a bare retention find: the module's own assertion must throw both.
+# Read the control first: a fail leg passes on any eval failure that
+# carries its marker. A `$` in the pattern is written `\$` and a brace
+# stays bare (in a BRE `\{` opens an interval).
+eval_case grimmorydump bare-gzip fail 'grimmory-backup: name every command by its store path' \
+  'sed:modules/nixos/services/grimmory.nix:s#| \${pkgs.gzip}/bin/gzip -c > "$tmp"#| gzip -c > "$tmp"#'
+eval_case grimmorydump bare-find fail 'grimmory-backup: name every command by its store path' \
+  'sed:modules/nixos/services/grimmory.nix:s#\${pkgs.findutils}/bin/find \${backupDir}#find \${backupDir}#'
+eval_case grimmorydump-control comment-control pass '' \
+  'sed:modules/nixos/services/grimmory.nix:s|^      # The nightly dump as text\. Every command is a store path: the PATH of$|      # The nightly dump as text (control). Every command is a store path: the PATH of|'
+
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
