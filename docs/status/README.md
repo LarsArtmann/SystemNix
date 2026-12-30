@@ -1,3 +1,9 @@
+## Deploy session of 2026-12-30, full status a to g and self-review: generation 1101 is live, the switch logged the desktop out, the fix is in tree and not deployed
+
+Report: [./2026-12-30_19-13_deploy-session-full-status-a-to-g-self-review-generation-1101-live-switch-logged-the-desktop-out-fix-in-tree-not-deployed.md](./2026-12-30_19-13_deploy-session-full-status-a-to-g-self-review-generation-1101-live-switch-logged-the-desktop-out-fix-in-tree-not-deployed.md)
+
+Written at 19:13 on `fb5093858` on the owner's request (a full status update with a self-review, then wait). Covers this session from 06:41: the two keep-going builds, the deploy of generation 1101, the logout of the live desktop and its recovery, the fix in tree, what is open, and three questions for the owner. The evidence of the deploy and the incident is the 18:14 report below.
+
 ## Deploy of 2026-12-30: generation 1101 is live and anchored, and its switch logged the desktop out for 2 h 24 min; the login screen is back since 16:35, the fix is in tree and not deployed; status with self-review
 
 Report: [./2026-12-30_18-14_deploy-generation-1101-live-and-anchored-switch-logged-the-desktop-out-login-screen-restored-fix-in-tree-not-deployed-status-self-review.md](./2026-12-30_18-14_deploy-generation-1101-live-and-anchored-switch-logged-the-desktop-out-login-screen-restored-fix-in-tree-not-deployed-status-self-review.md)
