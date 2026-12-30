@@ -201,12 +201,12 @@ ISP WAN is down.
   `gzip`, the timer's catch-up run at 18:02 exited 127 (`gzip: command not
   found`, `journalctl -u grimmory-backup`), no dump existed, and the Gatus
   check `Infrastructure/Backup Freshness: grimmory` failed three times at
-  its 5-minute interval and paged at 18:17. The script names `gzip` and
-  `unlink` by their store paths since `aba1ce77a`; `date`, `mktemp`,
-  `chmod`, `mv` and `find` stay bare because coreutils and findutils are on
-  that PATH (the 18:35 run proved them). A new tool in a unit script is
-  named by its store path, and a new backup unit is started once by hand
-  after its first deploy before its freshness check is trusted.
+  its 5-minute interval and paged at 18:17. The script names every command
+  by its store path (`gzip` and `unlink` since `aba1ce77a`, the rest with
+  the pin), and an eval assertion of the module (`bareCommands`) fails
+  every evo-x2 build on a bare one: read its message for the word to
+  replace, never add the tool to a PATH. A new backup unit is started once
+  by hand after its first deploy before its freshness check is trusted.
 - **OIDC is DB-configured, not env-configured:** upstream has only
   `FORCE_DISABLE_OIDC` and `OIDC_ALLOW_UNSAFE_HOSTS` in the environment;
   provider name, client ID, issuer URI and claim mapping live in
@@ -230,6 +230,10 @@ ISP WAN is down.
   default heap from the cgroup limit (a quarter of it). Read the unit's RSS
   after a few library sessions before changing it; a larger heap needs
   `JAVA_TOOL_OPTIONS` in `services.grimmory.environment`.
+- **The backup timer fires at once when a deploy restarts it:** `OnBootSec`
+  is long past on a running box, so every deploy that changes the unit runs
+  one extra dump (18:02 and 18:35 on 2026-12-29). One run per start, the
+  same file name for the day, nothing to clean up.
 
 ## Verification
 
