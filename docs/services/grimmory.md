@@ -196,6 +196,17 @@ ISP WAN is down.
   before loosening any hardening.
 - **MariaDB dump auth is socket-based:** the backup runs as root over the
   unix socket and needs no password. Do not add one to the backup unit.
+- **A system unit's PATH carries no `gzip` (2026-12-29, the 18:17 Backup
+  Freshness page):** the first deployed backup script piped into a bare
+  `gzip`, the timer's catch-up run at 18:02 exited 127 (`gzip: command not
+  found`, `journalctl -u grimmory-backup`), no dump existed, and the Gatus
+  check `Infrastructure/Backup Freshness: grimmory` failed three times at
+  its 5-minute interval and paged at 18:17. The script names `gzip` and
+  `unlink` by their store paths since `aba1ce77a`; `date`, `mktemp`,
+  `chmod`, `mv` and `find` stay bare because coreutils and findutils are on
+  that PATH (the 18:35 run proved them). A new tool in a unit script is
+  named by its store path, and a new backup unit is started once by hand
+  after its first deploy before its freshness check is trusted.
 - **OIDC is DB-configured, not env-configured:** upstream has only
   `FORCE_DISABLE_OIDC` and `OIDC_ALLOW_UNSAFE_HOSTS` in the environment;
   provider name, client ID, issuer URI and claim mapping live in
