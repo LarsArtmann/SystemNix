@@ -94,9 +94,7 @@ let
   # the build, not a file that exists only after it.
   television = inputs.self.packages.${system}.television;
   staticHwid = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
-  # For the message of a failure alone: a derivation path carries its context, and a context that names a .drv
-  # may not sit in the attribute of another derivation.
-  televisionInputs = map builtins.unsafeDiscardStringContext (builtins.attrNames television.inputDrvs);
+  televisionInputs = builtins.attrNames television.inputDrvs;
 
   cases = [
     {
@@ -121,7 +119,9 @@ let
       msg =
         "the television package must be built with the input's hwid-armv7l-static among its derivation inputs "
         + "(pkgs/television.nix, hwidArmv7lStatic); its inputs: ${lib.concatStringsSep ", " televisionInputs}";
-      ok = builtins.hasAttr staticHwid.drvPath television.inputDrvs;
+      # A derivation path is a string with a context, and a lookup by name takes none: compared as the plain
+      # path it spells.
+      ok = builtins.hasAttr (builtins.unsafeDiscardStringContext staticHwid.drvPath) television.inputDrvs;
     }
   )
   ++ builtins.map (name: {
