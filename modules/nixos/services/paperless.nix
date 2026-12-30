@@ -1281,7 +1281,7 @@ _: {
             # restarts units whose FILE changed.
             // lib.optionalAttrs dcfg.enable {
               paperless-dashboard-provision = {
-                description = "Paperless - declarative dashboard saved-views provisioner";
+                description = "Paperless - declarative saved views, entities and workflows provisioner";
                 after = [ "paperless-web.service" ];
                 wants = [ "paperless-web.service" ];
                 wantedBy = [ "paperless-web.service" ];
@@ -1593,7 +1593,30 @@ _: {
                     fi
                   fi
 
-                  echo "paperless-dashboard-provision: done - owner=$OWNER created=$CREATED skipped_existing=$SKIPPED_EXISTING skipped_no_rules=$SKIPPED_NO_RULES dropped_rules=$DROPPED_RULES ensured_tags=$TAGS_CREATED ensured_fields=$FIELDS_CREATED ensured_doctypes=$DOCTYPES_CREATED matching_fixed=$MATCHING_FIXED dashboard_assertions=$(printf '%s' "$CREATED_DASH_IDS" | wc -w)"
+                  # 7. Declarative workflows (create-only by name). Each declared
+                  #    workflow is POSTed in the shape the option rendered; one
+                  #    that exists under the same name is left alone, its
+                  #    enabled switch included (a disable made in the UI during
+                  #    an incident must survive every deploy).
+                  WORKFLOWS_CREATED=0
+                  WORKFLOWS_SKIPPED=0
+                  if [ "$(jq 'length' ${workflowsJson})" -gt 0 ]; then
+                    EXISTING_WORKFLOWS=$(api GET "/api/workflows/?page_size=100000" | jq -r '.results[].name')
+                    while IFS= read -r WF; do
+                      [ -n "$WF" ] || continue
+                      WF_NAME=$(printf '%s' "$WF" | jq -r '.name')
+                      if printf '%s\n' "$EXISTING_WORKFLOWS" | grep -qxF "$WF_NAME"; then
+                        echo "paperless-dashboard-provision: workflow '$WF_NAME' already exists - skipping (create-only)"
+                        WORKFLOWS_SKIPPED=$((WORKFLOWS_SKIPPED + 1))
+                        continue
+                      fi
+                      WF_ID=$(api POST /api/workflows/ "$WF" | jq -r '.id')
+                      echo "paperless-dashboard-provision: created workflow '$WF_NAME' (id=$WF_ID)"
+                      WORKFLOWS_CREATED=$((WORKFLOWS_CREATED + 1))
+                    done <<< "$(jq -c '.[]' ${workflowsJson})"
+                  fi
+
+                  echo "paperless-dashboard-provision: done - owner=$OWNER created=$CREATED skipped_existing=$SKIPPED_EXISTING skipped_no_rules=$SKIPPED_NO_RULES dropped_rules=$DROPPED_RULES ensured_tags=$TAGS_CREATED ensured_fields=$FIELDS_CREATED ensured_doctypes=$DOCTYPES_CREATED matching_fixed=$MATCHING_FIXED ensured_workflows=$WORKFLOWS_CREATED workflow_skipped=$WORKFLOWS_SKIPPED dashboard_assertions=$(printf '%s' "$CREATED_DASH_IDS" | wc -w)"
                 '';
               };
             }
