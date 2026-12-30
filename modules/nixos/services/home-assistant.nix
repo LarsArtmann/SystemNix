@@ -929,7 +929,15 @@ _: {
         # integration (services.home-assistant.airspace). The package is
         # nixpkgs', so a lock wave carries its updates; the unit gets its
         # dependencies through the upstream module's extraPackages.
-        ++ lib.optionals cfg.airspace.enable [ pkgs.home-assistant-custom-components.flightradar24 ];
+        ++ lib.optionals cfg.airspace.enable [ pkgs.home-assistant-custom-components.flightradar24 ]
+        # The touchpad card of the browser remote
+        # (services.home-assistant.television-browser): webos_pointer keeps one
+        # pointer socket open per set through the stock webostv integration's
+        # own pairing and serves the card. Pinned in
+        # pkgs/home-assistant-webos-pointer.nix; it declares no requirement.
+        ++ lib.optionals cfg.television-browser.enable [
+          (pkgs.callPackage ../../../pkgs/home-assistant-webos-pointer.nix { })
+        ];
 
       # The domains of the custom components, as their package directories
       # carry them (the same read the link farm below makes).
@@ -1241,10 +1249,15 @@ _: {
               [ ];
         in
         lib.unique (
-          collect energyCostDashboard ++ lib.optionals cfg.airspace.enable (collect airspaceDashboard)
+          collect energyCostDashboard
+          ++ lib.optionals cfg.airspace.enable (collect airspaceDashboard)
+          # What the other dashboard modules register (the browser remote's
+          # touchpad): the module that renders the dashboard names the type.
+          ++ map (card: card.type) cfg.customCards
         );
       customCardFiles = builtins.listToAttrs (
         map (resource: lib.nameValuePair resource.card resource.file) lovelaceResources
+        ++ map (card: lib.nameValuePair card.type card.file) cfg.customCards
       );
       # Every entity id the dashboard names, wherever it sits in the config.
       dashboardEntities =
@@ -3048,6 +3061,40 @@ _: {
           has one service per target). One full name per entry. The gate
           fails the build on every other service a script action names that
           is neither a template nor one the package has.
+        '';
+      };
+
+      options.services.home-assistant.customCards = lib.mkOption {
+        type = lib.types.listOf (
+          lib.types.submodule {
+            options = {
+              type = lib.mkOption {
+                type = lib.types.strMatching "[a-z0-9]+(-[a-z0-9]+)*";
+                description = ''
+                  The card type as the dashboard names it after `custom:`
+                  (for example `webos-touchpad`).
+                '';
+              };
+              file = lib.mkOption {
+                type = lib.types.path;
+                description = ''
+                  The JavaScript file that defines the element, a call of
+                  customElements.define with the type as its first argument.
+                  A module whose dashboard names a custom card registers it
+                  here; the config gate reads the file for the definition,
+                  because the page shows "Custom element doesn't exist" and
+                  nothing fails at build time otherwise.
+                '';
+              };
+            };
+          }
+        );
+        default = [ ];
+        description = ''
+          Every `custom:` card type a dashboard of another module names, with
+          the file that defines it. This module's own dashboards (the energy
+          cost dashboard and the Airspace card) are read here without an
+          entry.
         '';
       };
 
