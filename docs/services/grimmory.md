@@ -253,10 +253,14 @@ ss -ltn | grep -E ':(8130|3306)'                                   # loopback on
 systemctl cat grimmory | grep -i password                          # credential path only, no value
 nix eval .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath   # eval passes
 nix build .#checks.x86_64-linux.grimmory                           # eval test green
+grep 'backup="grimmory"' /var/lib/prometheus-node-exporter/textfile_collectors/backups.prom   # backup_healthy{backup="grimmory"} 1
 ```
 
 Plus the backup and restore commands above, the Gatus endpoint state, and the
-dashboard tile showing the Grimmory logo (not a monogram).
+dashboard tile showing the Grimmory logo (not a monogram). The `grep` line is
+the row the Gatus check `Infrastructure/Backup Freshness: grimmory` is
+evaluated on (every 5 min, an alert after three failures), read without a
+token: the Gatus API itself answers 401.
 
 ## Rollback
 
