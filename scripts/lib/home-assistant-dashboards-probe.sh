@@ -49,6 +49,9 @@ HD_AIRSPACE_CARD_MARK="${HD_AIRSPACE_CARD_MARK:-customElements.define(\"airspace
 HD_SERVED_REPLY="${HD_SERVED_REPLY:-}" # fixture override: the served body
 HD_SERVED_HTTP="${HD_SERVED_HTTP:-}"   # fixture override: the status code
 HD_SENSOR_ENTITY="${HD_SENSOR_ENTITY:-sensor.flightradar24_current_in_area}"
+# The three the verdict table reads: exported, so its Python sees the same
+# values this shell does (a fixture may set them before the lib is sourced).
+export HD_AIRSPACE_RESOURCE_PATH HD_AIRSPACE_CARD_MARK HD_SENSOR_ENTITY
 HD_SENSOR_REPLY="${HD_SENSOR_REPLY:-}" # fixture override: the API's reply body
 HD_SENSOR_HTTP="${HD_SENSOR_HTTP:-}"   # fixture override: the status code
 HD_TOKEN_FILE="${HD_TOKEN_FILE:-/home/lars/.config/home-assistant/api-token}"
@@ -188,9 +191,9 @@ def body(path, limit=None):
     except OSError:
         return ""
 
-resource_path = os.environ.get("HD_AIRSPACE_RESOURCE_PATH", "/local/community/airspace-3d-card/airspace-3d-card.js")
-card_mark = os.environ.get("HD_AIRSPACE_CARD_MARK", "AIRSPACE-3D-CARD")
-sensor_entity = os.environ.get("HD_SENSOR_ENTITY", "sensor.flightradar24_current_in_area")
+resource_path = os.environ["HD_AIRSPACE_RESOURCE_PATH"]
+card_mark = os.environ["HD_AIRSPACE_CARD_MARK"]
+sensor_entity = os.environ["HD_SENSOR_ENTITY"]
 runbook = "runbook docs/services/home-assistant.md"
 
 
