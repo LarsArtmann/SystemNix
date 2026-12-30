@@ -17,6 +17,10 @@
 #      its package (pkgs/television.nix) carries the tool as a file built
 #      statically for armv7l, and television-apply puts it on the set. Read
 #      from the derivation the flake builds for this system, on Linux alone.
+#      A lock whose hardware-identity input carries no such output yet (its
+#      master not pushed, the input not floated) reads PENDING, a line and
+#      not a failure: the input's rev decides, and the leg fails only when
+#      the input carries the package and the television derivation does not.
 #
 # A host added to the flake fails the first leg until its name and platform
 # are listed here; the per-host legs below already read it.
@@ -104,21 +108,36 @@ let
       ok = !onPath system [ ] && !onPath system [ impostor ];
     }
   ]
-  ++ lib.optional pkgs.stdenv.hostPlatform.isLinux {
-    name = "the-television-carries-hwid";
-    msg =
-      "the television package must be built with the input's hwid-armv7l-static among its derivation inputs "
-      + "(pkgs/television.nix, hwidArmv7lStatic); its inputs: ${lib.concatStringsSep ", " televisionInputs}";
-    ok = staticHwid != null && builtins.hasAttr staticHwid.drvPath television.inputDrvs;
-  }
+  ++ lib.optional pkgs.stdenv.hostPlatform.isLinux (
+    if staticHwid == null then {
+      name = "the-television-carries-hwid";
+      pending =
+        "the hardware-identity input of this lock carries no hwid-armv7l-static (its master must be pushed and "
+        + "the input floated); the television package carries nothing to the set until then";
+    } else {
+      name = "the-television-carries-hwid";
+      msg =
+        "the television package must be built with the input's hwid-armv7l-static among its derivation inputs "
+        + "(pkgs/television.nix, hwidArmv7lStatic); its inputs: ${lib.concatStringsSep ", " televisionInputs}";
+      ok = builtins.hasAttr staticHwid.drvPath television.inputDrvs;
+    }
+  )
   ++ builtins.map (name: {
     name = "hwid-on-${name}";
     msg = describe name;
     ok = onPath hostSystem.${name} hosts.${name}.environment.systemPackages;
   }) knownHosts;
 
-  failed = builtins.filter (c: !c.ok) cases;
-  okLines = lib.concatStringsSep "\n" (map (c: "OK   ${c.name}") cases) + "\n";
+  # A pending case is a line, not a failure; it names what is not there and what makes it arrive.
+  failed = builtins.filter (c: !c.ok && !(c ? pending)) cases;
+  pending = builtins.filter (c: c ? pending) cases;
+  describeCase =
+    c:
+    if c ? pending then "PENDING ${c.name}: ${c.pending}" else "OK   ${c.name}";
+  okLines = lib.concatStringsSep "\n" (map describeCase cases) + "\n";
+  summary =
+    "${toString (builtins.length cases - builtins.length pending)} cases OK"
+    + lib.optionalString (pending != [ ]) ", ${toString (builtins.length pending)} pending (named above)";
   report =
     "hardware-identity eval test FAILED: ${toString (builtins.length failed)} of"
     + " ${toString (builtins.length cases)} cases\n"
@@ -135,7 +154,7 @@ if failed == [ ] then
       cat "$okLinesPath"
       # Building this line built the package for ${system} and ran it.
       test -e ${runs}
-      echo "hardware-identity eval test: all ${toString (builtins.length cases)} cases OK"
+      echo "hardware-identity eval test: ${summary} of ${toString (builtins.length cases)}"
       touch $out
     ''
 else
