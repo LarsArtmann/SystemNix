@@ -287,11 +287,15 @@ home_assistant_airspace_leg() {
   home_assistant_airspace_verdicts "$link_state" "$link_target" "$HD_RESOURCES_STORE" "$served_http" "$served_body" "$sensor_http" "$sensor_body"
 }
 
-# home_assistant_dashboards_section — §32.
+# home_assistant_dashboards_section — §32. The unit is gated by its load
+# state, not by unit_enabled: the upstream module wants home-assistant.target,
+# not the service, so the wants-symlink read answers no for a deployed
+# instance (measured 2026-12-16, lib/display-telemetry-probe.sh).
 home_assistant_dashboards_section() {
-  local rows="" verdicts="" verdict="" line="" declared=no url_path="" file=""
-  if ! unit_enabled home-assistant.service; then
-    report_skip "Dashboards in YAML mode - Home Assistant is not deployed"
+  local rows="" verdicts="" verdict="" line="" declared=no url_path="" file="" load=""
+  load="${HD_HA_LOAD_STATE:-$(systemctl show home-assistant.service -p LoadState --value 2>/dev/null || true)}"
+  if [ "$load" != loaded ]; then
+    report_skip "Dashboards in YAML mode - not deployed (no home-assistant unit on this system)"
     return 0
   fi
   rows="$(home_assistant_yaml_dashboards "$HD_CONFIG_FILE")"
