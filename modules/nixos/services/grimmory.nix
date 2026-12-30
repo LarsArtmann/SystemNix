@@ -42,7 +42,10 @@
 # dumps via mariadb-dump over the local unix socket — MariaDB's root@localhost
 # authenticates by socket peer, so no DB password appears in the unit text —
 # gzip + atomic rename, 14-day retention, timer 03:30 with OnBootSec 10min
-# pinned by an eval assertion. The offsite Borg paths and the
+# pinned by an eval assertion. Every command of the dump script is a store
+# path (the PATH of a system unit holds coreutils, findutils, grep, sed and
+# systemd alone; a bare gzip failed the first live run on 2026-12-29),
+# pinned by an eval assertion too. The offsite Borg paths and the
 # scripts/deploy.sh entry for -backup-dir are separate changes.
 { ... }:
 {
@@ -73,6 +76,154 @@
       backupDir = "/mnt/pool/backups/grimmory";
 
       healthPath = "/api/v1/healthcheck";
+
+      # The nightly dump as text. Every command is a store path: the PATH of
+      # a system unit holds coreutils, findutils, grep, sed and systemd
+      # alone, so a bare tool outside that set is a 127 at run time, after
+      # systemd has started the unit (the first live run, 2026-12-29 18:02:
+      # `gzip: command not found`, no dump, and "Backup Freshness: grimmory"
+      # paged from 18:17 to 18:47). The assertion below reads this text
+      # before it is written to the store.
+      backupScriptText = ''
+        set -euo pipefail
+        # Atomic temp-then-mv: a killed run can never leave a torn
+        # file at the freshness-checked name. mktemp, not a fixed
+        # $dst.tmp: the textfile-tmp audit forbids fixed tmp names
+        # in shared dirs (a foreign-owned leftover at that exact
+        # name would EACCES every later run; textfile-tmp FAIL,
+        # fixed by the CI-triage session completing this wave).
+        dst="${backupDir}/grimmory-$(${pkgs.coreutils}/bin/date +%Y-%m-%d).sql.gz"
+        tmp=$(${pkgs.coreutils}/bin/mktemp "${backupDir}/.grimmory-dump.XXXXXX")
+        trap '${pkgs.coreutils}/bin/unlink "$tmp" 2>/dev/null || true' EXIT
+        ${config.services.mysql.package}/bin/mariadb-dump \
+          --single-transaction --routines --events --databases grimmory \
+          | ${pkgs.gzip}/bin/gzip -c > "$tmp"
+        ${pkgs.coreutils}/bin/chmod 0644 "$tmp"
+        ${pkgs.coreutils}/bin/mv -f "$tmp" "$dst"
+        trap - EXIT
+        # 14-day retention (miniflux/cv-backup pattern): full dump
+        # each night.
+        ${pkgs.findutils}/bin/find ${backupDir} -name 'grimmory-*.sql.gz' -mtime +14 -delete
+        echo "grimmory-backup: wrote $dst"
+      '';
+      backupScript = pkgs.writeShellScript "grimmory-backup" backupScriptText;
+
+      # The commands a shell text names BARE, i.e. resolves through the PATH
+      # of its unit at run time. A word is read in command position when it
+      # is the first word of a line that continues no earlier one, or the
+      # word after |, ||, &&, ;, ( or a builtin that prefixes a command
+      # (exec, env, ...); a first word shaped NAME= is an assignment.
+      # Comment lines are skipped. A quoted string is read as well, so a
+      # command after an operator inside a trap string is seen; the first
+      # word of a quoted string is not (it reads as the value). A comment
+      # at the end of a line is not stripped.
+      shellKeywords = [
+        ":"
+        "true"
+        "false"
+        "echo"
+        "printf"
+        "read"
+        "set"
+        "trap"
+        "shift"
+        "unset"
+        "export"
+        "readonly"
+        "local"
+        "return"
+        "exit"
+        "cd"
+        "pwd"
+        "test"
+        "wait"
+        "eval"
+        "type"
+        "hash"
+        "umask"
+        "getopts"
+        "let"
+        "break"
+        "continue"
+        "declare"
+        "typeset"
+        "shopt"
+        "call"
+        "alias"
+        "unalias"
+        "if"
+        "then"
+        "elif"
+        "else"
+        "fi"
+        "for"
+        "while"
+        "until"
+        "do"
+        "done"
+        "case"
+        "esac"
+        "in"
+        "function"
+        "select"
+      ];
+      commandPrefixes = [
+        "exec"
+        "command"
+        "builtin"
+        "env"
+        "nohup"
+        "time"
+      ];
+      # Words keep their quotes (a quoted value is one word with its NAME=),
+      # and the quotes are dropped before a word is judged.
+      unquote =
+        word: lib.removeSuffix "'" (lib.removeSuffix "\"" (lib.head (builtins.match "[\"']*(.*)" word)));
+      bareCommandsInLine =
+        continues: line:
+        let
+          walk =
+            acc: expect: parts:
+            if parts == [ ] then
+              acc
+            else
+              let
+                part = lib.head parts;
+                rest = lib.drop 1 parts;
+              in
+              if builtins.isString part then
+                walk acc (expect || builtins.match ".*(&&|[|;(]).*" part != null) rest
+              else
+                let
+                  word = unquote (lib.head part);
+                  assignment = builtins.match "[A-Za-z_][A-Za-z0-9_]*=.*" word != null;
+                  bare =
+                    expect
+                    && !assignment
+                    && !(lib.hasPrefix "/nix/store/" word)
+                    && !(lib.elem word (shellKeywords ++ commandPrefixes));
+                  # The value of an assignment is read as commands only where
+                  # a $( opens one, which the next separator says; a command
+                  # after an assignment (`env A=b tool`) is not seen.
+                  expectNext = lib.elem word commandPrefixes;
+                in
+                walk (acc ++ lib.optional bare word) expectNext rest;
+        in
+        if lib.hasPrefix "#" (lib.trim line) then
+          [ ]
+        else
+          walk [ ] (!continues) (builtins.split "([-A-Za-z0-9_./+%:,=\"']+)" line);
+      bareCommands =
+        text:
+        let
+          lines = lib.filter (line: lib.trim line != "") (lib.splitString "\n" text);
+          continues = index: index > 0 && lib.hasSuffix "\\" (lib.trim (lib.elemAt lines (index - 1)));
+        in
+        lib.concatLists (
+          lib.genList (index: bareCommandsInLine (continues index) (lib.elemAt lines index)) (
+            builtins.length lines
+          )
+        );
 
       # Upstream has no OIDC env configuration: everything lives in
       # app_settings, writable only by an authenticated admin, and the
@@ -227,6 +378,14 @@
             # catch-up.
             assertion = (config.systemd.timers.grimmory-backup.timerConfig.OnBootSec or null) == "10min";
             message = "grimmory-backup.timer: OnBootSec must stay 10min - without it the Persistent catch-up fires at timers.target before the DAS enumerates, and a run lost behind the pool mount's device timeout is never replayed (miniflux 2026-12-01: 26 h stale dump)";
+          }
+          {
+            # Self-pin (2026-12-29, a bare gzip in the first live dump): every
+            # command of the backup script is a store path. The unit's PATH
+            # resolves none that is bare, so the run is a 127 with nothing
+            # said at eval: no dump, and the freshness check paged.
+            assertion = bareCommands backupScriptText == [ ];
+            message = "grimmory-backup: name every command by its store path, the unit PATH resolves none of these: ${toString (bareCommands backupScriptText)}";
           }
         ];
 
@@ -389,28 +548,7 @@
             serviceConfig = lib.mkMerge [
               {
                 Type = "oneshot";
-                ExecStart = pkgs.writeShellScript "grimmory-backup" ''
-                  set -euo pipefail
-                  # Atomic temp-then-mv: a killed run can never leave a torn
-                  # file at the freshness-checked name. mktemp, not a fixed
-                  # $dst.tmp: the textfile-tmp audit forbids fixed tmp names
-                  # in shared dirs (a foreign-owned leftover at that exact
-                  # name would EACCES every later run; textfile-tmp FAIL,
-                  # fixed by the CI-triage session completing this wave).
-                  dst="${backupDir}/grimmory-$(date +%Y-%m-%d).sql.gz"
-                  tmp=$(mktemp "${backupDir}/.grimmory-dump.XXXXXX")
-                  trap '${pkgs.coreutils}/bin/unlink "$tmp" 2>/dev/null || true' EXIT
-                  ${config.services.mysql.package}/bin/mariadb-dump \
-                    --single-transaction --routines --events --databases grimmory \
-                    | ${pkgs.gzip}/bin/gzip -c > "$tmp"
-                  chmod 0644 "$tmp"
-                  mv -f "$tmp" "$dst"
-                  trap - EXIT
-                  # 14-day retention (miniflux/cv-backup pattern): full dump
-                  # each night.
-                  find ${backupDir} -name 'grimmory-*.sql.gz' -mtime +14 -delete
-                  echo "grimmory-backup: wrote $dst"
-                '';
+                ExecStart = backupScript;
                 ReadWritePaths = [ backupDir ];
               }
               (serviceOneshotDefaults { })
