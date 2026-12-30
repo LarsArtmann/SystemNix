@@ -117,7 +117,7 @@ mkdir -p "$state" "$etc/inner" "$etc/home-assistant"
 printf 'title: x\n' >"$etc/home-assistant/airspace.yaml"
 printf 'title: y\n' >"$etc/home-assistant/energy-cost.yaml"
 ln -s "$etc/home-assistant/airspace.yaml" "$state/airspace.yaml"
-ln -s "$etc/home-assistant/missing.yaml" "$state/broken.yaml"
+ln -s "$etc/home-assistant/broken.yaml" "$state/broken.yaml"
 ln -s "$state/elsewhere.yaml" "$state/elsewhere.yaml"
 printf 'title: mine\n' >"$state/mine.yaml"
 
