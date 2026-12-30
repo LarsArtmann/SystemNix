@@ -1,3 +1,9 @@
+## hardware-identity's two capacity sources report kB unrounded (`mem_total_kb`, `disk_capacity_kb`): renamed, on master, verified, not pushed; full status a to g with what was forgotten, what could have been better and what is still open
+
+Report: [2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md](./2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md)
+
+Written at 17:50 on `ca1cec5cd` on the owner's prompt (a full status with sections a to g, up to fifty next items, up to three questions, then wait), by the interactive session on `hwid` across the fleet at the end of its second part: it renamed hardware-identity's two capacity sources to unrounded kB and landed the change on hardware-identity master (35 files, 301 tests with all features green, not pushed), re-froze the digests whose fixtures held the old name with two independent measures each, and corrected the morning's "deploy pending": the `hwid` carry to the television is live since generation 1101. Open: the push and the input float, broadwell's moving composite, the television's browser install, and the gate legs my script does not have.
+
 ## TV browser: the dashboard opens on a touchpad, and Airspace shows real aircraft; both live since generation 1101 — full status a to g + self-review
 
 Report: [2026-12-30_17-45_tv-browser-touchpad-live-airspace-real-aircraft-full-status-self-review.md](./2026-12-30_17-45_tv-browser-touchpad-live-airspace-real-aircraft-full-status-self-review.md)
