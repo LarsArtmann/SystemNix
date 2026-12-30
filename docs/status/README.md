@@ -1,14 +1,14 @@
-## hardware-identity's two capacity sources report kB unrounded (`mem_total_kb`, `disk_capacity_kb`): renamed, on master, verified, not pushed; full status a to g with what was forgotten, what could have been better and what is still open
-
-Report: [2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md](./2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md)
-
-Written at 17:50 on `ca1cec5cd` on the owner's prompt (a full status with sections a to g, up to fifty next items, up to three questions, then wait), by the interactive session on `hwid` across the fleet at the end of its second part: it renamed hardware-identity's two capacity sources to unrounded kB and landed the change on hardware-identity master (35 files, 301 tests with all features green, not pushed), re-froze the digests whose fixtures held the old name with two independent measures each, and corrected the morning's "deploy pending": the `hwid` carry to the television is live since generation 1101. Open: the push and the input float, broadwell's moving composite, the television's browser install, and the gate legs my script does not have.
-
 ## broadwell runs generation 18 and the first VM check went through its check door; the guest store trap is measured, the test fixed and one wrong claim of mine corrected — full status a to g + self-review
 
 Report: [2026-12-30_18-08_broadwell-generation-18-first-vm-check-through-the-check-door-guest-store-trap-measured-test-fixed-one-claim-of-mine-corrected-full-status-a-to-g-self-review.md](./2026-12-30_18-08_broadwell-generation-18-first-vm-check-through-the-check-door-guest-store-trap-measured-test-fixed-one-claim-of-mine-corrected-full-status-a-to-g-self-review.md)
 
 Written at 18:08 on `71e618d06` on the owner's prompt (a full status with sections a to g, up to fifty next items, up to three questions, then wait), by the interactive session that took the owner's "go" on what the laptop is for: the first VM check through the check door (`broadwell-boot`, green on both hosts after the test hands its certificate over through the shared directory), the guest's store overlay measured (45 of 939 entries left out at one boot, 39 at another), four cheap checks through the door, the laptop switched to generation 18 (`3d0cb8f4a`, `verify` green, the reboot still owed), the nix-email lock-wave finding on record, and one false statement of the session's own corrected in five files.
+
+## hardware-identity's two capacity sources report kB unrounded (`mem_total_kb`, `disk_capacity_kb`): renamed, on master, verified, not pushed; full status a to g with what was forgotten, what could have been better and what is still open
+
+Report: [2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md](./2026-12-30_17-50_hardware-identity-capacity-sources-in-kb-unrounded-renamed-landed-on-master-full-status-a-to-g-self-review.md)
+
+Written at 17:50 on `ca1cec5cd` on the owner's prompt (a full status with sections a to g, up to fifty next items, up to three questions, then wait), by the interactive session on `hwid` across the fleet at the end of its second part: it renamed hardware-identity's two capacity sources to unrounded kB and landed the change on hardware-identity master (35 files, 301 tests with all features green, not pushed), re-froze the digests whose fixtures held the old name with two independent measures each, and corrected the morning's "deploy pending": the `hwid` carry to the television is live since generation 1101. Open: the push and the input float, broadwell's moving composite, the television's browser install, and the gate legs my script does not have.
 
 ## TV browser: the dashboard opens on a touchpad, and Airspace shows real aircraft; both live since generation 1101 — full status a to g + self-review
 
