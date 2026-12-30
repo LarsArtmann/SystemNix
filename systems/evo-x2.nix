@@ -49,7 +49,7 @@ nixpkgs.lib.nixosSystem {
 
     {
       home-manager = sharedHomeManagerConfig // {
-        users.lars = _: {
+        users.lars = { pkgs, ... }: {
           imports = [
             ../platforms/nixos/users/home.nix
             # bank-sync CLI on PATH (programs.bank-sync) — the admin surface
@@ -59,7 +59,8 @@ nixpkgs.lib.nixosSystem {
             inputs.bank-sync.homeManagerModules.default
             # index docs-archive-stats: daily docs-stats --record snapshot
             # into ~/projects/index/docs-stats-history.tsv (auto-committed).
-            # package defaults to the index flake's built indexer.
+            # package defaults to the index flake's built indexer; the package
+            # is pinned below to the placeholder-free consumer shim.
             inputs.index.homeManagerModules.docs-archive-stats
           ];
           programs.bank-sync = {
@@ -84,7 +85,9 @@ nixpkgs.lib.nixosSystem {
             # module default resolves `inputs.self.packages.${pkgs.system}`
             # — the deprecated pkgs.system alias — and emits the renamed
             # warning on every evo-x2 eval once forced.
-            package = inputs.index.packages.x86_64-linux.default;
+            # Uses lib/indexer-package.nix so this and the indexer-web service
+            # share one placeholder-free derivation.
+            package = (import ../lib/indexer-package.nix { inherit inputs pkgs; }).default;
           };
         };
         extraSpecialArgs = sharedHomeManagerSpecialArgs // {
