@@ -38,20 +38,41 @@ let
       p5 = lib.strings.substring 20 12 h;
     in
     "${p1}-${p2}-${p3}-${p4}-${p5}";
+  taskwarrior = pkgs.taskwarrior3.overrideAttrs (old: {
+    doCheck = false;
+    # MERGE, not replace (2026-11-12 fixwave3b): the taskchampion
+    # pkg-config overlay carries a CMAKE_EXE_LINKER_FLAGS leg that the
+    # attrset form here silently dropped.
+    cmakeFlags = (old.cmakeFlags or [ ]) ++ [
+      (pkgs.lib.cmakeBool "SYSTEM_CORROSION" true)
+      (pkgs.lib.cmakeBool "ENABLE_TLS_NATIVE_ROOTS" true)
+    ];
+    # taskwarrior 3.6.0 ships cxxbridge-cmd 1.0.205 whose embedded
+    # Cargo.lock pins clap 4.6.7; nixpkgs' root-lock cargo vendor has 4.6.6
+    # (same for indexmap/syn/unicode-ident). Rewrite that lock in the
+    # writable vendor copy so Corrosion's cargo install resolves offline;
+    # drop when nixpkgs patches the crate.
+    preConfigure = (old.preConfigure or "") + ''
+      cxxbridge_lock="$NIX_BUILD_TOP/taskwarrior-3.6.0-vendor/source-registry-0/cxxbridge-cmd-1.0.205/Cargo.lock"
+      substituteInPlace "$cxxbridge_lock" \
+        --replace-fail 'version = "4.6.7"' 'version = "4.6.6"' \
+        --replace-fail 'aa8876b300ab35ba921adea3dfd70157a46249b33f95c9084ae5709785478946' '473c7e07f409a8d772161724aa8db6a765a2532a70f9667eeb7b49d3d02fbdca' \
+        --replace-fail 'ec0797fb7aeb1406c84efac526901f7ec3ead2124f946b494e72879d4b54704d' '7b48fea5a88e9ae728a2dcbedbfc0e730f7d60da42e1cb049a83c9fb8b789889' \
+        --replace-fail 'version = "1.1.1"' 'version = "1.1.0"' \
+        --replace-fail '1c133bc6a41be0d194c306b5506d15e6feeea7b1d6604bd3f8310dfb2ca96486' 'c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9' \
+        --replace-fail 'version = "2.14.2"' 'version = "2.14.0"' \
+        --replace-fail 'cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855' 'd466e9454f08e4a911e14806c24e16fba1b4c121d1ea474396f396069cf949d9' \
+        --replace-fail 'version = "3.0.7"' 'version = "3.0.3"' \
+        --replace-fail 'd62a2e0561533f2ca2561d0cf27fd9fedb640a1bf2616ff5d5c80d99017faadc' '53e9bae58849f64dfa4f5d5ae372c8341f7305f82a3868709269343628b659a3' \
+        --replace-fail 'version = "1.0.26"' 'version = "1.0.24"' \
+        --replace-fail 'd245f478577f809a851594d02313b640fb437e0bb33866753cff937863096954' 'e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75'
+    '';
+  });
 in
 {
   programs.taskwarrior = {
     enable = true;
-    package = pkgs.taskwarrior3.overrideAttrs (old: {
-      doCheck = false;
-      # MERGE, not replace (2026-11-12 fixwave3b): the taskchampion
-      # pkg-config overlay carries a CMAKE_EXE_LINKER_FLAGS leg that the
-      # attrset form here silently dropped.
-      cmakeFlags = (old.cmakeFlags or [ ]) ++ [
-        (pkgs.lib.cmakeBool "SYSTEM_CORROSION" true)
-        (pkgs.lib.cmakeBool "ENABLE_TLS_NATIVE_ROOTS" true)
-      ];
-    });
+    package = taskwarrior;
 
     config = {
       confirmation = false;
@@ -169,7 +190,7 @@ in
               taskwarriorBackup = pkgs.writeShellApplication {
                 name = "taskwarrior-backup";
                 runtimeInputs = [
-                  pkgs.taskwarrior3
+                  taskwarrior
                   pkgs.coreutils
                   pkgs.findutils
                 ];
