@@ -46,7 +46,7 @@ in
       # The stand-in of the sops secret: what it holds until the owner sets
       # the token. /etc is writable in the test, for the second leg.
       services.stargazer-log.tokenFile = tokenFile;
-      environment.${"etc"}."stargazer-log-test/github_token".source = pkgs.writeText "github_token" ''
+      environment.etc."stargazer-log-test/github_token".source = pkgs.writeText "github_token" ''
         PLACEHOLDER
       '';
     };
@@ -69,7 +69,7 @@ in
         assert not cap.endswith("infinity"), "the unit has no memory cap:\n" + props
         # READY=1 made it active (a notify unit without the notice ends
         # activating/failed); WATCHDOG=1 stamps the watchdog.
-        machine.succeed("systemctl show -p WatchdogTimestampMonotonic --value stargazer-log.service | grep -vqx 0")
+        machine.succeed("systemctl show -p WatchdogTimestampMonotonic --value stargazer-log.service | grep -qx '[1-9][0-9]*'")
         machine.succeed("systemctl show -p WatchdogUSec --value stargazer-log.service | grep -qx 30s")
         # A dynamic user, never root.
         pid = machine.succeed("systemctl show -p MainPID --value stargazer-log.service").strip()
@@ -104,7 +104,8 @@ in
     with subtest("4. a real-shaped token reaches the process after a restart"):
         # Derived in the machine, never written into the tree.
         token = machine.succeed("printf 'ghp_%s\\n' \"$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \\n')\"").strip()
-        machine.succeed(f"printf '%s\\n' '{token}' >${tokenFile}")
+        # /etc/<file> is a link into the store: replace it by a plain file.
+        machine.succeed(f"rm -f ${tokenFile} && printf '%s\\n' '{token}' >{tokenFile}")
         machine.succeed("systemctl restart stargazer-log.service")
         machine.wait_for_unit("stargazer-log.service")
         machine.wait_for_open_port(${port})
