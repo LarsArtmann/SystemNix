@@ -494,6 +494,8 @@ let
         && cfg.environment.DATABASE_PORT == "3306"
         && cfg.environment.API_DOCS_ENABLED == "false"
         && cfg.environment.OIDC_ALLOW_UNSAFE_HOSTS == "true"
+        && cfg.environment.SPRING_THREADS_VIRTUAL_ENABLED == "false"
+        && cfg.environment.SERVER_TOMCAT_THREADS_MAX == "200"
         && lib.hasInfix "-Djavax.net.ssl.trustStore=${truststoreFile}" cfg.environment.JAVA_TOOL_OPTIONS
         && lib.hasInfix "trustStorePassword=changeit" cfg.environment.JAVA_TOOL_OPTIONS
         && !(cfg.environment ? FORCE_DISABLE_OIDC)
@@ -942,10 +944,23 @@ else
         echo "FAIL provision-script: $provisionScript does not bootstrap the local admin"
         exit 1
       }
+      grep -q '/mnt/pool/services/audible/books' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not import the Audiblesync archive"
+        exit 1
+      }
+      grep -q 'AUDIOBOOK' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not create an AUDIOBOOK-only library"
+        exit 1
+      }
+      grep -q 'assignedLibraries' "$provisionScript" || {
+        echo "FAIL provision-script: $provisionScript does not map the admin to its libraries"
+        exit 1
+      }
       cat "$okLinesPath"
       echo "OK   backup-script-dumps-with-mariadb-dump-no-password"
       echo "OK   backup-script-gzip-by-store-path"
       echo "OK   provision-script-bootstraps-admin-and-forces-pocket-id"
+      echo "OK   provision-script-imports-audiblesync-and-maps-admin"
       echo "grimmory eval test: all ${toString (builtins.length cases)} cases OK, DNS gate fires on a moved subdomain"
       touch $out
     ''
