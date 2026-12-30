@@ -739,98 +739,195 @@ _: {
         inherit cards;
       };
 
+      heading = text: {
+        type = "heading";
+        heading = text;
+        heading_style = "subtitle";
+      };
+
+      # The notice for a set that is off or not reachable. A conditional
+      # card takes a LIST of conditions, each one OR of the states below: the
+      # first form of this card had the OR object as the list itself, which
+      # the page cannot iterate, so the notice showed on no state.
+      offNotice = {
+        type = "conditional";
+        conditions = [
+          {
+            condition = "or";
+            conditions = [
+              {
+                condition = "state";
+                entity_id = player;
+                state = "off";
+              }
+              {
+                condition = "state";
+                entity_id = player;
+                state = "unavailable";
+              }
+            ];
+          }
+        ];
+        card = {
+          type = "markdown";
+          content = "The television is off or not reachable. Nothing is sent to it; turn it on first.";
+        };
+      };
+
+      # The touchpad: the component webos_pointer (pkgs/home-assistant-webos-pointer.nix)
+      # keeps one pointer socket open per set through the stock
+      # integration's own pairing and serves this card. A drag moves the
+      # pointer, a tap clicks, the rows around the pad hold the remote's
+      # buttons and a tile per source of the set. What the card leaves out
+      # stays on this page below it: typing, a page's address, scrolling.
+      touchpad = {
+        type = "custom:webos-touchpad";
+        entity = player;
+        # The set lists 35 sources; the card shows these, in this order.
+        source_order = [
+          "Web Browser"
+          "Chromium Browser"
+          "Home Dashboard"
+          "YouTube"
+          "Netflix"
+          "HDMI 1"
+          "HDMI 2"
+        ];
+        hdmi_inputs = 2;
+        # No Live TV button, no channel buttons and no number pad: the set
+        # is a screen on the desk.
+        live_tv = false;
+        tv_controls = "never";
+        keypad = false;
+        # The component's second door (a websocket of its own, for the
+        # phone's app) stays shut: the card speaks through Home Assistant's
+        # socket behind the proxy, and 0 is its "never".
+        side_port = 0;
+      };
+
+      # The browser's own cards: a page's address, text, and scrolling (the
+      # card has no scroll gesture and no keyboard of its own).
+      browserCards = [
+        (heading "Browser")
+        (row [
+          (scriptButton {
+            script = "television_browser_open";
+            name = "Open";
+            icon = "mdi:open-in-new";
+          })
+          (scriptButton {
+            script = "television_browser_type";
+            name = "Type";
+            icon = "mdi:keyboard-outline";
+          })
+          (scriptButton {
+            script = "television_browser_key";
+            name = "Enter";
+            icon = "mdi:keyboard-return";
+            tap = {
+              key = "enter";
+            };
+          })
+        ])
+        {
+          type = "entities";
+          entities = [
+            "input_text.television_browser_url"
+            "input_text.television_browser_text"
+          ];
+        }
+        (row [
+          (scrollButton "up" "mdi:chevron-double-up")
+          (scrollButton "down" "mdi:chevron-double-down")
+        ])
+      ];
+
+      # The arrows: one tap is one step of the pointer (a held button takes
+      # five), the step size is chosen above the pad. The touchpad moves the
+      # pointer by dragging; these stay as the page's second view.
+      arrowCards = [
+        (row [
+          (scriptButton {
+            script = "television_browser_open";
+            name = "Open";
+            icon = "mdi:open-in-new";
+          })
+          (scriptButton {
+            script = "television_browser_key";
+            name = "Back";
+            icon = "mdi:arrow-left";
+            tap = {
+              key = "back";
+            };
+          })
+          (scriptButton {
+            script = "television_browser_key";
+            name = "Home";
+            icon = "mdi:home";
+            tap = {
+              key = "home";
+            };
+          })
+          (scriptButton {
+            script = "television_browser_type";
+            name = "Type";
+            icon = "mdi:keyboard-outline";
+          })
+          (scriptButton {
+            script = "television_browser_key";
+            name = "Enter";
+            icon = "mdi:keyboard-return";
+            tap = {
+              key = "enter";
+            };
+          })
+        ])
+        {
+          type = "entities";
+          entities = [
+            "input_text.television_browser_url"
+            "input_text.television_browser_text"
+            "input_select.television_browser_step"
+          ];
+        }
+        (row [
+          (scrollButton "up" "mdi:chevron-double-up")
+          (moveButton "up" "mdi:chevron-up")
+          (scrollButton "down" "mdi:chevron-double-down")
+        ])
+        (row [
+          (moveButton "left" "mdi:chevron-left")
+          (scriptButton {
+            script = "television_browser_click";
+            name = "Click";
+            icon = "mdi:cursor-default-click";
+          })
+          (moveButton "right" "mdi:chevron-right")
+        ])
+        (row [
+          (stepButton "Fine" "mdi:vector-point")
+          (moveButton "down" "mdi:chevron-down")
+          (stepButton "Travel" "mdi:arrow-expand-all")
+        ])
+      ];
+
       dashboard = {
         title = "TV browser";
         views = [
           {
             title = "Remote";
             cards = [
-              {
-                type = "conditional";
-                conditions = {
-                  condition = "or";
-                  conditions = [
-                    {
-                      condition = "state";
-                      entity_id = player;
-                      state = "off";
-                    }
-                    {
-                      condition = "state";
-                      entity_id = player;
-                      state = "unavailable";
-                    }
-                  ];
-                };
-                card = {
-                  type = "markdown";
-                  content = "The television is off or not reachable. Nothing is sent to it; turn it on first.";
-                };
-              }
-              (row [
-                (scriptButton {
-                  script = "television_browser_open";
-                  name = "Open";
-                  icon = "mdi:open-in-new";
-                })
-                (scriptButton {
-                  script = "television_browser_key";
-                  name = "Back";
-                  icon = "mdi:arrow-left";
-                  tap = {
-                    key = "back";
-                  };
-                })
-                (scriptButton {
-                  script = "television_browser_key";
-                  name = "Home";
-                  icon = "mdi:home";
-                  tap = {
-                    key = "home";
-                  };
-                })
-                (scriptButton {
-                  script = "television_browser_type";
-                  name = "Type";
-                  icon = "mdi:keyboard-outline";
-                })
-                (scriptButton {
-                  script = "television_browser_key";
-                  name = "Enter";
-                  icon = "mdi:keyboard-return";
-                  tap = {
-                    key = "enter";
-                  };
-                })
-              ])
-              {
-                type = "entities";
-                entities = [
-                  "input_text.television_browser_url"
-                  "input_text.television_browser_text"
-                  "input_select.television_browser_step"
-                ];
-              }
-              (row [
-                (scrollButton "up" "mdi:chevron-double-up")
-                (moveButton "up" "mdi:chevron-up")
-                (scrollButton "down" "mdi:chevron-double-down")
-              ])
-              (row [
-                (moveButton "left" "mdi:chevron-left")
-                (scriptButton {
-                  script = "television_browser_click";
-                  name = "Click";
-                  icon = "mdi:cursor-default-click";
-                })
-                (moveButton "right" "mdi:chevron-right")
-              ])
-              (row [
-                (stepButton "Fine" "mdi:vector-point")
-                (moveButton "down" "mdi:chevron-down")
-                (stepButton "Travel" "mdi:arrow-expand-all")
-              ])
-            ];
+              offNotice
+              touchpad
+            ]
+            ++ browserCards;
+          }
+          {
+            title = "Arrows";
+            cards = [
+              offNotice
+            ]
+            ++ arrowCards;
           }
         ];
       };
