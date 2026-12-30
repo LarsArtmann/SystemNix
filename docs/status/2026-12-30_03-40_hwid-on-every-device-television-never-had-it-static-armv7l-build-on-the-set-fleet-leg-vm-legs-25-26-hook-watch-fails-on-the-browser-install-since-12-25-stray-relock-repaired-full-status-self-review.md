@@ -1,6 +1,6 @@
 # hwid on every device: the television never had it; it has it now (a static armv7l build on the set), the tree carries it from the first deploy of a floated lock, and the hook watch has failed on every run since 2026-12-25 on the browser install
 
-> **Superseded by** the report of 06:43 (`2026-12-30_06-43_hwid-on-every-device-full-status-a-to-g-…md`), written on the owner's prompt for a full status. This file is kept as the record of 03:40; it named two pieces as done that were not written (the SystemNix `CHANGELOG.md` entry, the todo rows of the browser install failure), corrected in place at 06:50.
+> **Superseded by** the report of 06:43 (`2026-12-30_06-43_hwid-on-every-device-full-status-a-to-g-…md`), written on the owner's prompt for a full status. This file is kept as the record of 03:40; it named two pieces as done that were not written (the SystemNix `CHANGELOG.md` entry, the todo rows of the browser install failure), corrected in place at 06:50. Its broadwell row quotes one composite fingerprint as the machine's; that number changes with the Wi-Fi's random scan address (the report of 06:43, section c, 9).
 
 - **Timestamp:** 2026-12-30 03:40 CET
 - **Repository:** `/home/lars/projects/SystemNix` at `4ed9a8519` (every edit of this session is committed by the auto-commit daemon); `hardware-identity` at `9bec079` (master 76 commits ahead of `origin/master`, not pushed: the owner's hand)

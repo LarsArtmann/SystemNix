@@ -36,6 +36,15 @@ ISP WAN is down.
   App state (`/var/lib/grimmory`) is small and stays on the root fs. If the
   pool is not mounted the service fails cleanly instead of writing a root-fs
   shadow (`RequiresMountsFor`).
+- **Audiblesync archive (`Audible Library`):** `/mnt/pool/services/audible/books`
+  (the 72 `.m4b` files, 33G, owned `audible-sync`, world-readable) is
+  registered directly as an `AUDIOBOOK`-only, `BOOK_PER_FILE`, `watch=true`
+  library. Nothing is copied or moved; the provisioner creates the library if
+  missing and maps the local admin (and Kanyu's `defaultLibraryIds`) to both
+  `Kanyu Library` and `Audible Library`. The first scan indexed all 72 files
+  (2026-12-30); metadata came from the embedded m4b tags, and the scanner
+  logs `No embedded cover image` for files without embedded art (no sidecar
+  import yet).
 - MariaDB binds `127.0.0.1:3306` (nixpkgs default). Verify after deploy:
   `ss -ltn | grep 3306` must show loopback only. Keep 3306 out of the firewall
   and off `lib/ports.nix` WAN assumptions; it is registered there for the
@@ -120,8 +129,9 @@ ISP WAN is down.
 - **Kanyu's account:** Pocket ID must contain a user for Kanyu (with her
   passkey/iPad registered in Pocket ID). Her first Grimmory sign-in
   auto-provisions the user with download, OPDS and stats permissions on
-  `Kanyu Library`. Until that Pocket ID user exists, Kanyu gets the Pocket
-  ID "user not found" path; add her in Pocket ID, then sign in.
+  `Kanyu Library` and `Audible Library`. Until that Pocket ID user exists,
+  Kanyu gets the Pocket ID "user not found" path; add her in Pocket ID, then
+  sign in.
 - **OPDS and native readers:** Grimmory's OPDS/Komga basic-auth chain
   (`/api/v1/opds/**`, `/api/v2/opds/**`, `/komga/api/**`) uses separate
   `opds_user_v2` credentials, not the OIDC account, and
@@ -207,6 +217,22 @@ ISP WAN is down.
   every evo-x2 build on a bare one: read its message for the word to
   replace, never add the tool to a PATH. A new backup unit is started once
   by hand after its first deploy before its freshness check is trusted.
+- **Java 25 virtual threads deadlocked the whole app (2026-12-30):**
+  `application.yaml` enables `spring.threads.virtual.enabled` and caps Tomcat
+  at 10 platform threads. Concurrent post-OIDC-login requests triggered a
+  class-loading deadlock behind Spring Boot's nested-JAR
+  `UrlNestedJarFile` monitor; the JVM kept listening on 8130 but every
+  request hung, so the browser stayed on the endless loading skeleton
+  (a pre-restart `SIGQUIT` thread dump showed all carriers waiting on the
+  JAR lock). The module now sets `SPRING_THREADS_VIRTUAL_ENABLED=false` and
+  `SERVER_TOMCAT_THREADS_MAX=200`; verify with
+  `sudo cat /proc/$(systemctl show -p MainPID --value grimmory)/environ | tr '\0' '\n' | grep -E 'SPRING_THREADS|SERVER_TOMCAT'`.
+- **Pocket ID profile picture is stored but never rendered:** the OIDC claim
+  `picture` reaches `grimmory.users.avatar_url` (row for `lars` holds the
+  public `https://auth.home.lan/api/users/.../profile-picture.png`, HTTP 200
+  `image/png`), but Grimmory 3.7.0's `BookLoreUser` DTO has no avatar field
+  and the frontend renders only letter monograms (`user.username.charAt(0)`).
+  This is an upstream UI gap, not a claim, scope or token problem.
 - **OIDC is DB-configured, not env-configured:** upstream has only
   `FORCE_DISABLE_OIDC` and `OIDC_ALLOW_UNSAFE_HOSTS` in the environment;
   provider name, client ID, issuer URI and claim mapping live in
@@ -247,6 +273,8 @@ curl -fsS https://grimmory.home.lan/api/v1/setup/status            # data:true
 curl -fsS https://grimmory.home.lan/api/v1/public-settings | jq '{oidcEnabled, oidcForceOnlyMode, provider: .oidcProviderDetails.providerName}'
 curl -fsS https://grimmory.home.lan/api/v1/auth/oidc/state          # {"state":"..."}
 systemctl cat grimmory | grep -E 'db-password|admin-password'        # credential paths only
+sudo mysql --batch --skip-column-names -e 'SELECT COUNT(*) FROM grimmory.book WHERE library_id=2'  # 72 audiobooks
+sudo mysql --batch --skip-column-names -e 'SELECT user_id,library_id FROM grimmory.user_library_mapping ORDER BY library_id'  # admin mapped to 1 and 2
 systemctl cat grimmory-provision | grep -E 'admin-password'          # credential path only
 ls -l /var/lib/grimmory/truststore/cacerts                           # JRE truststore + dnsblockd CA
 grep -c 'OIDC_ALLOW_UNSAFE_HOSTS' <(systemctl cat grimmory)          # 1
@@ -282,5 +310,7 @@ rollback; re-enabling brings the library back as it was.
 - **Seed books:** drop DRM-free EPUB/PDF/CBZ files into
   `/mnt/pool/services/grimmory/books` or
   `/mnt/pool/services/grimmory/bookdrop`, then rescan or let BookDrop import.
+  Audiblesync books are already indexed in `Audible Library`; import cover art
+  from `/mnt/pool/services/audible/library/library.json` if desired.
 - **iPad device registry:** add the iPad (MAC from the live lease/ARP) to
   `platforms/common/dns-blocker-devices.nix` for attribution and pause.
