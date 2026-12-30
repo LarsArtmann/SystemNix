@@ -813,8 +813,8 @@ hardware is what `deploy-broadwell verify --calls` proves.
   since). The guest's `/nix/store` is an overlay over the host store's share (`/nix/.ro-store`, virtiofs), and on the
   laptop that overlay listed 894 of the share's 939 entries: the 45 it left out were the part of the build sandbox's
   store that belongs to the driver alone (the test script, the driver, the python packages it reads, the certificate
-  the boot test verifies), each readable through `/nix/.ro-store` and `No such file or directory` through
-  `/nix/store`. The cause is not established (the upper layer is an empty tmpfs and the lower the share; the guest
+  the boot test verifies); the certificate and the twelve others probed were readable through `/nix/.ro-store` and
+  `No such file or directory` through `/nix/store`. The cause is not established (the upper layer is an empty tmpfs and the lower the share; the guest
   kernel is the test's own on both hosts). The driver hands such a file over, `machine.copy_from_host` through the
   shared directory `/tmp/xchg`, as `tests/test-broadwell-boot.nix` does for the certificate and the verify script since
   2026-12-30. The same error on evo-x2 is still rerun once before it is read as a change.
