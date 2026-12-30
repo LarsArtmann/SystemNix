@@ -128,8 +128,8 @@ rows="$(
 )"
 expect_lines "the link verdicts" "$rows" \
   "PASS	Dashboard airspace-3d - airspace.yaml in the state directory is a link to the rendered file" \
-  "FAIL	Dashboard broken - the link broken.yaml names $etc/home-assistant/broken.yaml, which does not exist (the unit answers config_not_found and the page is empty; runbook docs/services/home-assistant.md" \
-  "FAIL	Dashboard elsewhere - the link elsewhere.yaml in the state directory names $state/elsewhere.yaml, not the rendered file $etc/home-assistant/elsewhere.yaml (the pre-start links the rendered file; a link that names another target is a hand-made one; runbook docs/services/home-assistant.md" \
+  "FAIL	Dashboard broken - the link broken.yaml names $etc/home-assistant/broken.yaml, which does not exist (the unit answers config_not_found and the page is empty; runbook docs/services/home-assistant.md)" \
+  "FAIL	Dashboard elsewhere - the link elsewhere.yaml in the state directory names $state/elsewhere.yaml, not the rendered file $etc/home-assistant/elsewhere.yaml (the pre-start links the rendered file; a link that names another target is a hand-made one; runbook docs/services/home-assistant.md)" \
   "WARN	Dashboard mine - mine.yaml in the state directory is a real file (the owner's: the pre-start leaves it, and the rendered file of this generation stays aside)"
 
 # The shape of the outage: the declared file is not in the state directory
