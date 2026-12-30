@@ -989,12 +989,6 @@ _: {
         ];
 
         environment.etc."home-assistant/${dashboardFile}".source = dashboardYaml;
-
-        systemd.services.home-assistant.preStart = ''
-          if [ ! -e ${ha.configDir}/${dashboardFile} ] || [ -L ${ha.configDir}/${dashboardFile} ]; then
-            ln -sfn /etc/home-assistant/${dashboardFile} ${ha.configDir}/${dashboardFile}
-          fi
-        '';
       };
     };
 }
