@@ -1,3 +1,7 @@
+## TV browser: the dashboard opens on a touchpad, and Airspace shows real aircraft; both live since generation 1101 — full status a to g + self-review
+
+Report: [2026-12-30_17-45_tv-browser-touchpad-live-airspace-real-aircraft-full-status-self-review.md](./2026-12-30_17-45_tv-browser-touchpad-live-airspace-real-aircraft-full-status-self-review.md)
+
 ## Grimmory follow-up: OIDC avatar root cause, virtual-thread JVM deadlock fixed, Audiblesync library imported, 72/72 audiobook metadata and covers backfilled — full status a to g + self-review
 
 Report: [2026-12-30_15-55_grimmory-avatar-deadlock-audiblesync-import-metadata-backfill-full-status-self-review.md](./2026-12-30_15-55_grimmory-avatar-deadlock-audiblesync-import-metadata-backfill-full-status-self-review.md)
