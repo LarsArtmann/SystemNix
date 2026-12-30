@@ -123,7 +123,7 @@ printf 'title: mine\n' >"$state/mine.yaml"
 
 rows="$(
   load_lib
-  HD_ROOT=env home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" \
+  HD_ROOT="env" home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" \
     $'airspace-3d\tairspace.yaml\nbroken\tbroken.yaml\nelsewhere\telsewhere.yaml\nmine\tmine.yaml'
 )"
 expect_lines "the link verdicts" "$rows" \
@@ -137,19 +137,19 @@ expect_lines "the link verdicts" "$rows" \
 rm "$state/airspace.yaml"
 rows="$(
   load_lib
-  HD_ROOT=env home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" $'airspace-3d\tairspace.yaml'
+  HD_ROOT="env" home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" $'airspace-3d\tairspace.yaml'
 )"
 expect_lines "a dashboard nobody linked" "$rows" \
   "FAIL	Dashboard airspace-3d - airspace.yaml is not in the state directory (the pre-start's link step did not run or failed; Home Assistant answers config_not_found and the page is empty; journalctl -u home-assistant -n 50; runbook docs/services/home-assistant.md)"
 
 expect_lines "an unreadable configuration is one FAIL" "$(
   load_lib
-  HD_ROOT=env home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" $'ERROR\tconfiguration.yaml cannot be read (x); the dashboards in YAML mode are not known'
+  HD_ROOT="env" home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" $'ERROR\tconfiguration.yaml cannot be read (x); the dashboards in YAML mode are not known'
 )" "FAIL	Dashboards in YAML mode - configuration.yaml cannot be read (x); the dashboards in YAML mode are not known"
 
 expect_lines "no dashboard declared" "$(
   load_lib
-  HD_ROOT=env home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" ""
+  HD_ROOT="env" home_assistant_dashboard_verdicts "$state" "$etc/home-assistant" ""
 )" "SKIP	Dashboards in YAML mode - none declared in configuration.yaml"
 
 # --- the Airspace card --------------------------------------------------------

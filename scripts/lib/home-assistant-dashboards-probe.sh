@@ -135,7 +135,7 @@ PYEOF
 # Airspace dashboard empty. The reads of the state directory go through
 # hd_root.
 home_assistant_dashboard_verdicts() {
-  local dir="$1" etc="$2" rows="$3" row="" url_path="" file="" path="" target=""
+  local dir="$1" etc="$2" rows="$3" url_path="" file="" path="" target=""
   if [ -z "$rows" ]; then
     printf 'SKIP\tDashboards in YAML mode - none declared in configuration.yaml\n'
     return 0
@@ -274,7 +274,7 @@ home_assistant_airspace_leg() {
   printf '%s' "$HD_SERVED_REPLY" >"$served_body"
   printf '%s' "$HD_SENSOR_REPLY" >"$sensor_body"
   if hd_root test -L "$HD_AIRSPACE_LINK"; then
-    link_state=link
+    link_state="link"
     link_target="$(hd_root readlink -f "$HD_AIRSPACE_LINK" 2>/dev/null || true)"
   elif hd_root test -e "$HD_AIRSPACE_LINK"; then
     link_state=real
