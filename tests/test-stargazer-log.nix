@@ -50,6 +50,7 @@ let
     (mod "system-health.nix" "system-health")
     (mod "pocket-id.nix" "pocket-id")
     (mod "integration.nix" "integration")
+    { options.users.primaryUser = lib.mkOption { type = lib.types.str; }; }
     { options = lib.recursiveUpdate (lib.recursiveUpdate baseStubs portStubs) siblingEnableStubs; }
     {
       users.primaryUser = "alice";
@@ -215,6 +216,7 @@ in
 if failed != { } then
   pkgs.runCommand "stargazer-log-test" { } ''
     echo "services.stargazer-log FAILED checks: ${toString (builtins.attrNames failed)}"
+    echo "monitored by system-health: ${toString enabled.services.system-health.extraMonitoredServices}"
     exit 1
   ''
 else
