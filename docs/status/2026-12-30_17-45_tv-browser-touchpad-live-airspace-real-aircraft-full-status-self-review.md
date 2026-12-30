@@ -74,13 +74,13 @@ The owner's two asks of 2026-12-29: make `hass.home.lan/tv-browser/0` better (an
 
 ## Self-review
 
-| Claim | Evidence |
-| ----- | -------- |
+| Claim                                       | Evidence                                                                                                                                                                                                                           |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The Airspace page shows real aircraft, live | `live3-airspace.jpg` of 17:23 (`5 AIRCRAFT · LIVE · HOME ASSISTANT`); §32 of the 14:02 deploy log: `sensor.flightradar24_current_in_area - 5 aircraft in the area`; the sensor's entry `01MB23BDKAN1AF37FE63T0AHTK`, source `user` |
-| The cause was the missing link | `lovelace/config` answered `config_not_found` before the link and the dashboard after it (read that night); §32 reads `airspace.yaml in the state directory is a link to the rendered file` since generation 1101 |
-| The touchpad is live | `/webos_pointer/webos-touchpad.js` 200 (161,447 bytes) on the live port; the card drawn in `live3-tv-browser.jpg` and `live3-tv-browser-mobile.jpg`, 19 cards, 0 error cards |
-| The card sends the right frames | the scratch proof's websocket log: eight `webos_pointer/move` (dx 268, dy 119 in sum) and one `webos_pointer/click` |
-| The third wave is live | the service's 200 in 0.54 s and the journal's `return code: 2` at 17:34:32 |
-| What is not proven | the pointer on the set's screen; the step per pixel on this set; the owner's browser; which call of the card leaves the warning line |
+| The cause was the missing link              | `lovelace/config` answered `config_not_found` before the link and the dashboard after it (read that night); §32 reads `airspace.yaml in the state directory is a link to the rendered file` since generation 1101                  |
+| The touchpad is live                        | `/webos_pointer/webos-touchpad.js` 200 (161,447 bytes) on the live port; the card drawn in `live3-tv-browser.jpg` and `live3-tv-browser-mobile.jpg`, 19 cards, 0 error cards                                                       |
+| The card sends the right frames             | the scratch proof's websocket log: eight `webos_pointer/move` (dx 268, dy 119 in sum) and one `webos_pointer/click`                                                                                                                |
+| The third wave is live                      | the service's 200 in 0.54 s and the journal's `return code: 2` at 17:34:32                                                                                                                                                         |
+| What is not proven                          | the pointer on the set's screen; the step per pixel on this set; the owner's browser; which call of the card leaves the warning line                                                                                               |
 
 Read first, before anything else is built on this: the pad on the set, once it is on.
