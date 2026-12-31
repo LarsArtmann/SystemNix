@@ -15,6 +15,24 @@
       lib,
       ...
     }:
+    let
+      # btop for the rooted television (armv7l, glibc 2.28, no Nix): statically linked against musl, cross-built from
+      # the root nixpkgs. GPU support is off: the set has no /sys/class/drm and a GPU-enabled build's Intel probe
+      # prints "opendir: No such file or directory" over the screen at every start (docs/services/lg-tv.md, "btop").
+      btopArmv7lStatic =
+        let
+          cross = import inputs.nixpkgs {
+            localSystem = system;
+            crossSystem = {
+              isStatic = true;
+              config = "armv7l-unknown-linux-musleabihf";
+            };
+          };
+        in
+        cross.btop.overrideAttrs (old: {
+          cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DBTOP_GPU=OFF" ];
+        });
+    in
     {
       packages =
         (mkLarsPackages system)
@@ -86,6 +104,8 @@
             crush-daily
             fastflowlm
             ;
+          # btop for the television: the static armv7l build the set runs (pkgs/television.nix, `btopArmv7lStatic`).
+          btop-armv7l-static = btopArmv7lStatic;
           paperless-gpt = pkgs.callPackage (root + "/pkgs/paperless-gpt.nix") {
             src = inputs.paperless-gpt-src;
           };
@@ -138,7 +158,7 @@
           };
           # television — the rooted LG television as SystemNix declares it
           # (pkgs/television/): its boot hook, the dnsblockd certificate, the
-          # hwid CLI and the script that puts them there and reads them back.
+          # hwid CLI, btop and the script that puts them there and reads them back.
           # The flake app of the same name runs that script from evo-x2; the
           # module of the hook watch builds it too; all call this file with
           # the same arguments, so the store path is one.
@@ -147,6 +167,7 @@
             television = (import (root + "/platforms/common/dns-local.nix")).hostRecords.television;
             localNetworkModule = root + "/platforms/nixos/system/local-network.nix";
             hwidArmv7lStatic = inputs.hardware-identity.packages.${system}.hwid-armv7l-static or null;
+            btopArmv7lStatic = btopArmv7lStatic;
           };
           # ciview — CI View, a read-only viewer of GitHub Actions and Forgejo
           # Actions runs across many repositories (pkgs/ciview.nix; the source
