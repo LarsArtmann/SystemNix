@@ -48,8 +48,10 @@ SCRIPT="${here}/archive-corpus-tree.sh"
 checks=0
 # check <label> <command...>: the one pass/fail helper. Every assertion is
 # one counted check; the first command that fails ends the test with its
-# label (the leg it names is the one that broke). The command's stdin is the
-# caller's, so a file can be handed over with `< file`.
+# label (the leg it names is the one that broke) and, when set, $DETAIL.
+# The command's stdin is the caller's, so a file can be handed over with
+# `< file`.
+DETAIL=""
 check() {
   local label=$1
   shift
@@ -57,7 +59,7 @@ check() {
   if "$@" >/dev/null; then
     echo "ok ${checks}: ${label}"
   else
-    echo "FAIL: ${label}" >&2
+    echo "FAIL: ${label}${DETAIL:+ (${DETAIL})}" >&2
     exit 1
   fi
 }
@@ -78,7 +80,11 @@ matches() {
   if [[ $# -gt 2 ]]; then check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"
   else check "$1: matches '$2'" grep -qE -- "$2"; fi
 }
-eq() { check "$1: got '$2', want '$3'" test "$2" = "$3"; }
+eq() { # <label> <got> <want>: got and want are shown when they differ
+  DETAIL="got '$2', want '$3'"
+  check "$1" test "$2" = "$3"
+  DETAIL=""
+}
 eqc() { # <label> <want> <command...>: the command's output must equal <want>
   local label=$1 want=$2 got
   shift 2
@@ -482,7 +488,7 @@ has "leg2: the twin is EXISTS with the same id" "EXISTS ${sha_txt:0:12} doc=${id
 eqc "leg2: the state file holds one row per checksum" 3 lines "${state2}"
 has_in "leg2: the pdf's row: sha256, document id, uploaded" "${sha_pdf}	${id_pdf}	uploaded" "${state2}"
 has_in "leg2: the jpg's row" "${sha_jpg}	${id_jpg}	uploaded" "${state2}"
-eqc "leg2: a checksum lookup precedes every upload" 3 count_in 'checksum__iexact=' "${log}"
+eqc "leg2: a checksum lookup precedes every upload" 3 calls GET "${API}/api/documents/?checksum__iexact="
 # the pdf's form
 block=$(block_of "SHA ${sha_pdf}")
 has "leg2: the pdf's file is posted" "FORM document=@${tree}/Finance/${PDF}" "${block}"
@@ -527,7 +533,7 @@ eqc "leg2: three upload calls" 3 calls POST "${API}/api/documents/post_document/
 eqc "leg2: three task polls" 3 calls GET "${API}/api/tasks/"
 eqc "leg2: no PATCH in the archive pass" 0 calls PATCH "${API}/api/documents/"
 n_all=$(n_calls)
-eqc "leg2: every call carried the token header ("${n_all}" calls)" "${n_all}" count_in 'auth-ok' "${log}"
+eqc "leg2: every call carried the token header (${n_all} calls)" "${n_all}" count_in 'auth-ok' "${log}"
 eqc "leg2: no call without it" 0 count_in 'auth-missing' "${log}"
 lacks_in "leg2: the token value is in no logged argv" "stubtoken" "${log}"
 lacks "leg2: the token never reaches stdout" "stubtoken" "${out}"
@@ -548,7 +554,7 @@ run -- --root "${tree}" --metadata "${meta}" --state "${scratch}/state-write-aga
 eq "leg2c: exit status" "${rc}" 0
 eqc "leg2c: every document line is EXISTS" 4 count_re '^EXISTS ' "${out}"
 eqc "leg2c: nothing is uploaded twice" 0 calls POST "${API}/api/documents/post_document/"
-eqc "leg2c: one checksum lookup per unknown checksum" 3 count_in 'checksum__iexact=' "${log}"
+eqc "leg2c: one checksum lookup per unknown checksum" 3 calls GET "${API}/api/documents/?checksum__iexact="
 eqc "leg2c: the rebuilt state has the three rows, all existing" 3 count_in $'\texisting' "${scratch}/state-write-again.tsv"
 
 echo "== leg 3: task duplicate and task failure =="
