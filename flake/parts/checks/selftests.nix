@@ -4922,6 +4922,44 @@
               ''
             );
 
+        # 2026-12-31: btrfs-gc-guard reads the filesystem of the job it
+        # guards. It read "/" alone from its birth (2026-06-26), and after
+        # the nix store moved to the Samsung (2026-09-07) that refused
+        # nix-gc every night over the ROOT's chunk state (0 to 1 MiB
+        # unallocated, 2026-12-22 to 31) instead of the store's own. Pure
+        # eval: on evo-x2 /nix is its own filesystem, so the two store
+        # units must pass it to the guard, and the two balance units must
+        # keep the root (no argument). The expectation is read from the
+        # host's fileSystems, not from the module's own derivation of it.
+        btrfs-gc-guard-target-render =
+          let
+            sys = inputs.self.nixosConfigurations.evo-x2;
+            line = name: sys.config.systemd.services.${name}.serviceConfig.ExecStartPre;
+            execLines = x: if lib.isList x then lib.concatStringsSep "\n" x else toString x;
+            storeFs = if sys.config.fileSystems ? "/nix" then "/nix" else "/";
+            passesStoreFs = name:
+              assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard " (execLines (line name));
+              assert lib.hasSuffix " ${storeFs}" (execLines (line name));
+              true;
+            keepsRoot = name:
+              assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name));
+              assert !(lib.hasSuffix " ${storeFs}" (execLines (line name)));
+              true;
+            mustHold = condition: message: lib.throwIfNot condition message true;
+            guards = [
+              (mustHold (storeFs == "/nix") "btrfs-gc-guard-target-render: /nix is no filesystem of its own on evo-x2, read ${storeFs}")
+              (mustHold (passesStoreFs "nix-gc") "btrfs-gc-guard-target-render: nix-gc does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-gc")}")
+              (mustHold (passesStoreFs "nix-build-cleanup") "btrfs-gc-guard-target-render: nix-build-cleanup does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-build-cleanup")}")
+              (mustHold (keepsRoot "btrfs-balance-metadata") "btrfs-gc-guard-target-render: the metadata balance balances the root but reads ${storeFs}: ${execLines (line "btrfs-balance-metadata")}")
+              (mustHold (keepsRoot "btrfs-balance-data") "btrfs-gc-guard-target-render: the data balance balances the root but reads ${storeFs}: ${execLines (line "btrfs-balance-data")}")
+            ];
+          in
+          builtins.deepSeq guards (
+            pkgs.runCommand "btrfs-gc-guard-target-render-check" { } ''
+              echo "btrfs-gc-guard reads the store's filesystem on nix-gc and nix-build-cleanup, the root on both balance units" > $out
+            ''
+          );
+
         # Freeze-7 scrub contract: exit 1 (canceled/guard-stopped) is the
         # ONLY tolerated non-zero scrub exit; exit 3 (csum errors —
         # journal 2026-09-21 @data csum=129533) must stay a hard failure
