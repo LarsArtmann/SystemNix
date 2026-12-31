@@ -49,6 +49,10 @@
 #                                (default /run/bank-sync-paperless/env)
 #     --source-tag NAME          tag of every archived document (default google-drive);
 #                                a non-empty metadata source_tag column overrides it per file
+#     --asset-dirs LIST          comma-separated folder names whose files are assets even
+#                                when they are images or pdfs; replaces the default list
+#                                (logo, logos, fonts, document fonts, assets, public photos,
+#                                video originals)
 #     --only PREFIX              plan only paths starting with PREFIX (relative to --root)
 #     --limit N                  upload at most N new documents in this run (0 = all)
 #     --create-correspondents    create correspondents for issuers that do not exist yet
@@ -76,7 +80,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,75p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,79p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 log() {
@@ -103,6 +107,7 @@ URL=${DEFAULT_URL}
 TOKEN_FILE=${DEFAULT_TOKEN_FILE}
 TOKEN=""
 SOURCE_TAG="google-drive"
+ASSET_DIRS_OPTION=""
 ONLY=""
 LIMIT=0
 CREATE_CORRESPONDENTS=0
@@ -140,6 +145,10 @@ while (($#)); do
     ;;
   --source-tag)
     SOURCE_TAG=${2:?}
+    shift 2
+    ;;
+  --asset-dirs)
+    ASSET_DIRS_OPTION=${2:?}
     shift 2
     ;;
   --only)
@@ -679,8 +688,22 @@ tsv_rows() {
     }' "${file}"
 }
 
-ASSET_DIRS=('/logo/' '/logos/' '/fonts/' '/public photos/' '/video_originals/'
-  '/a4 clevertours/' '/voucher_booklet_2108/' '/document fonts/' '/assets/')
+ASSET_DIRS=('/logo/' '/logos/' '/fonts/' '/document fonts/' '/assets/'
+  '/public photos/' '/video_originals/')
+# A corpus with its own asset folders names them: --asset-dirs replaces the
+# generic default list, so no corpus name has to be written into this file.
+if [[ -n ${ASSET_DIRS_OPTION} ]]; then
+  ASSET_DIRS=()
+  IFS=',' read -r -a asset_dir_parts <<<"${ASSET_DIRS_OPTION}"
+  for asset_dir in "${asset_dir_parts[@]}"; do
+    asset_dir=${asset_dir#"${asset_dir%%[![:space:]]*}"}
+    asset_dir=${asset_dir%"${asset_dir##*[![:space:]]}"}
+    [[ -n ${asset_dir} ]] || continue
+    ASSET_DIRS+=("/${asset_dir,,}/")
+  done
+  unset asset_dir_parts asset_dir
+  ((${#ASSET_DIRS[@]})) || die "--asset-dirs names no folder: ${ASSET_DIRS_OPTION}"
+fi
 
 # classify <relpath>: CLASS gets the triage class of a file. The rules are tried
 # in the order of the spec and the first match wins, so a pdf under a font
