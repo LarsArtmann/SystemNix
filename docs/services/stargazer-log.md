@@ -1,6 +1,6 @@
 # stargazer-log (the GitHub stars log of the fleet's public repositories)
 
-**In tree since 2026-12-30: enabled on evo-x2 behind `stargazer-log.<domain>`, with a liveness check, a census check and a dashboard tile. NOT live at authoring (deploy pending). The census check reads RED by design until the owner sets the GitHub token: [The token](#the-token-owner-step).** `stargazer-log` (github:LarsArtmann/stargazer-log, public) is a small dashboard that answers one question about the `LarsArtmann` account: who starred what, and when. It sweeps the GitHub API once, keeps the census, and renders the newest star events in one feed, the per-repository rollup beside GitHub's own counts, and the totals. SystemNix adds three things to the repository's own tool: the unit, the token, and the vHost.
+**In tree since 2026-12-30: enabled on evo-x2 behind `stargazer-log.<domain>`, with a liveness check, a census check and a dashboard tile. NOT live at authoring (deploy pending). The census check is KNOWN-RED by design until the owner sets the GitHub token (it pages nobody until then): [The token](#the-token-owner-step).** `stargazer-log` (github:LarsArtmann/stargazer-log, public) is a small dashboard that answers one question about the `LarsArtmann` account: who starred what, and when. It sweeps the GitHub API once, keeps the census, and renders the newest star events in one feed, the per-repository rollup beside GitHub's own counts, and the totals. SystemNix adds three things to the repository's own tool: the unit, the token, and the vHost.
 
 ## How it works
 
@@ -15,7 +15,7 @@
 
 **Why the token is a credential.** The sops secret is root-owned (`sops.secrets.stargazer_log_github_token`, from `platforms/nixos/secrets/stargazer-log.yaml`) and PID 1 hands it to the unit as `LoadCredential=github_token`: the unit never reads under `/etc` or `/home` (the [television hook](lg-tv.md) lesson). With `services.stargazer-log.tokenFile = null` the unit starts with no credential at all.
 
-**Two checks, not one.** Liveness (`/healthz`, every 60 s) never touches the sweep: it answers from the process alone, in milliseconds. The census (`/api/stars`, every 5 minutes, pages after three failures) answers 200 only behind a sweep that succeeded, so it is the one line that turns red when the token is missing, expired or wrong. A check of the page was rejected on purpose: a fast failed sweep renders the page with its banner (200), a slow one ends in a 500 or an empty reply, so the page is not a signal. The tile's `checkUrl` is the liveness path for the same reason (the probe of a tile runs every 30 seconds; a page probe would sweep GitHub sixty times an hour or wait on a sweep).
+**Two checks, not one.** Liveness (`/healthz`, every 60 s) never touches the sweep: it answers from the process alone, in milliseconds. The census (`/api/stars`, every 5 minutes) answers 200 only behind a sweep that succeeded, so it is the one line that turns red when the token is missing, expired or wrong. A check of the page was rejected on purpose: a fast failed sweep renders the page with its banner (200), a slow one ends in a 500 or an empty reply, so the page is not a signal. The tile's `checkUrl` is the liveness path for the same reason (the probe of a tile runs every 30 seconds; a page probe would sweep GitHub sixty times an hour or wait on a sweep). The census check is `knownRed` while the secret is the placeholder: its Gatus name ends in `(KNOWN-RED: …)`, it carries the tag `known-red`, and it pages nobody, because a check that fails on purpose is not an outage ([the registry's rule](../agents/integration-registry.md)). The day it first reads green that reason is stale, and the token step below ends with dropping it.
 
 ## Integration surfaces
 
@@ -49,11 +49,15 @@ SOPS_AGE_KEY=$(sudo cat /etc/ssh/ssh_host_ed25519_key | ssh-to-age -private-key)
 # restarts the unit on it (restartUnits)
 nix run .#deploy
 
-# then the census reads 200 and the check turns green within three probes
+# then the census reads 200, and the check turns green within two probes
 curl -fsS http://127.0.0.1:8131/api/stars | jq '{owner, repoCount, starCount, fetchedAt}'
+
+# a green KNOWN-RED check is a stale one: remove the knownRed line of the
+# census check in modules/nixos/services/stargazer-log.nix, then deploy once
+# more, so the check pages again from then on
 ```
 
-A rotation is the same two steps. A token that was revoked reads like a missing one: the census check red, `401` in the journal, the page with its banner.
+A rotation is the same steps without the last one. A token that was revoked reads like a missing one: the census check red, `401` in the journal, the page with its banner.
 
 ## Ops
 
@@ -78,7 +82,7 @@ curl -fsS https://stargazer-log.home.lan/ | grep -o '<title>[^<]*'
 systemctl show -p LoadCredential -p WatchdogUSec -p MemoryMax -p DynamicUser stargazer-log.service
 ```
 
-- **`stargazer-log: the token file holds no GitHub token` in the journal, and the census check red**: the secret is still the placeholder (or empty). Nothing is broken; [set the token](#the-token-owner-step).
+- **`stargazer-log: the token file holds no GitHub token` in the journal, and the census check red (KNOWN-RED, so nobody is paged)**: the secret is still the placeholder (or empty). Nothing is broken; [set the token](#the-token-owner-step).
 - **`fetch stars: … 401` in the journal**: the token is wrong, expired or revoked. Set a new one the same way.
 - **The census check red while liveness is green**: that pair is the design. Liveness says the process answers; the census says GitHub answered. Read the journal for the sweep's own error before touching the unit.
 - **`GET /` answers 500 after 30 seconds, or an empty reply**: a sweep is hanging (a rate-limited IP waits for the window to reset, bounded by the app's three-minute budget) and the server's write timeout ends the response first. `/healthz` stays green throughout. The sweep sits on the request path of the page and the census API (the service's mutex is held while it runs), so a hanging GitHub slows exactly those two paths. Restart the unit to drop a stuck sweep; the rate limit lifts on its own.
