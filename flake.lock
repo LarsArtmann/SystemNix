@@ -6804,7 +6804,9 @@
           "nixpkgs-hermes"
         ],
         "printer-monitor": "printer-monitor",
-        "rust-overlay": "rust-overlay",
+        "rust-overlay": [
+          "rust-overlay"
+        ],
         "screenshot-monitor": "screenshot-monitor",
         "ssh-key-monitor": "ssh-key-monitor",
         "storage-collector": "storage-collector",
@@ -7093,7 +7095,7 @@
       },
       "locked": {
         "lastModified": 1798653900,
-        "narHash": "sha256-0d0J6eRC6ODCYn68haSbyNqt6uhMWFOgiRUMPyM1Cco=",
+        "narHash": "sha256-plfI3jkJ7mILjNyVnoEAysf487D4ne3ryXHO++0EADI=",
         "owner": "LarsArtmann",
         "repo": "nix-email",
         "rev": "eaeb7fa83823ace79a36117e883c0d2653e46bce",
@@ -8635,7 +8637,7 @@
         "qmd": "qmd",
         "quotaboard": "quotaboard",
         "reports-system": "reports-system",
-        "rust-overlay": "rust-overlay_2",
+        "rust-overlay": "rust-overlay",
         "samber-linter": "samber-linter_2",
         "signoz-collector-src": "signoz-collector-src",
         "signoz-src": "signoz-src",
@@ -8660,27 +8662,6 @@
       }
     },
     "rust-overlay": {
-      "inputs": {
-        "nixpkgs": [
-          "monitor365",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798621785,
-        "narHash": "sha256-1jZdLsenuY5nvU7+WCqmy65/XgqZNudenUdmkUj7R/0=",
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "rev": "dc0ed2f6afc305ab037ef68366c83e51af2ad3bf",
-        "type": "github"
-      },
-      "original": {
-        "owner": "oxalica",
-        "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "rust-overlay_2": {
       "inputs": {
         "nixpkgs": [
           "nixpkgs"

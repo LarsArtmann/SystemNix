@@ -1926,6 +1926,7 @@
     # (`nix flake update <root input of the canonical path>`), never by
     # deleting the line. Procedure: docs/agents/nix-flakes.md, "Identity
     # duplicates".
+    monitor365.inputs.rust-overlay.follows = "rust-overlay";
     crm.inputs.docs-gates.inputs.erraudit.inputs.flake-parts.follows =
       "audiblesync/go-nix-helpers/flake-parts";
     inboxclean.inputs.art-dupl.inputs.flake-parts.follows = "audiblesync/go-nix-helpers/flake-parts";
