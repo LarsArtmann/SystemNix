@@ -74,7 +74,10 @@ make_store "$EMPTY"
 expect "an empty store reads 0" "$(gatus_tls_endpoint_count "$EMPTY")" "0"
 out="$(gatus_tls_endpoint_count "$scratch/missing.db")"
 expect "an unreadable store answers nothing" "$out" ""
-gatus_tls_endpoint_count "$scratch/missing.db" >/dev/null 2>&1 && fail "an unreadable store must fail" || ok
+if gatus_tls_endpoint_count "$scratch/missing.db" >/dev/null 2>&1; then
+  fail "an unreadable store must fail"
+fi
+ok
 
 # Wiring: the verification script reads the store through this library and
 # asks the sign-in-gated route for nothing.
