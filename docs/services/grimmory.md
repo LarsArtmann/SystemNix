@@ -272,6 +272,53 @@ ISP WAN is down.
   one extra dump (18:02 and 18:35 on 2026-12-29). One run per start, the
   same file name for the day, nothing to clean up.
 
+## Home Assistant
+
+Home Assistant reads the library through the custom component `grimmory`
+(github:Martreides/ha-grimmory, pinned in `pkgs/home-assistant-grimmory.nix`
+at v1.1.0, GPL-3.0-only). `modules/nixos/services/home-assistant.nix`
+installs it into `customComponents` while `services.grimmory.enable` is on and
+an eval assertion fails if the package drops out; the config gate loads its
+config flow (`grimmory` in `configCheck/result.json`).
+
+The integration has no YAML configuration. Its config flow sends an OIDC user
+through Pocket ID; the deployment's Home Assistant uses the local admin
+account of `grimmory_admin_password` directly, so a root `ExecStartPre` step
+(`home-assistant-grimmory-entry.py`, option
+`services.home-assistant.grimmoryEntryScript`) seeds the config entry into
+`.storage/core.config_entries` before Home Assistant starts. It logs in at
+`http://127.0.0.1:8130/api/v1/auth/login` (the local admin may log in even
+with OIDC force-only) and adds a version 2 entry titled `Grimmory`: host
+loopback, username `lars`, the access and refresh tokens, `library_id: null`
+(All libraries), `progress_source: grimmory`, `unique_id` the host. An entry
+that exists is left untouched (Home Assistant rotates its refresh token); an
+unreachable or refusing Grimmory, a missing or placeholder secret leaves the
+store unchanged and Home Assistant starts without the entry; a config-entry
+store Home Assistant cannot read fails the step. Nothing prints the password
+or a token. The integration's own OIDC callback is not used (and `get_url`
+would hand it the clip listener's `http://192.168.1.150:8120` address while
+`announcements` is on).
+
+Entities on the `Grimmory` device: `sensor.grimmory_book_count` (all
+libraries), `_read_book_count`, `_reading_book_count`,
+`_bookdrop_files_pending_review`, `_last_read_book`, binary sensor
+`_kobo_sync_enabled`, buttons `_refresh_libraries` and
+`_rescan_bookdrop_folder`, an update entity, the `Last read book` child
+device (read status, progress, last read, cover) and one child device per
+tracked book added under Configure > Add a book. The integration's own
+config flow is also in the UI; the live entry is seeded by Nix, not clicked.
+
+```bash
+nix build .#checks.x86_64-linux.home-assistant-grimmory-selftest
+systemctl show -p ExecStartPre --value home-assistant | grep home-assistant-grimmory-entry.py
+sudo python3 - <<'PY'
+import json
+entries = json.load(open('/var/lib/hass/.storage/core.config_entries'))['data']['entries']
+print([(e['domain'], e['title'], e['version'], e['data'].get('progress_source'), e['data'].get('library_id')) for e in entries if e['domain'] == 'grimmory'])
+PY
+# after Home Assistant is up: Developer Tools > States, filter `grimmory`
+```
+
 ## Verification
 
 ```bash
