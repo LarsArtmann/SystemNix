@@ -8354,11 +8354,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798492820,
-        "narHash": "sha256-z4Qjoc79lutUMYLI/47DGsS6gIM59KamEKdO6iMX2yg=",
+        "lastModified": 1798723261,
+        "narHash": "sha256-N/0Q7ZGEmKlt7/FXT7Zv3EPWXMd0eum1ejlh0qLb2n8=",
         "ref": "refs/heads/master",
-        "rev": "9f7d5fafc8d951680f084f26a0ec1b86e154ddac",
-        "revCount": 4419,
+        "rev": "dcc4c7eddb8ba32edabbbb89884deab94bd96a77",
+        "revCount": 4436,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/projects-management-automation"
       },
