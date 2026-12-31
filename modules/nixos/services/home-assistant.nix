@@ -182,6 +182,13 @@ _: {
       port = ports.home-assistant;
       url = "https://hass.${domain}";
 
+      # Grimmory's Home Assistant integration (github:Martreides/ha-grimmory)
+      # is installed while the Grimmory service is on. The option is read
+      # only where it exists: tests and minimal hosts import this module
+      # alone, and a host without services.grimmory gets no integration.
+      grimmoryEnabled = options ? services.grimmory && (config.services.grimmory.enable or false);
+      grimmoryUrl = "http://127.0.0.1:${toString ports.grimmory}";
+
       # Announcements (services.home-assistant.announcements): the Google
       # Cast speaker as a media player, speech from a local Piper server
       # and the action that reads a text on the speaker.
@@ -937,6 +944,15 @@ _: {
         # pkgs/home-assistant-webos-pointer.nix; it declares no requirement.
         ++ lib.optionals cfg.television-browser.enable [
           (pkgs.callPackage ../../../pkgs/home-assistant-webos-pointer.nix { })
+        ]
+        # Grimmory (services.grimmory): the integration reads the ebook
+        # library over its loopback API. Pinned in
+        # pkgs/home-assistant-grimmory.nix; its only dependencies (aiohttp,
+        # probatio) are Home Assistant's own. The config entry is seeded by
+        # a root ExecStartPre step of the unit from the sops admin
+        # credentials when it is missing (grimmoryEntryScript below).
+        ++ lib.optionals grimmoryEnabled [
+          (pkgs.callPackage ../../../pkgs/home-assistant-grimmory.nix { })
         ];
 
       # The domains of the custom components, as their package directories
@@ -3755,6 +3771,14 @@ _: {
                 component: builtins.pathExists "${component}/custom_components/flightradar24"
               ) cfg.customComponents;
             message = "services.home-assistant.customComponents must carry flightradar24 while the Airspace dashboard is on: the card reads the sensor of that integration";
+          }
+          {
+            assertion =
+              !grimmoryEnabled
+              || builtins.any (
+                component: builtins.pathExists "${component}/custom_components/grimmory"
+              ) cfg.customComponents;
+            message = "services.home-assistant.customComponents must carry grimmory while services.grimmory is enabled: the integration is how Home Assistant reads the ebook library";
           }
           {
             assertion =
