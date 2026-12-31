@@ -26,9 +26,9 @@ let
       base = inputs.index.packages.${system}.${attr};
     in
     base.overrideAttrs {
-      nativeBuildInputs = builtins.map (
-        p: if (p.pname or "") == "templ" then templCli else p
-      ) (base.nativeBuildInputs or [ ]);
+      nativeBuildInputs = builtins.map (p: if (p.pname or "") == "templ" then templCli else p) (
+        base.nativeBuildInputs or [ ]
+      );
       vendorHash = "sha256-QQ1l/1EWodaz7ZeimEXrzlscBE4Va8NIn/tA0PhvCl0=";
     };
 in
