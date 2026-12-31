@@ -1100,7 +1100,7 @@ print_doc_line() {
 # document types never.
 resolve_ids() {
   local name
-  ensure_named custom_fields source_path '{"data_type":"string"}'
+  ensure_named custom_fields source_path '{"data_type":"longtext"}'
   FIELD_SOURCE=${NAME_ID}
   UP_TAG_IDS=()
   for name in "${D_TAG_NAMES[@]}"; do
