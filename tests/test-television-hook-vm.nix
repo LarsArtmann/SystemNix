@@ -71,6 +71,9 @@
 #      machine that is no ARM; a build that carries none (a lock whose
 #      hardware-identity input is older than the output) names the file the
 #      set still holds and leaves it. The tool's real run is read on the set.
+#   27. and 28. The same for btop: the binary and the launcher on the set's PATH
+#      are put there, read back by their hashes, and a build that carries none
+#      leaves both; the run behind the launcher is read on the set.
 {
   pkgs,
   inputs,
@@ -128,6 +131,20 @@ let
     television = (import ../platforms/common/dns-local.nix).hostRecords.television;
     localNetworkModule = ../platforms/nixos/system/local-network.nix;
     hwidArmv7lStatic = fakeHwid;
+  };
+
+  # The same for btop (pkgs/television.nix, `btopArmv7lStatic`): an ELF of a 32-bit ARM machine and nothing that
+  # runs; its launcher comes from the package itself (pkgs/television/btop-run).
+  fakeBtop = pkgs.runCommand "btop-standin" { } ''
+    mkdir -p $out/bin
+    printf '\177ELF\001\001\001\000\000\000\000\000\000\000\000\000\002\000\050\000' > $out/bin/btop
+    echo "a stand-in for the tool, not the tool" >> $out/bin/btop
+  '';
+  televisionStandinBtop = pkgs.callPackage ../pkgs/television.nix {
+    src = standinSrc;
+    television = (import ../platforms/common/dns-local.nix).hostRecords.television;
+    localNetworkModule = ../platforms/nixos/system/local-network.nix;
+    btopArmv7lStatic = fakeBtop;
   };
 in
 {
@@ -722,6 +739,52 @@ in
         status, words = run_apply("")
         assert status == 0 and "DIFF" not in words, words
         assert machine.succeed("test -x " + hwid_file + " && echo kept").strip() == "kept", "the apply removed the hwid the tree does not carry"
+        assert not_run in words, words
+        starts[0] += 1
+        assert_log_clean()
+
+    btop_file = "/var/lib/webosbrew/systemnix/btop"
+    btop_launcher = "/home/root/.local/bin/btop"
+    fake_btop = "${fakeBtop}/bin/btop"
+    btop_launcher_source = "${televisionStandinBtop}/share/television/btop-run"
+
+    with subtest("27. the apply carries btop and its launcher to the set and reads them back by their hashes; on a stand-in that is no ARM machine the tool is not run"):
+        apply_with_btop = "${televisionStandinBtop}/bin/television-apply"
+        status, words = run_apply("--check", apply_with_btop)
+        assert status == 1 and "DIFF  btop" in words and "DIFF  btop_run" in words, words
+        assert machine.succeed("test -e " + btop_file + " && echo present || echo absent").strip() == "absent", "the compare wrote btop"
+        assert machine.succeed("test -e " + btop_launcher + " && echo present || echo absent").strip() == "absent", "the compare wrote the launcher"
+        machine.succeed("echo stale > " + btop_file)
+        status, words = run_apply("--check", apply_with_btop)
+        assert status == 1 and "DIFF  btop" in words, words
+        assert machine.succeed("cat " + btop_file).strip() == "stale", "the compare wrote btop"
+        status, words = run_apply("", apply_with_btop)
+        assert status == 0 and "DIFF" not in words, words
+        assert "ok    btop" in words and "ok    btop_run" in words, words
+        assert machine.succeed("sha256sum " + btop_file + " " + fake_btop + " | cut -c1-64 | uniq | wc -l").strip() == "1", "the btop on the set is not the file of the tree"
+        assert machine.succeed("test -x " + btop_file + " && echo executable").strip() == "executable", "the btop on the set is not executable"
+        assert machine.succeed("sha256sum " + btop_launcher + " " + btop_launcher_source + " | cut -c1-64 | uniq | wc -l").strip() == "1", "the launcher on the set is not the file of the tree"
+        assert machine.succeed("test -x " + btop_launcher + " && echo executable").strip() == "executable", "the launcher on the set is not executable"
+        assert not_run in words, words
+        starts[0] += 1
+        assert_log_clean()
+        # A second apply changes nothing for those files, and the compare is quiet.
+        before = machine.succeed("sha256sum " + btop_file + " " + btop_launcher)
+        status, words = run_apply("--check", apply_with_btop)
+        assert status == 0 and "DIFF" not in words, words
+        status, words = run_apply("", apply_with_btop)
+        assert status == 0 and "DIFF" not in words, words
+        assert machine.succeed("sha256sum " + btop_file + " " + btop_launcher) == before
+        starts[0] += 1
+        assert_log_clean()
+
+    with subtest("28. a set that carries a btop the tree does not is named as a note, and the apply of a tree that carries none leaves the files"):
+        status, words = run_apply("--check")
+        assert status == 0, words
+        assert "note  btop" in words and "the tree carries none" in words and "DIFF" not in words, words
+        status, words = run_apply("")
+        assert status == 0 and "DIFF" not in words, words
+        assert machine.succeed("test -x " + btop_file + " && test -x " + btop_launcher + " && echo kept").strip() == "kept", "the apply removed the btop the tree does not carry"
         assert not_run in words, words
         starts[0] += 1
         assert_log_clean()
