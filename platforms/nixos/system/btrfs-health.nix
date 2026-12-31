@@ -63,7 +63,7 @@ let
   # when that is, else the root.
   gcStoreFs =
     let
-      prefixes = lib.filter (m: lib.hasPrefix m config.nix.storeDir) (
+      prefixes = lib.filter (m: lib.hasPrefix m "/nix/store") (
         builtins.attrNames config.fileSystems
       );
     in
