@@ -296,9 +296,16 @@ fragment lists both entities on the host since 11:13.
 entities file played no part (2026-12-31):** that deploy was forced into an
 IO storm (PSI some avg10 65 to 70 %, disk busy 101 %); the unit stopped at
 10:46:54 and failed its readiness gate seven times (`/health/ready did not
-answer 200 within 90s`: the store's open, the step between `encryption
-enabled` and `CQRS infrastructure initialized`, took longer than the gate)
-until 11:09:14. The switch of 06:58 to 07:20 into the same weather failed
+answer 200 within 90s`) until 11:09:14. **Measured from the journal
+(2026-12-31):** each of the seven starts then ran to its whole start budget
+and was killed at 180 s (`Main process exited, code=killed, status=9/KILL`,
+three minutes after `encryption enabled`), so in that weather the step
+between `encryption enabled` and `CQRS infrastructure initialized` (the
+store's open) took more than three minutes, against 25 s on the calm start
+that succeeded. A longer readiness gate alone would have saved none of the
+seven under the 3-minute budget; the budget, the store's place on the pool
+or the restart policy in that weather are the levers, and none is decided.
+The switch of 06:58 to 07:20 into the same weather failed
 nine times on the previous binary, which carried no file. The tripwire
 recorded the outage as five `connection refused` probes (10:48 to 11:08):
 read a red `Bank-Sync Legal Entities` beside a unit that is restarting as
