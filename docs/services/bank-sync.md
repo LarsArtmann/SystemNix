@@ -264,8 +264,8 @@ wires the registry (`TestEveryDashboardServerWiresEntities` pins every
 through that option (`modules/nixos/services/bank-sync.nix`, ids
 `artmann-holding-gmbh` and `artmann-technologies-gmbh`); a provider's
 profile name is not one of them (ruling above), so its accounts stay under
-`Unassigned` and that row is expected to remain (3 + 5 owned, 20 unowned on
-2026-12-30). Three guards hold it:
+`Unassigned` and that row is expected to remain (3 + 5 owned, 20 unowned:
+the rehearsal of 2026-12-30 and the host on 2026-12-31). Three guards hold it:
 
 - `checks.x86_64-linux.bank-sync-legal-entities`: the host's unit starts
   with the file, every entity owns accounts and carries no registration
@@ -282,8 +282,22 @@ profile name is not one of them (ruling above), so its accounts stay under
 Proof on the host: `nix eval --raw
 .#nixosConfigurations.evo-x2.config.services.bank-sync.configFile`, then
 `bank-sync config validate --config <that path>`, and
-`curl -s http://127.0.0.1:8097/partials/entities | grep -c data-entity-name`
-(2). Status: in tree, live from the next deploy.
+`curl -s http://127.0.0.1:8097/partials/entities | grep -o 'data-entity-name="[^"]*"'`
+(two names; they sit on one line, so `grep -c` prints 1). Status: live since
+generation 1105 (switched 2026-12-31 10:50, built from `0474a4b52`); the
+fragment lists both entities on the host since 11:13.
+
+**The switch that carried it cost 22 minutes of bank-sync downtime, and the
+entities file played no part (2026-12-31):** that deploy was forced into an
+IO storm (PSI some avg10 65 to 70 %, disk busy 101 %); the unit stopped at
+10:46:54 and failed its readiness gate seven times (`/health/ready did not
+answer 200 within 90s`: the store's open, the step between `encryption
+enabled` and `CQRS infrastructure initialized`, took longer than the gate)
+until 11:09:14. The switch of 06:58 to 07:20 into the same weather failed
+nine times on the previous binary, which carried no file. The tripwire
+recorded the outage as five `connection refused` probes (10:48 to 11:08):
+read a red `Bank-Sync Legal Entities` beside a unit that is restarting as
+the outage, never as a lost entity.
 
 **The unit's `BANK_SYNC_SYNC_INTERVAL=5m` reaches no config key
 (2026-12-30).** The key is `sync.sync_interval`, whose environment name is
