@@ -4483,6 +4483,33 @@
               touch $out
             '';
 
+        # archive-corpus-tree fixture selftest (2026-12-31): the REAL corpus
+        # reconciler against a stub curl on a fixture tree. Pins the dry run
+        # (plan lines, no writes), the upload form and token secrecy, the
+        # state file, --tag-existing, --link, the statement ledger, --limit.
+        archive-corpus-tree-selftest =
+          pkgs.runCommand "archive-corpus-tree-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.findutils
+                pkgs.gnused
+                pkgs.gnugrep
+                pkgs.gawk
+                pkgs.jq
+                pkgs.sqlite
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts"
+              cp ${root}/scripts/test-archive-corpus-tree.sh "$scratch/scripts/"
+              cp ${root}/scripts/archive-corpus-tree.sh "$scratch/scripts/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-archive-corpus-tree.sh"
+              touch $out
+            '';
+
         # The rollback gate of the deploy script (2026-12-23): a worktree
         # frozen the day before displaced generation 1083 for 42 minutes,
         # and no line of the deploy named it. Runs the gate on a real git
