@@ -33,7 +33,9 @@ GATUS_RESULT_WINDOW="${GATUS_RESULT_WINDOW:-30000}"
 GATUS_RESULT_SPAN="${GATUS_RESULT_SPAN:-7200}"
 
 gatus_store_query() { # gatus_store_query <db> <sql>
-  [ -n "${1:-}" ] || { echo "gatus_store_query: no store path given" >&2; return 2; }
+  [ -n "${1:-}" ] || {
+    echo "gatus_store_query: no store path given" >&2; return 2
+  }
   local db="$1" sql="$2"
   if [ -r "$db" ]; then
     sqlite3 -readonly "$db" "$sql" 2>/dev/null
@@ -66,7 +68,9 @@ gatus_store_window() { # gatus_store_window <db>
 }
 
 gatus_tls_endpoint_count() { # gatus_tls_endpoint_count <db>
-  [ -n "${1:-}" ] || { echo "gatus_tls_endpoint_count: no store path given" >&2; return 2; }
+  [ -n "${1:-}" ] || {
+    echo "gatus_tls_endpoint_count: no store path given" >&2; return 2
+  }
   local db="$1" out window
   window="$(gatus_store_window "$db")" || return 1
   out="$(gatus_store_query "$db" "

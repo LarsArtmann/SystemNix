@@ -124,8 +124,8 @@ rc=0
 out="$(gatus_tls_endpoint_count 2>&1)" || rc=$?
 expect "a call without a store path fails with 2" "$rc" "2"
 case "$out" in
-  *"no store path given"*) ok ;;
-  *) fail "a call without a store path must name the missing path: got '$out'" ;;
+*"no store path given"*) ok ;;
+*) fail "a call without a store path must name the missing path: got '$out'" ;;
 esac
 
 # Wiring: the verification script reads the store through this library and

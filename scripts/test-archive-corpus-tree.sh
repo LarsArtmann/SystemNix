@@ -792,8 +792,9 @@ has "leg6: ledger summary" "# ledger: rows=2 missing=0" "${out}"
 id_stmt=$(name_id custom_fields bank_sync_statement)
 check "leg6: bank_sync_statement was created" test -n "${id_stmt}"
 body=$(body_of "${id_jan}")
-check "leg6: the uploaded statement is patched with tag bank-sync and the month field" \
-  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2024-01" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"${body}"
+check "leg6: the uploaded statement is patched additively: tag bank-sync, source_path kept, the month field added" \
+  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2024-01" \
+    '(.tags | index(14)) != null and .custom_fields == [{"field": 3, "value": "Statements/2024-01.pdf"}, {"field": $f, "value": $v}]' <<<"${body}"
 body=$(body_of 820)
 check "leg6: the older statement gets its own month" \
   jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2023-12" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"${body}"
