@@ -4,24 +4,24 @@ A loopback HTTP health bridge for infrastructure that speaks no HTTP. Gatus and 
 
 ## Flags
 
-| Flag | Default | Meaning |
-| --- | --- | --- |
-| `-listen` | none, required | `host:port` for the HTTP listener. Starting without it prints `-listen is required` and exits 1 |
-| `-postgres` | none | one PostgreSQL `host:port` to probe. Repeatable: one flag per target |
-| `-redis` | none | one Redis `host:port` to probe. Repeatable: one flag per target. A value starting with `/` is a unix socket path and is dialed as a unix socket instead of TCP |
-| `-timeout` | `3s` | Go duration. The probe budget shared by every probe behind one request |
-| `-log-format` | `text` | `text` or `json`. Any other value is rejected at startup |
+| Flag          | Default        | Meaning                                                                                                                                                        |
+| ------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `-listen`     | none, required | `host:port` for the HTTP listener. Starting without it prints `-listen is required` and exits 1                                                                |
+| `-postgres`   | none           | one PostgreSQL `host:port` to probe. Repeatable: one flag per target                                                                                           |
+| `-redis`      | none           | one Redis `host:port` to probe. Repeatable: one flag per target. A value starting with `/` is a unix socket path and is dialed as a unix socket instead of TCP |
+| `-timeout`    | `3s`           | Go duration. The probe budget shared by every probe behind one request                                                                                         |
+| `-log-format` | `text`         | `text` or `json`. Any other value is rejected at startup                                                                                                       |
 
 An empty or blank target value is rejected, and an unknown flag aborts with the standard `flag` package error.
 
 ## Routes
 
-| Route | Probes | Healthy answer | Unhealthy answer |
-| --- | --- | --- | --- |
-| `GET /postgres` | every `-postgres` target | 200, body `ok` | 503, one line per failing target |
-| `GET /redis` | every `-redis` target | 200, body `ok` | 503, one line per failing target |
-| `GET /` | all targets of both kinds | 200, body `ok` | 503, one line per failing target |
-| `GET /healthz` | nothing, bridge liveness only | 200, body `ok` | never probes a target |
+| Route           | Probes                        | Healthy answer | Unhealthy answer                 |
+| --------------- | ----------------------------- | -------------- | -------------------------------- |
+| `GET /postgres` | every `-postgres` target      | 200, body `ok` | 503, one line per failing target |
+| `GET /redis`    | every `-redis` target         | 200, body `ok` | 503, one line per failing target |
+| `GET /`         | all targets of both kinds     | 200, body `ok` | 503, one line per failing target |
+| `GET /healthz`  | nothing, bridge liveness only | 200, body `ok` | never probes a target            |
 
 Every answer on every route carries the headers `Content-Type: text/plain; charset=utf-8` and `Cache-Control: no-store`, so no cache may keep an older verdict. A failing answer names each failing target on its own line, in the order the targets were given, newline terminated, for example `postgres://127.0.0.1:5432: dial tcp 127.0.0.1:5432: connect: connection refused` or `redis:///run/redis.sock: read PING reply: ...`. A route with no targets configured answers 200: nothing behind it can fail. Unknown paths get Go's default 404 and non-GET methods get 405.
 

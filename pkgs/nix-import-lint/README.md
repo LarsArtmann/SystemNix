@@ -8,25 +8,25 @@ Go, standard library only. One binary, no evaluation of Nix: it reads source tex
 
 ## Where it runs
 
-| Surface | Scope | When |
-| --- | --- | --- |
+| Surface                               | Scope                                          | When                                                         |
+| ------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------ |
 | `checks.x86_64-linux.nix-import-lint` | whole tree, from the flake source in the store | `nix flake check`, the pre-commit hook's flake-check leg, CI |
-| `.githooks/pre-commit` | `-staged`: the findings this commit must fix | every hand-made commit that stages more than docs |
-| `nix run .#nix-import-lint` | whole tree, from the working directory | by hand |
+| `.githooks/pre-commit`                | `-staged`: the findings this commit must fix   | every hand-made commit that stages more than docs            |
+| `nix run .#nix-import-lint`           | whole tree, from the working directory         | by hand                                                      |
 
 The check is Linux-only: the package sits in the `isLinux` block of `flake/parts/packages.nix`. The package is on the default devShell's PATH on Linux. The hook skips on macOS and refuses a commit when the binary is missing on Linux (it prints the build command). Bypass: `NIX_IMPORT_LINT_SKIP=1`. The auto-commit daemon commits with `--no-verify`, so it passes the hook by construction; the tree check is what binds the daemon's commits.
 
 ## Rules
 
-| ID | Name | Fires when |
-| --- | --- | --- |
-| NIL001 | orphan-file | nothing imports, references or discovers the file, and it carries no declaration |
-| NIL002 | declaration-stale | the file declares itself an intentional orphan, but something uses it |
+| ID     | Name                | Fires when                                                                                              |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------- |
+| NIL001 | orphan-file         | nothing imports, references or discovers the file, and it carries no declaration                        |
+| NIL002 | declaration-stale   | the file declares itself an intentional orphan, but something uses it                                   |
 | NIL003 | declaration-invalid | a declaration is malformed or says too little (missing field, short reason, unknown field, future date) |
-| NIL004 | declaration-expired | a declaration's `until` date has passed |
-| NIL005 | dangling-reference | a path literal points at a file that does not exist |
-| NIL006 | untracked-file | an untracked `.nix` file is referenced, or referenced by a changed file in the staged scope |
-| NIL007 | discovery-stale | a `discovery` rule in the configuration no longer matches the code it describes |
+| NIL004 | declaration-expired | a declaration's `until` date has passed                                                                 |
+| NIL005 | dangling-reference  | a path literal points at a file that does not exist                                                     |
+| NIL006 | untracked-file      | an untracked `.nix` file is referenced, or referenced by a changed file in the staged scope             |
+| NIL007 | discovery-stale     | a `discovery` rule in the configuration no longer matches the code it describes                         |
 
 Exit codes: `0` no finding, `1` findings, `2` no verdict (unreadable configuration, unknown configuration key, a report that could not be written, `-staged` outside a git checkout). A `2` fails the hook and the check: an unanswered question is never a pass.
 
@@ -47,7 +47,11 @@ Documentation never counts. Enumerating a directory is not importing it: a `list
 ### Discovery rules
 
 ```json
-{ "dir": "modules/nixos/services", "exclude": ["_*.nix"], "declaredIn": "flake.nix" }
+{
+  "dir": "modules/nixos/services",
+  "exclude": ["_*.nix"],
+  "declaredIn": "flake.nix"
+}
 ```
 
 Every `.nix` file under `dir` that does not match an `exclude` counts as used. The rule is cross-checked against `declaredIn`: the file must name the directory, must call `readDir`, and must contain every `exclude` as a string literal. When the code changes and the rule no longer describes it, NIL007 fires on the configuration.
@@ -64,12 +68,12 @@ Every `.nix` file under `dir` that does not match an `exclude` counts as used. T
 
 The lines are consecutive `#` comments. The block can sit anywhere in the file. Fields:
 
-| Field | Required | Rule |
-| --- | --- | --- |
-| `reason` | yes | at least 20 characters; a placeholder (`todo`, `tbd`, `wip`, `fixme`, `n/a`, `none`, `because`, `see above`) is rejected |
-| `lift` | yes | at least 10 characters: the observable that ends this status |
-| `since` | yes | `YYYY-MM-DD`, not in the future |
-| `until` | no | `YYYY-MM-DD`; expired the day after, which forces a re-review |
+| Field    | Required | Rule                                                                                                                     |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `reason` | yes      | at least 20 characters; a placeholder (`todo`, `tbd`, `wip`, `fixme`, `n/a`, `none`, `because`, `see above`) is rejected |
+| `lift`   | yes      | at least 10 characters: the observable that ends this status                                                             |
+| `since`  | yes      | `YYYY-MM-DD`, not in the future                                                                                          |
+| `until`  | no       | `YYYY-MM-DD`; expired the day after, which forces a re-review                                                            |
 
 A header spelled differently, an unknown field or a near-miss is reported, never ignored. The moment something starts using the file, NIL002 asks for the declaration to be deleted: a declaration is a statement about an unused file, not a label.
 
@@ -79,14 +83,14 @@ List the register: `nix-import-lint -list-intentional`.
 
 `.nix-import-lint.json` at the repository root (JSON with `//` comments). Every key is optional; an unknown key is an error.
 
-| Key | Shape | Meaning |
-| --- | --- | --- |
-| `entrypoints` | `string[]` | the files everything must be reachable from |
-| `discovery` | `{dir, exclude[], declaredIn}[]` | run-time directory imports (see above) |
-| `scriptGlobs` | `string[]` | non-Nix files whose path mentions count as a use |
-| `exclude` | `string[]` | paths the linter does not judge |
-| `rootAliases` | `string[]` | expressions that evaluate to the repository root inside strings |
-| `fixHints` | `{glob, hint}[]` | the fix line shown for an orphan under a path; first match wins |
+| Key           | Shape                            | Meaning                                                         |
+| ------------- | -------------------------------- | --------------------------------------------------------------- |
+| `entrypoints` | `string[]`                       | the files everything must be reachable from                     |
+| `discovery`   | `{dir, exclude[], declaredIn}[]` | run-time directory imports (see above)                          |
+| `scriptGlobs` | `string[]`                       | non-Nix files whose path mentions count as a use                |
+| `exclude`     | `string[]`                       | paths the linter does not judge                                 |
+| `rootAliases` | `string[]`                       | expressions that evaluate to the repository root inside strings |
+| `fixHints`    | `{glob, hint}[]`                 | the fix line shown for an orphan under a path; first match wins |
 
 ## The staged scope
 
@@ -102,12 +106,12 @@ Known limit: a commit that only stops referencing a file does not block, because
 
 ## Informational modes
 
-| Flag | Prints |
-| --- | --- |
-| `-explain PATH` | why PATH is used or unused, with every source of reference |
-| `-census` | every `.nix` file with the source of each reference to it |
-| `-list-intentional` | the register of intentional orphans |
-| `-format json` | the report as JSON (`tool`, `version`, `scope`, `ok`, `summary`, `findings`) |
+| Flag                | Prints                                                                       |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `-explain PATH`     | why PATH is used or unused, with every source of reference                   |
+| `-census`           | every `.nix` file with the source of each reference to it                    |
+| `-list-intentional` | the register of intentional orphans                                          |
+| `-format json`      | the report as JSON (`tool`, `version`, `scope`, `ok`, `summary`, `findings`) |
 
 `-root` names the repository root (default: the nearest ancestor of the working directory that holds the configuration). `-config` names another configuration file.
 
@@ -156,19 +160,19 @@ nix build .#checks.x86_64-linux.nix-import-lint --no-link -L
 
 BuildFlow runs at the repository root, which is not a Go project; the scoped form is `buildflow -s "<tool> [pkgs/nix-import-lint]" --format finding`. `golangci-lint` reports 0 findings. What the other tools report on 2026-12-02:
 
-| Tool | Count | Disposition |
-| --- | --- | --- |
-| `go-auto-upgrade` `jsonv1tov2` | 4 | declined: `encoding/json` v1 on go 1.26; the module is the first Go code in this repository and does not set the v2 precedent |
-| `go-auto-upgrade` `stdlib2lo` | 13 | declined: the module is standard library only by decision |
-| `go-auto-upgrade` `cmpcompare` | 0 | fixed 2026-12-02 (`cmp.Compare` in both sorts) |
-| `erraudit` bare error returns | 14 | declined: each `fmt.Errorf` site is a message with context; typed error structs would add four types for callers that only print |
-| `branching-flow` `INDEX_OUT_OF_RANGE` | 7 | read and guarded at each site |
-| `branching-flow` `FLAG_PARAM` | 6 | declined: small private helpers whose two callers read better with the flag than split |
-| `branching-flow` `PHANTOM-TRANSPOSE` | 3 | reviewed: same-typed arguments, each call site checked |
-| `branching-flow` `BOOL_BLIND` | 2 | the CLI's `-staged` and the JSON/text switch |
-| `branching-flow` `large-struct` | 1 | `lint.Result`: the report's fields |
-| `branching-flow` `COMPOSITION_mixin` | 1 | reviewed |
-| `io-surface` `io-in-loop` | 1 | `findRoot` walks up and stats each directory; that is the operation |
+| Tool                                  | Count | Disposition                                                                                                                      |
+| ------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `go-auto-upgrade` `jsonv1tov2`        | 4     | declined: `encoding/json` v1 on go 1.26; the module is the first Go code in this repository and does not set the v2 precedent    |
+| `go-auto-upgrade` `stdlib2lo`         | 13    | declined: the module is standard library only by decision                                                                        |
+| `go-auto-upgrade` `cmpcompare`        | 0     | fixed 2026-12-02 (`cmp.Compare` in both sorts)                                                                                   |
+| `erraudit` bare error returns         | 14    | declined: each `fmt.Errorf` site is a message with context; typed error structs would add four types for callers that only print |
+| `branching-flow` `INDEX_OUT_OF_RANGE` | 7     | read and guarded at each site                                                                                                    |
+| `branching-flow` `FLAG_PARAM`         | 6     | declined: small private helpers whose two callers read better with the flag than split                                           |
+| `branching-flow` `PHANTOM-TRANSPOSE`  | 3     | reviewed: same-typed arguments, each call site checked                                                                           |
+| `branching-flow` `BOOL_BLIND`         | 2     | the CLI's `-staged` and the JSON/text switch                                                                                     |
+| `branching-flow` `large-struct`       | 1     | `lint.Result`: the report's fields                                                                                               |
+| `branching-flow` `COMPOSITION_mixin`  | 1     | reviewed                                                                                                                         |
+| `io-surface` `io-in-loop`             | 1     | `findRoot` walks up and stats each directory; that is the operation                                                              |
 
 ## House rule breaks on record
 
