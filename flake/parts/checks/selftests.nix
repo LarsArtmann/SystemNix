@@ -1353,11 +1353,10 @@
         home-assistant-grimmory-selftest =
           let
             ha = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant;
-            component = lib.findFirst (
-              candidate: builtins.pathExists "${candidate}/custom_components/grimmory"
-            )
-              (throw "home-assistant-grimmory-selftest: grimmory is not among services.home-assistant.customComponents")
-              ha.customComponents;
+            component =
+              lib.findFirst (candidate: builtins.pathExists "${candidate}/custom_components/grimmory")
+                (throw "home-assistant-grimmory-selftest: grimmory is not among services.home-assistant.customComponents")
+                ha.customComponents;
           in
           pkgs.runCommand "home-assistant-grimmory-selftest"
             {
@@ -2859,31 +2858,27 @@
               lib.throwIfNot
                 (
                   (u.unitConfig.ConditionPathExists or [ ]) == [ gate.admitStamp ]
-                    && lib.elem "post-crash-calm-gate.service" (u.requires or [ ])
-                    && lib.elem "post-crash-calm-gate.service" (u.after or [ ])
+                  && lib.elem "post-crash-calm-gate.service" (u.requires or [ ])
+                  && lib.elem "post-crash-calm-gate.service" (u.after or [ ])
                 )
                 "post-crash-calm-gate-wiring: ${name} must Requires+After the gate and carry ConditionPathExists = [ ${gate.admitStamp} ] — a non-boot refusal then skips it instead of failing or stalling a switch"
                 true;
           in
           builtins.deepSeq
             [
-              (lib.throwIfNot (gateUnit.serviceConfig.Type or null == "oneshot")
-                "post-crash-calm-gate-wiring: gate unit is not Type=oneshot"
-                true
-              )
+              (lib.throwIfNot (
+                gateUnit.serviceConfig.Type or null == "oneshot"
+              ) "post-crash-calm-gate-wiring: gate unit is not Type=oneshot" true)
               (lib.throwIfNot ((gateUnit.serviceConfig.RemainAfterExit or false) == false)
                 "post-crash-calm-gate-wiring: gate unit sets RemainAfterExit — an active gate is never re-probed by a gated unit's start, and a refused gate left active would keep the fleet down without a fresh probe"
                 true
               )
-              (lib.throwIfNot
-                (lib.hasInfix "--admit-stamp ${gate.admitStamp}" (gateUnit.serviceConfig.ExecStart or ""))
-                "post-crash-calm-gate-wiring: gate ExecStart lost --admit-stamp ${gate.admitStamp}"
-                true
-              )
-              (lib.throwIfNot (gateUnit.serviceConfig.TimeoutStartSec or null == "65min")
-                "post-crash-calm-gate-wiring: gate TimeoutStartSec is not maxWaitMin+5 (65min)"
-                true
-              )
+              (lib.throwIfNot (lib.hasInfix "--admit-stamp ${gate.admitStamp}" (
+                gateUnit.serviceConfig.ExecStart or ""
+              )) "post-crash-calm-gate-wiring: gate ExecStart lost --admit-stamp ${gate.admitStamp}" true)
+              (lib.throwIfNot (
+                gateUnit.serviceConfig.TimeoutStartSec or null == "65min"
+              ) "post-crash-calm-gate-wiring: gate TimeoutStartSec is not maxWaitMin+5 (65min)" true)
               (lib.mapAttrs checkUnit gated)
             ]
             (
@@ -4937,17 +4932,21 @@
             line = name: sys.config.systemd.services.${name}.serviceConfig.ExecStartPre;
             execLines = x: if lib.isList x then lib.concatStringsSep "\n" x else toString x;
             storeFs = if sys.config.fileSystems ? "/nix" then "/nix" else "/";
-            passesStoreFs = name:
+            passesStoreFs =
+              name:
               assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard " (execLines (line name));
               assert lib.hasSuffix " ${storeFs}" (execLines (line name));
               true;
-            keepsRoot = name:
+            keepsRoot =
+              name:
               assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name));
               assert !(lib.hasSuffix " ${storeFs}" (execLines (line name)));
               true;
             mustHold = condition: message: lib.throwIfNot condition message true;
             guards = [
-              (mustHold (storeFs == "/nix") "btrfs-gc-guard-target-render: /nix is no filesystem of its own on evo-x2, read ${storeFs}")
+              (mustHold (
+                storeFs == "/nix"
+              ) "btrfs-gc-guard-target-render: /nix is no filesystem of its own on evo-x2, read ${storeFs}")
               (mustHold (passesStoreFs "nix-gc") "btrfs-gc-guard-target-render: nix-gc does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-gc")}")
               (mustHold (passesStoreFs "nix-build-cleanup") "btrfs-gc-guard-target-render: nix-build-cleanup does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-build-cleanup")}")
               (mustHold (keepsRoot "btrfs-balance-metadata") "btrfs-gc-guard-target-render: the metadata balance balances the root but reads ${storeFs}: ${execLines (line "btrfs-balance-metadata")}")

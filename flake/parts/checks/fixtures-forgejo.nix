@@ -1282,7 +1282,8 @@
             # never a silent config edit.
             labels =
               map
-                (line:
+                (
+                  line:
                   let
                     m = builtins.match "[[:space:]]*\"([A-Za-z0-9._:/-]+)\"[[:space:]]*" line;
                   in
