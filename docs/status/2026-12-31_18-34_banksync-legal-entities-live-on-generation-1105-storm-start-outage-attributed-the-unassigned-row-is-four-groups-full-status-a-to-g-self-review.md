@@ -407,12 +407,40 @@ in order, each verified before the next began.
    readable. The first probe of this reader on the host passed no store
    path and read the refusal as a dead reader: the second read the library
    again. The queue row is ticked in both surfaces.
+   Reading the whole script on the host after that (12 passed, 2 warnings,
+   0 failed) showed four more blind checks of the same class, fixed in the
+   same pass: the hermes key, the bot token line and the fallback model were
+   read with the caller's own eyes through a home of 0700 (installed since
+   May, missing on every run of the primary user; a run as root reads them,
+   which is why nobody saw it); the dashboards were counted at a v1 path
+   that answers the frontend's HTML with 200 (0 on every run; the list is the
+   v2 API on the SigNoz port, now read through
+   `scripts/lib/signoz-dashboards-drift.sh`: 11 of 11 equal their files);
+   and a webhook file no design writes was missed while that leg would have
+   posted a test alert into Discord (an info line now; the validator posts
+   nothing). The script read 7 passed, 6 warnings, 1 failed at the start of
+   the pass. The selftest grew to 23 checks: eleven planted defects red
+   beside a green control (the five of the library: no join, no window
+   clause, no widening, the comparison inverted, no path guard).
 8. **Not done in this pass.** The whole-flake walk (section b, item 1): the
    box was not quiet (20:27: load 34, IO PSI some avg10 33 % and full 14 %,
    six guard trips in the hour) and a full walk is the load class that rule
    names. The three questions of section g wait for the owner.
 
+Nine checks that can see these files were built instead of the walk
+(`nix-import-lint`, `journal-glob-lint`, `post-deploy-journal-reads-selftest`,
+`precommit-shellcheck-leg-selftest`, `pre-deploy-port-gate-selftest`,
+`port-guard-check`, `doc-counts`, `gatus-chronic-red-sql-selftest` and the
+new check): eight green; `nix-import-lint` is red on three dangling
+references to two sops files that exist nowhere (`forgejo-runner-broadwell`,
+`netbird-rpi3`), carried since 2026-12-07 and 2026-12-16 by two open rows
+(`Provision the two missing sops files`, `[blocked:user]`), not this pass's.
+The TODO gate (rc 0), the link check and dprint on the edited documents are
+green; the pinned formatter changed nothing in the four code files.
+
 Self-harvest of this pass: the queue and the upstream library carry
 "buildflow: `dprint-format --fix` compares each file's word cores before and
-after" (`[blocked:push]`); the Gatus-probe row is ticked in the queue and in
-the services library.
+after" (`[blocked:push]`); the queue and the services library carry
+"scripts/verify-deployment.sh: read whether the Discord channel of SigNoz
+(deployed by signoz-provision) delivers" (`[ready]`); the Gatus-probe row
+is ticked in the queue and in the services library.
