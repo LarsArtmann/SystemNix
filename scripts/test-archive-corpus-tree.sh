@@ -24,22 +24,23 @@
 #   4  --tag-existing: the PATCH is additive (tags union, both existing
 #      custom fields kept, source_path added, none of title / created /
 #      correspondent / document_type) and the second run sends no PATCH
-#   5  --link: reference, the whole-word negatives (3987 vs 93987722, and a
-#      long number inside a longer word), anchored-id (Wise id without
-#      transfer-), amount+date (window, FEE- row left out), ambiguous(2),
-#      already-linked never rewritten; bank-sync / bank-sync-unmatched /
-#      amex tags; the two out files
+#   5  --link: reference, the whole-word negatives (3987 against a word
+#      93987722, and a long number inside a longer word), anchored-id (Wise
+#      id without transfer-), amount+date (window, FEE- row left out),
+#      ambiguous(2), already-linked never rewritten; bank-sync /
+#      bank-sync-unmatched / amex tags; the two out files
 #   6  --statement-ledger into a scratch sqlite db: one row per statement,
 #      INSERT OR IGNORE on the second run, duplicate 0 (uploaded) / 1
 #   7  --limit 1 and SKIP-limit for the rest; an unknown argument and a
 #      missing --root exit 1 before any call
 #
 # Wired as checks.<system>.archive-corpus-tree-selftest.
+# shellcheck disable=SC2016  # jq filters name their own variables in single quotes
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SCRIPT="${here}/archive-corpus-tree.sh"
-[ -r "${SCRIPT}" ] || {
+[[ -r "${SCRIPT}" ]] || {
   echo "FAIL: archive-corpus-tree.sh not readable at ${SCRIPT}" >&2
   exit 1
 }
@@ -47,7 +48,8 @@ SCRIPT="${here}/archive-corpus-tree.sh"
 checks=0
 # check <label> <command...>: the one pass/fail helper. Every assertion is
 # one counted check; the first command that fails ends the test with its
-# label (the leg it names is the one that broke).
+# label (the leg it names is the one that broke). The command's stdin is the
+# caller's, so a file can be handed over with `< file`.
 check() {
   local label=$1
   shift
@@ -59,12 +61,35 @@ check() {
     exit 1
   fi
 }
-has() { check "$1: has '$2'" grep -qF -- "$2" <<<"$3"; }
-lacks() { check "$1: lacks '$2'" test "$(grep -cF -- "$2" <<<"$3" || true)" = 0; }
-matches() { check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"; }
+absent() { ! grep -qF -- "$1"; }
+# has / lacks / matches <label> <needle> <text>, or without the text with
+# the text on stdin; *_in take a file instead.
+has() {
+  if [[ $# -gt 2 ]]; then check "$1: has '$2'" grep -qF -- "$2" <<<"$3"
+  else check "$1: has '$2'" grep -qF -- "$2"; fi
+}
+has_in() { check "$1: has '$2' in $3" grep -qF -- "$2" "$3"; }
+lacks() {
+  if [[ $# -gt 2 ]]; then check "$1: lacks '$2'" absent "$2" <<<"$3"
+  else check "$1: lacks '$2'" absent "$2"; fi
+}
+lacks_in() { check "$1: lacks '$2' in $3" absent "$2" "$3"; }
+matches() {
+  if [[ $# -gt 2 ]]; then check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"
+  else check "$1: matches '$2'" grep -qE -- "$2"; fi
+}
 eq() { check "$1: got '$2', want '$3'" test "$2" = "$3"; }
+eqc() { # <label> <want> <command...>: the command's output must equal <want>
+  local label=$1 want=$2 got
+  shift 2
+  got=$("$@")
+  eq "${label}" "${got}" "${want}"
+}
 count() { grep -cF -- "$1" <<<"$2" || true; }
+count_in() { grep -cF -- "$1" "$2" || true; }
 count_re() { grep -cE -- "$1" <<<"$2" || true; }
+count_re_in() { grep -cE -- "$1" "$2" || true; }
+lines() { wc -l <"$1"; }
 
 scratch="$(mktemp -d "${TMPDIR:-/tmp}/archive-corpus-tree.XXXXXX")"
 trap 'rm -rf -- "${scratch}"' EXIT
@@ -293,7 +318,8 @@ reply 404 '{"detail": "stub: no route"}'
 exit 0
 STUB
 chmod +x "${stub}/bin/curl"
-sed -i "1s|.*|#!$(command -v bash)|" "${stub}/bin/curl"
+bash_bin=$(command -v bash)
+sed -i "1s|.*|#!${bash_bin}|" "${stub}/bin/curl"
 
 # --- helpers ----------------------------------------------------------------
 rc=0
@@ -302,7 +328,7 @@ out=""
 # curl first on PATH; stdout in $out, stderr in $err, the exit status in $rc.
 run() {
   local -a envs=()
-  while [ "$1" != -- ]; do
+  while [[ "$1" != -- ]]; do
     envs+=("$1")
     shift
   done
@@ -329,9 +355,18 @@ inv_block() { # <number>: the logged lines of one invocation
     /^INV END$/ { on = 0 }
   ' "${log}"
 }
-first_inv() { sed -n 1p <<<"$(inv_calls "$1")"; }
-body_of() { sed -n 's/^BODY //p' <<<"$(inv_block "$(first_inv "METHOD PATCH http://127.0.0.1:1/api/documents/$1/")")"; }
-docid_of() { sed -nE "s/^UPLOAD $1 doc=([0-9]+) .*/\1/p" <<<"$out"; }
+block_of() { # <text>: the first invocation whose block contains the text
+  local nums first
+  nums=$(inv_calls "$1")
+  first=$(sed -n 1p <<<"${nums}")
+  inv_block "${first}"
+}
+body_of() { # <document id>: the JSON body of the first PATCH to the document
+  local blk
+  blk=$(block_of "METHOD PATCH ${API}/api/documents/$1/")
+  sed -n 's/^BODY //p' <<<"${blk}"
+}
+docid_of() { sed -nE "s/^UPLOAD ${1} doc=([0-9]+) .*/\1/p" <<<"${out}"; }
 name_id() { jq -r --arg e "$1" --arg n "$2" '(.names[$e] // [])[] | select(.name == $n) | .id' "${stub_state}"; }
 # seed <names json> <docs json> <checksums json>: a fresh stub state
 seed() {
@@ -341,7 +376,7 @@ seed() {
 fx() { # <tree> <relpath> <content> [mtime]: one fixture file
   mkdir -p "$1/$(dirname "$2")"
   printf '%s' "$3" >"$1/$2"
-  if [ -n "${4:-}" ]; then touch -d "$4" "$1/$2"; fi
+  if [[ -n "${4:-}" ]]; then touch -d "$4" "$1/$2"; fi
 }
 row() { # <columns...>: one TSV line
   local IFS=$'\t'
@@ -351,7 +386,7 @@ sha_of() { sha256sum -- "$1" | cut -d' ' -f1; }
 tree_digest() { find "$1" -type f -exec sha256sum -- {} + | LC_ALL=C sort; }
 
 API=http://127.0.0.1:1
-COMMON=(--url "$API" --token-file "${token}")
+COMMON=(--url "${API}" --token-file "${token}")
 NAMES_BASE='{"tags":[{"id":10,"name":"google-drive"}],"correspondents":[{"id":2,"name":"Café Süd GmbH"}],"document_types":[{"id":1,"name":"Receipt"},{"id":2,"name":"Invoice"},{"id":3,"name":"Bank Statement"}],"custom_fields":[]}'
 NAMES_FULL='{"tags":[{"id":10,"name":"google-drive"},{"id":11,"name":"Docs"},{"id":13,"name":"amex"},{"id":14,"name":"bank-sync"}],"correspondents":[],"document_types":[],"custom_fields":[{"id":3,"name":"source_path"},{"id":4,"name":"bank_sync_receipt"}]}'
 
@@ -392,9 +427,9 @@ state1="${scratch}/state-dry.tsv"
 reset_log
 run -- --dry-run --root "${tree}" --metadata "${meta}" --state "${state1}" --asset-dirs Branding "${COMMON[@]}"
 eq "leg1: exit status" "${rc}" 0
-eq "leg1: the listing and the hashes of the tree are unchanged" "$(tree_digest "${tree}")" "${before}"
+eqc "leg1: the listing and the hashes of the tree are unchanged" "${before}" tree_digest "${tree}"
 check "leg1: the state file is not written" test ! -e "${state1}"
-eq "leg1: Paperless is not contacted" "$(n_calls)" 0
+eqc "leg1: Paperless is not contacted" 0 n_calls
 has "leg1: the pdf takes its row: title, noon winter time, type, issuer, entity tag, path" \
   "UPLOAD ${sha_pdf:0:12} doc=- ${PDF_TITLE} | created=2024-03-05T12:00:00+01:00 type=Invoice correspondent=Café Süd GmbH tags=google-drive,Rechnungen source_path=Finance/${PDF}" "${out}"
 lacks "leg1: the folder is no entity tag when the row names one" "tags=google-drive,Finance" "${out}"
@@ -405,17 +440,17 @@ has "leg1: the first twin is uploaded with both paths joined by ' ; '" \
 has "leg1: the second twin is the same document" \
   "EXISTS ${sha_txt:0:12} doc=- a | created=2024-11-20T12:00:00+01:00 type=- correspondent=- tags=google-drive,Notes source_path=Archive/b.txt ; Notes/a.txt" "${out}"
 has "leg1: the pfx is a secret" "SKIP-secret ${sha_pfx:0:12} certs/client.pfx" "${out}"
-eq "leg1: the secret is named once, as skipped" "$(count 'client.pfx' "${out}")" 1
+eqc "leg1: the secret is named once, as skipped" 1 count 'client.pfx' "${out}"
 has "leg1: the wav is media" "SKIP-media ${sha_wav:0:12} Voice/memo.wav" "${out}"
 has "leg1: the __MACOSX file is junk" "SKIP-junk ${sha_mac:0:12} __MACOSX/._x.pdf" "${out}"
 has "leg1: the tsv is SKIP-other, named with its extension" "SKIP-other ${sha_tsv:0:12} Notes/index.tsv (tsv)" "${out}"
 has "leg1: the png under a folder of --asset-dirs is an asset" "SKIP-asset ${sha_png:0:12} Branding/letterhead.png" "${out}"
-eq "leg1: three UPLOAD lines" "$(count_re '^UPLOAD ' "${out}")" 3
+eqc "leg1: three UPLOAD lines" 3 count_re '^UPLOAD ' "${out}"
 has "leg1: summary counts" \
   "# files=9 planned=9 document=4 upload=3 exists=1 duplicate=0 tagged=0 converged=0 skip-limit=0 failed=0" "${out}"
 has "leg1: skip counts" \
   "# skip: junk=1 secret=1 media=1 web-source=0 asset=1 container=0 bank-data=0 other=1 (tsv=1) unreadable=0" "${out}"
-has "leg1: the dry run says so" "dry-run complete (no Paperless, state or database writes)" "$(cat "${err}")"
+has_in "leg1: the dry run says so" "dry-run complete (no Paperless, state or database writes)" "${err}"
 lacks "leg1: the token is not in the output" "stubtoken" "${out}"
 # negative: without --asset-dirs the image is a document
 run -- --dry-run --root "${tree}" --metadata "${meta}" --state "${state1}" "${COMMON[@]}"
@@ -423,8 +458,8 @@ eq "leg1b: exit status" "${rc}" 0
 has "leg1b: without --asset-dirs the png is a document" \
   "UPLOAD ${sha_png:0:12} doc=- letterhead | created=2024-06-01T12:00:00+02:00 type=- correspondent=- tags=google-drive,Branding source_path=Branding/letterhead.png" "${out}"
 has "leg1b: nothing is an asset then" "asset=0 container=0 bank-data=0 other=1 (tsv=1)" "${out}"
-eq "leg1b: four UPLOAD lines" "$(count_re '^UPLOAD ' "${out}")" 4
-eq "leg1b: the tree is still unchanged" "$(tree_digest "${tree}")" "${before}"
+eqc "leg1b: four UPLOAD lines" 4 count_re '^UPLOAD ' "${out}"
+eqc "leg1b: the tree is still unchanged" "${before}" tree_digest "${tree}"
 
 echo "== leg 2: write run against the stub =="
 state2="${scratch}/state-write.tsv"
@@ -444,12 +479,12 @@ has "leg2: the pdf line" \
 has "leg2: an issuer that does not exist is no correspondent" \
   "UPLOAD ${sha_txt:0:12} doc=${id_txt} Notizen Nord | created=2024-11-20T12:00:00+01:00 type=- correspondent=- tags=google-drive source_path=Archive/b.txt ; Notes/a.txt" "${out}"
 has "leg2: the twin is EXISTS with the same id" "EXISTS ${sha_txt:0:12} doc=${id_txt} a |" "${out}"
-eq "leg2: the state file holds one row per checksum" "$(wc -l <"${state2}")" 3
-has "leg2: the pdf's row: sha256, document id, uploaded" "${sha_pdf}	${id_pdf}	uploaded" "$(cat "${state2}")"
-has "leg2: the jpg's row" "${sha_jpg}	${id_jpg}	uploaded" "$(cat "${state2}")"
-eq "leg2: a checksum lookup precedes every upload" "$(count 'checksum__iexact=' "${log}")" 3
+eqc "leg2: the state file holds one row per checksum" 3 lines "${state2}"
+has_in "leg2: the pdf's row: sha256, document id, uploaded" "${sha_pdf}	${id_pdf}	uploaded" "${state2}"
+has_in "leg2: the jpg's row" "${sha_jpg}	${id_jpg}	uploaded" "${state2}"
+eqc "leg2: a checksum lookup precedes every upload" 3 count_in 'checksum__iexact=' "${log}"
 # the pdf's form
-block=$(inv_block "$(first_inv "SHA ${sha_pdf}")")
+block=$(block_of "SHA ${sha_pdf}")
 has "leg2: the pdf's file is posted" "FORM document=@${tree}/Finance/${PDF}" "${block}"
 has "leg2: title from the row, non-ASCII letters intact" "FORM title=${PDF_TITLE}" "${block}"
 has "leg2: created at noon, winter offset" "FORM created=2024-03-05T12:00:00+01:00" "${block}"
@@ -460,11 +495,12 @@ id_rechnungen=$(name_id tags Rechnungen)
 id_photos=$(name_id tags Photos)
 id_sp=$(name_id custom_fields source_path)
 has "leg2: the entity tag id" "FORM tags=${id_rechnungen}" "${block}"
-eq "leg2: exactly two tags on the pdf" "$(count 'FORM tags=' "${block}")" 2
+eqc "leg2: exactly two tags on the pdf" 2 count 'FORM tags=' "${block}"
+cf=$(sed -n 's/^FORM custom_fields=//p' <<<"${block}")
 check "leg2: custom_fields is JSON and names source_path with the relative path" \
-  jq -e --arg f "${id_sp}" --arg p "Finance/${PDF}" '.[$f] == $p and (keys | length) == 1' <<<"$(sed -n 's/^FORM custom_fields=//p' <<<"${block}")"
+  jq -e --arg f "${id_sp}" --arg p "Finance/${PDF}" '.[$f] == $p and (keys | length) == 1' <<<"${cf}"
 # the jpg's form: a comma in the name goes through a sanitized link
-block=$(inv_block "$(first_inv "SHA ${sha_jpg}")")
+block=$(block_of "SHA ${sha_jpg}")
 matches "leg2: a comma in the file name goes through a sanitized link" 'FORM document=@.*/scan_ 0001\.jpg$' "${block}"
 has "leg2: the posted bytes are the fixture's" "SHA ${sha_jpg}" "${block}"
 has "leg2: title from the stem, underscore and comma kept as they read" "FORM title=scan, 0001" "${block}"
@@ -473,44 +509,47 @@ lacks "leg2: no correspondent field without an issuer" "FORM correspondent=" "${
 lacks "leg2: no document type field for kind other" "FORM document_type=" "${block}"
 has "leg2: the folder tag id" "FORM tags=${id_photos}" "${block}"
 # the txt's form
-block=$(inv_block "$(first_inv "SHA ${sha_txt}")")
+block=$(block_of "SHA ${sha_txt}")
+cf=$(sed -n 's/^FORM custom_fields=//p' <<<"${block}")
 check "leg2: source_path joins both paths of the byte-identical twins with ' ; '" \
-  jq -e --arg f "${id_sp}" --arg p "Archive/b.txt ; Notes/a.txt" '.[$f] == $p' <<<"$(sed -n 's/^FORM custom_fields=//p' <<<"${block}")"
+  jq -e --arg f "${id_sp}" --arg p "Archive/b.txt ; Notes/a.txt" '.[$f] == $p' <<<"${cf}"
 has "leg2: title from the row" "FORM title=Notizen Nord" "${block}"
 lacks "leg2: an unknown issuer is not sent as correspondent" "FORM correspondent=" "${block}"
 lacks "leg2: kind text has no document type" "FORM document_type=" "${block}"
-eq "leg2: exactly one tag on the txt (the row's empty entity adds none)" "$(count 'FORM tags=' "${block}")" 1
+eqc "leg2: exactly one tag on the txt (the row's empty entity adds none)" 1 count 'FORM tags=' "${block}"
 # what the stub was asked to create
-has "leg2: source_path is created as longtext" 'BODY {"name":"source_path","data_type":"longtext"}' "$(cat "${log}")"
-has "leg2: a tag is created with algorithm 0 and no inbox flag" 'BODY {"name":"Rechnungen","matching_algorithm":0,"is_inbox_tag":false}' "$(cat "${log}")"
-eq "leg2: two tags were created" "$(calls POST "${API}/api/tags/")" 2
-eq "leg2: no correspondent is ever created" "$(calls POST "${API}/api/correspondents/")" 0
-eq "leg2: no document type is ever created" "$(calls POST "${API}/api/document_types/")" 0
-eq "leg2: three uploads, three task polls, three read-backs" "$(calls POST "${API}/api/documents/post_document/")" 3
-eq "leg2: every call carried the token header" "$(count 'auth-ok' "$(cat "${log}")")" "$(n_calls)"
-eq "leg2: no call without it" "$(count 'auth-missing' "$(cat "${log}")")" 0
-lacks "leg2: the token value is in no logged argv" "stubtoken" "$(cat "${log}")"
+has_in "leg2: source_path is created as longtext" 'BODY {"name":"source_path","data_type":"longtext"}' "${log}"
+has_in "leg2: a tag is created with algorithm 0 and no inbox flag" 'BODY {"name":"Rechnungen","matching_algorithm":0,"is_inbox_tag":false}' "${log}"
+eqc "leg2: two tags were created" 2 calls POST "${API}/api/tags/"
+eqc "leg2: no correspondent is ever created" 0 calls POST "${API}/api/correspondents/"
+eqc "leg2: no document type is ever created" 0 calls POST "${API}/api/document_types/"
+eqc "leg2: three upload calls" 3 calls POST "${API}/api/documents/post_document/"
+eqc "leg2: three task polls" 3 calls GET "${API}/api/tasks/"
+eqc "leg2: no PATCH in the archive pass" 0 calls PATCH "${API}/api/documents/"
+n_all=$(n_calls)
+eqc "leg2: every call carried the token header ("${n_all}" calls)" "${n_all}" count_in 'auth-ok' "${log}"
+eqc "leg2: no call without it" 0 count_in 'auth-missing' "${log}"
+lacks_in "leg2: the token value is in no logged argv" "stubtoken" "${log}"
 lacks "leg2: the token never reaches stdout" "stubtoken" "${out}"
-lacks "leg2: the token never reaches stderr" "stubtoken" "$(cat "${err}")"
-eq "leg2: no PATCH in the archive pass" "$(calls PATCH "${API}/api/documents/")" 0
+lacks_in "leg2: the token never reaches stderr" "stubtoken" "${err}"
 # the second run is converged
 reset_log
 run -- --root "${tree}" --metadata "${meta}" --state "${state2}" --asset-dirs Branding "${COMMON[@]}"
 eq "leg2b: exit status" "${rc}" 0
-eq "leg2b: every document line is EXISTS" "$(count_re '^EXISTS ' "${out}")" 4
-lacks "leg2b: no UPLOAD line" $'\nUPLOAD ' $'\n'"${out}"
-eq "leg2b: no upload call" "$(calls POST "${API}/api/documents/post_document/")" 0
-eq "leg2b: not one call at all" "$(n_calls)" 0
+eqc "leg2b: every document line is EXISTS" 4 count_re '^EXISTS ' "${out}"
+eqc "leg2b: no UPLOAD line" 0 count_re '^UPLOAD ' "${out}"
+eqc "leg2b: no upload call" 0 calls POST "${API}/api/documents/post_document/"
+eqc "leg2b: not one call at all" 0 n_calls
 has "leg2b: summary counts" "upload=0 exists=4 duplicate=0 tagged=0 converged=0 skip-limit=0 failed=0" "${out}"
-eq "leg2b: the state file did not grow" "$(wc -l <"${state2}")" 3
+eqc "leg2b: the state file did not grow" 3 lines "${state2}"
 # the fallback: a lost state file is rebuilt from the checksum filter, nothing is uploaded twice
 reset_log
 run -- --root "${tree}" --metadata "${meta}" --state "${scratch}/state-write-again.tsv" --asset-dirs Branding "${COMMON[@]}"
 eq "leg2c: exit status" "${rc}" 0
-eq "leg2c: every document line is EXISTS" "$(count_re '^EXISTS ' "${out}")" 4
-eq "leg2c: nothing is uploaded twice" "$(calls POST "${API}/api/documents/post_document/")" 0
-eq "leg2c: one checksum lookup per unknown checksum" "$(count 'checksum__iexact=' "${log}")" 3
-eq "leg2c: the rebuilt state has the three rows, all existing" "$(grep -c $'\texisting$' "${scratch}/state-write-again.tsv")" 3
+eqc "leg2c: every document line is EXISTS" 4 count_re '^EXISTS ' "${out}"
+eqc "leg2c: nothing is uploaded twice" 0 calls POST "${API}/api/documents/post_document/"
+eqc "leg2c: one checksum lookup per unknown checksum" 3 count_in 'checksum__iexact=' "${log}"
+eqc "leg2c: the rebuilt state has the three rows, all existing" 3 count_in $'\texisting' "${scratch}/state-write-again.tsv"
 
 echo "== leg 3: task duplicate and task failure =="
 min="${scratch}/min"
@@ -522,16 +561,16 @@ reset_log
 run STUB_TASK_MODE=duplicate STUB_DUP_DOC=777 -- --root "${min}" --state "${state3}" "${COMMON[@]}"
 eq "leg3: a duplicate is not a failure" "${rc}" 0
 has "leg3: DUPLICATE names the document Paperless already holds" "DUPLICATE ${sha_one:0:12} doc=777 one | created=" "${out}"
-has "leg3: the state row says existing" "${sha_one}	777	existing" "$(cat "${state3}")"
+has_in "leg3: the state row says existing" "${sha_one}	777	existing" "${state3}"
 has "leg3: the summary counts it" "upload=0 exists=0 duplicate=1 tagged=0 converged=0 skip-limit=0 failed=0" "${out}"
-lacks "leg3: no FAILED line" $'\nFAILED ' $'\n'"${out}"
-eq "leg3: the task was polled once" "$(calls GET "${API}/api/tasks/")" 1
+eqc "leg3: no FAILED line" 0 count_re '^FAILED ' "${out}"
+eqc "leg3: the task was polled once" 1 calls GET "${API}/api/tasks/"
 reset_log
 run -- --root "${min}" --state "${state3}" "${COMMON[@]}"
 eq "leg3b: exit status" "${rc}" 0
 has "leg3b: the next run reports EXISTS, no retry" "EXISTS ${sha_one:0:12} doc=777 one |" "${out}"
-eq "leg3b: no second upload" "$(calls POST "${API}/api/documents/post_document/")" 0
-eq "leg3b: one state row only" "$(wc -l <"${state3}")" 1
+eqc "leg3b: no second upload" 0 calls POST "${API}/api/documents/post_document/"
+eqc "leg3b: one state row only" 1 lines "${state3}"
 state3b="${scratch}/state-fail.tsv"
 seed "${NAMES_BASE}" '{}' '{}'
 reset_log
@@ -541,7 +580,7 @@ has "leg3c: the FAILED line" "FAILED ${sha_one:0:12} doc=- one | created=" "${ou
 has "leg3c: the summary counts it" "upload=0 exists=0 duplicate=0 tagged=0 converged=0 skip-limit=0 failed=1" "${out}"
 has "leg3c: the failed item is listed" '#   one.pdf: upload failed (task failed: {"error":"stub: injected failure"})' "${out}"
 check "leg3c: no state row for a failed upload" test ! -e "${state3b}"
-eq "leg3c: no document exists in the stub" "$(jq '.docs | length' "${stub_state}")" 0
+eqc "leg3c: no document exists in the stub" 0 jq '.docs | length' "${stub_state}"
 
 echo "== leg 4: --tag-existing patches additively =="
 tagt="${scratch}/tagt"
@@ -557,20 +596,20 @@ run -- --root "${tagt}" --state "${state4}" --tag-existing "${COMMON[@]}"
 eq "leg4: exit status" "${rc}" 0
 has "leg4: the EXISTS line" "EXISTS ${sha_tag:0:12} doc=770 one | created=" "${out}"
 has "leg4: the summary counts the patch" "upload=0 exists=1 duplicate=0 tagged=1 converged=0 skip-limit=0 failed=0" "${out}"
-eq "leg4: the document is read once before the patch" "$(calls GET "${API}/api/documents/770/?truncate_content=true")" 1
-eq "leg4: exactly one PATCH" "$(calls PATCH "${API}/api/documents/770/")" 1
+eqc "leg4: the document is read once before the patch" 1 calls GET "${API}/api/documents/770/?truncate_content=true"
+eqc "leg4: exactly one PATCH" 1 calls PATCH "${API}/api/documents/770/"
 body=$(body_of 770)
 check "leg4: tags are existing plus planned" jq -e '.tags == [1, 2, 10, 11]' <<<"${body}"
 check "leg4: both existing custom fields are kept and source_path is added" \
   jq -e '.custom_fields == [{"field": 3, "value": "Docs/one.pdf"}, {"field": 7, "value": "keep-a"}, {"field": 8, "value": "keep-b"}]' <<<"${body}"
 check "leg4: the body carries none of title, created, correspondent, document_type" \
   jq -e '(has("title") or has("created") or has("correspondent") or has("document_type")) | not' <<<"${body}"
-eq "leg4: the state file did not grow" "$(wc -l <"${state4}")" 2
+eqc "leg4: the state file did not grow" 2 lines "${state4}"
 reset_log
 run -- --root "${tagt}" --state "${state4}" --tag-existing "${COMMON[@]}"
 eq "leg4b: exit status" "${rc}" 0
 has "leg4b: the second run is converged" "upload=0 exists=1 duplicate=0 tagged=0 converged=1 skip-limit=0 failed=0" "${out}"
-eq "leg4b: the second run sends no PATCH" "$(calls PATCH "${API}/api/documents/")" 0
+eqc "leg4b: the second run sends no PATCH" 0 calls PATCH "${API}/api/documents/"
 
 echo "== leg 5: --link =="
 linkt="${scratch}/linkt"
@@ -597,7 +636,8 @@ meta5="${scratch}/meta-link.tsv"
   row "Receipts/2024-01-15 Alt.pdf" "" receipt 2024-01-15 "" "" 20.00 EUR "" "" "" "" ""
   row "Receipts/2024-03-02 Nord Handel.pdf" "" receipt 2024-03-02 "Nord Handel GmbH" "" 88.50 EUR RE-2024-000117 "" "" "" ""
   row "Receipts/2024-03-04 Beleg kurz.pdf" "" receipt 2024-03-04 "" "" "" EUR 3987 "" "" "" ""
-  row "Receipts/2024-03-04 Beleg lang.pdf" "" receipt 2024-03-04 "" "" "" EUR 93987722 "" "" "" ""
+  # 9398772234 is only part of the transaction's word 149398772234: not a whole word, no link
+  row "Receipts/2024-03-04 Beleg lang.pdf" "" receipt 2024-03-04 "" "" "" EUR 9398772234 "" "" "" ""
   row "Receipts/2024-03-05 Essen.pdf" "" receipt 2024-03-05 "Gamma Shop" "" 50.00 EUR "" "" "" "" ""
   row "Receipts/2024-03-05 Kassenbon.pdf" "" receipt 2024-03-05 "" "" 19.99 EUR "" "" "" "" ""
   row "Wise/transfer__44771122__receipt.pdf" "" receipt 2024-03-06 "" "" 12.00 EUR "" "" "" "" ""
@@ -613,6 +653,7 @@ tx="${scratch}/tx.tsv"
   row bank-tx-4 bank chk-1 -5000 EUR -5000 card booked "Payee Beta" "" "" 2024-03-06T10:00:00+01:00 ""
   row bank-tx-7 bank chk-1 -777 EUR -777 transfer booked "Uebertrag alt" "" "" 2024-01-15T10:00:00+01:00 ""
   row transfer-44771122 Wise W-777 -1200 EUR -1200 transfer booked "Karte an jemanden" "" "" 2024-03-06T10:00:00+01:00 ""
+  # 3987 is inside 93987722, 9398772234 is inside 149398772234: neither is a whole word there
   row bank-tx-9 bank chk-1 -100 EUR -100 card booked "Karte 93987722" "" "" 2024-03-04T10:00:00+01:00 ""
   row bank-tx-10 bank chk-1 -100 EUR -100 card booked "Karte 149398772234" "" "" 2024-03-04T10:00:00+01:00 ""
 } >"${tx}"
@@ -647,7 +688,7 @@ reset_log
 run -- --root "${linkt}" --metadata "${meta5}" --state "${state5}" --link --tx "${tx}" \
   --links-out "${links}" --unmatched-out "${unmatched}" --bank-sync-url https://dashboard.example "${COMMON[@]}"
 eq "leg5: exit status" "${rc}" 0
-has "leg5: the fee row is left out of the matching" "(1 fee, balance, direct-debit and bank-detail rows left out" "$(cat "${err}")"
+has_in "leg5: the fee row is left out of the matching" "(1 fee, balance, direct-debit and bank-detail rows left out" "${err}"
 has "leg5: linked by reference" "LINK how=reference ${sha_ref:0:12} doc=510 2024-03-02 Nord Handel bank/receipt/bank-tx-1" "${out}"
 has "leg5: linked by anchored-id, the Wise id without transfer-" "LINK how=anchored-id ${sha_wise:0:12} doc=517 transfer__44771122__receipt Wise/receipt/44771122" "${out}"
 lacks "leg5: the Wise reference id is never the raw row id" "Wise/receipt/transfer-" "${out}"
@@ -661,12 +702,13 @@ has "leg5: already linked: reported with the key it carries" "ALREADY-LINKED ${s
 has "leg5: the amex receipt has no candidate" "UNMATCHED reason=no-candidate ${sha_amex:0:12} doc=515 2024-03-08 Beleg" "${out}"
 has "leg5: link summary" \
   "# links: linked=3 reference=1 reference+amount=0 anchored-id=1 amount+date=1 amount+date+name=0 already-linked=1 unmatched=4 no-amount=2 no-date=0 no-candidate=1 ambiguous=2" "${out}"
-eq "leg5: nothing was uploaded in the link run" "$(calls POST "${API}/api/documents/post_document/")" 0
+eqc "leg5: nothing was uploaded in the link run" 0 calls POST "${API}/api/documents/post_document/"
 id_txurl=$(name_id custom_fields bank_sync_tx_url)
 id_unmatched=$(name_id tags bank-sync-unmatched)
-check "leg5: bank_sync_tx_url was created as url" test -n "${id_txurl}"
+check "leg5: bank_sync_tx_url was created" test -n "${id_txurl}"
 check "leg5: bank-sync-unmatched was created" test -n "${id_unmatched}"
-has "leg5: the url field's create body" 'BODY {"name":"bank_sync_tx_url","data_type":"url"}' "$(cat "${log}")"
+has_in "leg5: the url field's create body" 'BODY {"name":"bank_sync_tx_url","data_type":"url"}' "${log}"
+has_in "leg5: the unmatched tag's create body" 'BODY {"name":"bank-sync-unmatched","matching_algorithm":0,"is_inbox_tag":false}' "${log}"
 body=$(body_of 510)
 check "leg5: the reference link's PATCH: receipt key, tx url with tx, provider and balanceID, tag bank-sync" \
   jq -e --arg k "bank/receipt/bank-tx-1" --arg u "https://dashboard.example/transactions?tx=bank-tx-1&provider=bank&balanceID=chk-1" \
@@ -680,24 +722,25 @@ check "leg5: the amount+date link's PATCH" \
   jq -e --arg k "bank/receipt/bank-tx-2" --arg u "https://dashboard.example/transactions?tx=bank-tx-2&provider=bank&balanceID=chk-1" \
     '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": 5, "value": $u}]' <<<"${body}"
 for d in 511 512 514; do
+  body=$(body_of "${d}")
   check "leg5: unmatched receipt ${d} gets bank-sync and bank-sync-unmatched, no custom field" \
-    jq -e --argjson u "${id_unmatched}" '(.tags | index(14)) != null and (.tags | index($u)) != null and .custom_fields == []' <<<"$(body_of "${d}")"
+    jq -e --argjson u "${id_unmatched}" '(.tags | index(14)) != null and (.tags | index($u)) != null and .custom_fields == []' <<<"${body}"
 done
+body=$(body_of 515)
 check "leg5: the amex receipt keeps amex, gets bank-sync and NOT bank-sync-unmatched" \
-  jq -e --argjson u "${id_unmatched}" '(.tags | index(13)) != null and (.tags | index(14)) != null and (.tags | index($u)) == null' <<<"$(body_of 515)"
-eq "leg5: the already-linked document is never patched" "$(calls PATCH "${API}/api/documents/516/")" 0
+  jq -e --argjson u "${id_unmatched}" '(.tags | index(13)) != null and (.tags | index(14)) != null and (.tags | index($u)) == null' <<<"${body}"
+eqc "leg5: the already-linked document is never patched" 0 calls PATCH "${API}/api/documents/516/"
 check "leg5: its receipt key is unchanged" jq -e '.docs["516"].custom_fields == [{"field": 4, "value": "bank/receipt/bank-tx-7"}]' "${stub_state}"
-eq "leg5: six patches in all" "$(calls PATCH "${API}/api/documents/")" 6
-eq "leg5: links.tsv: header plus four rows" "$(wc -l <"${links}")" 5
-has "leg5: links.tsv header" \
-  "sha256	document_id	provider	balance_id	reference_id	receipt_key	how	relpath" "$(sed -n 1p "${links}")"
-has "leg5: the reference row" "${sha_ref}	510	bank	chk-1	bank-tx-1	bank/receipt/bank-tx-1	reference	Receipts/2024-03-02 Nord Handel.pdf" "$(cat "${links}")"
-has "leg5: the Wise row" "${sha_wise}	517	Wise	W-777	44771122	Wise/receipt/44771122	anchored-id	Wise/transfer__44771122__receipt.pdf" "$(cat "${links}")"
-has "leg5: the already-linked row keeps its key" "${sha_alt}	516	bank	chk-1	bank-tx-7	bank/receipt/bank-tx-7	already-linked	Receipts/2024-01-15 Alt.pdf" "$(cat "${links}")"
-eq "leg5: unmatched.tsv: header plus four rows" "$(wc -l <"${unmatched}")" 5
-has "leg5: the 3987 row" "${sha_kurz}	511	no-amount	2024-03-04		EUR	Receipts/2024-03-04 Beleg kurz.pdf" "$(cat "${unmatched}")"
-has "leg5: the ambiguous row" "${sha_essen}	514	ambiguous(2)	2024-03-05	50.00	EUR	Receipts/2024-03-05 Essen.pdf" "$(cat "${unmatched}")"
-eq "leg5: the state file did not grow" "$(wc -l <"${state5}")" 9
+eqc "leg5: six patches in all" 6 calls PATCH "${API}/api/documents/"
+eqc "leg5: links.tsv: header plus four rows" 5 lines "${links}"
+has_in "leg5: links.tsv header" "sha256	document_id	provider	balance_id	reference_id	receipt_key	how	relpath" "${links}"
+has_in "leg5: the reference row" "${sha_ref}	510	bank	chk-1	bank-tx-1	bank/receipt/bank-tx-1	reference	Receipts/2024-03-02 Nord Handel.pdf" "${links}"
+has_in "leg5: the Wise row" "${sha_wise}	517	Wise	W-777	44771122	Wise/receipt/44771122	anchored-id	Wise/transfer__44771122__receipt.pdf" "${links}"
+has_in "leg5: the already-linked row keeps its key" "${sha_alt}	516	bank	chk-1	bank-tx-7	bank/receipt/bank-tx-7	already-linked	Receipts/2024-01-15 Alt.pdf" "${links}"
+eqc "leg5: unmatched.tsv: header plus four rows" 5 lines "${unmatched}"
+has_in "leg5: the 3987 row" "${sha_kurz}	511	no-amount	2024-03-04		EUR	Receipts/2024-03-04 Beleg kurz.pdf" "${unmatched}"
+has_in "leg5: the ambiguous row" "${sha_essen}	514	ambiguous(2)	2024-03-05	50.00	EUR	Receipts/2024-03-05 Essen.pdf" "${unmatched}"
+eqc "leg5: the state file did not grow" 9 lines "${state5}"
 
 echo "== leg 6: statement ledger =="
 ledt="${scratch}/ledt"
@@ -742,27 +785,32 @@ has "leg6: summary" "upload=1 exists=1 duplicate=0 tagged=0 converged=0 skip-lim
 has "leg6: ledger summary" "# ledger: rows=2 missing=0" "${out}"
 id_stmt=$(name_id custom_fields bank_sync_statement)
 check "leg6: bank_sync_statement was created" test -n "${id_stmt}"
+body=$(body_of "${id_jan}")
 check "leg6: the uploaded statement is patched with tag bank-sync and the month field" \
-  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2024-01" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"$(body_of "${id_jan}")"
+  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2024-01" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"${body}"
+body=$(body_of 820)
 check "leg6: the older statement gets its own month" \
-  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2023-12" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"$(body_of 820)"
-rows=$(sqlite3 -batch -separator '	' "${db}" "SELECT provider, balance_id, window_start, window_end, currency, checksum, document_id, duplicate, filename FROM paperless_uploads ORDER BY window_start")
-eq "leg6: two ledger rows" "$(wc -l <<<"${rows}")" 2
-has "leg6: the statement uploaded in this run is duplicate 0" \
+  jq -e --argjson f "${id_stmt}" --arg v "bank/chk-1/2023-12" '(.tags | index(14)) != null and .custom_fields == [{"field": $f, "value": $v}]' <<<"${body}"
+rows="${scratch}/ledger-rows.tsv"
+sqlite3 -batch -separator '	' "${db}" "SELECT provider, balance_id, window_start, window_end, currency, checksum, document_id, duplicate, filename FROM paperless_uploads ORDER BY window_start" >"${rows}"
+eqc "leg6: two ledger rows" 2 lines "${rows}"
+has_in "leg6: the statement uploaded in this run is duplicate 0" \
   "bank	chk-1	2024-01-01 00:00:00+00:00	2024-01-31 00:00:00+00:00	EUR	${sha_jan}	${id_jan}	0	2024-01.pdf" "${rows}"
-has "leg6: the statement that existed before is duplicate 1" \
+has_in "leg6: the statement that existed before is duplicate 1" \
   "bank	chk-1	2023-12-01 00:00:00+00:00	2023-12-31 00:00:00+00:00	EUR	${sha_dec}	820	1	2023-12.pdf" "${rows}"
-eq "leg6: uploaded_at is a UTC timestamp" "$(sqlite3 -batch "${db}" 'SELECT uploaded_at FROM paperless_uploads' | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$')" 2
+stamps="${scratch}/uploaded_at.txt"
+sqlite3 -batch "${db}" 'SELECT uploaded_at FROM paperless_uploads' >"${stamps}"
+eqc "leg6: uploaded_at is a UTC timestamp" 2 count_re_in '^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\+00:00$' "${stamps}"
 # the second identical run inserts nothing
 reset_log
 run -- --root "${ledt}" --metadata "${meta6}" --state "${state6}" --statement-ledger "${ledger}" --db "${db}" "${COMMON[@]}"
 eq "leg6b: exit status" "${rc}" 0
 has "leg6b: nothing uploaded, both LEDGER lines again" "upload=0 exists=2 duplicate=0 tagged=0 converged=0 skip-limit=0 failed=0" "${out}"
-eq "leg6b: both LEDGER lines" "$(count_re '^LEDGER ' "${out}")" 2
-eq "leg6b: still two ledger rows (INSERT OR IGNORE)" "$(sqlite3 -batch "${db}" 'SELECT count(*) FROM paperless_uploads')" 2
-eq "leg6b: both count as duplicates now" "$(grep -c '(duplicate=1)' "${err}")" 2
-lacks "leg6b: nothing is duplicate 0 in a run that uploaded nothing" "(duplicate=0)" "$(cat "${err}")"
-eq "leg6b: the two patches converged, none sent" "$(calls PATCH "${API}/api/documents/")" 0
+eqc "leg6b: both LEDGER lines" 2 count_re '^LEDGER ' "${out}"
+eqc "leg6b: still two ledger rows (INSERT OR IGNORE)" 2 sqlite3 -batch "${db}" 'SELECT count(*) FROM paperless_uploads'
+eqc "leg6b: both count as duplicates now" 2 count_in '(duplicate=1)' "${err}"
+lacks_in "leg6b: nothing is duplicate 0 in a run that uploaded nothing" "(duplicate=0)" "${err}"
+eqc "leg6b: the two patches converged, none sent" 0 calls PATCH "${API}/api/documents/"
 
 echo "== leg 7: --limit and usage errors =="
 state7="${scratch}/state-limit.tsv"
@@ -770,23 +818,23 @@ seed "${NAMES_BASE}" '{}' '{}'
 reset_log
 run -- --root "${tree}" --metadata "${meta}" --state "${state7}" --limit 1 "${COMMON[@]}"
 eq "leg7: exit status" "${rc}" 0
-eq "leg7: one upload call" "$(calls POST "${API}/api/documents/post_document/")" 1
-eq "leg7: one UPLOAD line" "$(count_re '^UPLOAD ' "${out}")" 1
+eqc "leg7: one upload call" 1 calls POST "${API}/api/documents/post_document/"
+eqc "leg7: one UPLOAD line" 1 count_re '^UPLOAD ' "${out}"
 has "leg7: the first document in sorted order is the one uploaded" "UPLOAD ${sha_txt:0:12} doc=" "${out}"
-eq "leg7: the other three documents wait" "$(count_re '^SKIP-limit ' "${out}")" 3
+eqc "leg7: the other three documents wait" 3 count_re '^SKIP-limit ' "${out}"
 has "leg7: a SKIP-limit line is shaped like a plan line" "SKIP-limit ${sha_pdf:0:12} doc=- ${PDF_TITLE} | created=2024-03-05T12:00:00+01:00" "${out}"
 has "leg7: the png counts as a document here" "SKIP-limit ${sha_png:0:12} doc=- letterhead |" "${out}"
 has "leg7: the twin the upload made known is still EXISTS" "EXISTS ${sha_txt:0:12} doc=" "${out}"
 has "leg7: summary counts" "upload=1 exists=1 duplicate=0 tagged=0 converged=0 skip-limit=3 failed=0" "${out}"
-eq "leg7: one state row" "$(wc -l <"${state7}")" 1
+eqc "leg7: one state row" 1 lines "${state7}"
 reset_log
 run -- --root "${tree}" --bogus --state "${state7}" "${COMMON[@]}"
 eq "leg7b: an unknown argument exits 1" "${rc}" 1
-has "leg7b: the argument is named" "unknown argument: --bogus" "$(cat "${err}")"
+has_in "leg7b: the argument is named" "unknown argument: --bogus" "${err}"
 run -- --state "${state7}" "${COMMON[@]}"
 eq "leg7c: a missing --root exits 1" "${rc}" 1
-has "leg7c: the reason is named" "--root is required" "$(cat "${err}")"
-eq "leg7d: a usage error makes no call" "$(n_calls)" 0
+has_in "leg7c: the reason is named" "--root is required" "${err}"
+eqc "leg7d: a usage error makes no call" 0 n_calls
 
 echo "PASS: archive-corpus-tree fixture all legs green"
 echo "${checks} checks, 0 failed"
