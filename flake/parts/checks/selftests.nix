@@ -1343,6 +1343,35 @@
               touch $out
             '';
 
+        # home-assistant Grimmory selftest: the custom component package and
+        # the script that seeds its config entry from the sops admin account.
+        # Checks the manifest and files, that the config gate loaded the
+        # config flow, and the script against a fake Grimmory API: fresh and
+        # existing stores, idempotence, unreachable and refusing APIs, a
+        # broken store, a missing or placeholder password, and that neither
+        # the password nor a token is printed.
+        home-assistant-grimmory-selftest =
+          let
+            ha = inputs.self.nixosConfigurations.evo-x2.config.services.home-assistant;
+            component = lib.findFirst (
+              candidate: builtins.pathExists "${candidate}/custom_components/grimmory"
+            )
+              (throw "home-assistant-grimmory-selftest: grimmory is not among services.home-assistant.customComponents")
+              ha.customComponents;
+          in
+          pkgs.runCommand "home-assistant-grimmory-selftest"
+            {
+              nativeBuildInputs = [ pkgs.python3 ];
+              fixture = root + "/tests/fixtures/home-assistant-grimmory-entry-selftest.py";
+              script = ha.grimmoryEntryScript;
+              inherit component;
+              report = "${ha.configCheck}/result.json";
+            }
+            ''
+              python3 "$fixture" "$script" "$component" "$report"
+              touch $out
+            '';
+
         # home-assistant television selftest (2026-12-19): the step that pairs
         # the television with Home Assistant and seeds its config entry. The
         # television is a fake: three shell scripts stand in for ssh,
