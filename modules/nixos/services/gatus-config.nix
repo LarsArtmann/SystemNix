@@ -419,6 +419,27 @@ _: {
               }";
             }
           )
+          (
+            let
+              # 2026-12-31: the kernel numbers the NVMe devices per boot
+              # (the root was nvme1n1p6 until the boot of 2026-12-21 and is
+              # nvme0n1p6 since), so a pattern that pins a device label on
+              # a filesystem series matches nothing after the next flip and
+              # passes vacuously: the root's early warning stayed green
+              # from 89 to 98 percent used. A filesystem line is selected
+              # by its mount_point.
+              pinsDevice =
+                c: lib.hasInfix "storage_collector_fs_" c && lib.hasInfix "{device=\"" c;
+              offenders = lib.filter (ep: lib.any pinsDevice (ep.conditions or [ ]))
+                config.services.gatus.settings.endpoints;
+            in
+            {
+              assertion = offenders == [ ];
+              message = "gatus-fs-device-pin-audit: a filesystem-series pattern pins a device label, which the kernel renumbers per boot (the check then passes vacuously). Select the line by mount_point: ${
+                lib.concatMapStringsSep ", " (ep: "${ep.group or ""}/${ep.name or "?"}") offenders
+              }";
+            }
+          )
         ];
         services.gatus = {
           enable = true;
