@@ -136,4 +136,22 @@ ok
 grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q 'localhost:9410/health' || fail "verify-deployment.sh does not read /health for liveness"
 ok
 
+# Wiring of the reads the same pass found blind beside the Gatus block (the
+# same lesson: a read that cannot see its file is a dead check, never a
+# reading): the hermes files are read through hermes (their directory is
+# 0700), the dashboards through the drift library (the v1 path answered the
+# frontend's HTML), and the validator posts no test alert.
+grep -q 'sudo -n -u hermes test -f /home/hermes/.ssh/id_ed25519' "$SCRIPT" || fail "verify-deployment.sh reads the hermes key with the caller's own -f"
+ok
+if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -qE '\[ -f /home/hermes|grep -q "[A-Z_]*" /home/hermes'; then
+  fail "verify-deployment.sh reads a hermes file with the caller's own eyes"
+fi
+ok
+grep -q 'systemnix_signoz_dashboards_drift' "$SCRIPT" || fail "verify-deployment.sh does not read the dashboards through the drift library"
+ok
+if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q 'api/v1/dashboards'; then fail "verify-deployment.sh still asks the v1 dashboards path"; fi
+ok
+if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -q 'test alert'; then fail "verify-deployment.sh posts a test alert"; fi
+ok
+
 echo "PASS: $PASS checks (gatus-store)"

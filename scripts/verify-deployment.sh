@@ -137,8 +137,11 @@ log_info "SigNoz Discord channel: deployed by signoz-provision, its delivery not
 # shellcheck source=lib/signoz-dashboards-drift.sh disable=SC1091
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/signoz-dashboards-drift.sh"
 PORT_SIGNOZ="${PORT_SIGNOZ:-8080}"
+# shellcheck disable=SC2329  # the three adapters are invoked by the sourced library
 report_pass() { log_pass "$*"; }
+# shellcheck disable=SC2329
 report_fail() { log_fail "$*"; }
+# shellcheck disable=SC2329
 report_skip() { log_warn "$*"; }
 systemnix_signoz_dashboards_drift
 
