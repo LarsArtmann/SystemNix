@@ -1,0 +1,6 @@
+#!/bin/sh
+# Runs the btop the tree carries for the set. The set has no UTF-8 locale and btop refuses to start without one
+# ("No UTF-8 locale detected! Use --force-utf argument"); musl accepts LANG=C.UTF-8. The binary beside the hook's
+# files is static and built for armv7l (docs/services/lg-tv.md, "btop").
+export LANG=C.UTF-8
+exec /var/lib/webosbrew/systemnix/btop "$@"

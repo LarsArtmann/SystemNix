@@ -49,6 +49,11 @@
   # armv7l. `television-apply` puts it beside the certificate, reads it back by its hash and, on the set alone, runs
   # it for the set's fingerprint; `null` carries none (the stand-in of the tests is no ARM machine).
   hwidArmv7lStatic ? null,
+  # The `btop` resource monitor for the set (packages.btop-armv7l-static of the flake: nixpkgs' btop cross-built
+  # statically for armv7l, GPU support off). `television-apply` puts it beside the certificate, writes a launcher
+  # into the set's PATH (btop-run) and reads both back by their hashes, and on the set alone runs it once for its
+  # version; `null` carries none (the stand-in of the tests is no ARM machine).
+  btopArmv7lStatic ? null,
 }:
 let
   share = "$out/share/television";
@@ -115,12 +120,16 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/share/television" "$out/bin"
     substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags --subst-var bootTarget
     chmod 755 "$out/share/television/50-systemnix"
-    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh read-page.py "$out/share/television/"
+    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh read-page.py btop-run "$out/share/television/"
+    chmod 755 "$out/share/television/btop-run"
     ${lib.optionalString (browserPackage != null) ''
       ln -s "${browserPackage}" "$out/share/television/browser.ipk"
     ''}
     ${lib.optionalString (hwidArmv7lStatic != null) ''
       ln -s "${hwidArmv7lStatic}/bin/hwid" "$out/share/television/hwid"
+    ''}
+    ${lib.optionalString (btopArmv7lStatic != null) ''
+      ln -s "${btopArmv7lStatic}/bin/btop" "$out/share/television/btop"
     ''}
     makeWrapper "${apply}/bin/television-apply" "$out/bin/television-apply" \
       --set TELEVISION_FILES "${share}" --set-default TELEVISION_HOST "$television"
@@ -143,7 +152,7 @@ stdenvNoCC.mkDerivation {
   # ... No such file or directory" at every boot from 2026-12-18 to 2026-12-21 while a run through `sh <file>`
   # passed. The hook keeps the one interpreter the television has.
   postFixup = ''
-    sed -i '1s|^#!.*$|#!/bin/sh|' "$out/share/television/50-systemnix"
+    sed -i '1s|^#!.*$|#!/bin/sh|' "$out/share/television/50-systemnix" "$out/share/television/btop-run"
   '';
 
   doInstallCheck = true;
@@ -162,22 +171,42 @@ stdenvNoCC.mkDerivation {
     # It runs under BusyBox's ash there, so BusyBox parses it here, not bash.
     "${busybox}/bin/busybox" sh -n "$hook"
     "${busybox}/bin/busybox" sh -n "$out/share/television/install-browser.sh"
+    # The launcher goes to the set's /home/root/.local/bin: it must parse under BusyBox's ash there, keep the
+    # interpreter of the set and name no store path.
+    launcher="$out/share/television/btop-run"
+    if [ "$(head -n 1 "$launcher")" != "#!/bin/sh" ]; then
+      echo "the launcher's first line is not #!/bin/sh: $(head -n 1 "$launcher")" >&2
+      exit 1
+    fi
+    if grep -q '/nix/store' "$launcher"; then
+      echo "the launcher names a store path, and none exists on the television:" >&2
+      grep -n '/nix/store' "$launcher" >&2
+      exit 1
+    fi
+    "${busybox}/bin/busybox" sh -n "$launcher"
     # The reader is Python: the interpreter of the package that ships it must be able to parse it.
     "${reader}/bin/python" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$out/share/television/read-page.py"
-    ${lib.optionalString (hwidArmv7lStatic != null) ''
-      # The hwid of the set must be an ELF of a 32-bit ARM machine (e_machine, bytes 18 and 19, little endian): a
-      # package of another platform lands on the set whole and fails there as "not found", the kernel's text for a
-      # foreign binary, which no reading of the package would show.
-      hwid="$out/share/television/hwid"
-      if [ "$(head -c 4 "$hwid")" != "$(printf '\177ELF')" ]; then
-        echo "the hwid carried to the television is not an ELF file" >&2
+    check_arm_elf() {
+      label="$1"
+      file="$2"
+      # An ELF of a 32-bit ARM machine (e_machine, bytes 18 and 19, little endian): a package of another platform
+      # lands on the set whole and fails there as "not found", the kernel's text for a foreign binary, which no
+      # reading of the package would show.
+      if [ "$(head -c 4 "$file")" != "$(printf '\177ELF')" ]; then
+        echo "the $label carried to the television is not an ELF file" >&2
         exit 1
       fi
-      set -- $(od -An -tu1 -j18 -N2 "$hwid")
+      set -- $(od -An -tu1 -j18 -N2 "$file")
       if [ "$(($1 + 256 * $2))" != 40 ]; then
-        echo "the hwid carried to the television is not an ARM binary (e_machine $(( $1 + 256 * $2 )), the set needs 40)" >&2
+        echo "the $label carried to the television is not an ARM binary (e_machine $(( $1 + 256 * $2 )), the set needs 40)" >&2
         exit 1
       fi
+    }
+    ${lib.optionalString (hwidArmv7lStatic != null) ''
+      check_arm_elf hwid "$out/share/television/hwid"
+    ''}
+    ${lib.optionalString (btopArmv7lStatic != null) ''
+      check_arm_elf btop "$out/share/television/btop"
     ''}
     # The Homebrew Channel spawns its startup script with three variables and no PATH, and that script ends with
     # run-parts: start the hook the same way. Its commands find nothing in this sandbox and fail one by one; what
@@ -212,9 +241,10 @@ stdenvNoCC.mkDerivation {
       hook the way the boot does (BusyBox's run-parts) and compares every fact
       it can read with what the tree carries, among them that the hook ran
       since the kernel of the television started. It also puts the `hwid`
-      CLI of hardware-identity on the set, built statically for armv7l, reads
-      it back by its hash and runs it there for the set's fingerprint.
-      `--check` compares only.
+      CLI of hardware-identity and the `btop` resource monitor on the set,
+      both built statically for armv7l, reads them back by their hashes and
+      runs them there (the fingerprint, and btop's version beside a launcher
+      on the set's PATH). `--check` compares only.
       Runbook: docs/services/lg-tv.md.
     '';
     platforms = lib.platforms.unix;
