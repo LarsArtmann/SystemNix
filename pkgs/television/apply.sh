@@ -11,12 +11,13 @@ television-apply: the rooted television, as SystemNix declares it
   --check             compare only: write nothing, exit 1 on any difference
   -h, --help          this text
 
-It puts the boot hook, the dnsblockd certificate, the public keys and the hwid CLI on the television, asks the Homebrew
-Channel to keep LG's updates blocked, starts the hook the way the boot does (BusyBox's run-parts) and reads each
-of them back, with the proof that the hook ran since the kernel of the television started and with the entry of
-the certificate authority in the database of the set's browser (where the browser decides). The key file on the
-television holds exactly the keys named here: one given by hand is replaced. The hwid CLI runs on the set alone:
-the line it prints is the set's fingerprint, a note and not a comparison.
+It puts the boot hook, the dnsblockd certificate, the public keys, the hwid CLI and btop on the television, asks
+the Homebrew Channel to keep LG's updates blocked, starts the hook the way the boot does (BusyBox's run-parts) and
+reads each of them back, with the proof that the hook ran since the kernel of the television started and with the
+entry of the certificate authority in the database of the set's browser (where the browser decides). The key file on
+the television holds exactly the keys named here: one given by hand is replaced. The hwid CLI runs on the set alone:
+the line it prints is the set's fingerprint, a note and not a comparison. btop runs through a launcher in the set's
+PATH (/home/root/.local/bin/btop) that gives it the locale the set lacks.
 USAGE
 }
 
@@ -57,7 +58,7 @@ done
 ((${#identities[@]} > 0)) || identities=("${HOME}/.ssh/id_ed25519")
 
 files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
-[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 && -r $files/install-browser.sh ]] || die "missing files beside the script: $files"
+[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 && -r $files/install-browser.sh && -r $files/btop-run ]] || die "missing files beside the script: $files"
 # The second browser's package (pkgs/television.nix, `browserPackage`): there when the tree pins one.
 browser_version='@browserVersion@'
 browser_ipk=""
@@ -65,6 +66,10 @@ if [[ -e $files/browser.ipk ]]; then browser_ipk="$files/browser.ipk"; fi
 # The `hwid` CLI of the set (pkgs/television.nix, `hwidArmv7lStatic`): there when the tree carries one.
 hwid_file=""
 if [[ -e $files/hwid ]]; then hwid_file="$files/hwid"; fi
+# The `btop` of the set (pkgs/television.nix, `btopArmv7lStatic`): there when the tree carries one; the launcher
+# in the set's PATH goes with it.
+btop_file=""
+if [[ -e $files/btop ]]; then btop_file="$files/btop"; fi
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 : >"$work/authorized_keys"
@@ -152,10 +157,14 @@ update_hosts=$(grep -c lge.com /etc/hosts 2>/dev/null)
 key_sha=$(sha256sum /home/root/.ssh/authorized_keys 2>/dev/null | cut -c1-64)
 hwid_sha=$(sha256sum /var/lib/webosbrew/systemnix/hwid 2>/dev/null | cut -c1-64)
 [ -n "$hwid_sha" ] || hwid_sha=none
+btop_sha=$(sha256sum /var/lib/webosbrew/systemnix/btop 2>/dev/null | cut -c1-64)
+[ -n "$btop_sha" ] || btop_sha=none
+btop_run_sha=$(sha256sum /home/root/.local/bin/btop 2>/dev/null | cut -c1-64)
+[ -n "$btop_run_sha" ] || btop_run_sha=none
 arch=$(uname -m)
-printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\nhwid %s\narch %s\n' \
+printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\nhwid %s\nbtop %s\nbtop_run %s\narch %s\n' \
     "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha" "$browser2_ca" "$browser2_flags" "$browser2_version" \
-    "$hwid_sha" "$arch"
+    "$hwid_sha" "$btop_sha" "$btop_run_sha" "$arch"
 REMOTE
 }
 
@@ -361,6 +370,10 @@ if [[ $mode == apply ]]; then
   if [[ -n $hwid_file ]]; then
     on_television 'cat > /var/lib/webosbrew/systemnix/hwid && chmod 755 /var/lib/webosbrew/systemnix/hwid' <"$hwid_file"
   fi
+  if [[ -n $btop_file ]]; then
+    on_television 'cat > /var/lib/webosbrew/systemnix/btop && chmod 755 /var/lib/webosbrew/systemnix/btop' <"$btop_file"
+    on_television 'mkdir -p /home/root/.local/bin && cat > /home/root/.local/bin/btop && chmod 755 /home/root/.local/bin/btop' <"$files/btop-run"
+  fi
   on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' <"$files/50-systemnix"
   on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' <"$work/authorized_keys"
   on_television "luna-send -f -n 1 luna://org.webosbrew.hbchannel.service/setConfiguration '{\"blockUpdates\": true}' > /dev/null 2>&1 || true"
@@ -394,6 +407,12 @@ if [[ -n $hwid_file ]]; then
 elif [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
   printf 'note  %-13s the tree carries none; the set keeps its file (%s)\n' "hwid" "${state[hwid]}"
 fi
+if [[ -n $btop_file ]]; then
+  expect btop "$(sha256sum "$btop_file" | cut -c1-64)"
+  expect btop_run "$(sha256sum "$files/btop-run" | cut -c1-64)"
+elif [[ ${state[btop]-} != none && -n ${state[btop]-} ]]; then
+  printf 'note  %-13s the tree carries none; the set keeps its file (%s)\n' "btop" "${state[btop]}"
+fi
 expect keys "$(sha256sum "$work/authorized_keys" | cut -c1-64)"
 expect updates blocked
 expect_at_least update_hosts 2
@@ -420,6 +439,24 @@ if [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
     fi
   else
     printf 'note  %-13s not run: the set is %s and the tool is built for armv7l\n' "hwid" "${state[arch]-<not read>}"
+  fi
+fi
+if [[ ${state[btop]-} != none && -n ${state[btop]-} ]]; then
+  # As the hwid above: btop runs through the launcher of the set's PATH, which gives it the locale the set lacks.
+  if [[ ${state[arch]-} == armv7l ]]; then
+    btop_out=""
+    btop_status=0
+    btop_out="$(on_television '/home/root/.local/bin/btop --version' 2>/dev/null)" || btop_status=$?
+    btop_first="${btop_out%%$'\n'*}"
+    btop_first_plain="$(printf '%s\n' "$btop_first" | sed -E $'s/\x1b\\[[0-9;]*m//g')"
+    if ((btop_status == 0)) && [[ $btop_first == *"btop version:"* ]]; then
+      printf 'note  %-13s the set says %s\n' "btop" "$btop_first_plain"
+    else
+      printf 'DIFF  %-13s the tool did not run on the set (exit %s): %s\n' "btop" "$btop_status" "$btop_first_plain"
+      differences=1
+    fi
+  else
+    printf 'note  %-13s not run: the set is %s and the tool is built for armv7l\n' "btop" "${state[arch]-<not read>}"
   fi
 fi
 hook_log="$(on_television 'cat /tmp/systemnix-hook.log 2>/dev/null || true')"
