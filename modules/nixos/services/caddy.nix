@@ -1003,7 +1003,6 @@ _: {
             # 2026-09-30).
             ${lib.optionalString (bindAddress != null) "default_bind ${bindAddress}"}
             servers {
-              strict_sni_host on
               timeouts {
                 # Bounds slow-upload (slowloris-class) request-body stalls;
                 # 15m covers a 10GB upload at ~10Mbps with headroom (the
