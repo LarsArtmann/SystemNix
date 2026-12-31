@@ -226,7 +226,17 @@
             # d4f25a3e; go-nix-helpers is eval-only for bank-sync, absent
             # from go.mod replaces). The upstream-owned hash re-stales on
             # upstream source touches: re-probe first, never re-pin blindly.
-            package = lib.mkDefault inputs.bank-sync.packages.${pkgs.stdenv.hostPlatform.system}.default;
+            # RE-ADDED 2026-12-31: locked rev e51d76a's upstream flake still
+            # carries the stale vendorHash (specified LL7sCKGW, got E9UkmprP
+            # from the first-hand deploy enumeration,
+            # ~/.cache/grimmory-deploy-console.log). Mirror at
+            # systems/evo-x2.nix programs.bank-sync or HM and the daemon build
+            # different package drvs.
+            package = lib.mkDefault (
+              inputs.bank-sync.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
+                vendorHash = "sha256-E9UkmprP+YTAss86m6f8IcglfXshL8lZ/7YrJ6sYL58=";
+              }
+            );
           };
 
           # The pool mounts nofail — systemd-tmpfiles could create the dir on the
