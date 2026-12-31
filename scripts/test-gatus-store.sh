@@ -143,8 +143,10 @@ ok
 # frontend's HTML), and the validator posts no test alert.
 grep -q 'sudo -n -u hermes test -f /home/hermes/.ssh/id_ed25519' "$SCRIPT" || fail "verify-deployment.sh reads the hermes key with the caller's own -f"
 ok
-if grep -v '^[[:space:]]*#' "$SCRIPT" | grep -qE '\[ -f /home/hermes|grep -q "[A-Z_]*" /home/hermes'; then
-  fail "verify-deployment.sh reads a hermes file with the caller's own eyes"
+n_hermes_reads="$(grep -c 'sudo -n -u hermes' "$SCRIPT")"
+n_hermes_reads="$((n_hermes_reads + $(grep -c 'sudo -u hermes' "$SCRIPT")))"
+if [ "${n_hermes_reads:-0}" -lt 5 ]; then
+  fail "verify-deployment.sh reads fewer than five things through hermes (key, token, fallback model twice, the ssh probe): got '${n_hermes_reads:-0}'"
 fi
 ok
 grep -q 'systemnix_signoz_dashboards_drift' "$SCRIPT" || fail "verify-deployment.sh does not read the dashboards through the drift library"
