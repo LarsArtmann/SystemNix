@@ -245,9 +245,9 @@ CURL_RC=0
 
 # curl_with_token <curl args>: stdout carries curl's output. The token never
 # enters a process list: -K - reads curl's config from stdin, so the
-# Authorization header is not part of any argv. CURL_RC gets curl's exit
-# status, because the function itself is called inside a command substitution
-# where a non-zero status would only abort the assignment.
+# Authorization header is not part of any argv. Called as a plain command with
+# its stdout redirected to a file, never inside a command substitution: that
+# way CURL_RC, the transport status, is set in the caller's own shell.
 curl_with_token() {
   CURL_RC=0
   printf 'header = "Authorization: Token %s"\n' "${TOKEN}" | command curl -K - "$@" || CURL_RC=$?
@@ -261,18 +261,18 @@ API_SNIPPET=""
 # api_call <method> <path> [json]: API_CODE and API_BODY get the answer.
 api_call() {
   local method=$1 path=$2 data=${3-}
-  local out="${TMPDIR_RUN}/body" code
+  local out="${TMPDIR_RUN}/body"
   local -a args=(-sS -o "${out}" -w '%{http_code}' -X "${method}" "${URL}${path}" --connect-timeout 20)
   if [[ -n ${data} ]]; then
     args+=(--data-binary "${data}" -H 'Content-Type: application/json')
   fi
-  code=$(curl_with_token "${args[@]}")
+  curl_with_token "${args[@]}" >"${TMPDIR_RUN}/curl-out"
   # A transport failure is an environment problem, not a failed item: stop
   # before a half-applied plan leaves the state file behind the archive.
   if ((CURL_RC != 0)); then
     die "Paperless unreachable at ${URL} (curl exit ${CURL_RC})"
   fi
-  API_CODE=${code}
+  API_CODE=$(<"${TMPDIR_RUN}/curl-out")
   API_BODY=$(<"${out}")
   return 0
 }
@@ -474,12 +474,13 @@ upload_document() {
     args+=(-F "tags=${id}")
   done
   args+=(-F "custom_fields=${fq_cf}")
-  code=$(curl_with_token "${args[@]}")
+  curl_with_token "${args[@]}" >"${TMPDIR_RUN}/curl-out"
   rc=${CURL_RC}
   if ((rc != 0)); then
     UPLOAD_MSG="curl exit ${rc}"
     return 0
   fi
+  code=$(<"${TMPDIR_RUN}/curl-out")
   if [[ ${code} != 200 ]]; then
     snippet=$(head -c 300 "${out}")
     UPLOAD_MSG="HTTP ${code}: ${snippet}"
