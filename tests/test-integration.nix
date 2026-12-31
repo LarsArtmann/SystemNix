@@ -465,6 +465,64 @@ let
       a: lib.hasPrefix "integration:" a.message && lib.hasInfix "ghost-known-red" a.message
     ) failing;
 
+  # Negative cases (root redirect, 2026-12-31): vHost.rootRedirect is a
+  # page the entry's own vHost serves, so the registry refuses a target
+  # anywhere else (another host would turn every root into an open
+  # redirector), the slash alone (a loop), a character that ends the
+  # Caddyfile token or leaves the line, a static root (the redirect would
+  # shadow its index) and layer "none" (no vHost answers it). Each must
+  # fail eval naming the entry and the option; the positive case above
+  # proves the accepted form passes.
+  rootRedirectMisplacedFires =
+    name: entry:
+    let
+      c = evalConfig [
+        {
+          services.integration.${name} = entry // {
+            homepage.icon = "miniflux.png";
+          };
+        }
+      ];
+      failing = builtins.filter (a: !a.assertion) c.assertions;
+    in
+    builtins.any (
+      a:
+      lib.hasPrefix "integration:" a.message
+      && lib.hasInfix "vHost.rootRedirect" a.message
+      && lib.hasInfix name a.message
+    ) failing;
+
+  rootRedirectOffOriginFires = rootRedirectMisplacedFires "ghost-redirect-host" {
+    subdomain = "timers";
+    port = 8098;
+    vHost.layer = "plain";
+    vHost.rootRedirect = "https://elsewhere.invalid/census";
+  };
+  rootRedirectSlashAloneFires = rootRedirectMisplacedFires "ghost-redirect-slash" {
+    subdomain = "timers";
+    port = 8098;
+    vHost.layer = "plain";
+    vHost.rootRedirect = "/";
+  };
+  rootRedirectTokenBreakFires = rootRedirectMisplacedFires "ghost-redirect-token" {
+    subdomain = "timers";
+    port = 8098;
+    vHost.layer = "plain";
+    vHost.rootRedirect = "/a b";
+  };
+  rootRedirectOnStaticFires = rootRedirectMisplacedFires "ghost-redirect-static" {
+    subdomain = "timers";
+    vHost = {
+      root = "/var/www/demo";
+      rootRedirect = "/census";
+    };
+  };
+  rootRedirectOnNoneFires = rootRedirectMisplacedFires "ghost-redirect-none" {
+    subdomain = "timers";
+    vHost.layer = "none";
+    vHost.rootRedirect = "/census";
+  };
+
   failedChecks = lib.filterAttrs (_: v: !v) (
     builtins.removeAttrs positive [ "failingAssertionMessages" ]
   );
@@ -506,6 +564,31 @@ else if !lanOnlyOnProtectedFires then
 else if !knownRedContradictionFires then
   pkgs.runCommand "integration-registry-test" { } ''
     echo "integration registry known-red contradiction assertion did NOT fire for ghost-known-red"
+    exit 1
+  ''
+else if !rootRedirectOffOriginFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry root-redirect assertion did NOT fire for an off-origin target (ghost-redirect-host)"
+    exit 1
+  ''
+else if !rootRedirectSlashAloneFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry root-redirect assertion did NOT fire for the slash alone (ghost-redirect-slash)"
+    exit 1
+  ''
+else if !rootRedirectTokenBreakFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry root-redirect assertion did NOT fire for a target with a space (ghost-redirect-token)"
+    exit 1
+  ''
+else if !rootRedirectOnStaticFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry root-redirect assertion did NOT fire on a static root (ghost-redirect-static)"
+    exit 1
+  ''
+else if !rootRedirectOnNoneFires then
+  pkgs.runCommand "integration-registry-test" { } ''
+    echo "integration registry root-redirect assertion did NOT fire on layer none (ghost-redirect-none)"
     exit 1
   ''
 else
