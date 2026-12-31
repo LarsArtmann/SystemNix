@@ -42,8 +42,8 @@ import (
 )
 
 const (
-	maxBodyBytes     = 8 << 10
-	shutdownBudget   = 5 * time.Second
+	maxBodyBytes    = 8 << 10
+	shutdownBudget  = 5 * time.Second
 	heldLogInterval = 10 * time.Minute
 )
 
@@ -59,15 +59,15 @@ var (
 )
 
 type serverConfig struct {
-	listen          string
-	statePath       string
-	secretFile      string
-	webphoneOrigin  string
-	owner           string
-	rules           Rules
-	tick            time.Duration
-	probeEvery      time.Duration
-	callTimeout     time.Duration
+	listen         string
+	statePath      string
+	secretFile     string
+	webphoneOrigin string
+	owner          string
+	rules          Rules
+	tick           time.Duration
+	probeEvery     time.Duration
+	callTimeout    time.Duration
 }
 
 func parseConfig(arguments []string, output io.Writer) (serverConfig, error) {
@@ -120,8 +120,8 @@ type delivery struct {
 // reachability is what the probe learned about webphone, shared between
 // the probe goroutine and the handlers.
 type reachability struct {
-	ok    atomic.Bool
-	note  atomic.Value // the version, or the error with its time
+	ok   atomic.Bool
+	note atomic.Value // the version, or the error with its time
 }
 
 func main() {
@@ -278,10 +278,10 @@ func run(cfg serverConfig) error {
 		}
 		log.Printf("pager decision=drill call_id=%s label=%s verdict=delivered", callID, label)
 		writeJSON(w, http.StatusOK, map[string]any{
-			"drill":             "delivered",
-			"call_id":           callID,
-			"ring_for_seconds":  int(cfg.rules.RingFor.Seconds()),
-			"note":              "webphone took the ring; only the phone ringing proves the rest of the lane",
+			"drill":            "delivered",
+			"call_id":          callID,
+			"ring_for_seconds": int(cfg.rules.RingFor.Seconds()),
+			"note":             "webphone took the ring; only the phone ringing proves the rest of the lane",
 		})
 		// The drill rings like a page and is stood down the same way.
 		go func() {

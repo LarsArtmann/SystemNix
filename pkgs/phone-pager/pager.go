@@ -177,19 +177,19 @@ const stateVersion = 1
 // resolve still stands the phone down and an outage rings again) and the
 // ring ledger (so the cap holds across a restart).
 type diskState struct {
-	Version     int                 `json:"version"`
-	Open        map[string]Incident `json:"open"`
-	Rings       []time.Time         `json:"rings"`
-	LastRing    time.Time           `json:"last_ring,omitzero"`
-	CallID      string              `json:"call_id,omitempty"`
-	RingKey     string              `json:"ring_key,omitempty"`
-	RingLabel   string              `json:"ring_label,omitempty"`
-	RingUntil   time.Time           `json:"ring_until,omitzero"`
-	EndAttempts int                 `json:"end_attempts,omitempty"`
-	Seq         int                 `json:"seq"`
-	MutedUntil  time.Time           `json:"muted_until,omitzero"`
-	LastDelivery string            `json:"last_delivery,omitempty"`
-	DeliveredAt time.Time           `json:"delivered_at,omitzero"`
+	Version      int                 `json:"version"`
+	Open         map[string]Incident `json:"open"`
+	Rings        []time.Time         `json:"rings"`
+	LastRing     time.Time           `json:"last_ring,omitzero"`
+	CallID       string              `json:"call_id,omitempty"`
+	RingKey      string              `json:"ring_key,omitempty"`
+	RingLabel    string              `json:"ring_label,omitempty"`
+	RingUntil    time.Time           `json:"ring_until,omitzero"`
+	EndAttempts  int                 `json:"end_attempts,omitempty"`
+	Seq          int                 `json:"seq"`
+	MutedUntil   time.Time           `json:"muted_until,omitzero"`
+	LastDelivery string              `json:"last_delivery,omitempty"`
+	DeliveredAt  time.Time           `json:"delivered_at,omitzero"`
 }
 
 // Health is what GET /healthz reports: the lane's honest state, read by
