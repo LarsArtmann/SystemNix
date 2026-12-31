@@ -141,7 +141,12 @@ let
     # glob that lost its anchoring goes green here and the green leg fails.
     # HELP storage_collector_fs_used_percent Filesystem usage percent (trap: storage_collector_fs_used_percent{mount_point="/nix"} 90 must never satisfy an anchored value glob)
     # TYPE storage_collector_fs_used_percent gauge
-    storage_collector_fs_used_percent{device="/dev/nvme1n1p6",fstype="btrfs",mount_point="/"} 89
+    # 2026-12-31: the / line carries the device name the kernel gives the
+    # root since the boot of 2026-12-21 (the two NVMe devices are numbered
+    # per boot). No production pattern may pin a device label: the root's
+    # early warning stayed green from 89 to 98 percent used behind a label
+    # that had moved to the other disk.
+    storage_collector_fs_used_percent{device="/dev/nvme0n1p6",fstype="btrfs",mount_point="/"} 89
     storage_collector_fs_used_percent{device="/dev/nvme1n1p2",fstype="btrfs",mount_point="/nix"} 83
     storage_collector_fs_used_percent{device="/dev/nvme1n1p3",fstype="btrfs",mount_point="/data"} 41
     # "BTRFS Pool Metadata Fill" / "BTRFS Pool Headroom" (gatus-config.nix
@@ -219,6 +224,31 @@ let
     # HELP storage_collector_fs_used_percent Filesystem usage percent (trap: storage_collector_fs_used_percent{mount_point="/nix"} 90 must never satisfy an anchored value glob)
     # TYPE storage_collector_fs_used_percent gauge
     storage_collector_fs_used_percent{device="/dev/nvme1n1p2",fstype="btrfs",mount_point="/nix"} 100
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  # "Root FS Early Warning" mutation bodies (2026-12-31). The / line at
+  # 94 and at 100 under the device name of the live boot; /nix sits at 73
+  # so only the / line can trip the root patterns.
+  mockRoot94 = pkgs.writeText "mock-metrics-root-94.prom" ''
+    # HELP storage_collector_fs_used_percent Filesystem usage percent (trap: storage_collector_fs_used_percent{mount_point="/"} 93 must never satisfy an anchored value glob)
+    # TYPE storage_collector_fs_used_percent gauge
+    storage_collector_fs_used_percent{device="/dev/nvme0n1p6",fstype="btrfs",mount_point="/"} 94
+    storage_collector_fs_used_percent{device="/dev/nvme1n1p2",fstype="btrfs",mount_point="/nix"} 73
+    # Production tail sentinel — see mockMetrics.
+    # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
+    # TYPE system_health_collector_errors gauge
+    system_health_collector_errors 0
+  '';
+
+  mockRoot100 = pkgs.writeText "mock-metrics-root-100.prom" ''
+    # HELP storage_collector_fs_used_percent Filesystem usage percent (trap: storage_collector_fs_used_percent{mount_point="/"} 93 must never satisfy an anchored value glob)
+    # TYPE storage_collector_fs_used_percent gauge
+    storage_collector_fs_used_percent{device="/dev/nvme0n1p6",fstype="btrfs",mount_point="/"} 100
+    storage_collector_fs_used_percent{device="/dev/nvme1n1p2",fstype="btrfs",mount_point="/nix"} 73
     # Production tail sentinel — see mockMetrics.
     # HELP system_health_collector_errors Failed collector sections this sweep; 0 = complete sweep
     # TYPE system_health_collector_errors gauge
@@ -443,6 +473,8 @@ let
           "/metrics": open("${mockMetrics}").read(),
           "/metrics-fs-90": open("${mockFs90}").read(),
           "/metrics-fs-100": open("${mockFs100}").read(),
+          "/metrics-root-94": open("${mockRoot94}").read(),
+          "/metrics-root-100": open("${mockRoot100}").read(),
           "/metrics-chronic-10": open("${mockChronic10}").read(),
           "/metrics-banksync-recovered": open("${mockBankSyncRecovered}").read(),
           "/metrics-banksync-failing": open("${mockBankSyncFailing}").read(),
