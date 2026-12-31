@@ -19,7 +19,7 @@
 | Still true two days later | 2026-12-09 21:08: `llama-chat.service`, `llama-chat.socket` and `llama-embeddings.service` `active`; seven `llama-chat@` instances `active running`, none in `--failed`; the router lists `qwen3.6-35b-a3b-aggressive` as `loaded`; unit file unchanged on generation 1043. |
 | The switch time and the force flag are pinned | `/run/current-system` symlink mtime `2026-12-07 21:51:00` (read 2026-12-08, before generation 1043 replaced it); deploy log line 13 `DEPLOY_FORCE_PRESSURE=2 set — proceeding into a trip-recent window`, line 300 `proceeding anyway`, line 678 activation `status=4`, line 679 `the new generation will not be added to the bootloader`, lines 705 to 710 `anchor mismatch … self-repairing profile`, `anchor repaired`, `Boot-entry anchored`, line 998 `deploy exited code=0 at 2026-12-07 22:28:11 after 4227s`. |
 | The 23:55 report exists | `docs/status/2026-12-07_23-55_llama-chat-crush-malformed-status-code-deployed-gen-1042-verified-live-idle-check-measured-storm-limits-status.md`, tracked since daemon commit `1e744481b`. Its HARVEST sentence is wrong; see §b and §d. |
-| No eval gate exists for this class | `rg -n "StandardError|StandardOutput" lib/ modules/nixos/services/ -g '*audit*' -g '*assert*'` (2026-12-08): no match. Three units carry `StandardOutput = "socket"`: `fastflowlm.nix:361`, `llama-vlm.nix:302`, `llama-chat.nix:874`. |
+| No eval gate exists for this class | `rg -n "StandardError\|StandardOutput" lib/ modules/nixos/services/ -g '*audit*' -g '*assert*' (2026-12-08): no match. Three units carry `StandardOutput = "socket": `fastflowlm.nix:361, `llama-vlm.nix:302, `llama-chat.nix:874. |
 
 ## §b. Partially done
 

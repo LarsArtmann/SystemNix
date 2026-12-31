@@ -124,7 +124,7 @@ My own errors, in order of cost:
 | - | ----- | ---- | ----------- |
 | 1 | I wired a flake app to a script before the script was tracked; a sibling's commit hook was running its flake check on the same tree | about 6 minutes in which any eval forcing `apps` failed for everyone | park the reference, `git add -N` the file, then wire; recorded in `docs/agents/stability.md` |
 | 2 | A mis-indented loop in a patch helper wrote the helper's own source over the worktree's `selftests.nix` | a restore and a re-apply, private worktree only | write to the file that was read, in the same iteration |
-| 3 | A `''` inside a Nix string (`'' | *[!0-9]*`) made the worktree module unparseable for a minute | none outside the worktree | never write two quotes inside a Nix indented string |
+| 3 | A `'' inside a Nix string (`'' \| *[!0-9]*) made the worktree module unparseable for a minute | none outside the worktree | never write two quotes inside a Nix indented string |
 | 4 | My first vanish control was vacuous (every vanisher was dead before the guard read) and the harness had no exit trap, so failed runs left stopped sleepers and writers behind | an hour | time the deaths into the read window, trap the cleanup |
 | 5 | A broken one-liner left a `sleep 300` behind and reported a job id where I expected a pid | minutes | harness code goes into script files, never one-liners |
 | 6 | I read "6 passed" on the live script as expected without checking which six | none | the eight failures are named in the log |

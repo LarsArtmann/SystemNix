@@ -25,7 +25,7 @@ NOT verified, and why:
 | a2 | The `slots` option description follows the new default (2.1 GiB per slot at q8_0, 4.1 GiB at f16) | same file, `slots` description |
 | a3 | Both crush lenses inherit it with no second edit: `llama-chat/…` and `llama-chat-thinking/…` render `--context-window 204800` | rendered through the module with the live config |
 | a4 | evo-x2's `kvCacheType` comment re-derives the window cost (200k: 4.1 GiB f16 → 2.1 GiB q8_0) and keeps the 131072 measurement labelled as the then-default | `platforms/nixos/system/configuration.nix:1912-1920` |
-| a5 | `scripts/negative-test-lints.sh` ctx anchor moved with the default (`s|default = 204800;|default = 32768;|`) and proven to apply exactly once | replay on a copy; `grep -c` = 1 |
+| a5 | `scripts/negative-test-lints.sh ctx anchor moved with the default (`s\|default = 204800;\|default = 32768;\|) and proven to apply exactly once | replay on a copy; `grep -c = 1 |
 | a6 | `scripts/test-llama-chat-catalogue.sh` fixtures synced to 204800 (3 sites) so the "production preset shape" comment stays true | script 27/27 |
 | a7 | `docs/services/llama-chat.md` context bullet rewritten (200k, crush compaction at 184,800, KV numbers), budget bullet, `/props` template line | runbook |
 | a8 | `FEATURES.md` llama-chat row says 200k and names `ctxSize` as crush's window | FEATURES.md:125 |

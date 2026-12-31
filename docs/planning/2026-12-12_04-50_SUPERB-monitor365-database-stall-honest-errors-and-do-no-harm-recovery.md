@@ -119,7 +119,7 @@ Total about 10.5 hours of work plus calm-window waits.
 | A2.5 | Read `HealthResponse` in `crates/api-types/src/api/`; confirm no schema break for Gatus consumers | noted | grep consumers in SystemNix |
 | **A4** | | | |
 | A4.1 | Read watchdog lines 1277-1365 in `monitor365.nix` again; pin HEAD with `git rev-parse HEAD` | read | |
-| A4.2 | Fix the code capture: `HTTP_CODE=$(curl ... -w '%{http_code}' ...)` without `|| echo`, or `set +e` form; print `000` once | one line | render check |
+| A4.2 | Fix the code capture: `HTTP_CODE=$(curl ... -w '%{http_code}' ...) without `\|\| echo, or `set +e form; print `000 once | one line | render check |
 | A4.3 | Health-fail line: "restarting server: /health answered HTTP X (database stalled or starting)" | edited | |
 | A4.4 | Pool-error line: "restarting server: N database timeouts in 5 min (database stalled)" | edited | |
 | A4.5 | Append io pressure to both lines: read `some avg60=` from `/proc/pressure/io` | edited | |

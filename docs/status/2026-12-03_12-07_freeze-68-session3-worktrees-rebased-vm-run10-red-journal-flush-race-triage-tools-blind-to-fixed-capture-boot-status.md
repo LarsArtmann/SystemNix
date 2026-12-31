@@ -106,7 +106,7 @@ Ranked by impact. Items 1 to 16 are this task's remaining path; 17 to 24 are rec
 
 | # | Task | Impact | Effort | Category |
 | - | ---- | ------ | ------ | -------- |
-| 1 | In `wt/modules/nixos/services/_kdump-capture-units.nix` put `timeout 20 journalctl --sync || true` before the journal copy in `kdump-save` and before `journalctl -b -n 300` in the deadman census; bound both journal reads with `timeout` too | Critical | S | Bug |
+| 1 | In `wt/modules/nixos/services/_kdump-capture-units.nix put `timeout 20 journalctl --sync \|\| true before the journal copy in `kdump-save and before `journalctl -b -n 300 in the deadman census; bound both journal reads with `timeout too | Critical | S | Bug |
 | 2 | Log `grep -n kdump` over the whole `capture-boot-journal.txt` before the assertion in `assert_dump`, then VM run 11 from `wt` | Critical | M | Quality |
 | 3 | If a `stuck` cycle or `unsavable` fails, check every failing grep against the lines the test now logs before editing | Critical | M | Bug |
 | 4 | `crash-triage.sh`: when the next visible boot is not a capture boot, census `/var/crash` against `[boot start − 60 s, boot end + 15 min]` (saved / deadman / `-(no-capture-boot)` only when that window is empty) | Critical | M | Bug |

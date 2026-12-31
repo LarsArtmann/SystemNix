@@ -22,7 +22,7 @@
 | The host eval is green on the final tree | `nix eval` of `config.assertions` and the rendered template sensor list at 08:5x: rc 0, `failed: []`, 14 template sensors incl. `monitor_picture_mode` |
 | The config gate passed the `unreadable` change | `nix build .#…home-assistant.configCheck` at 07:4x: `failures: []`, `log_warnings: []`, rc 0 |
 | Live Home Assistant at 12:20 | `/api/states`: `sensor.monitor_brightness` 30, `sensor.monitor_picture_mode` custom, `sensor.tv_state` absent, `sensor.monitor_hours_showing_today` 0.0, **`sensor.monitor_state` unknown** |
-| The cause of that `unknown` | `journalctl -u home-assistant` since 04:45: 7 lines `TemplateError('TemplateRuntimeError: No test named 'startswith' found.')`, at 05:26, 06:05, 07:38, 07:54, 08:58, 10:03, 10:15; the template has `(reading['input'] | default("")) is startswith("DisplayPort")` (home-assistant.nix:379) |
+| The cause of that `unknown | `journalctl -u home-assistant since 04:45: 7 lines `TemplateError('TemplateRuntimeError: No test named 'startswith' found.'), at 05:26, 06:05, 07:38, 07:54, 08:58, 10:03, 10:15; the template has `(reading['input'] \| default("")) is startswith("DisplayPort") (home-assistant.nix:379) |
 | The TV is off the network | `/proc/net/arp`: 192.168.1.10 flags `0x0`, mac `00:00:00:00:00:00`; ports 3000, 3001 closed at 03:41 and at 05:4x |
 
 **NOT verified here:**
