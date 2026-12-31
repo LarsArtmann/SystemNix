@@ -170,9 +170,11 @@
       # doCheck=false: the media-atlas input ships a stale generated
       # docs/catalog/domain.d2; its own TestCatalogArtifactsCurrent gate
       # rejects it until upstream regenerates the artifact.
-      atlasPkg = inputs.media-atlas.packages.${pkgs.stdenv.hostPlatform.system}.atlas.overrideAttrs (_old: {
-        doCheck = false;
-      });
+      atlasPkg =
+        inputs.media-atlas.packages.${pkgs.stdenv.hostPlatform.system}.atlas.overrideAttrs
+          (_old: {
+            doCheck = false;
+          });
 
       # The UMAP sidecar wrapper from the SAME input (flake app: python3 +
       # umap-learn around scripts/umap_fit.py) — single provenance with

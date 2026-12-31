@@ -58,7 +58,9 @@
       });
       overviewBase = inputs.overview.packages.${pkgs.stdenv.hostPlatform.system}.default;
       overviewPackage = overviewBase.overrideAttrs {
-        nativeBuildInputs = map (p: if (p.pname or "") == "templ" then templCli else p) (overviewBase.nativeBuildInputs or [ ]);
+        nativeBuildInputs = map (p: if (p.pname or "") == "templ" then templCli else p) (
+          overviewBase.nativeBuildInputs or [ ]
+        );
         vendorHash = "sha256-M/XS1mi/7BTMWYiezS3HA+hJ9NxQHNnztzbVY1aLAbM=";
       };
 

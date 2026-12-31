@@ -476,7 +476,9 @@
                 Type = "oneshot";
                 User = "pim-sync";
                 Group = "pim-sync";
-                ExecStart = "${lib.getExe metricsExpirer} ${metricsCollectorDir} ${toString cfg.metricsMaxAgeSeconds} ${toString (if cfg.live then cfg.legSuccessMaxAgeSeconds else 0)}";
+                ExecStart = "${lib.getExe metricsExpirer} ${metricsCollectorDir} ${toString cfg.metricsMaxAgeSeconds} ${
+                  toString (if cfg.live then cfg.legSuccessMaxAgeSeconds else 0)
+                }";
                 TimeoutStartSec = "1min";
               }
               (harden {

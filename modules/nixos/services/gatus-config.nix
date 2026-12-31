@@ -428,10 +428,10 @@ _: {
               # passes vacuously: the root's early warning stayed green
               # from 89 to 98 percent used. A filesystem line is selected
               # by its mount_point.
-              pinsDevice =
-                c: lib.hasInfix "storage_collector_fs_" c && lib.hasInfix "{device=\"" c;
-              offenders = lib.filter (ep: lib.any pinsDevice (ep.conditions or [ ]))
-                config.services.gatus.settings.endpoints;
+              pinsDevice = c: lib.hasInfix "storage_collector_fs_" c && lib.hasInfix "{device=\"" c;
+              offenders = lib.filter (
+                ep: lib.any pinsDevice (ep.conditions or [ ])
+              ) config.services.gatus.settings.endpoints;
             in
             {
               assertion = offenders == [ ];

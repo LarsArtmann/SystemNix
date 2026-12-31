@@ -153,13 +153,14 @@
         archivePublicUrl = lib.mkOption {
           type = lib.types.str;
           default = "https://paperless.${config.networking.domain}";
-          description = '''
-            The address a person's BROWSER opens the archive at (the
-            Caddy vHost), where archiveUrl is the loopback the CLIs
-            talk to. Handed to journal-serve as
-            JOURNAL_PAPERLESS_PUBLIC_URL, which overrides journal.yaml's
-            `paperless.public.url`: the dashboard's archive links must
-            never hand a browser the loopback.
+          description = ''
+            '
+                        The address a person's BROWSER opens the archive at (the
+                        Caddy vHost), where archiveUrl is the loopback the CLIs
+                        talk to. Handed to journal-serve as
+                        JOURNAL_PAPERLESS_PUBLIC_URL, which overrides journal.yaml's
+                        `paperless.public.url`: the dashboard's archive links must
+                        never hand a browser the loopback.
           '';
         };
 

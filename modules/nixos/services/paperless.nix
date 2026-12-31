@@ -268,21 +268,18 @@ _: {
       };
       workflowsJson = pkgs.writeText "paperless-dashboard-workflows.json" (
         builtins.toJSON (
-          map (
-            wf:
-            {
-              inherit (wf) name order enabled;
-              triggers = map (t: {
-                type = workflowTriggerTypes.${t};
-              }) wf.triggers;
-              actions = map (a: {
-                type = 8;
-                ai_suggestion_fields = a.fields;
-                ai_create_missing = a.createMissing;
-                ai_overwrite_existing = a.overwriteExisting;
-              }) wf.actions;
-            }
-          ) dcfg.workflows
+          map (wf: {
+            inherit (wf) name order enabled;
+            triggers = map (t: {
+              type = workflowTriggerTypes.${t};
+            }) wf.triggers;
+            actions = map (a: {
+              type = 8;
+              ai_suggestion_fields = a.fields;
+              ai_create_missing = a.createMissing;
+              ai_overwrite_existing = a.overwriteExisting;
+            }) wf.actions;
+          }) dcfg.workflows
         )
       );
     in
