@@ -42,11 +42,11 @@ mkdir -p "$STATE_DIR"
 
 NOW="$(date +%s)"
 MID="mail-relay-canary-${NOW}-$$@${MYORIGIN}"
-printf '%s\n' "$NOW" > "$STATE_DIR/last-run"
+printf '%s\n' "$NOW" >"$STATE_DIR/last-run"
 
 record() {
-  printf '%s\n' "$1" > "$STATE_DIR/last-verdict"
-  printf '%s\n' "$2" > "$STATE_DIR/last-detail"
+  printf '%s\n' "$1" >"$STATE_DIR/last-verdict"
+  printf '%s\n' "$2" >"$STATE_DIR/last-detail"
   echo "mail-relay-canary: verdict=$1 message-id=<${MID}> $2" >&2
 }
 
@@ -69,7 +69,7 @@ trap 'rm -f "$MAIL"' EXIT
   printf '\r\n'
   printf 'One mail a week through the relay, sent by mail-relay-canary.service.\r\n'
   printf 'It proves the relay still accepts a send; nothing to do when you read this.\r\n'
-} > "$MAIL"
+} >"$MAIL"
 
 rc=0
 curl --silent --show-error --max-time 60 \
@@ -88,7 +88,7 @@ journal() {
 # The queue id: postfix's cleanup names the message id of the message it
 # just entered ("<queue id>: message-id=<...>").
 QID=""
-deadline=$(( $(date +%s) + QUEUE_WAIT_SECONDS ))
+deadline=$(($(date +%s) + QUEUE_WAIT_SECONDS))
 while [ -z "$QID" ] && [ "$(date +%s)" -lt "$deadline" ]; do
   line="$(journal | grep -F -- "message-id=<${MID}>" | tail -n 1 || true)"
   if [ -n "$line" ]; then
@@ -109,7 +109,7 @@ fi
 # is a relay that did not get the mail through.
 verdict=""
 detail=""
-deadline=$(( $(date +%s) + WAIT_SECONDS ))
+deadline=$(($(date +%s) + WAIT_SECONDS))
 while [ -z "$verdict" ] && [ "$(date +%s)" -lt "$deadline" ]; do
   line="$(journal | grep -E -- "postfix/smtp\[[0-9]+\]: ${QID}: .*status=(sent|bounced|deferred)" | tail -n 1 || true)"
   if [ -n "$line" ]; then
@@ -120,16 +120,16 @@ while [ -z "$verdict" ] && [ "$(date +%s)" -lt "$deadline" ]; do
 done
 
 case "${verdict}" in
-  sent)
-    printf '%s\n' "$NOW" > "$STATE_DIR/last-accepted"
-    record sent "$detail"
-    ;;
-  bounced | deferred)
-    record "$verdict" "$detail"
-    exit 1
-    ;;
-  *)
-    record no-verdict "no relay verdict for queue id ${QID} within ${WAIT_SECONDS}s"
-    exit 1
-    ;;
+sent)
+  printf '%s\n' "$NOW" >"$STATE_DIR/last-accepted"
+  record sent "$detail"
+  ;;
+bounced | deferred)
+  record "$verdict" "$detail"
+  exit 1
+  ;;
+*)
+  record no-verdict "no relay verdict for queue id ${QID} within ${WAIT_SECONDS}s"
+  exit 1
+  ;;
 esac

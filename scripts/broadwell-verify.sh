@@ -994,11 +994,11 @@ if want watchdog; then
       info "the watchdog has not written a reading yet (its first run is two minutes after a boot, or at once after a switch)"
     else
       case "$watchdog_verdict" in
-        good) ok "the watchdog's last run read evo-x2 and the DNS answering, $watchdog_age s ago" ;;
-        recovered) info "the watchdog's last run saw evo-x2 answer again, $watchdog_age s ago" ;;
-        pending | bad) info "the watchdog counts evo-x2 or the DNS as not answering: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
-        alert | remind) bad "the watchdog is paging: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
-        *) bad "the watchdog's last reading names no known verdict: '$watchdog_verdict'" ;;
+      good) ok "the watchdog's last run read evo-x2 and the DNS answering, $watchdog_age s ago" ;;
+      recovered) info "the watchdog's last run saw evo-x2 answer again, $watchdog_age s ago" ;;
+      pending | bad) info "the watchdog counts evo-x2 or the DNS as not answering: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
+      alert | remind) bad "the watchdog is paging: $watchdog_verdict, $watchdog_age s ago ($watchdog_reading)" ;;
+      *) bad "the watchdog's last reading names no known verdict: '$watchdog_verdict'" ;;
       esac
       if ((watchdog_age > 240)); then
         bad "the watchdog's last run is $watchdog_age s old: its timer is active and starts nothing (read journalctl -u $watchdog_service)"

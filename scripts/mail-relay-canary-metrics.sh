@@ -27,7 +27,7 @@ read_epoch() {
     value="$(head -n 1 -- "$1" 2>/dev/null || true)"
   fi
   case "$value" in
-    '' | *[!0-9]*) value=0 ;;
+  '' | *[!0-9]*) value=0 ;;
   esac
   printf '%s\n' "$value"
 }

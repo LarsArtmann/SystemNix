@@ -48,18 +48,18 @@ smoke_fail_streaks_update() {
       case "${name:-}" in '' | '#'*) continue ;; esac
       case "${count:-}" in '' | *[!0-9]*) continue ;; esac
       old["$name"]="$count"
-    done < "$streak_file"
+    done <"$streak_file"
   fi
-  : > "$streak_file.tmp"
+  : >"$streak_file.tmp"
   if [ -s "$fail_names_file" ]; then
     while IFS= read -r name || [ -n "$name" ]; do
       [ -n "$name" ] || continue
-      count=$(( ${old["$name"]:-0} + 1 ))
+      count=$((${old["$name"]:-0} + 1))
       if [ "$had_file" -eq 0 ] && [ -n "$previous_baseline" ] && [ -f "$previous_baseline" ] &&
         grep -qxF -- "$name" "$previous_baseline"; then
         count=2
       fi
-      printf '%s\t%s\n' "$name" "$count" >> "$streak_file.tmp"
+      printf '%s\t%s\n' "$name" "$count" >>"$streak_file.tmp"
       [ "$count" -ge "$min" ] && standing=$((standing + 1))
     done < <(LC_ALL=C sort -u "$fail_names_file")
   fi
@@ -92,5 +92,5 @@ smoke_fail_streaks_clear() {
   local state_dir="${1:-$(smoke_fail_streaks_state_dir)}"
   local streak_file="$state_dir/smoke-fail-streaks.txt"
   [ -f "$streak_file" ] || return 0
-  : > "$streak_file"
+  : >"$streak_file"
 }

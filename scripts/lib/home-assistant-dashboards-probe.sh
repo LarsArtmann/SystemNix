@@ -55,7 +55,7 @@ export HD_AIRSPACE_RESOURCE_PATH HD_AIRSPACE_CARD_MARK HD_SENSOR_ENTITY
 HD_SENSOR_REPLY="${HD_SENSOR_REPLY:-}" # fixture override: the API's reply body
 HD_SENSOR_HTTP="${HD_SENSOR_HTTP:-}"   # fixture override: the status code
 HD_TOKEN_FILE="${HD_TOKEN_FILE:-/home/lars/.config/home-assistant/api-token}"
-HD_PORT="${HD_PORT:-}"                 # fixture override: the port, for the manifest
+HD_PORT="${HD_PORT:-}" # fixture override: the port, for the manifest
 
 # hd_root <command...> — a read of the service user's directory: through
 # sudo -n unless the battery is root (or the fixture set HD_ROOT).

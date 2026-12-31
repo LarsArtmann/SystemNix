@@ -48,7 +48,7 @@ PORT=2525
 make_fakes() {
   local d="$1" verdict="$2" curl_rc="$3" readable="$4"
   mkdir -p "$d/state" "$d/bin"
-  cat > "$d/bin/curl" <<EOF
+  cat >"$d/bin/curl" <<EOF
 #!/bin/sh
 printf '%s\n' "\$@" > "$d/curl.args"
 prev=""
@@ -71,7 +71,7 @@ now="\$(date +%s)"
 } > "$d/journal.fixture"
 exit $curl_rc
 EOF
-  cat > "$d/bin/journalctl" <<EOF
+  cat >"$d/bin/journalctl" <<EOF
 #!/bin/sh
 if [ "\$1" = "-u" ] && [ "\$3" = "-n" ]; then exit $((1 - readable)); fi
 cat "$d/journal.fixture"
@@ -84,7 +84,7 @@ run_canary() { # dir
   PATH="$1/bin:$PATH" \
     FROM="$FROM_ADDR" RCPT="$RCPT_ADDR" SMTP_PORT="$PORT" MYORIGIN="host.example.test" \
     STATE_DIRECTORY="$1/state" WAIT_SECONDS=2 QUEUE_WAIT_SECONDS=2 \
-    bash "$CANARY" > "$1/stdout" 2> "$1/stderr" || rc=$?
+    bash "$CANARY" >"$1/stdout" 2>"$1/stderr" || rc=$?
   echo "$rc"
 }
 
@@ -101,8 +101,8 @@ assert_eq "sent: envelope recipient" "$RCPT_ADDR" "$(has_arg_value "$d/curl.args
 assert_eq "sent: submitted over SMTP on loopback at the given port" "smtp://127.0.0.1:$PORT" "$(has_arg_value "$d/curl.args" --url)"
 mid="$(awk '/^Message-ID: </ { line = $0; sub(/^Message-ID: </, "", line); sub(/>\r$/, "", line); print line }' "$d/mail.copy")"
 case "$mid" in
-  mail-relay-canary-*@host.example.test) assert_eq "sent: the Message-ID names the canary and the host origin" yes yes ;;
-  *) assert_eq "sent: the Message-ID names the canary and the host origin" yes "$mid" ;;
+mail-relay-canary-*@host.example.test) assert_eq "sent: the Message-ID names the canary and the host origin" yes yes ;;
+*) assert_eq "sent: the Message-ID names the canary and the host origin" yes "$mid" ;;
 esac
 crlf="$(grep -c $'\r$' "$d/mail.copy" || true)"
 assert_eq "sent: the mail carries CRLF lines" 1 "$(echo "$crlf" | awk '{ if ($1 > 0) print 1; else print 0 }')"
@@ -119,7 +119,7 @@ assert_eq "bounced: the run still counts as a run" 1 "$(awk '$1 > 0 { print 1 }'
 # ── a bounce after an accepted canary keeps the older acceptance ───────────
 d="$(mktemp -d)"
 make_fakes "$d" bounced 0 1
-echo 1700000000 > "$d/state/last-accepted"
+echo 1700000000 >"$d/state/last-accepted"
 rc="$(run_canary "$d")"
 assert_eq "bounce after acceptance: exit 1" 1 "$rc"
 assert_eq "bounce after acceptance: the older acceptance stays" 1700000000 "$(file_value "$d/state/last-accepted")"
@@ -174,18 +174,18 @@ metrics_values() { # state-dir max-age now
 d="$(mktemp -d)"
 assert_eq "gauges, fresh deploy: nothing ran, not stale" "0 0 0 " "$(metrics_values "$d" 691200 1800000000)"
 mkdir -p "$d"
-echo 1800000000 > "$d/last-run"
+echo 1800000000 >"$d/last-run"
 assert_eq "gauges, a first run that bounced: stale at once" "1800000000 0 1 " "$(metrics_values "$d" 691200 1800000060)"
-echo 1800000000 > "$d/last-accepted"
+echo 1800000000 >"$d/last-accepted"
 assert_eq "gauges, accepted a minute ago: not stale" "1800000000 1800000000 0 " "$(metrics_values "$d" 691200 1800000060)"
 assert_eq "gauges, accepted exactly the maximum age ago: not stale" "1800000000 1800000000 0 " "$(metrics_values "$d" 691200 1800691200)"
 assert_eq "gauges, accepted past the maximum age: stale" "1800000000 1800000000 1 " "$(metrics_values "$d" 691200 1800691201)"
-echo not-a-number > "$d/last-accepted"
+echo not-a-number >"$d/last-accepted"
 assert_eq "gauges, an unreadable acceptance reads as none: stale" "1800000000 0 1 " "$(metrics_values "$d" 691200 1800000060)"
-printf '1800000001' > "$d/last-accepted"
+printf '1800000001' >"$d/last-accepted"
 assert_eq "gauges, a value without its line feed still reads" "1800000000 1800000001 0 " "$(metrics_values "$d" 691200 1800000060)"
-echo 1700000000 > "$d/last-accepted"
-: > "$d/last-run"
+echo 1700000000 >"$d/last-accepted"
+: >"$d/last-run"
 assert_eq "gauges, no run on record: not stale whatever else the state says" "0 1700000000 0 " "$(metrics_values "$d" 691200 1800000000)"
 
 echo

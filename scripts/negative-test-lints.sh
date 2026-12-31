@@ -1534,7 +1534,6 @@ run_case smokestanding count-never-grows post-deploy-standing-fails-selftest fai
 run_case smokestanding report-joins-without-newline post-deploy-standing-fails-selftest fail 'SELFTEST FAIL: leg 6: the oldest failure was not listed first' \
   'sed:scripts/lib/smoke-fail-streaks.sh:s/^    lines+="\$(printf .  %3d batteries   %s. "\$count" "\$name")".*$/    lines+="$(printf "  %3d batteries   %s" "$count" "$name")"/'
 
-
 # ── ragconsumer: the reranking leg serves hermes (2026-12-27). The leg was
 # off from 2026-10-02 to 2026-12-26 and hermes's nightly mnemosyne reindex
 # spawned its own llama-servers as the hermes user meanwhile. ──

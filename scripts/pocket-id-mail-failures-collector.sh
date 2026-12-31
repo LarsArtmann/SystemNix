@@ -69,13 +69,13 @@ else
   since=$((NOW - 900))
 fi
 case "$failed_total" in
-  '' | *[!0-9]*) failed_total=0 ;;
+'' | *[!0-9]*) failed_total=0 ;;
 esac
 case "$since" in
-  '' | *[!0-9]*) since=$((NOW - 900)) ;;
+'' | *[!0-9]*) since=$((NOW - 900)) ;;
 esac
 case "$last_failure_epoch" in
-  '' | *[!0-9]*) last_failure_epoch=0 ;;
+'' | *[!0-9]*) last_failure_epoch=0 ;;
 esac
 
 RAW="$(mktemp)"

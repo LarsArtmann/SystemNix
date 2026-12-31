@@ -31,7 +31,7 @@ NOW="$(date +%s)"
 make_env() {
   local d="$1"
   mkdir -p "$d/state" "$d/textfile"
-  cat > "$d/journalctl" <<EOF
+  cat >"$d/journalctl" <<EOF
 #!/bin/sh
 if [ "\${JOURNALCTL_FAIL:-0}" = 1 ]; then exit 1; fi
 since=0
@@ -62,10 +62,10 @@ EOF
 write_fixture() { # dir <epoch>...
   local d="$1"
   shift
-  : > "$d/journal.fixture"
+  : >"$d/journal.fixture"
   local e
   for e in "$@"; do
-    line_templates | awk -v e="$e" 'sub(/^<e>/, e)' >> "$d/journal.fixture"
+    line_templates | awk -v e="$e" 'sub(/^<e>/, e)' >>"$d/journal.fixture"
   done
 }
 
@@ -74,7 +74,7 @@ run() { # dir [JOURNALCTL_FAIL]
   JOURNALCTL_FAIL="${2:-0}" \
     OUT="$1/textfile/$PROM" TEXTFILE_DIR="$1/textfile" STATE_DIR="$1/state" WINDOW=3600 \
     JOURNALCTL="$1/journalctl" \
-    bash "$COLLECTOR" > "$1/stdout" 2> "$1/stderr" || rc=$?
+    bash "$COLLECTOR" >"$1/stdout" 2>"$1/stderr" || rc=$?
   echo "$rc"
 }
 metric() { # dir metric
@@ -106,7 +106,7 @@ assert_eq "quiet run: the window stays (stored events)" 3 "$(metric "$d" node_po
 assert_eq "quiet run: the last epoch stays" "$((NOW - 60))" "$(metric "$d" node_pocket_id_mail_last_failure_epoch)"
 
 # ── the next failure ───────────────────────────────────────────────────────
-echo "$((NOW + 5)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: connection refused\" address=l@example.test" >> "$d/journal.fixture"
+echo "$((NOW + 5)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: connection refused\" address=l@example.test" >>"$d/journal.fixture"
 rc="$(run "$d")"
 assert_eq "new failure: the total grows by one" 4 "$(metric "$d" node_pocket_id_mail_failed_total)"
 assert_eq "new failure: the window grows by one" 4 "$(metric "$d" node_pocket_id_mail_failures_last_window)"
@@ -116,25 +116,25 @@ assert_eq "new failure: the newest epoch is the new line's" "$((NOW + 5))" "$(me
 d="$(mktemp -d)"
 make_env "$d"
 write_fixture "$d" $((NOW - 39))
-printf '0 %s 0\n' "$((NOW - 38))" > "$d/state/state"
+printf '0 %s 0\n' "$((NOW - 38))" >"$d/state/state"
 rc="$(run "$d")"
 assert_eq "resume: nothing new since the last run counts nothing" 0 "$(metric "$d" node_pocket_id_mail_failed_total)"
 
 # ── events older than the window leave it ──────────────────────────────────
 d="$(mktemp -d)"
 make_env "$d"
-: > "$d/journal.fixture"
-printf '0 %s 0\n' "$NOW" > "$d/state/state"
-printf '%s\n%s\n%s\n' "$((NOW - 4000))" "$((NOW - 3601))" "$((NOW - 10))" > "$d/state/window"
+: >"$d/journal.fixture"
+printf '0 %s 0\n' "$NOW" >"$d/state/state"
+printf '%s\n%s\n%s\n' "$((NOW - 4000))" "$((NOW - 3601))" "$((NOW - 10))" >"$d/state/window"
 rc="$(run "$d")"
 assert_eq "window: only the event inside it stays" 1 "$(metric "$d" node_pocket_id_mail_failures_last_window)"
-assert_eq "window: the stored copy is pruned to the window" 1 "$(wc -l < "$d/state/window" | tr -d ' ')"
+assert_eq "window: the stored copy is pruned to the window" 1 "$(wc -l <"$d/state/window" | tr -d ' ')"
 
 # ── a first run reads the last quarter of an hour only ─────────────────────
 d="$(mktemp -d)"
 make_env "$d"
-echo "$((NOW - 3600)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: old\" address=l@example.test" > "$d/journal.fixture"
-echo "$((NOW - 100)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: new\" address=l@example.test" >> "$d/journal.fixture"
+echo "$((NOW - 3600)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: old\" address=l@example.test" >"$d/journal.fixture"
+echo "$((NOW - 100)).000000 evo-x2 pocket-id-start[2769089]: Dec 21 02:00:07 ERR Failed to send one-time access token email error=\"failed to send email: new\" address=l@example.test" >>"$d/journal.fixture"
 rc="$(run "$d")"
 assert_eq "first run: a failure older than 15 minutes is not replayed" 1 "$(metric "$d" node_pocket_id_mail_failed_total)"
 
@@ -144,8 +144,8 @@ make_env "$d"
 write_fixture "$d" $((NOW - 60))
 rc="$(run "$d")"
 assert_eq "unreadable, control: the readable run passes" 0 "$rc"
-printf '3 1700000000 1700000005\n' > "$d/state/state"
-printf '1700000004\n' > "$d/state/window"
+printf '3 1700000000 1700000005\n' >"$d/state/state"
+printf '1700000004\n' >"$d/state/window"
 cp "$d/state/state" "$d/state/state.before"
 cp "$d/state/window" "$d/state/window.before"
 rc="$(run "$d" 1)"
@@ -163,8 +163,8 @@ assert_eq "unreadable journal: the run names the read failure" yes "$named"
 # ── a state file without the newest-epoch field ────────────────────────────
 d="$(mktemp -d)"
 make_env "$d"
-: > "$d/journal.fixture"
-printf '7 %s\n' "$NOW" > "$d/state/state"
+: >"$d/journal.fixture"
+printf '7 %s\n' "$NOW" >"$d/state/state"
 rc="$(run "$d")"
 assert_eq "old state shape: exit 0" 0 "$rc"
 assert_eq "old state shape: the total is kept" 7 "$(metric "$d" node_pocket_id_mail_failed_total)"

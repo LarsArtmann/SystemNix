@@ -65,18 +65,18 @@ number "$now" "the time of this run"
 # ssh fail beside a dns that answered).
 tries() {
   local verdict=fail
-  if "$@" > /dev/null 2>&1; then
+  if "$@" >/dev/null 2>&1; then
     verdict=ok
   else
     sleep 1
-    if "$@" > /dev/null 2>&1; then verdict=ok; fi
+    if "$@" >/dev/null 2>&1; then verdict=ok; fi
   fi
   echo "$verdict"
 }
 
 answered() {
   local answer
-  answer="$(dig "@$1" +time=2 +tries=1 +short "$dns_name" 2> /dev/null | head -n 1)"
+  answer="$(dig "@$1" +time=2 +tries=1 +short "$dns_name" 2>/dev/null | head -n 1)"
   if [ -n "$answer" ]; then
     echo ok
   else
@@ -121,11 +121,11 @@ reminded=0
 if [ -r "$state_dir/state" ]; then
   while read -r key value; do
     case "$key" in
-      failures) failures=$value ;;
-      alerted) alerted=$value ;;
-      reminded) reminded=$value ;;
+    failures) failures=$value ;;
+    alerted) alerted=$value ;;
+    reminded) reminded=$value ;;
     esac
-  done < "$state_dir/state"
+  done <"$state_dir/state"
 fi
 [[ $failures =~ ^[0-9]+$ ]] || failures=0
 [[ $alerted =~ ^[0-9]+$ ]] || alerted=0
@@ -133,7 +133,7 @@ fi
 
 if [ "$ping" = ok ] && [ "$ssh" = ok ] && [ "$dns" = ok ]; then
   if [ "$alerted" -gt 0 ]; then
-    page "evo-x2 answers again (seen from broadwell): $reading, $(( (now - alerted) / 60 )) minutes after the first page."
+    page "evo-x2 answers again (seen from broadwell): $reading, $(((now - alerted) / 60)) minutes after the first page."
     verdict=recovered
   else
     verdict=good
@@ -153,7 +153,7 @@ else
       verdict=pending
     fi
   elif [ $((now - reminded)) -ge "$remind_after" ]; then
-    page "still not answering, seen from broadwell: $reading, $(( (now - alerted) / 60 )) minutes after the first page."
+    page "still not answering, seen from broadwell: $reading, $(((now - alerted) / 60)) minutes after the first page."
     reminded=$now
     verdict=remind
   else
@@ -163,7 +163,7 @@ fi
 
 # The new state first as a file beside the old one: a run that ends between
 # the two writes leaves one whole state, never half of one.
-printf 'failures %s\nalerted %s\nreminded %s\n' "$failures" "$alerted" "$reminded" > "$state_dir/state.new"
+printf 'failures %s\nalerted %s\nreminded %s\n' "$failures" "$alerted" "$reminded" >"$state_dir/state.new"
 mv "$state_dir/state.new" "$state_dir/state"
-printf 'at %s\nverdict %s\narmed %s\n%s\n' "$now" "$verdict" "$armed" "$reading" > "$state_dir/last-run"
+printf 'at %s\nverdict %s\narmed %s\n%s\n' "$now" "$verdict" "$armed" "$reading" >"$state_dir/last-run"
 echo "watchdog: $verdict ($reading, armed=$armed)"
