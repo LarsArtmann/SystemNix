@@ -107,7 +107,9 @@ in
         token = machine.succeed("printf 'ghp_%s\\n' \"$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \\n')\"").strip()
         # /etc/<file> is a link into the store: replace it by a plain file.
         machine.succeed(f"rm -f {token_file} && printf '%s\\n' '{token}' >{token_file}")
-        cursor = machine.succeed("journalctl -u stargazer-log.service -n 1 --show-cursor").strip().split(" ", 1)[1]
+        # The journal's cursor before the restart (the last token of the
+        # line "-- cursor: s=…"): what follows it is the new run's journal.
+        cursor = machine.succeed("journalctl -u stargazer-log.service -n 1 --show-cursor").strip().rsplit("\n", 1)[1].rsplit(" ", 1)[1]
         machine.succeed("systemctl restart stargazer-log.service")
         machine.wait_for_unit("stargazer-log.service")
         machine.wait_for_open_port(${port})
