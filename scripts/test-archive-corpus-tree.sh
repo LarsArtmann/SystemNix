@@ -707,7 +707,7 @@ lacks "leg5: the embedded long number does not link either" "how=reference ${sha
 has "leg5: already linked: reported with the key it carries" "ALREADY-LINKED ${sha_alt:0:12} doc=516 2024-01-15 Alt" "${out}"
 has "leg5: the amex receipt has no candidate" "UNMATCHED reason=no-candidate ${sha_amex:0:12} doc=515 2024-03-08 Beleg" "${out}"
 has "leg5: link summary" \
-  "# links: linked=3 reference=1 reference+amount=0 anchored-id=1 amount+date=1 amount+date+name=0 already-linked=1 unmatched=4 no-amount=2 no-date=0 no-candidate=1 ambiguous=2" "${out}"
+  "# links: linked=3 reference=1 reference+amount=0 anchored-id=1 amount+date=1 amount+date+name=0 already-linked=1 unmatched=4 no-amount=2 no-date=0 no-candidate=1 ambiguous=1" "${out}"
 eqc "leg5: nothing was uploaded in the link run" 0 calls POST "${API}/api/documents/post_document/"
 id_txurl=$(name_id custom_fields bank_sync_tx_url)
 id_unmatched=$(name_id tags bank-sync-unmatched)
