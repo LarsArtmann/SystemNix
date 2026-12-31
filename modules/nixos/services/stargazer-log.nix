@@ -34,7 +34,7 @@
 # ends (a failed one is bounded at three minutes; the app's server answers
 # a timeout after thirty). /healthz, /readyz and /health never touch the
 # sweep. So the liveness check and the dashboard tile probe read /healthz,
-# and only the census check pays for a sweep (runbook: "Checks").
+# and only the census check pays for a sweep (runbook: "How it works").
 #
 # NOTIFICATIONS: Type=notify with WatchdogSec=30s, the contract the
 # upstream template unit states and scripts/systemd-smoke.sh proves
@@ -86,7 +86,7 @@
                 export GITHUB_TOKEN="$token"
                 ;;
               *)
-                echo "stargazer-log: the token file holds no GitHub token (the sops key github_token is a placeholder until the owner sets it); the census sweeps without one" >&2
+                echo "stargazer-log: the token file holds no GitHub token (the sops key github_token is a placeholder until the owner sets it); every sweep will fail with 401 until then" >&2
                 ;;
             esac
           fi
@@ -129,7 +129,8 @@
           description = ''
             The file holding the GitHub token (its bytes alone, a line feed
             is tolerated). It is loaded as a credential at the unit's start;
-            null loads none and the census sweeps without a token.
+            null loads none, and then every sweep fails (the census API
+            answers 503 until a token is set).
           '';
         };
 
