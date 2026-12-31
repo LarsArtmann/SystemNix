@@ -2833,6 +2833,65 @@
           touch $out
         '';
 
+        # post-crash-calm-gate wiring pin (2026-12-31): a switch during a storm
+        # must not hold its activation for the gate's 60-min wait (2026-11-25,
+        # 2026-12-31). The gate is an inactive oneshot (no RemainAfterExit) that
+        # carries the admit stamp and passes --admit-stamp; the gated llama
+        # units Requires+After it and carry ConditionPathExists on that stamp,
+        # so a non-boot refusal exits 0 and skips them (the selftest's non-boot
+        # legs prove the script; this pins the rendered evo-x2 units).
+        post-crash-calm-gate-wiring =
+          let
+            evo = inputs.self.nixosConfigurations.evo-x2.config;
+            gate = evo.services.post-crash-calm-gate;
+            forceEnabled = inputs.self.nixosConfigurations.evo-x2.extendModules {
+              modules = [
+                { services.llama-rag.reranker.enable = lib.mkOverride 50 true; }
+              ];
+            };
+            gateUnit = evo.systemd.services.post-crash-calm-gate;
+            gated = {
+              llama-embeddings = evo.systemd.services.llama-embeddings;
+              llama-reranker = forceEnabled.config.systemd.services.llama-reranker;
+            };
+            checkUnit =
+              name: u:
+              lib.throwIfNot
+                (
+                  (u.unitConfig.ConditionPathExists or [ ]) == [ gate.admitStamp ]
+                    && lib.elem "post-crash-calm-gate.service" (u.requires or [ ])
+                    && lib.elem "post-crash-calm-gate.service" (u.after or [ ])
+                )
+                "post-crash-calm-gate-wiring: ${name} must Requires+After the gate and carry ConditionPathExists = [ ${gate.admitStamp} ] — a non-boot refusal then skips it instead of failing or stalling a switch"
+                true;
+          in
+          builtins.deepSeq
+            [
+              (lib.throwIfNot (gateUnit.serviceConfig.Type or null == "oneshot")
+                "post-crash-calm-gate-wiring: gate unit is not Type=oneshot"
+                true
+              )
+              (lib.throwIfNot ((gateUnit.serviceConfig.RemainAfterExit or false) == false)
+                "post-crash-calm-gate-wiring: gate unit sets RemainAfterExit — an active gate is never re-probed by a gated unit's start, and a refused gate left active would keep the fleet down without a fresh probe"
+                true
+              )
+              (lib.throwIfNot
+                (lib.hasInfix "--admit-stamp ${gate.admitStamp}" (gateUnit.serviceConfig.ExecStart or ""))
+                "post-crash-calm-gate-wiring: gate ExecStart lost --admit-stamp ${gate.admitStamp}"
+                true
+              )
+              (lib.throwIfNot (gateUnit.serviceConfig.TimeoutStartSec or null == "65min")
+                "post-crash-calm-gate-wiring: gate TimeoutStartSec is not maxWaitMin+5 (65min)"
+                true
+              )
+              (lib.mapAttrs checkUnit gated)
+            ]
+            (
+              pkgs.runCommand "post-crash-calm-gate-wiring-check" { } ''
+                echo "calm-gate wiring OK (inactive oneshot + admit stamp; llama-embeddings, llama-reranker ConditionPathExists)" > $out
+              ''
+            );
+
         # wayland-wait-gate selftest: the ten-scenario fixture run of the exec
         # gate keepassxc.service starts through (nothing listens, listening
         # socket, WAYLAND_DISPLAY honored, stale WAYLAND_DISPLAY, compositor up
