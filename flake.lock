@@ -1106,11 +1106,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798659840,
-        "narHash": "sha256-EwxzRRWrzJ+yHv80Hsd5nEqtfnyVlIVRaG8tsfb1JqU=",
+        "lastModified": 1798663386,
+        "narHash": "sha256-x83zNAM9IHn9syHhTnJZVxugMh0+nuMTGG9tK+KaQ7c=",
         "ref": "refs/heads/master",
-        "rev": "af9f4fe86a8f7e5acac7183111113e34dd2a8204",
-        "revCount": 12245,
+        "rev": "2e27721ef67d397194a8be772e87c329299d8b26",
+        "revCount": 12246,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/CV"
       },
