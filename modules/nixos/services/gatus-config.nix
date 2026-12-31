@@ -1157,10 +1157,25 @@ _: {
                   # The fixed pattern pins device + mount_point and wildcards
                   # the label span between them, immune to label reordering.
                   # A/B-verified against the live /metrics body before deploy.
+                  # 2026-12-31: the THIRD phantom green, the device name.
+                  # The kernel numbers the two NVMe devices per boot, and
+                  # since the boot of 2026-12-21 the root is /dev/nvme0n1p6,
+                  # so the label pinned to nvme1n1p6 matched nothing and the
+                  # check stayed green from 89 to 98 percent used. The
+                  # pattern now names no device: the mount_point alone
+                  # selects the line (the shape the /nix check below has
+                  # used since 2026-11), and the positive presence leg turns
+                  # a vanished line red instead of vacuously green. Proven
+                  # on the pinned binary with a scratch instance and three
+                  # canned bodies (92, 94, 100): the old pattern was green
+                  # on all three, this one red on the last two. Gatus's own
+                  # [USED] disk condition read 0 in the same proof and is
+                  # no substitute.
                   conditions = [
                     "[STATUS] == 200"
-                    "[BODY] != pat(*storage_collector_fs_used_percent{device=\"/dev/nvme1n1p6\",*mount_point=\"/\"} 9[3-9]*)"
-                    "[BODY] != pat(*storage_collector_fs_used_percent{device=\"/dev/nvme1n1p6\",*mount_point=\"/\"} 100*)"
+                    "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} *)"
+                    "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 9[3-9]*)"
+                    "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 100*)"
                   ];
                   # ALERT DESCRIPTIONS must not contain " or \ — gatus
                   # hard-fails the WHOLE config at startup (v5.36.0: "alert
