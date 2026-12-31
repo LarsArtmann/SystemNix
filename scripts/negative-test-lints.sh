@@ -2236,6 +2236,21 @@ eval_case haairspace airspace-off pass '' \
 # mutation must leave the toplevel eval green.
 eval_case haairspace-control comment-control pass '' \
   'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control).|'
+# The Grimmory integration (services.grimmory): the config gate loads its
+# config flow, the service's switch installs the component, and the unit
+# carries the root step that seeds its config entry from the sops admin
+# account. A broken package must fail the gate; dropping the component or the
+# seeding step must fail eval; Grimmory off must still evaluate.
+build_case hagrimmory component-broken 'config.services.home-assistant.configCheck' fail 'grimmory: Home Assistant cannot load it' \
+  'sed:modules/nixos/services/home-assistant.nix:s|(pkgs.callPackage ../../../pkgs/home-assistant-grimmory.nix { })|((pkgs.writeTextDir "custom_components/grimmory/manifest.json" "{}") // { isHomeAssistantComponent = true; domain = "grimmory"; })|'
+eval_case hagrimmory component-dropped fail 'must carry grimmory while services.grimmory is enabled' \
+  'sed:modules/nixos/services/home-assistant.nix:s|++ lib.optionals grimmoryEnabled \[|++ lib.optionals false [|'
+eval_case hagrimmory entry-step-dropped fail 'the unit does not carry the root step that seeds the Grimmory config entry' \
+  'sed:modules/nixos/services/home-assistant.nix:s|(lib.mkIf grimmoryEntryEnabled {|(lib.mkIf false {|'
+eval_case hagrimmory grimmory-off pass '' \
+  'sed:platforms/nixos/system/configuration.nix:s|grimmory.enable = true;|grimmory.enable = false;|'
+eval_case hagrimmory-control comment-control pass '' \
+  'sed:modules/nixos/services/home-assistant.nix:1s|^# Runbook: docs/services/home-assistant.md$|# Runbook: docs/services/home-assistant.md (control).|'
 # The display sensors read the display-telemetry sampler's file: without the
 # sampler they would be unavailable for good and nothing would say why
 # (2026-12-14). The mutation turns the sampler off where evo-x2 enables it.
