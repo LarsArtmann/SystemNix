@@ -717,16 +717,16 @@ has_in "leg5: the url field's create body" 'BODY {"name":"bank_sync_tx_url","dat
 has_in "leg5: the unmatched tag's create body" 'BODY {"name":"bank-sync-unmatched","matching_algorithm":0,"is_inbox_tag":false}' "${log}"
 body=$(body_of 510)
 check "leg5: the reference link's PATCH: receipt key, tx url with tx, provider and balanceID, tag bank-sync" \
-  jq -e --arg k "bank/receipt/bank-tx-1" --arg u "https://dashboard.example/transactions?tx=bank-tx-1&provider=bank&balanceID=chk-1" \
-    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": 5, "value": $u}]' <<<"${body}"
+  jq -e --argjson t "${id_txurl}" --arg k "bank/receipt/bank-tx-1" --arg u "https://dashboard.example/transactions?tx=bank-tx-1&provider=bank&balanceID=chk-1" \
+    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": $t, "value": $u}]' <<<"${body}"
 body=$(body_of 517)
 check "leg5: the Wise link's PATCH uses the stripped id" \
-  jq -e --arg k "Wise/receipt/44771122" --arg u "https://dashboard.example/transactions?tx=44771122&provider=Wise&balanceID=W-777" \
-    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": 5, "value": $u}]' <<<"${body}"
+  jq -e --argjson t "${id_txurl}" --arg k "Wise/receipt/44771122" --arg u "https://dashboard.example/transactions?tx=44771122&provider=Wise&balanceID=W-777" \
+    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": $t, "value": $u}]' <<<"${body}"
 body=$(body_of 513)
 check "leg5: the amount+date link's PATCH" \
-  jq -e --arg k "bank/receipt/bank-tx-2" --arg u "https://dashboard.example/transactions?tx=bank-tx-2&provider=bank&balanceID=chk-1" \
-    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": 5, "value": $u}]' <<<"${body}"
+  jq -e --argjson t "${id_txurl}" --arg k "bank/receipt/bank-tx-2" --arg u "https://dashboard.example/transactions?tx=bank-tx-2&provider=bank&balanceID=chk-1" \
+    '(.tags | index(14)) != null and .custom_fields == [{"field": 4, "value": $k}, {"field": $t, "value": $u}]' <<<"${body}"
 for d in 511 512 514; do
   body=$(body_of "${d}")
   check "leg5: unmatched receipt ${d} gets bank-sync and bank-sync-unmatched, no custom field" \
@@ -737,7 +737,7 @@ check "leg5: the amex receipt keeps amex, gets bank-sync and NOT bank-sync-unmat
   jq -e --argjson u "${id_unmatched}" '(.tags | index(13)) != null and (.tags | index(14)) != null and (.tags | index($u)) == null' <<<"${body}"
 eqc "leg5: the already-linked document is never patched" 0 calls PATCH "${API}/api/documents/516/"
 check "leg5: its receipt key is unchanged" jq -e '.docs["516"].custom_fields == [{"field": 4, "value": "bank/receipt/bank-tx-7"}]' "${stub_state}"
-eqc "leg5: six patches in all" 6 calls PATCH "${API}/api/documents/"
+eqc "leg5: seven patches in all (three linked, four unmatched), none for the already-linked one" 7 calls PATCH "${API}/api/documents/"
 eqc "leg5: links.tsv: header plus four rows" 5 lines "${links}"
 has_in "leg5: links.tsv header" "sha256	document_id	provider	balance_id	reference_id	receipt_key	how	relpath" "${links}"
 has_in "leg5: the reference row" "${sha_ref}	510	bank	chk-1	bank-tx-1	bank/receipt/bank-tx-1	reference	Receipts/2024-03-02 Nord Handel.pdf" "${links}"
