@@ -146,11 +146,11 @@ ok
 # frontend's HTML), and the validator posts no test alert.
 grep -q 'sudo -n -u hermes test -f /home/hermes/.ssh/id_ed25519' "$SCRIPT" || fail "verify-deployment.sh reads the hermes key with the caller's own -f"
 ok
-n_hermes_reads="$(grep -c 'sudo -n -u hermes' "$SCRIPT")"
-n_hermes_reads="$((n_hermes_reads + $(grep -c 'sudo -u hermes' "$SCRIPT")))"
-if [ "${n_hermes_reads:-0}" -lt 5 ]; then
-  fail "verify-deployment.sh reads fewer than five things through hermes (key, token, fallback model twice, the ssh probe): got '${n_hermes_reads:-0}'"
-fi
+grep -qF "sudo -n -u hermes grep -q '^[[:space:]]*DISCORD_BOT_TOKEN=' /home/hermes/.env" "$SCRIPT" || fail "verify-deployment.sh reads the bot token line with the caller's own eyes"
+ok
+grep -qF "sudo -n -u hermes grep -q '^fallback_model' /home/hermes/config.yaml" "$SCRIPT" || fail "verify-deployment.sh reads the fallback model with the caller's own eyes"
+ok
+grep -qF "sudo -n -u hermes grep '^fallback_model' /home/hermes/config.yaml" "$SCRIPT" || fail "verify-deployment.sh prints the fallback model line with the caller's own eyes"
 ok
 grep -q 'systemnix_signoz_dashboards_drift' "$SCRIPT" || fail "verify-deployment.sh does not read the dashboards through the drift library"
 ok
