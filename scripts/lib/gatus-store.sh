@@ -31,7 +31,6 @@
 
 GATUS_RESULT_WINDOW="${GATUS_RESULT_WINDOW:-30000}"
 GATUS_RESULT_SPAN="${GATUS_RESULT_SPAN:-7200}"
-GATUS_RESULT_WINDOW_MAX="${GATUS_RESULT_WINDOW_MAX:-$((GATUS_RESULT_WINDOW * 16))}"
 
 gatus_store_query() { # gatus_store_query <db> <sql>
   [ -n "${1:-}" ] || { echo "gatus_store_query: no store path given" >&2; return 2; }
@@ -44,7 +43,9 @@ gatus_store_query() { # gatus_store_query <db> <sql>
 }
 
 gatus_store_window() { # gatus_store_window <db>
-  local db="$1" window="$GATUS_RESULT_WINDOW" oldest cutoff
+  local db="$1" window="$GATUS_RESULT_WINDOW" max oldest cutoff
+  # Read at call time: an override set before the call is the window's own.
+  max="${GATUS_RESULT_WINDOW_MAX:-$((window * 16))}"
   cutoff="$(date -u -d "-${GATUS_RESULT_SPAN} seconds" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" || {
     printf '%s\n' "$window"
     return 0
@@ -57,9 +58,9 @@ gatus_store_window() { # gatus_store_window <db>
       WHERE endpoint_result_id > (SELECT MAX(endpoint_result_id) - ${window} FROM endpoint_results);")" || break
     case "$oldest" in '' | NULL) break ;; esac
     [[ "$oldest" < "$cutoff" ]] && break
-    [ "$window" -ge "$GATUS_RESULT_WINDOW_MAX" ] && break
+    [ "$window" -ge "$max" ] && break
     window=$((window * 4))
-    [ "$window" -gt "$GATUS_RESULT_WINDOW_MAX" ] && window="$GATUS_RESULT_WINDOW_MAX"
+    [ "$window" -gt "$max" ] && window="$max"
   done
   printf '%s\n' "$window"
 }

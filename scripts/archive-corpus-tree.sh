@@ -41,7 +41,8 @@
 #                                path sha256 kind doc_date issuer recipient amount currency
 #                                invoice_no title notes entity [source_tag]
 #                                kind: receipt invoice statement contract tax legal letter
-#                                spreadsheet text other (default other)
+#                                spreadsheet text other (default other); skip: the row's word that
+#                                the file is no document, it is never archived
 #     --state FILE               TSV sha256 <TAB> document_id <TAB> origin (uploaded|existing);
 #                                learned lookups, appended to as the run progresses
 #     --url URL                  Paperless base URL (default http://127.0.0.1:2892)
@@ -50,7 +51,7 @@
 #     --source-tag NAME          tag of every archived document (default google-drive);
 #                                a non-empty metadata source_tag column overrides it per file
 #     --asset-dirs LIST          comma-separated folder names whose files are assets even
-#                                when they are images or pdfs; replaces the default list
+#                                when they are images or pdfs; adds to the default list
 #                                (logo, logos, fonts, document fonts, assets, public photos,
 #                                video originals)
 #     --only PREFIX              plan only paths starting with PREFIX (relative to --root)
@@ -80,7 +81,7 @@
 set -euo pipefail
 
 usage() {
-  sed -n '2,79p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,80p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 log() {
@@ -690,10 +691,9 @@ tsv_rows() {
 
 ASSET_DIRS=('/logo/' '/logos/' '/fonts/' '/document fonts/' '/assets/'
   '/public photos/' '/video_originals/')
-# A corpus with its own asset folders names them: --asset-dirs replaces the
-# generic default list, so no corpus name has to be written into this file.
+# --asset-dirs adds the corpus's own asset folders to the generic list above,
+# so no corpus name has to be written into this file.
 if [[ -n ${ASSET_DIRS_OPTION} ]]; then
-  ASSET_DIRS=()
   IFS=',' read -r -a asset_dir_parts <<<"${ASSET_DIRS_OPTION}"
   for asset_dir in "${asset_dir_parts[@]}"; do
     asset_dir=${asset_dir#"${asset_dir%%[![:space:]]*}"}
@@ -702,7 +702,6 @@ if [[ -n ${ASSET_DIRS_OPTION} ]]; then
     ASSET_DIRS+=("/${asset_dir,,}/")
   done
   unset asset_dir_parts asset_dir
-  ((${#ASSET_DIRS[@]})) || die "--asset-dirs names no folder: ${ASSET_DIRS_OPTION}"
 fi
 
 # classify <relpath>: CLASS gets the triage class of a file. The rules are tried
@@ -761,6 +760,17 @@ classify() {
       esac
     fi
   done
+  # A picture that names itself a brand piece is an asset wherever it lies; a
+  # scan of a paper does not call itself a logo, a banner or a cover.
+  case ${ext} in
+  jpg | jpeg | png | webp | gif | bmp | tif | tiff)
+    if [[ ${blow} =~ (^|[^a-z])(logos?|banners?|icons?|covers?|profile[[:space:]_-]?picture)([^a-z]|$) ]]; then
+      CLASS=asset
+      return 0
+    fi
+    ;;
+  *) ;;
+  esac
   case ${ext} in
   # Containers are expanded by the staging step; their parts arrive later.
   zip | tar | gz | 7z | rar)
@@ -1177,6 +1187,11 @@ for p in "${FILES[@]}"; do
     continue
   fi
   classify "${p}"
+  # A metadata row with kind "skip" is the operator's explicit word that a
+  # file is no document (a picture no rule names, a note to oneself).
+  if [[ ${CLASS} == document && ${META_KIND[${p}]:-} == skip ]]; then
+    CLASS=skipped
+  fi
   if [[ ${CLASS} != document ]]; then
     bump "skip-${CLASS}"
     if [[ ${CLASS} == other ]]; then
