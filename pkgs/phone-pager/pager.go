@@ -5,7 +5,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -42,14 +41,14 @@ func (r Rules) validate() error {
 // asStrings renders the rules for the health route (durations as text).
 func (r Rules) asStrings() map[string]string {
 	return map[string]string{
-		"cooldown":          r.Cooldown.String(),
-		"remind_every":      r.RemindEvery.String(),
-		"ring_for":          r.RingFor.String(),
+		"cooldown":           r.Cooldown.String(),
+		"remind_every":       r.RemindEvery.String(),
+		"ring_for":           r.RingFor.String(),
 		"max_rings_per_hour": fmt.Sprint(r.MaxRingsPerHour),
 	}
 }
 
-// The two states gatus reports, the words its custom provider substitutes
+// The two states gatus reports: the words its custom provider substitutes
 // for [ALERT_TRIGGERED_OR_RESOLVED].
 const (
 	StateTriggered = "TRIGGERED"
@@ -86,17 +85,14 @@ func (e Event) Key() string {
 	return e.Group + "/" + e.Name
 }
 
-var (
-	strictEvent = regexp.MustCompile(`^[A-Z]+$`)
-	// lenientEvent is the fallback for a body that is not JSON (a
-	// description with a line break in it, say): the three fields the
-	// decision needs, read as text.
-	lenientEvent = map[string]*regexp.Regexp{
-		"state": regexp.MustCompile(`"state"\s*:\s*"([A-Za-z]+)"`),
-		"group": regexp.MustCompile(`"group"\s*:\s*"([^"\n]*)"`),
-		"name":  regexp.MustCompile(`"name"\s*:\s*"([^"\n]*)"`),
-	}
-)
+// lenientEvent is the fallback for a body that is not JSON (a description
+// with a line break in it, say): the three fields the decision needs,
+// read as text.
+var lenientEvent = map[string]*regexp.Regexp{
+	"state": regexp.MustCompile(`"state"\s*:\s*"([A-Za-z]+)"`),
+	"group": regexp.MustCompile(`"group"\s*:\s*"([^"\n]*)"`),
+	"name":  regexp.MustCompile(`"name"\s*:\s*"([^"\n]*)"`),
+}
 
 // ParseEvent reads the custom-provider body. JSON first; a body that is not
 // valid JSON is read field by field, because a page must not be lost to
@@ -143,16 +139,18 @@ func ParseEvent(body []byte) (Event, error) {
 	return event, nil
 }
 
-// Incident is one open page-tier failure.
+// Incident is one open page-tier failure. It leaves the open set only on
+// a RESOLVED event: a ring that nobody answers, or that webphone did not
+// take, changes nothing about the failure itself.
 type Incident struct {
 	Key         string    `json:"key"`
 	Label       string    `json:"label"`
 	Description string    `json:"description,omitempty"`
 	FirstSeen   time.Time `json:"first_seen"`
-	// LastRung is when this incident last rang the phone. Zero means it
-	// has not rung yet (or its ring was not delivered).
+	// LastRung is when this incident last rang the phone (webphone took
+	// the ring). Zero means it has not rung yet.
 	LastRung time.Time `json:"last_rung,omitzero"`
-	// RetryAt holds a ring back after one that was not delivered.
+	// RetryAt holds the next attempt back after a ring webphone refused.
 	RetryAt time.Time `json:"retry_at,omitzero"`
 }
 
@@ -179,19 +177,19 @@ const stateVersion = 1
 // resolve still stands the phone down and an outage rings again) and the
 // ring ledger (so the cap holds across a restart).
 type diskState struct {
-	Version      int                 `json:"version"`
-	Open         map[string]Incident `json:"open"`
-	Rings        []time.Time         `json:"rings"`
-	LastRing     time.Time           `json:"last_ring,omitzero"`
-	CallID       string              `json:"call_id,omitempty"`
-	RingKey      string              `json:"ring_key,omitempty"`
-	RingLabel    string              `json:"ring_label,omitempty"`
-	RingUntil    time.Time           `json:"ring_until,omitzero"`
-	EndAttempts  int                 `json:"end_attempts,omitempty"`
-	Seq          int                 `json:"seq"`
-	MutedUntil   time.Time           `json:"muted_until,omitzero"`
-	LastDelivery string              `json:"last_delivery,omitempty"`
-	DeliveredAt  time.Time           `json:"delivered_at,omitzero"`
+	Version     int                 `json:"version"`
+	Open        map[string]Incident `json:"open"`
+	Rings       []time.Time         `json:"rings"`
+	LastRing    time.Time           `json:"last_ring,omitzero"`
+	CallID      string              `json:"call_id,omitempty"`
+	RingKey     string              `json:"ring_key,omitempty"`
+	RingLabel   string              `json:"ring_label,omitempty"`
+	RingUntil   time.Time           `json:"ring_until,omitzero"`
+	EndAttempts int                 `json:"end_attempts,omitempty"`
+	Seq         int                 `json:"seq"`
+	MutedUntil  time.Time           `json:"muted_until,omitzero"`
+	LastDelivery string            `json:"last_delivery,omitempty"`
+	DeliveredAt time.Time           `json:"delivered_at,omitzero"`
 }
 
 // Health is what GET /healthz reports: the lane's honest state, read by
@@ -213,15 +211,20 @@ type Health struct {
 	Rules             map[string]string `json:"rules"`
 }
 
+// Held is an incident that asked for a ring and did not get one.
+type Held struct {
+	Incident Incident
+	Reason   string // unarmed, muted, cooldown, capped
+}
+
 // Pager holds the open incidents and decides. Every method is safe for
 // the HTTP handlers and the ticker together.
 type Pager struct {
-	mu     sync.Mutex
-	rules  Rules
-	armed  func() bool
-	state  diskState
-	dirty  bool
-	loaded string
+	mu    sync.Mutex
+	rules Rules
+	armed func() bool
+	state diskState
+	dirty bool
 }
 
 func NewPager(rules Rules, armed func() bool) (*Pager, error) {
@@ -241,10 +244,11 @@ func freshState() diskState {
 // Load reads the state file. A missing file is a fresh pager. A file that
 // cannot be parsed is moved aside and reported: the pager starts fresh,
 // loudly, instead of failing into a restart loop over its own ledger.
+// Only an unreadable file is an error (then nothing can be persisted
+// either).
 func (p *Pager) Load(path string) (warning string, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.loaded = path
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
@@ -277,8 +281,7 @@ func (p *Pager) Persist(path string) error {
 	if err != nil {
 		return err
 	}
-	dir := filepath.Dir(path)
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".tmp-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
 	if err != nil {
 		return err
 	}
@@ -316,11 +319,7 @@ func (p *Pager) Muted(now time.Time) bool {
 func (p *Pager) SetMutedUntil(until time.Time, now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if until.IsZero() {
-		p.state.MutedUntil = time.Time{}
-	} else {
-		p.state.MutedUntil = until
-	}
+	p.state.MutedUntil = until
 	p.dirty = true
 }
 
@@ -345,6 +344,7 @@ func (p *Pager) sortedOpen() []Incident {
 	return open
 }
 
+// ringsLastHour prunes the ledger to the last hour and counts it.
 func (p *Pager) ringsLastHour(now time.Time) int {
 	kept := p.state.Rings[:0]
 	for _, at := range p.state.Rings {
@@ -358,8 +358,8 @@ func (p *Pager) ringsLastHour(now time.Time) int {
 
 // Apply folds one event from gatus into the state. A trigger that finds
 // no other incident open rings at once; a trigger during an open page is
-// recorded and gets its ring from the ticker; a resolve stands the phone
-// down when the incident behind the current ring is the one that ended.
+// recorded and gets its ring from the ticker; a resolve ends the incident
+// and stands the phone down when the ring that is out was its own.
 func (p *Pager) Apply(event Event, now time.Time) []Action {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -373,16 +373,17 @@ func (p *Pager) Apply(event Event, now time.Time) []Action {
 		incident.Description = event.Description
 		p.state.Open[event.Key()] = incident
 		p.dirty = true
-		if len(p.state.Open) == 1 && p.state.RingKey == "" && p.ringAllowed(now) == "" && incident.due(now, p.rules.RemindEvery) {
+		if len(p.state.Open) == 1 && p.state.RingKey == "" && p.ringAllowed(now) == "" {
 			return []Action{p.startRing(incident, now)}
 		}
 		return nil
 	case StateResolved:
-		p.dirty = true
-		if p.state.RingKey == event.Key() {
-			return []Action{p.endRing(now)}
-		}
+		_, wasOpen := p.state.Open[event.Key()]
 		delete(p.state.Open, event.Key())
+		p.dirty = true
+		if wasOpen && p.state.RingKey == event.Key() {
+			return []Action{p.endRing()}
+		}
 		return nil
 	}
 	return nil
@@ -424,16 +425,15 @@ func (p *Pager) startRing(incident Incident, now time.Time) Action {
 	return action
 }
 
-func (p *Pager) endRing(now time.Time) Action {
+func (p *Pager) endRing() Action {
 	p.dirty = true
 	return Action{Kind: ActionEnd, Label: p.state.RingLabel, CallID: p.state.CallID, Incident: Incident{Key: p.state.RingKey, Label: p.state.RingLabel}}
 }
 
-// clearRing forgets the ring that was just stood down.
-func (p *Pager) clearRing() {
-	if key := p.state.RingKey; key != "" {
-		delete(p.state.Open, key)
-	}
+// resetRing forgets the call that is out: it was stood down, or it never
+// reached webphone. The open set is not touched.
+func (p *Pager) resetRing() {
+	p.state.CallID = ""
 	p.state.RingKey = ""
 	p.state.RingLabel = ""
 	p.state.RingUntil = time.Time{}
@@ -441,24 +441,21 @@ func (p *Pager) clearRing() {
 	p.dirty = true
 }
 
-// Tick is one decision interval: stand a timed-out ring down (the end is
-// retried until webphone takes it, a few times), then ring for the due
-// incident that waited longest. It reports held when an incident is due
-// and nothing rang.
-func (p *Pager) Tick(now time.Time) (actions []Action, held Incident) {
+// Tick is one decision interval. First the ring that timed out is stood
+// down (the end is offered again every tick until webphone takes it, a
+// bounded number of times); then the due incident that waited longest
+// rings. held is set when an incident is due and nothing rang.
+func (p *Pager) Tick(now time.Time) (actions []Action, held *Held) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.state.RingKey != "" && !now.Before(p.state.RingUntil) {
 		p.state.EndAttempts++
 		p.dirty = true
 		if p.state.EndAttempts > 8 {
-			key := p.state.RingKey
-			p.clearRing()
-			held = Incident{Key: key, Label: p.state.RingLabel}
-			held.Description = "end not delivered: gave up"
-			return nil, held
+			p.resetRing()
+			return nil, &Held{Reason: "end-gave-up"}
 		}
-		return []Action{p.endRing(now)}, Incident{}
+		return []Action{p.endRing()}, nil
 	}
 	var due []Incident
 	for _, incident := range p.state.Open {
@@ -467,30 +464,33 @@ func (p *Pager) Tick(now time.Time) (actions []Action, held Incident) {
 		}
 	}
 	if len(due) == 0 {
-		return nil, Incident{}
-	}
-	if reason := p.ringAllowed(now); reason != "" {
-		sort.Slice(due, func(a, b int) bool { return due[a].rank().Before(due[b].rank()) })
-		due[0].Description = "held: " + reason
-		return nil, due[0]
+		return nil, nil
 	}
 	sort.Slice(due, func(a, b int) bool { return due[a].rank().Before(due[b].rank()) })
 	pick := due[0]
+	if reason := p.ringAllowed(now); reason != "" {
+		return nil, &Held{Incident: pick, Reason: reason}
+	}
 	// A ring that is still out for another incident is stood down first;
 	// the due one rings on a later tick.
-	if p.state.RingKey != "" && p.state.RingKey != pick.Key {
-		return []Action{p.endRing(now)}, Incident{}
+	if p.state.RingKey != "" {
+		return []Action{p.endRing()}, nil
 	}
-	return []Action{p.startRing(pick, now)}, Incident{}
+	return []Action{p.startRing(pick, now)}, nil
 }
 
-// Delivered records what webphone did with an action. A ring that was not
-// delivered is not a ring: the incident waits one cooldown and tries
-// again. An end that was delivered closes the ring.
+// Delivered records what webphone did with an action. A ring webphone did
+// not take is not a ring: the incident waits one cooldown and tries
+// again, and no call is out. An end webphone took stands the phone down
+// for good. An action of a drill (a call id the pager did not issue) is
+// recorded and nothing else.
 func (p *Pager) Delivered(action Action, verdict string, err error, now time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.dirty = true
+	if action.CallID != p.state.CallID {
+		return
+	}
 	if action.Kind == ActionRing {
 		incident, open := p.state.Open[action.Incident.Key]
 		if !open {
@@ -499,21 +499,22 @@ func (p *Pager) Delivered(action Action, verdict string, err error, now time.Tim
 		if err != nil {
 			incident.LastRung = time.Time{}
 			incident.RetryAt = now.Add(p.rules.Cooldown)
-			p.state.LastDelivery = "ring failed: " + err.Error()
+			p.state.LastDelivery = "ring refused: " + err.Error()
+			p.resetRing()
 		} else {
 			incident.LastRung = now
 			incident.RetryAt = time.Time{}
 			p.state.LastDelivery = "ring " + verdict
 		}
-		p.state.DeliveredAt = now
 		p.state.Open[action.Incident.Key] = incident
+		p.state.DeliveredAt = now
 		return
 	}
 	if err != nil {
-		p.state.LastDelivery = "end failed: " + err.Error()
+		p.state.LastDelivery = "end refused: " + err.Error()
 	} else {
 		p.state.LastDelivery = "end " + verdict
-		p.clearRing()
+		p.resetRing()
 	}
 	p.state.DeliveredAt = now
 }
@@ -523,12 +524,12 @@ func (p *Pager) Delivered(action Action, verdict string, err error, now time.Tim
 func (p *Pager) Health() Health {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	now := time.Now().UTC()
 	health := Health{
 		Armed:         p.armed(),
 		Open:          p.sortedOpen(),
-		RingsLastHour: len(p.state.Rings),
+		RingsLastHour: p.ringsLastHour(time.Now().UTC()),
 		Rules:         p.rules.asStrings(),
+		LastDelivery:  p.state.LastDelivery,
 	}
 	if !p.state.MutedUntil.IsZero() {
 		health.MutedUntil = p.state.MutedUntil.Format(time.RFC3339)
@@ -539,25 +540,8 @@ func (p *Pager) Health() Health {
 	if p.state.RingKey != "" {
 		health.RingActiveUntil = p.state.RingUntil.Format(time.RFC3339)
 	}
-	health.LastDelivery = p.state.LastDelivery
 	if !p.state.DeliveredAt.IsZero() {
 		health.LastDeliveryAt = p.state.DeliveredAt.Format(time.RFC3339)
 	}
-	_ = now
 	return health
-}
-
-// strictEventPattern is kept for the tests of ParseEvent's state check.
-var strictEventPattern = strictEvent
-
-// bodyOf renders an event the way gatus' custom provider does, for tests.
-func bodyOf(event Event) []byte {
-	var buf bytes.Buffer
-	_ = json.NewEncoder(&buf).Encode(map[string]string{
-		"state":       event.State,
-		"group":       event.Group,
-		"name":        event.Name,
-		"description": event.Description,
-	})
-	return buf.Bytes()
 }
