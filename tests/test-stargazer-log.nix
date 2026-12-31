@@ -139,7 +139,9 @@ let
 
     # 2. The registry fan-out
     entry = enabled.services.integration.stargazer-log.enable;
-    entry-unit = enabled.services.integration.stargazer-log.unit == "stargazer-log.service";
+    # The bare unit name: the registry keys systemd.services, the otel
+    # shapes and system-health by it (a ".service" suffix names no unit).
+    entry-unit = enabled.services.integration.stargazer-log.unit == "stargazer-log";
     entry-subdomain = enabled.services.integration.stargazer-log.subdomain == "stargazer-log";
     entry-port = enabled.services.integration.stargazer-log.port == ports.stargazer-log;
     entry-protected = enabled.services.integration.stargazer-log.vHost.layer == "protected";
