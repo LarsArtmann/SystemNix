@@ -575,3 +575,85 @@ with `--parallel 1` the e4b vision path answers in 14.4 s
 ## Incoming: Google Drive bulk import (2026-10-19, dormant)
 
 The `services.drive-paperless` module (runbook: [google-sync.md → Drive → Paperless/Immich ingest](./google-sync.md)) will feed Drive-sourced documents into this instance hourly once the google-sync OAuth go-live completes: PDFs + office/text/email/e-book formats with correspondent = account (Google Drive (private) / Google Workspace), tags = `google-drive` + per-account, title = filename stem, created = Drive modified time. Byte-identical duplicates are rejected server-side (sha256). Expect a LONG consumption tail after the first big batch: OCR + AI classification process serially in the task queue — watch the paperless_tasks collector (failed tasks alert fires if the load breaks something). Raster images NEVER land here: they route to Immich when `ingestImages` is enabled (default off; see the google-sync runbook's Immich sub-checklist).
+
+## A Drive export into the archive: `archive-corpus-tree` (2026-12-31)
+
+`scripts/archive-corpus-tree.sh` (`nix run .#archive-corpus-tree -- …`) reconciles
+a folder tree of exported documents with this instance, so that tree and archive
+agree afterwards: every document of the tree is in Paperless once, carrying its
+path in the custom field `source_path`, and every receipt that a bank-sync
+transaction names carries that transaction's reference in `bank_sync_receipt`
+(the field bank-sync reads back, [bank-sync.md](./bank-sync.md)). The first run
+took the owner's Drive export of 2026-12-30. The script prints one line per
+file and three summary lines (`# files=…`, `# skip: …`, `# links: …`,
+`# ledger: …`); a dry run (`--dry-run`) writes nothing anywhere.
+
+**Order of a run.** Stage the export on the pool first (`/mnt/pool/backups/…`;
+the root disk has no room, and `~/.cache` is outside every backup): expand
+nested archives beside the main folder, keep the manifest of the staging step
+(listing, transaction dumps, metadata) OUTSIDE the folder given as `--root` —
+a manifest inside it is corpus and gets archived. Then:
+
+1. `--dry-run` over the whole tree. Read the counts against the plan: uploads
+   equal the documents that are new, `exists` the ones already archived, and
+   the skip classes what the triage said (compare the script's `source_path`
+   lines with the triage table by script, never by eye).
+2. One real document: the script directly, with `--limit 1` and without
+   `--link` and `--statement-ledger` (a ledger row whose file is not archived
+   yet is a failed item). Read the document back through the API: title,
+   `created`, correspondent, tags, `custom_fields`.
+3. The whole upload as a transient system unit (it takes minutes per dozen
+   documents; a tool call is cut at the end of its turn):
+   `sudo systemd-run --unit=<name> --collect -E PATH=/run/current-system/sw/bin:/usr/bin:/bin …`
+   — a system unit finds no `bash` and no `env` without that PATH, and the
+   script's shebang is `#!/usr/bin/env bash`.
+4. `--link` (receipts to transactions), then `--statement-ledger … --db …`
+   (the statements in bank-sync's own table), then `--tag-existing` for the
+   documents that were archived before this run.
+
+**What a file becomes.** Checksums decide: a file whose sha256 is in the state
+file (`--state`) or in the instance is never uploaded again. A file is skipped
+as `secret` (key stores, credential exports), `bank-data` (transaction and
+statement exports), `media`, `web-source` (saved pages and source code: print
+them to PDF in the staging step), `container`, `junk` (`.DS_Store`, `__MACOSX`),
+`asset` (images under a folder named logo, logos, assets, public photos, video
+originals, document fonts, or under a folder named with `--asset-dirs`; and an
+image that names itself a logo, banner, icon, cover or profile picture), or
+`skipped` when its metadata row says `kind` `skip`. Everything else is a
+document: PDF, office, text, CSV, images.
+
+**Metadata** (`--metadata`, a TSV with the columns `path sha256 kind doc_date
+issuer recipient amount currency invoice_no title notes entity source_tag`)
+is the operator's word for a file: title, date (noon local time), issuer as
+correspondent, entity as a tag, amount and invoice number for the link pass.
+Paths are relative to `--root`. An empty `entity` column means no entity tag;
+only a file without a row takes the first folder of its path as its entity.
+Rows without a date take the file's modification date. Values the owner
+extracts by hand into that table (amounts, dates, invoice numbers) are session
+scratch and are not committed.
+
+**The link pass** reads bank-sync's transactions (`--tx`, a TSV export) and
+gives a receipt its transaction by reference number (whole words inside a
+transaction's text), by the transfer id an export names in the file name, or
+by amount and date (same currency, same cents, date inside a window); rows
+that are a fee, a conversion, a direct debit or a bank-detail check are no
+purchase and are left out of the matching, because their text names the
+transfer they belong to and made that transfer's receipt ambiguous. Two
+different candidates with nothing that names one leave the receipt
+`bank-sync-unmatched` (`--unmatched-out` lists them with the reason).
+
+**Facts of this instance that the script depends on.** A `string` custom field
+holds 128 characters and a path of a corpus is longer: `source_path` is created
+as `longtext` (the type of an existing field can be changed with one PATCH on
+`/api/custom_fields/<id>/`, and a value set before the change is then read as
+empty and is set again). Paperless rejects a whole upload on one too-long
+value (HTTP 400), so a failing upload names its field in the error line.
+Correspondents and tags are created on demand (`--create-correspondents`);
+titles are cut to 128 characters.
+
+**Journal.** A document that evidences a journal entry is linked with
+`journal documents link --entry <id> --document <id>` in `~/books`
+([journal.md](./journal.md)); the opening balance sheets of the two companies
+and the invoices behind the accrual entries of December 2025 are linked
+(2026-12-31). The link is the whole relation: the entry keeps its bank-sync
+source, the document keeps its receipts.
