@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -43,8 +44,7 @@ import (
 const (
 	maxBodyBytes     = 8 << 10
 	shutdownBudget   = 5 * time.Second
-	heldLogInterval  = 10 * time.Minute
-	badgeDescription = "the max mute is 72 hours"
+	heldLogInterval = 10 * time.Minute
 )
 
 // version is stamped by the Nix build (-X main.version).
@@ -122,7 +122,6 @@ type delivery struct {
 type reachability struct {
 	ok    atomic.Bool
 	note  atomic.Value // the version, or the error with its time
-	start sync.Once
 }
 
 func main() {
@@ -299,7 +298,7 @@ func run(cfg serverConfig) error {
 			Hours float64 `json:"hours"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes)).Decode(&body); err != nil || body.Hours < 0 || body.Hours > 72 {
-			http.Error(w, "body must be {\"hours\": N} with N between 0 and 72 ("+badgeDescription+")", http.StatusBadRequest)
+			http.Error(w, "body must be {\"hours\": N} with N between 0 and 72", http.StatusBadRequest)
 			return
 		}
 		until := time.Time{}
@@ -336,7 +335,7 @@ func run(cfg serverConfig) error {
 		WriteTimeout:      15 * time.Second,
 	}
 	serveErr := make(chan error, 1)
-	listener, err := netListen(cfg.listen)
+	listener, err := net.Listen("tcp", cfg.listen)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.listen, err)
 	}
@@ -364,12 +363,6 @@ func run(cfg serverConfig) error {
 	stop()
 	wg.Wait()
 	return pager.Persist(cfg.statePath)
-}
-
-// netListen binds before the server goroutine starts, so a taken port is
-// an exit at once instead of a silent retry loop.
-func netListen(address string) (netListener, error) {
-	return listen("tcp", address)
 }
 
 // deliver performs one action and records its verdict in the pager.

@@ -7830,11 +7830,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798740714,
-        "narHash": "sha256-QhVf87eU3Z35veCq+wGaRfM3oK4pSiUpVCLVsZKmxHo=",
+        "lastModified": 1798741399,
+        "narHash": "sha256-eqNxXjDKX9x7Y9vz3OdiYyD1V05TbSRT4ewAb6G9Ttc=",
         "ref": "refs/heads/master",
-        "rev": "873f582766582dcf6fc63a6d2ffcf3f738108c0a",
-        "revCount": 1026,
+        "rev": "ac42681cd22cbc611f5b34e7c5bb73238963f8eb",
+        "revCount": 1027,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/pim-sync"
       },
@@ -9574,11 +9574,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798655107,
-        "narHash": "sha256-2cHqS4O60Wf7gEJ8/AZUppdVpb0wLJq3gEuQacSJa6Q=",
+        "lastModified": 1798746070,
+        "narHash": "sha256-/wkUTO3LdVRA/qVzVokEnP8rBWFDGRLxDxW6B/ktOgU=",
         "ref": "refs/heads/master",
-        "rev": "be244be89b784254559476a45e1ead6d1e5de19d",
-        "revCount": 1456,
+        "rev": "f26c677636740a5b4cd9064e4b13f15cc0c01826",
+        "revCount": 1568,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/timesheets"
       },
