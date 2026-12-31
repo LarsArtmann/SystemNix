@@ -1890,6 +1890,23 @@
     "go-aichat_5": {
       "flake": false,
       "locked": {
+        "lastModified": 1797463843,
+        "narHash": "sha256-ZPkULVfSgSigQsgJNbRyS18V8NqP918oqS9lX2bDi2Y=",
+        "owner": "LarsArtmann",
+        "repo": "go-aichat",
+        "rev": "38b8544c0191b234012c46aa61234172e247fb5a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "v0.7.0",
+        "repo": "go-aichat",
+        "type": "github"
+      }
+    },
+    "go-aichat_6": {
+      "flake": false,
+      "locked": {
         "lastModified": 1793835671,
         "narHash": "sha256-OqwPtFlEx7C1QTutVdc5SgolBiSjUw13dYWSh0eR0/w=",
         "ref": "refs/heads/master",
@@ -7365,11 +7382,11 @@
     },
     "nixpkgs_15": {
       "locked": {
-        "lastModified": 1798271609,
-        "narHash": "sha256-RyqXT19cGiIB62mtaHsO+FqelbvC+LbF0q211xQyCxY=",
+        "lastModified": 1798585937,
+        "narHash": "sha256-cFFBlN1oB3vUYCTO5xXnLITRXejvLt/Nu7qx63hJFRs=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "08188e72276848880a783b2a36619fe3766f3173",
+        "rev": "0a961f2ba865a8881a7689536f72d7a37a9b0c9b",
         "type": "github"
       },
       "original": {
@@ -9064,6 +9081,7 @@
         "flake-parts": [
           "flake-parts"
         ],
+        "go-aichat": "go-aichat_5",
         "go-branded-id": "go-branded-id_12",
         "go-cqrs-lite": "go-cqrs-lite_10",
         "go-error-family": "go-error-family_16",
@@ -9074,11 +9092,11 @@
         "templ": "templ_6"
       },
       "locked": {
-        "lastModified": 1798363145,
-        "narHash": "sha256-8IAYK7to1r5Tc0BUD9OFUi5+pNdWyp24FItztoN4CNM=",
+        "lastModified": 1798680490,
+        "narHash": "sha256-QC/tSnwtcI3+nnauIO6q7De0RcGpaPIuOk49WJINfyM=",
         "ref": "refs/heads/master",
-        "rev": "4aab0cf3bc645ed8a130b8f02078ea8779dbe87b",
-        "revCount": 1089,
+        "rev": "559cdce4a9a9e54856a919eb7d71930a07b1395b",
+        "revCount": 1153,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/storbi"
       },
@@ -9624,7 +9642,7 @@
         "flake-parts": [
           "flake-parts"
         ],
-        "go-aichat": "go-aichat_5",
+        "go-aichat": "go-aichat_6",
         "go-birthday": "go-birthday_3",
         "go-nix-helpers": [
           "go-nix-helpers"
