@@ -294,7 +294,7 @@ printf 'GET / HTTP/1.1\r\nHost: <vhost>\r\nConnection: close\r\n\r\n' \
   Repair: `sudo systemctl restart caddy.service` (about 6 s without the
   edge; every stream through it is cut) — with the restart READ BACK, in
   the same command: `systemctl is-active caddy.service` and the unit's
-  journal for `level\":\"error`, because `restart` answers 0 for a unit
+  journal for `"level":"error"`, because `restart` answers 0 for a unit
   that then dies on the first start (2026-12-31 09:15:53).
 - Bind posture: `default_bind <lan-ip>` — caddy listens ONLY on the LAN IP
   (never 0.0.0.0), so dnsblockd's block-page server on the blockIP
