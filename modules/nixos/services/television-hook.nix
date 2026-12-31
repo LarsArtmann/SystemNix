@@ -56,8 +56,10 @@
         src = ../../../pkgs/television;
         television = dnsLocal.hostRecords.television;
         localNetworkModule = ../../../platforms/nixos/system/local-network.nix;
-        hwidArmv7lStatic = inputs.hardware-identity.packages.${pkgs.stdenv.hostPlatform.system}.hwid-armv7l-static or null;
-        btopArmv7lStatic = inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.btop-armv7l-static or null;
+        hwidArmv7lStatic =
+          inputs.hardware-identity.packages.${pkgs.stdenv.hostPlatform.system}.hwid-armv7l-static or null;
+        btopArmv7lStatic =
+          inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.btop-armv7l-static or null;
       };
 
       unit = "television-hook";
