@@ -776,6 +776,23 @@ in
                 sopsFile = lib.path.append secretsDir "grimmory.yaml";
                 restartUnits = [ "grimmory-provision.service" ];
               };
+            }
+            // lib.optionalAttrs (svcEnabled "storbi" && svcEnabled "grimmory") {
+              # storbi's dedicated Grimmory library account: grimmory-provision
+              # converges the local user, and the storbi unit receives the same
+              # password through the storbi-env template. Root-owned because
+              # systemd reads the EnvironmentFile as PID 1 and the provisioner
+              # reads it through LoadCredential.
+              storbi_grimmory_password = {
+                sopsFile = lib.path.append secretsDir "storbi.yaml";
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [
+                  "grimmory-provision.service"
+                  "storbi.service"
+                ];
+              };
             };
 
           templates =
@@ -786,6 +803,20 @@ in
                 content = lib.generators.toKeyValue { } {
                   GITHUB_TOKEN = config.sops.placeholder.github_token;
                   GITHUB_USER = config.sops.placeholder.github_user;
+                };
+              };
+            }
+            // lib.optionalAttrs (svcEnabled "storbi" && svcEnabled "grimmory") {
+              # storbi's Grimmory credentials. The URL, username and currency
+              # are non-secret and live in services.storbi.environment; the
+              # password arrives only through this rendered EnvironmentFile.
+              "storbi-env" = {
+                owner = "root";
+                group = "root";
+                mode = "0400";
+                restartUnits = [ "storbi.service" ];
+                content = lib.generators.toKeyValue { } {
+                  STORBI_GRIMMORY_PASSWORD = config.sops.placeholder.storbi_grimmory_password;
                 };
               };
             }
