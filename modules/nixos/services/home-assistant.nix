@@ -3866,6 +3866,21 @@ _: {
             message = "services.home-assistant.xiaomiMonitor: the unit of Home Assistant does not hand the poll interval to Home Assistant";
           }
           {
+            assertion = !grimmoryEnabled || grimmoryAdminPasswordPath != null;
+            message = "services.home-assistant: services.grimmory is enabled but sops.secrets.grimmory_admin_password is missing (services.sops-config), so the Grimmory integration's config entry cannot be seeded";
+          }
+          {
+            assertion =
+              !grimmoryEntryEnabled
+              || lib.any (
+                line:
+                lib.isString line
+                && lib.hasPrefix "+" line
+                && lib.hasInfix "home-assistant-grimmory-entry.py" line
+              ) (lib.toList (config.systemd.services.home-assistant.serviceConfig.ExecStartPre or [ ]));
+            message = "services.home-assistant: the unit does not carry the root step that seeds the Grimmory config entry (home-assistant-grimmory-entry.py): the integration would be installed and never configured";
+          }
+          {
             assertion = !(cfg.config ? http) || cfg.config.http == null;
             message = "services.home-assistant.config must not carry an http block: Home Assistant keeps its HTTP settings in the store this module seeds at the first start, and an http block in YAML is staged as a trial that restarts the server onto the default bind five minutes later";
           }
