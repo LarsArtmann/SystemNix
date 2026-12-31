@@ -390,11 +390,23 @@ in order, each verified before the next began.
    (other sessions'; their failures unread here).
 7. **`scripts/verify-deployment.sh` (section f, item 11), fixed.** Liveness
    is `/health`; the certificate-expiration checks are counted from
-   Gatus's store through `scripts/lib/gatus-store.sh` (7 endpoints on the
-   live store; an unreadable store warns, never reads as zero).
-   `scripts/test-gatus-store.sh`: 10 checks, three mutations red (no join,
-   no window, the old route back); `checks.x86_64-linux.verify-deployment-gatus-selftest`
-   built green in the sandbox. The queue row is ticked in both surfaces.
+   Gatus's store through `scripts/lib/gatus-store.sh`. The count reads the
+   newest 30,000 results, and the window grows fourfold while they span less
+   than two hours: measured on the live store at 22:15, two of the seven
+   endpoints (`TLS Certificate Expiry`, `NetBird Relay`) write one result an
+   hour and the whole stream runs 12,500 to 12,800 results an hour, so a
+   fixed window would drop an hourly check as soon as the stream grew
+   denser (an unreadable store warns by name, never as zero; a missing path
+   is refused with its own code). `scripts/test-gatus-store.sh`: 16 checks,
+   five mutations red (no join, no window clause, no widening, the
+   comparison inverted, no path guard), a green control beside them;
+   `checks.x86_64-linux.verify-deployment-gatus-selftest` built green in
+   the sandbox twice. On the host the reader answered window 30000 and
+   count 7 through `sudo -n` (the store is not readable as the primary
+   user); that leg lives on the host alone, the sandbox fixtures are
+   readable. The first probe of this reader on the host passed no store
+   path and read the refusal as a dead reader: the second read the library
+   again. The queue row is ticked in both surfaces.
 8. **Not done in this pass.** The whole-flake walk (section b, item 1): the
    box was not quiet (20:27: load 34, IO PSI some avg10 33 % and full 14 %,
    six guard trips in the hour) and a full walk is the load class that rule
