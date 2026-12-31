@@ -77,7 +77,13 @@ nixpkgs.lib.nixosSystem {
             # c21b018b bakes the hash our FOD computes (vqgbVyKF, first-hand
             # got-match); both surfaces un-shimmed together so HM and the
             # daemon keep building ONE drv.
-            package = inputs.bank-sync.packages.x86_64-linux.default;
+            # RE-ADDED 2026-12-31: locked rev e51d76a's upstream flake still
+            # carries the stale vendorHash (got E9UkmprP); mirrored with
+            # modules/nixos/services/bank-sync.nix so HM and the daemon build
+            # the same package drv.
+            package = inputs.bank-sync.packages.x86_64-linux.default.overrideAttrs {
+              vendorHash = "sha256-E9UkmprP+YTAss86m6f8IcglfXshL8lZ/7YrJ6sYL58=";
+            };
           };
           services.docs-archive-stats = {
             enable = true;
