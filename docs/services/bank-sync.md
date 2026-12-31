@@ -263,9 +263,14 @@ wires the registry (`TestEveryDashboardServerWiresEntities` pins every
 `server.New` call site). This tree declares the two entities of the books
 through that option (`modules/nixos/services/bank-sync.nix`, ids
 `artmann-holding-gmbh` and `artmann-technologies-gmbh`); a provider's
-profile name is not one of them (ruling above), so its accounts stay under
-`Unassigned` and that row is expected to remain (3 + 5 owned, 20 unowned:
-the rehearsal of 2026-12-30 and the host on 2026-12-31). Three guards hold it:
+profile name is not one of them (ruling above), so that profile's accounts
+stay under `Unassigned`, and so do the accounts of every other owner the
+books do not map (read on the host on 2026-12-31: six accounts of a profile
+named after its provider, six of a personal profile, seven of two business
+profiles, and one Qonto account of the holding entity, whose fourth balance
+the books leave unmapped). That row is expected to remain (3 + 5 owned, 20
+unowned: the rehearsal of 2026-12-30 and the host on 2026-12-31). Three
+guards hold it:
 
 - `checks.x86_64-linux.bank-sync-legal-entities`: the host's unit starts
   with the file, every entity owns accounts and carries no registration

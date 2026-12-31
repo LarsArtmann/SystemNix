@@ -1,4 +1,4 @@
-# `/banks` lists the two legal entities of the books since generation 1105: the fix landed upstream and here, the storm-time start outage is attributed to the weather and not to the file, and the owner's question shows that 19 of the 20 unassigned accounts belong to three owners the books do not name — full status a to g with self-review
+# `/banks` lists the two legal entities of the books since generation 1105: the fix landed upstream and here, the storm-time start outage is attributed to the weather and not to the file, and the owner's question shows that 19 of the 20 unassigned accounts sit under four profiles the books do not map — full status a to g with self-review
 
 **Scope line.** Written at 18-34 on `907f9fa92` on the owner's request (a full
 status update with a self-review, then wait). Covers one session, from the
@@ -148,8 +148,9 @@ All of these are the task's natural follow-ups; none was begun.
    `Unassigned` and that row is expected to remain", and both explain one of
    four groups. Root cause: I verified the mapping in one direction (the 8 ids
    of the books against the database) and framed the rest with the ruling I
-   had in mind. Mitigation: this report; the two sentences are a queued
-   correction (section f, item 1 and 2). Found only because the owner asked
+   had in mind. Mitigation: both sentences corrected while this report was
+   written (section f, item 1); the fourth books mapping is section f, item 2.
+   Found only because the owner asked
    what became of two entities he expected on the page.
 2. **A Qonto account of a declared entity sits under `Unassigned` since the
    feature went live, and did before under the single row.** The books map
@@ -224,10 +225,10 @@ All of these are the task's natural follow-ups; none was begun.
 Ranked by impact. Impact: Critical, High, Medium, Low. Effort: S under 30 min,
 M 30 min to 2 h, L over 2 h.
 
-1. Correct the two sentences that explain `Unassigned` as one group (CHANGELOG
-   entry of `0474a4b52` by a correcting entry; runbook paragraph by a
-   correction) with the four groups. — Medium, S, Documentation. **Harvested**
-   (queue row 1).
+1. Correct the two sentences that explain `Unassigned` as one group (the
+   runbook paragraph and a correcting CHANGELOG entry) with the four groups. —
+   Medium, S, Documentation. **Done while this report was written** (the
+   daemon's commits are named in the runbook's `git log`).
 2. Books: map the Qonto account of Artmann Holding GmbH
    (`8342493570783497676`) or confirm it stays out; then the module list
    follows the books (3 becomes 4, `Unassigned` 20 becomes 19). — High, S,
@@ -293,8 +294,8 @@ M 30 min to 2 h, L over 2 h.
 
 1. **Which legal entities should the page name beyond the two companies of the
    books?** You asked about a limited-liability company and about yourself as
-   a natural person. Both are profiles at a provider in bank-sync (five and
-   six accounts), neither is in `~/books/journal.yaml`, and I cannot add to
+   a natural person. Both are profiles at the same provider in bank-sync (five
+   and six accounts), neither is in `~/books/journal.yaml`, and I cannot add to
    the books for you: is that file the source for this page, and should those
    two become entities there? For the company this also needs your ruling of
    2026-12-14 restated, because the validator refuses an entity without a
@@ -308,9 +309,8 @@ M 30 min to 2 h, L over 2 h.
 
 ## Self-harvest
 
-- Queue (`TODO_LIST.md`) and the services library: "Correct the two sentences
-  that explain `Unassigned` as one group" and "verify-deployment: the Gatus
-  probe reads a route that answers 401".
+- Queue (`TODO_LIST.md`) and the services library: "verify-deployment: the
+  Gatus probe reads a route that answers 401".
 - Services library only: "the books map one Qonto balance of a declared entity
   to no owner" (`[blocked:user]`) and "which legal entities own the 19 other
   unassigned accounts, and may a business profile's name stand in the public
