@@ -1,3 +1,9 @@
+## Five-task window of 2026-12-23 to 2026-12-30, done prompt: whole-TLD gate, Caddy wedge, error-page headers, drive-ingest fixture, mail canary, Turso known-red, Miniflux gate proof, paperless AI workflow in tree — full status and self-review
+
+Report: [./2026-12-31_07-46_done-prompt-five-task-window-20261224-20261230-whole-TLD-gate-caddy-wedge-error-page-headers-drive-ingest-fixture-canary-bounced-turso-known-red-miniflux-gate-proof-paperless-apply-ai-workflow-full-status-self-review.md](./2026-12-31_07-46_done-prompt-five-task-window-20261224-20261230-whole-TLD-gate-caddy-wedge-error-page-headers-drive-ingest-fixture-canary-bounced-turso-known-red-miniflux-gate-proof-paperless-apply-ai-workflow-full-status-self-review.md)
+
+Written at 07-46 (skeleton) and filled 08:05 to 08:40 on `c1f2b84f6`, committed on `f65b68426`, by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`). Covers the five completed tasks of the window (`…f8a2b961…`, `…2a64848a…`, `…2b32d9ac…`, `…2bb28f9d…`, `…2c713e5f…`): the whole-TLD gate, the Caddy TLS wedge, the error-page headers, the drive-ingest legs 7d and 7e, the mail canary, the Turso known-red check and the Miniflux gate proof verified at HEAD and live; the paperless AI workflow in tree; and the live finding that the first switch carrying it (2026-12-31 06:53) took Paperless and ai-meter down through a client key that was never minted (section d: recovery named, not done). Band drift: none recorded. Ten rows appended to the queue.
+
 ## Physical books from Immich photos added to Grimmory and Storbi — full status a to g + self-review
 
 Report: [./2026-12-31_05-02_physical-books-from-immich-photos-added-to-grimmory-and-storbi-full-status-a-to-g-self-review.md](./2026-12-31_05-02_physical-books-from-immich-photos-added-to-grimmory-and-storbi-full-status-a-to-g-self-review.md)
