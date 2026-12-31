@@ -19,6 +19,11 @@
 #   7. knownRed (2026-12-28): the name carries the reason, the endpoint
 #      carries the gatus tag "known-red", nothing pages; a known-red check
 #      with an alert text fails eval.
+#   8. vHost.rootRedirect (2026-12-31): the root answers a 302 to the
+#      target ahead of the layer's handles, an entry without the option
+#      renders no redirect, a door check's absolute URL and client timeout
+#      ride verbatim; an off-origin target, a static root and layer "none"
+#      each fail eval naming the entry.
 {
   pkgs,
   inputs,
@@ -90,6 +95,8 @@ let
             subdomain = "graph"; # in dns-local.nix, no caddy collision here
             port = 8099;
             vHost.layer = "protected";
+            # The root redirect (2026-12-31): the paperless-facts shape.
+            vHost.rootRedirect = "/api/census?format=text";
             unit = "demo-server";
             checks = [
               {
@@ -105,6 +112,24 @@ let
                 alert = "";
               }
               { name = "Demo Auto Alert"; }
+              {
+                # The door check (2026-12-31): an absolute URL through the
+                # vHost, status and body, a client timeout and no
+                # response-time bound — the shape of the check that opens
+                # the page a person uses. The URL must ride verbatim: the
+                # loopback form would skip the edge it exists for.
+                name = "Demo Door";
+                group = "Media";
+                url = "https://graph.home.lan/";
+                conditions = [
+                  "[STATUS] == 200"
+                  "[BODY] == pat(*Documents:*)"
+                ];
+                client = {
+                  timeout = "30s";
+                };
+                alert = "demo door closed";
+              }
               {
                 # A red on purpose (2026-12-28): the reason rides the name.
                 name = "Demo Mirror";
@@ -163,6 +188,11 @@ let
       lanCfg = c.services.caddy.virtualHosts."health.home.lan".extraConfig;
       # The rendered vHost with every run of whitespace folded to one space,
       # so a check reads the directive order and not the indentation.
+      protectedTokens = lib.concatStringsSep " " (
+        builtins.filter (t: t != "") (
+          lib.splitString " " (lib.replaceStrings [ "\n" "\t" ] [ " " " " ] protectedCfg)
+        )
+      );
       lanTokens = lib.concatStringsSep " " (
         builtins.filter (t: t != "") (
           lib.splitString " " (lib.replaceStrings [ "\n" "\t" ] [ " " " " ] lanCfg)
@@ -175,6 +205,7 @@ let
       tcpCheck = demoCheck "Demo TCP";
       autoCheck = demoCheck "Demo Auto Alert";
       knownRedCheck = demoCheck "Demo Mirror (KNOWN-RED: no sync engine until the plan decision)";
+      doorCheck = demoCheck "Demo Door";
     in
     {
       # Debug aid for the failure branch (empty on green runs).
@@ -189,6 +220,32 @@ let
       # One check for the three things the guard must get right: the matcher,
       # the refusal, and their place ahead of the proxy's own handle.
       caddy-lan-only-guard-then-proxy = lib.hasInfix "@outside not remote_ip 127.0.0.1/8 192.168.1.0/24 handle @outside { respond 403 } handle { reverse_proxy localhost:8097 {" lanTokens;
+      # vHost.rootRedirect: the redirect is rendered once, with its matcher
+      # in block form, ahead of everything the layer renders (on "protected"
+      # the forward-auth handle comes first); entries without the option
+      # render none.
+      caddy-root-redirect-rendered =
+        lib.hasInfix ''@rootRedirect { method GET path / } redir @rootRedirect "/api/census?format=text" 302''
+          protectedTokens;
+      caddy-root-redirect-ahead-of-auth =
+        let
+          parts = lib.splitString ''redir @rootRedirect "/api/census?format=text" 302'' protectedCfg;
+        in
+        builtins.length parts == 2
+        && !lib.hasInfix "forward_auth" (builtins.head parts)
+        && lib.hasInfix "forward_auth" (builtins.elemAt parts 1);
+      caddy-plain-no-root-redirect = !lib.hasInfix "rootRedirect" plainCfg;
+      caddy-lan-no-root-redirect = !lib.hasInfix "rootRedirect" lanCfg;
+      # The door check rides as written: an absolute URL is not resolved
+      # against the loopback port, and the client timeout survives the
+      # fan-out (without it a slow census fails on the 10 s default).
+      gatus-door-url-verbatim = doorCheck != null && doorCheck.url == "https://graph.home.lan/";
+      gatus-door-conditions =
+        doorCheck != null && doorCheck.conditions == [ "[STATUS] == 200" "[BODY] == pat(*Documents:*)" ];
+      gatus-door-client-timeout = doorCheck != null && (doorCheck.client or null) == {
+        timeout = "30s";
+      };
+      gatus-door-alert = doorCheck != null && (lib.head doorCheck.alerts).description == "demo door closed";
       # Pin the demo entry's checks by NAME, not by total count: the
       # registry legitimately grows (parallel fan-out entries add their own
       # endpoints), so exact-count assertions go stale on every registry
@@ -201,6 +258,7 @@ let
           "Demo Health"
           "Demo TCP"
           "Demo Auto Alert"
+          "Demo Door"
         ];
       gatus-relative-url = healthCheck.url == "http://127.0.0.1:8099/health";
       gatus-explicit-alert =
