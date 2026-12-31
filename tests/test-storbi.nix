@@ -180,8 +180,10 @@ else
       grep -q '/api/v1/auth/register' "$provisionScript" || fail "provision script does not create the storbi account"
       grep -q 'permissionAdmin:true' "$provisionScript" || fail "provision script does not mark the storbi account admin for force-only login"
       grep -q 'permissions:{admin:true}' "$provisionScript" || fail "provision script does not converge the storbi permissions"
+      grep -q 'did not keep the admin permission' "$provisionScript" || fail "provision script does not verify the admin permission"
       grep -q 'assignedLibraries:' "$provisionScript" || fail "provision script does not assign the storbi libraries"
       grep -q '/api/v1/users/change-user-password' "$provisionScript" || fail "provision script does not converge the storbi password"
+      grep -q 'still cannot log in after the password reset' "$provisionScript" || fail "provision script does not verify the storbi password after reset"
       grep -q 'storbi_password=' "$provisionScript" || fail "provision script carries no storbi password flow"
 
       grep -q 'manage_storbi=0' "$provisionScriptOnly" || fail "grimmory-only script must switch the storbi block off"
