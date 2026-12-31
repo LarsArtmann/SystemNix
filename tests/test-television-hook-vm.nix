@@ -647,6 +647,7 @@ in
             "ok    update_hosts",
             "ok    rules",
             "ok    keys",
+            "ok    profile",
             "ok    browser ca",
             "ok    browser2 ca",
             "ok    insecure",
@@ -654,6 +655,7 @@ in
             assert line in words, line + " not in the words of the apply:\n" + words
         assert machine.succeed("sha256sum " + hook_file + " " + share + "/50-systemnix | cut -c1-64 | uniq | wc -l").strip() == "1"
         assert machine.succeed("cmp -s " + ca_file + " " + share + "/dnsblockd-ca.pem && echo same").strip() == "same"
+        assert machine.succeed("cmp -s /home/root/.profile " + share + "/profile && echo same").strip() == "same", "the profile on the set is not the file of the tree"
         assert machine.succeed("cat " + authorized) == machine.succeed("cat " + key + ".pub")
         assert machine.succeed("iptables -S | grep -c '^-A SYSTEMNIX'").strip() == "6"
         assert machine.succeed("test -f /var/luna/preferences/webosbrew_block_updates && echo blocked").strip() == "blocked"
@@ -664,7 +666,7 @@ in
     with subtest("22. after an apply the compare is quiet and a second apply changes nothing"):
         status, words = run_apply("--check")
         assert status == 0, words
-        kept = hook_file + " " + ca_file + " " + authorized + " " + flags_file
+        kept = hook_file + " " + ca_file + " " + authorized + " " + flags_file + " /home/root/.profile"
         before = machine.succeed("sha256sum " + kept)
         status, words = run_apply("")
         assert status == 0 and "DIFF" not in words, words
@@ -727,6 +729,8 @@ in
         status, words = run_apply("", apply_with_hwid)
         assert status == 0 and "DIFF" not in words, words
         assert "ok    hwid" in words, words
+        assert "ok    hwid_path" in words, words
+        assert machine.succeed("readlink /home/root/.local/bin/hwid").strip() == "/var/lib/webosbrew/systemnix/hwid", "the hwid is not linked into the set's PATH"
         assert machine.succeed("sha256sum " + hwid_file + " " + fake + " | cut -c1-64 | uniq | wc -l").strip() == "1", "the hwid on the set is not the file of the tree"
         assert machine.succeed("test -x " + hwid_file + " && echo executable").strip() == "executable", "the hwid on the set is not executable"
         assert not_run in words, words
@@ -746,6 +750,7 @@ in
         status, words = run_apply("")
         assert status == 0 and "DIFF" not in words, words
         assert machine.succeed("test -x " + hwid_file + " && echo kept").strip() == "kept", "the apply removed the hwid the tree does not carry"
+        assert machine.succeed("test -L /home/root/.local/bin/hwid && echo kept").strip() == "kept", "the apply removed the hwid link"
         assert not_run in words, words
         starts[0] += 1
         assert_log_clean()
