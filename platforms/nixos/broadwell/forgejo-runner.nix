@@ -430,11 +430,9 @@ in
         {
           assertion =
             !cfg.takeSharedLabels
-            -> !(
-              builtins.any (
-                label: lib.hasPrefix "native" label || lib.hasPrefix "ubuntu-latest" label
-              ) runnerLabels
-            );
+            -> !(builtins.any (
+              label: lib.hasPrefix "native" label || lib.hasPrefix "ubuntu-latest" label
+            ) runnerLabels);
           message = "broadwell.forgejoRunner.labels must not carry evo-x2's labels `native` and `ubuntu-latest` while takeSharedLabels is off: workflows on them name paths that exist on evo-x2 only (docs/services/broadwell.md, \"The runner\")";
         }
         {
