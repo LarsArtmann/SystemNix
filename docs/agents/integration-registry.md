@@ -284,6 +284,7 @@ drift red. Regenerate after any registry change:
 | searxng | search | 8889 | protected | searxng | 1 | — |
 | seo | seo | 3002 | — | — | — | — |
 | signoz | signoz | 8080 | protected | signoz | 3 | /mnt/pool/backups/clickhouse |
+| stargazer-log | stargazer-log | 8131 | protected | stargazer-log | 2 | — |
 | storage-collector-freshness | — | — | none | storage-collector-freshness | 1 | — |
 | storage-history | — | — | none | storage-history | — | /mnt/pool/backups/restic-storage-history |
 | storbi | storbi | 8494 | protected | storbi | 2 | — |
