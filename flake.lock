@@ -7830,11 +7830,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798665585,
-        "narHash": "sha256-Qelns4hrEC+V6lNmsK3shUgIq+mLtqQ/Tdnzltg/k1c=",
+        "lastModified": 1798740714,
+        "narHash": "sha256-QhVf87eU3Z35veCq+wGaRfM3oK4pSiUpVCLVsZKmxHo=",
         "ref": "refs/heads/master",
-        "rev": "c504c028bca38eb45470c142de8c86ed82574cb5",
-        "revCount": 960,
+        "rev": "873f582766582dcf6fc63a6d2ffcf3f738108c0a",
+        "revCount": 1026,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/pim-sync"
       },
@@ -8996,11 +8996,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798653827,
-        "narHash": "sha256-SKKX8mOfI3hMxVoDSr69UsO0ogBuhlQnsv58OUELisc=",
+        "lastModified": 1798741083,
+        "narHash": "sha256-O+KuWYk2KbdzjsKhpc95er5YpwxFhwysZiCli0pr0Qw=",
         "owner": "LarsArtmann",
         "repo": "stargazer-log",
-        "rev": "d371daefd0d3412e76ccae2b163c3796c4529953",
+        "rev": "3de30e94fd913331b6a431f7267ec35277451bcb",
         "type": "github"
       },
       "original": {
