@@ -75,6 +75,12 @@
       calmGateDeps = lib.optionals (
         (options ? services.post-crash-calm-gate) && config.services.post-crash-calm-gate.enable
       ) [ "post-crash-calm-gate.service" ];
+      # The admit stamp the barrier writes on admission (and clears on a
+      # refusal): ConditionPathExists keeps the classifier skipped without a
+      # failed dependency inside a switch transaction (2026-12-31).
+      calmGateAdmitStamp = lib.optionals (
+        (options ? services.post-crash-calm-gate) && config.services.post-crash-calm-gate.enable
+      ) [ config.services.post-crash-calm-gate.admitStamp ];
 
       # ~/projects mount gate, shared by the server unit and the immich
       # scan (2026-10-28 projects-subvol plan D6): the models checkout
@@ -156,6 +162,7 @@
             # window admits it.
             after = calmGateDeps;
             requires = calmGateDeps;
+            unitConfig.ConditionPathExists = calmGateAdmitStamp;
             # ~/projects reader (mount-gate, see projectsMountGate).
             unitConfig.RequiresMountsFor = projectsMountGate;
             # Unit failures page via the notify-failure template (Discord) —

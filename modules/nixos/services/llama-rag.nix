@@ -82,6 +82,12 @@ _: {
       calmGateDeps = lib.optionals (
         (options ? services.post-crash-calm-gate) && config.services.post-crash-calm-gate.enable
       ) [ "post-crash-calm-gate.service" ];
+      # The admit stamp the barrier writes on admission (and clears on a
+      # refusal): ConditionPathExists keeps a gated unit skipped without a
+      # failed dependency inside a switch transaction (2026-12-31).
+      calmGateAdmitStamp = lib.optionals (
+        (options ? services.post-crash-calm-gate) && config.services.post-crash-calm-gate.enable
+      ) [ config.services.post-crash-calm-gate.admitStamp ];
 
       commonServiceConfig = {
         Type = "exec";
@@ -624,6 +630,7 @@ _: {
             after = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
             wantedBy = [ "multi-user.target" ];
             requires = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
+            unitConfig.ConditionPathExists = calmGateAdmitStamp;
 
             # ROCm env is the iGPU posture's: the cpu rollback runs the plain
             # build and needs neither the HSA overrides nor the ROCm lib path.
@@ -661,6 +668,7 @@ _: {
             after = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
             wantedBy = [ "multi-user.target" ];
             requires = [ "llama-rag-model-fetch.service" ] ++ calmGateDeps;
+            unitConfig.ConditionPathExists = calmGateAdmitStamp;
 
             environment = lib.mkIf onIgpu (
               lib.mkMerge [

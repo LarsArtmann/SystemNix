@@ -2820,11 +2820,14 @@
           touch $out
         '';
 
-        # post-crash-calm-gate selftest: the boot barrier's 5-scenario
-        # fixture run (calm-first-probe admit, refuse-at-zero-cap,
-        # poll-then-admit, refuse-at-wait-cap, default entry gate present)
-        # — wired 2026-11-05 together with the module that finally consumes
-        # it (the package had been a store-only ghost since 2026-10-17).
+        # post-crash-calm-gate selftest: the boot barrier's 13-assertion /
+        # 8-scenario fixture run (boot calm-first-probe admit + stamp, boot
+        # refuse-at-zero-cap + stamp cleared, boot poll-then-admit, boot
+        # refuse-at-wait-cap, non-boot single-probe refusal with exit 0 and a
+        # distinct line + stamp cleared, non-boot calm admit, unknown state is
+        # non-boot, default entry gate present) — wired 2026-11-05 with the
+        # module that consumes it; the non-boot legs added 2026-12-31 so a
+        # switch during a storm cannot hold the activation for the 60-min wait.
         post-crash-calm-gate-selftest = pkgs.runCommand "post-crash-calm-gate-selftest" { } ''
           ${pkgs.post-crash-calm-gate}/bin/post-crash-calm-gate selftest
           touch $out

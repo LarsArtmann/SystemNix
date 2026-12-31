@@ -13,18 +13,31 @@
 # for exactly this on 2026-10-17 but its wiring module never landed — this
 # module is that missing wiring.
 #
-# MECHANISM: a Type=oneshot barrier unit runs once per boot at
-# multi-user.target. It polls maintenance-entry-gate (io-PSI some avg10 <
+# MECHANISM: a Type=oneshot barrier unit is started by multi-user.target. In
+# the BOOT transaction it polls maintenance-entry-gate (io-PSI some avg10 <
 # psiMax AND no memory-emergency-guard trip within tripWindowMin — the trip
 # state file survives the crash, so a post-crash boot waits out its own
 # pre-crash trip window) for up to maxWaitMin, then:
-#   - ADMITS (exit 0, RemainAfterExit): gated units start. On a calm boot
-#     this costs seconds.
+#   - ADMITS (exit 0): writes the admit stamp; gated units start. On a calm
+#     boot this costs seconds.
 #   - REFUSES (exit 1): still storming after the cap — gated units' start
 #     jobs fail (Requires+After), OnFailure toasts once, and the AI cold
 #     reader fleet stays DOWN for the boot. A refused reader is free
 #     (next boot / manual start re-arms it); a reader inside the storm has
 #     killed this box 10+ times (freezes #19/#20/#22/#25/#28/#40–#48).
+#   - OUTSIDE the boot transaction (systemd state `degraded`/`running`: a
+#     switch-to-configuration restarting the active targets, or a manual
+#     start) it makes ONE probe and returns at once: calm → admit stamp,
+#     storming → exit 0 and the stamp cleared with a distinct REFUSE line.
+#     A refusal never holds a switch transaction for the 60-min window
+#     (2026-11-25, 2026-12-31) and never fails it (exit 4): the gated
+#     units carry ConditionPathExists on the admit stamp and are skipped.
+#
+# The unit does not remain active (RemainAfterExit is off): it is an
+# inactive oneshot between runs, so every start of a gated unit re-runs the
+# gate (Requires=) and gets a fresh probe. `systemctl stop
+# post-crash-calm-gate` still stops the gated fleet in one command (the
+# containment that survives reboots AND deploys — freeze-4 rule).
 #
 # SPLIT OF DUTIES with psi-wait-gate (also wired 2026-11-05):
 #   post-crash-calm-gate (this module): REFUSE-class barrier for
@@ -78,7 +91,14 @@ _: {
         maxWaitMin = lib.mkOption {
           type = lib.types.int;
           default = 60;
-          description = "Refuse (keep the gated fleet down for the boot) if still storming after this many minutes.";
+          description = "Refuse (keep the gated fleet down for the boot) if still storming after this many minutes. Applies to the boot transaction only; a switch-to-configuration restart or a manual start probes once and returns.";
+        };
+
+        admitStamp = lib.mkOption {
+          type = lib.types.str;
+          default = "/run/post-crash-calm-gate/admitted";
+          readOnly = true;
+          description = "Path the gate writes on admission and removes on refusal; the gated units' ConditionPathExists reads it, so a refused gate keeps the fleet down without a failed dependency inside a switch.";
         };
       };
 
@@ -93,13 +113,17 @@ _: {
           serviceConfig = lib.mkMerge [
             {
               Type = "oneshot";
-              RemainAfterExit = true;
-              # The wait loop runs up to maxWaitMin; the +5 slack covers the
-              # final poll + refuse path so systemd never kills a gate that
-              # is about to decide on its own.
+              # No RemainAfterExit: an inactive oneshot between runs, so every
+              # start of a gated unit re-runs the gate (Requires=) and gets a
+              # fresh probe; Requires= stop propagation still makes
+              # `systemctl stop post-crash-calm-gate` a fleet kill-switch.
+              # The wait loop runs up to maxWaitMin in the boot transaction
+              # only (a switch or manual start returns after one probe); the
+              # +5 slack covers the final poll + refuse path so systemd never
+              # kills a gate that is about to decide on its own.
               TimeoutStartSec = "${toString (cfg.maxWaitMin + 5)}min";
               ExecStart = ''
-                ${lib.getExe pkgs.post-crash-calm-gate} --name post-crash-calm-gate --psi-max ${toString cfg.psiMax} --trip-window-min ${toString cfg.tripWindowMin} --max-wait-min ${toString cfg.maxWaitMin}
+                ${lib.getExe pkgs.post-crash-calm-gate} --name post-crash-calm-gate --psi-max ${toString cfg.psiMax} --trip-window-min ${toString cfg.tripWindowMin} --max-wait-min ${toString cfg.maxWaitMin} --admit-stamp ${cfg.admitStamp}
               '';
             }
             (harden { MemoryMax = "128M"; })
