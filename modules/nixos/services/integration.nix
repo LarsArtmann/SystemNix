@@ -704,6 +704,29 @@ _: {
               # reach nobody: the reason belongs in knownRed.
               knownRedWithAlert =
                 e: e.enable && builtins.any (c: c.knownRed != null && c.alert != null && c.alert != "") e.checks;
+              # vHost.rootRedirect names a page the entry's own vHost serves, so
+              # it is a same-origin path: the slash, more than the slash alone,
+              # and none of the characters that end a Caddyfile token, open a
+              # placeholder or leave the line. It also needs a vHost that
+              # proxies: the root redirect would read as set on a layer "none"
+              # entry (no vHost) and shadow the index of a static root.
+              rootRedirectSameOrigin =
+                target:
+                lib.hasPrefix "/" target
+                && builtins.substring 1 (lib.stringLength target - 1) target != ""
+                && !builtins.any (
+                  c: builtins.elem c (lib.stringToCharacters target)
+                ) [ "\"" "'" "{" "}" "\\" " " "\t" "\n" ];
+              rootRedirectMisplaced =
+                e:
+                e.enable
+                && e.vHost.rootRedirect != null
+                && (
+                  e.vHost.layer == "none"
+                  || e.subdomain == null
+                  || e.vHost.root != null
+                  || !(rootRedirectSameOrigin e.vHost.rootRedirect)
+                );
             in
             [
               {
