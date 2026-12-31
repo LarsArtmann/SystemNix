@@ -767,6 +767,12 @@ _: {
                   lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: knownRedWithAlert) cfg))
                 }";
               }
+              {
+                assertion = lib.all (e: !rootRedirectMisplaced e) (builtins.attrValues cfg);
+                message = "integration: vHost.rootRedirect must be a same-origin path on a proxied vHost — it starts with / and is more than / alone, carries no quote, brace, backslash or whitespace, and sits on no entry with vHost.root or vHost.layer = \"none\". Point it at a page the entry's own backend serves (\"/api/census?format=text\") or drop it: ${
+                  lib.concatStringsSep ", " (lib.attrNames (lib.filterAttrs (_: rootRedirectMisplaced) cfg))
+                }";
+              }
             ];
 
           systemd.services = lib.mapAttrs' (
@@ -867,6 +873,7 @@ _: {
                 frameAncestors
                 probePaths
                 lanOnly
+                rootRedirect
                 ;
             }
           ) vhostEntries;
