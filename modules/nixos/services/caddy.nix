@@ -562,6 +562,23 @@ _: {
           }
         '';
 
+      # Root redirect (registry vHost.rootRedirect): an API-only backend has
+      # no page at `/` — its own 404 is by design — while the dashboard tile's
+      # default href and a typed URL both land there. The edge answers `GET /`
+      # with a 302 to a page the same vHost serves. `redir` sorts ahead of
+      # every `handle`, so it runs on every layer; a non-permanent code keeps
+      # the answer out of the browser's cache for the day the target moves.
+      rootRedirectBlock =
+        target:
+        lib.optionalString (target != null) ''
+          # root-redirect:${target}
+          @rootRedirect {
+            method GET
+            path /
+          }
+          redir @rootRedirect "${target}" 302
+        '';
+
       renderVHost =
         v:
         let
@@ -608,12 +625,14 @@ _: {
                 inherit (v) lanOnly;
               };
         in
-        if (v.probePaths or [ ]) == [ ] then
-          base
-        else
-          {
-            extraConfig = syntheticProbeBlock v.probePaths + base.extraConfig;
-          };
+        {
+          extraConfig = rootRedirectBlock (v.rootRedirect or null) + (
+            if (v.probePaths or [ ]) == [ ] then
+              base.extraConfig
+            else
+              syntheticProbeBlock v.probePaths + base.extraConfig
+          );
+        };
 
       dnsLocalSubdomains = (import ../../../platforms/common/dns-local.nix).localSubdomains;
       # Deliberate exemptions: (none live — the former voice/whisper
@@ -792,6 +811,16 @@ _: {
                     Paths answered with 200 "ok" by Caddy before any
                     auth/proxy handle (on-demand backends: a tile probe must
                     not activate the backend).
+                  '';
+                };
+                rootRedirect = lib.mkOption {
+                  type = lib.types.nullOr lib.types.str;
+                  default = null;
+                  description = ''
+                    Path on this vHost that a request for its root is sent
+                    to: `GET /` answers a 302 to it, ahead of the proxy, on
+                    every layer (the registry entry's vHost.rootRedirect, for
+                    an API-only backend that has no page at /).
                   '';
                 };
                 lanOnly = lib.mkOption {
