@@ -12,7 +12,9 @@ let
   script = lib.findFirst (word: lib.hasInfix "/bin/broadwell-watchdog" word) null (
     lib.splitString " " service.serviceConfig.ExecStart
   );
-  tcpProbe = lib.findFirst (package: (package.pname or package.name) == "tcp-probe") null service.path;
+  tcpProbe = lib.findFirst (
+    package: (package.pname or package.name) == "tcp-probe"
+  ) null service.path;
 in
 pkgs.runCommand "broadwell-watchdog-script-check"
   {

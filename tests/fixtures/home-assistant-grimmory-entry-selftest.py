@@ -17,7 +17,6 @@ Runs the script against a fake Grimmory API on loopback and checks:
 
 import http.server
 import json
-import os
 import socket
 import stat
 import subprocess
@@ -128,11 +127,17 @@ def run(config_dir, host, password_file=PASSWORD_FILE, wait="0"):
 
 
 def leaks(output):
-    return SECRET in output or "ACCESS-TOKEN-ONE" in output or "REFRESH-TOKEN-ONE" in output
+    return (
+        SECRET in output
+        or "ACCESS-TOKEN-ONE" in output
+        or "REFRESH-TOKEN-ONE" in output
+    )
 
 
 # The custom component and the config gate's report.
-manifest = json.loads((component / "custom_components/grimmory/manifest.json").read_text())
+manifest = json.loads(
+    (component / "custom_components/grimmory/manifest.json").read_text()
+)
 check("manifest domain", manifest.get("domain") == "grimmory", str(manifest))
 check("manifest version", manifest.get("version") == "1.1.0", str(manifest))
 check("manifest config_flow", manifest.get("config_flow") is True, str(manifest))
@@ -151,9 +156,17 @@ for name in (
     "update.py",
     "translations/en.json",
 ):
-    check(f"component carries {name}", (component / "custom_components/grimmory" / name).is_file(), name)
+    check(
+        f"component carries {name}",
+        (component / "custom_components/grimmory" / name).is_file(),
+        name,
+    )
 gate = json.loads(Path(report).read_text())
-check("config gate loaded the grimmory config flow", "grimmory" in gate.get("config_flows", []), str(gate.get("config_flows")))
+check(
+    "config gate loaded the grimmory config flow",
+    "grimmory" in gate.get("config_flows", []),
+    str(gate.get("config_flows")),
+)
 
 # 1. A fresh store beside an existing entry: the entry is added, the other
 #    entry stays untouched, the file is private and no secret is printed.
@@ -180,11 +193,22 @@ with tempfile.TemporaryDirectory() as scratch:
         "unique_id": "kept-uuid",
         "version": 1,
     }
-    store.write_text(json.dumps({"version": 1, "minor_version": 5, "key": "core.config_entries", "data": {"entries": [foreign]}}))
+    store.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "minor_version": 5,
+                "key": "core.config_entries",
+                "data": {"entries": [foreign]},
+            }
+        )
+    )
     server = start_server("ok")
     host = f"http://127.0.0.1:{server.server_address[1]}"
     result, output = run(config_dir, host)
-    check("fresh seed exits 0", result.returncode == 0, f"{result.returncode}: {output}")
+    check(
+        "fresh seed exits 0", result.returncode == 0, f"{result.returncode}: {output}"
+    )
     check("fresh seed does not leak secrets", not leaks(output), output)
     check("fresh seed logs in once", len(server.requests) == 1, str(server.requests))
     if server.requests:
@@ -198,7 +222,11 @@ with tempfile.TemporaryDirectory() as scratch:
     seeded = entries[1]
     check("seeded domain", seeded.get("domain") == "grimmory", str(seeded))
     check("seeded title", seeded.get("title") == "Grimmory", str(seeded))
-    check("seeded version", seeded.get("version") == 2 and seeded.get("minor_version") == 1, str(seeded))
+    check(
+        "seeded version",
+        seeded.get("version") == 2 and seeded.get("minor_version") == 1,
+        str(seeded),
+    )
     check("seeded unique_id", seeded.get("unique_id") == host, str(seeded))
     check("seeded entry_id length", len(seeded.get("entry_id", "")) == 26, str(seeded))
     check(
@@ -215,13 +243,23 @@ with tempfile.TemporaryDirectory() as scratch:
         str(seeded.get("data")),
     )
     check("seeded options empty", seeded.get("options") == {}, str(seeded))
-    check("store mode 0600", stat.S_IMODE(store.stat().st_mode) == 0o600, oct(store.stat().st_mode))
+    check(
+        "store mode 0600",
+        stat.S_IMODE(store.stat().st_mode) == 0o600,
+        oct(store.stat().st_mode),
+    )
 
     before = store.read_bytes()
     result, output = run(config_dir, host)
-    check("second run exits 0", result.returncode == 0, f"{result.returncode}: {output}")
+    check(
+        "second run exits 0", result.returncode == 0, f"{result.returncode}: {output}"
+    )
     check("second run changes nothing", store.read_bytes() == before, "store rewritten")
-    check("second run logs in no more", len(server.requests) == 1, str(len(server.requests)))
+    check(
+        "second run logs in no more",
+        len(server.requests) == 1,
+        str(len(server.requests)),
+    )
     stop_server(server)
 
 # 2. An unreachable Grimmory leaves the store absent and exits 0.
@@ -229,8 +267,14 @@ with tempfile.TemporaryDirectory() as scratch:
     config_dir = Path(scratch)
     host = f"http://127.0.0.1:{unused_port()}"
     result, output = run(config_dir, host)
-    check("unreachable exits 0", result.returncode == 0, f"{result.returncode}: {output}")
-    check("unreachable leaves no store", not (config_dir / ".storage" / "core.config_entries").exists(), "store created")
+    check(
+        "unreachable exits 0", result.returncode == 0, f"{result.returncode}: {output}"
+    )
+    check(
+        "unreachable leaves no store",
+        not (config_dir / ".storage" / "core.config_entries").exists(),
+        "store created",
+    )
     check("unreachable says so", "did not answer" in output, output)
     check("unreachable does not leak", not leaks(output), output)
 
@@ -241,7 +285,11 @@ with tempfile.TemporaryDirectory() as scratch:
     host = f"http://127.0.0.1:{server.server_address[1]}"
     result, output = run(config_dir, host)
     check("refused exits 0", result.returncode == 0, f"{result.returncode}: {output}")
-    check("refused leaves no store", not (config_dir / ".storage" / "core.config_entries").exists(), "store created")
+    check(
+        "refused leaves no store",
+        not (config_dir / ".storage" / "core.config_entries").exists(),
+        "store created",
+    )
     check("refused says so", "refused the admin login" in output, output)
     check("refused does not leak", not leaks(output), output)
     stop_server(server)
@@ -253,8 +301,14 @@ with tempfile.TemporaryDirectory() as scratch:
     server = start_server("fail")
     host = f"http://127.0.0.1:{server.server_address[1]}"
     result, output = run(config_dir, host)
-    check("failing API exits 0", result.returncode == 0, f"{result.returncode}: {output}")
-    check("failing API leaves no store", not (config_dir / ".storage" / "core.config_entries").exists(), "store created")
+    check(
+        "failing API exits 0", result.returncode == 0, f"{result.returncode}: {output}"
+    )
+    check(
+        "failing API leaves no store",
+        not (config_dir / ".storage" / "core.config_entries").exists(),
+        "store created",
+    )
     check("failing API says so", "did not answer" in output, output)
     stop_server(server)
 
@@ -268,9 +322,13 @@ with tempfile.TemporaryDirectory() as scratch:
     server = start_server("ok")
     host = f"http://127.0.0.1:{server.server_address[1]}"
     result, output = run(config_dir, host)
-    check("broken store exits 1", result.returncode == 1, f"{result.returncode}: {output}")
+    check(
+        "broken store exits 1", result.returncode == 1, f"{result.returncode}: {output}"
+    )
     check("broken store untouched", store.read_text() == "not json", store.read_text())
-    check("broken store logs in nowhere", len(server.requests) == 0, str(server.requests))
+    check(
+        "broken store logs in nowhere", len(server.requests) == 0, str(server.requests)
+    )
     check("broken store says so", "nothing was changed" in output, output)
     stop_server(server)
 
@@ -281,14 +339,30 @@ with tempfile.TemporaryDirectory() as scratch:
     server = start_server("ok")
     host = f"http://127.0.0.1:{server.server_address[1]}"
     result, output = run(config_dir, host, password_file=Path(scratch) / "missing")
-    check("missing password exits 0", result.returncode == 0, f"{result.returncode}: {output}")
-    check("missing password leaves no store", not (config_dir / ".storage" / "core.config_entries").exists(), "store created")
+    check(
+        "missing password exits 0",
+        result.returncode == 0,
+        f"{result.returncode}: {output}",
+    )
+    check(
+        "missing password leaves no store",
+        not (config_dir / ".storage" / "core.config_entries").exists(),
+        "store created",
+    )
     placeholder = Path(scratch) / "placeholder"
     placeholder.write_text("PLACEHOLDER\n")
     result, output = run(config_dir, host, password_file=placeholder)
-    check("placeholder exits 0", result.returncode == 0, f"{result.returncode}: {output}")
-    check("placeholder leaves no store", not (config_dir / ".storage" / "core.config_entries").exists(), "store created")
-    check("placeholder logs in nowhere", len(server.requests) == 0, str(server.requests))
+    check(
+        "placeholder exits 0", result.returncode == 0, f"{result.returncode}: {output}"
+    )
+    check(
+        "placeholder leaves no store",
+        not (config_dir / ".storage" / "core.config_entries").exists(),
+        "store created",
+    )
+    check(
+        "placeholder logs in nowhere", len(server.requests) == 0, str(server.requests)
+    )
     stop_server(server)
 
 if failures:

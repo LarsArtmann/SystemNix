@@ -26,7 +26,7 @@ name="forgejo.example"
 fail_after=3
 remind_after=1800
 webhook="$tmp/webhook"
-printf 'discord_webhook: https://discord.example/api/webhooks/1/x\n' > "$webhook"
+printf 'discord_webhook: https://discord.example/api/webhooks/1/x\n' >"$webhook"
 
 failed=0
 ok() { echo "ok    $*"; }
@@ -48,7 +48,7 @@ refutes() {
 
 # The fakes. Each names itself in the record of calls, then answers from its
 # file under $FACTS.
-cat > "$fake/ping" <<'EOF'
+cat >"$fake/ping" <<'EOF'
 #!/usr/bin/env bash
 printf 'ping %s\n' "$*" >> "$CALLS/ping"
 if [ -f "$FACTS/ping_fails_once" ]; then
@@ -57,7 +57,7 @@ if [ -f "$FACTS/ping_fails_once" ]; then
 fi
 [ "$(cat "$FACTS/ping")" = ok ]
 EOF
-cat > "$fake/dig" <<'EOF'
+cat >"$fake/dig" <<'EOF'
 #!/usr/bin/env bash
 printf 'dig %s\n' "$*" >> "$CALLS/dig"
 case "$1" in
@@ -67,12 +67,12 @@ esac
 [ "$verdict" = ok ] || exit 9
 echo "192.0.2.10"
 EOF
-cat > "$fake/tcp-probe" <<'EOF'
+cat >"$fake/tcp-probe" <<'EOF'
 #!/usr/bin/env bash
 printf 'tcp-probe %s\n' "$*" >> "$CALLS/tcp-probe"
 [ "$(cat "$FACTS/ssh")" = ok ]
 EOF
-cat > "$fake/curl" <<'EOF'
+cat >"$fake/curl" <<'EOF'
 #!/usr/bin/env bash
 printf 'curl %s\n' "$*" >> "$CALLS/curl"
 cat > "$CALLS/curl.config"
@@ -89,7 +89,7 @@ export PATH="$fake:$PATH"
 say() {
   local pair
   for pair in "$@"; do
-    printf '%s\n' "${pair#*=}" > "$facts/${pair%%=*}"
+    printf '%s\n' "${pair#*=}" >"$facts/${pair%%=*}"
   done
 }
 all_good() { say ping=ok ssh=ok dns_vip=ok dns_evo=ok curl=ok; }
@@ -106,7 +106,7 @@ run() {
   shift 2
   output="$(env FACTS="$facts" CALLS="$calls" DNS_ADDRESS="$vip" "$@" "$script" "$state" "$evo" "$vip" "$name" "$fail_after" "$remind_after" "$at" 2>&1)"
   rc=$?
-  verdict="$(sed -n 's/^verdict //p' "$state/last-run" 2> /dev/null)"
+  verdict="$(sed -n 's/^verdict //p' "$state/last-run" 2>/dev/null)"
   info "run $label at $at: rc=$rc verdict=$verdict"
 }
 pages() {
@@ -198,7 +198,7 @@ check "unarmed, the third bad run is an alert" test "$verdict" = alert
 check "unarmed, nothing is sent" test "$(pages)" = 0
 check "the journal says the page was not sent" grep -q "not armed (this host holds no webhook), so this page was not sent: evo-x2 or the LAN's DNS does not answer" <<<"$output"
 check "and the run still ends well" test "$rc" = 0
-: > "$tmp/empty"
+: >"$tmp/empty"
 fresh
 say ping=fail
 for time in 1000 1060 1120; do run "empty-$time" "$time" WEBHOOK_FILE="$tmp/empty"; done
@@ -235,7 +235,7 @@ check "a DNS virtual address that does not answer pages while the machine does" 
 check "the page tells both readings of the DNS" grep -q "dns=fail dns_at_evo_x2=ok" "$calls/curl"
 
 echo "== the forms of the webhook file"
-printf 'https://discord.example/api/webhooks/2/y\n\n' > "$tmp/bare"
+printf 'https://discord.example/api/webhooks/2/y\n\n' >"$tmp/bare"
 fresh
 say ping=fail
 for time in 1000 1060 1120; do run "bare-$time" "$time" WEBHOOK_FILE="$tmp/bare"; done
@@ -244,7 +244,7 @@ check "a bare address with line feeds after it reaches curl alone" grep -qx 'url
 echo "== a state file with other words in it"
 fresh
 say ping=fail
-printf 'failures many\nalerted 7x\nsomething else\n' > "$state/state"
+printf 'failures many\nalerted 7x\nsomething else\n' >"$state/state"
 for time in 1000 1060 1120; do run "garbage-$time" "$time" WEBHOOK_FILE="$webhook"; done
 check "a state that is not numbers counts nothing, so the third run pages" test "$verdict" = alert
 check "and starts the alert at its own time" state_has "alerted 1120"
@@ -264,14 +264,14 @@ port=21987
 nc -l 127.0.0.1 "$port" &
 listener=$!
 sleep 1
-"$probe" 127.0.0.1 "$port" > "$tmp/probe-open.log" 2>&1
+"$probe" 127.0.0.1 "$port" >"$tmp/probe-open.log" 2>&1
 rc=$?
 check "a port that takes a connection answers 0" test "$rc" = 0
-wait "$listener" 2> /dev/null
-"$probe" 127.0.0.1 "$port" > "$tmp/probe-closed.log" 2>&1
+wait "$listener" 2>/dev/null
+"$probe" 127.0.0.1 "$port" >"$tmp/probe-closed.log" 2>&1
 rc=$?
 check "a port nobody listens on is not 0" test "$rc" != 0
-"$probe" 127.0.0.1 > "$tmp/probe-usage.log" 2>&1
+"$probe" 127.0.0.1 >"$tmp/probe-usage.log" 2>&1
 rc=$?
 check "one argument alone is refused" test "$rc" = 2
 

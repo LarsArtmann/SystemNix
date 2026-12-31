@@ -663,7 +663,8 @@ let
   # carries in front of it (the `webhook` pin reads that prefix).
   watchdogCommand =
     config:
-    lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf config).serviceConfig.ExecStart;
+    lib.removePrefix "${pkgs.coreutils}/bin/env WEBHOOK_FILE=%d/webhook " (watchdogOf config)
+    .serviceConfig.ExecStart;
   watchdogPins = {
     timer =
       config:
@@ -684,8 +685,9 @@ let
       && service.DynamicUser == true
       && service.StateDirectory == watchdogName
       && watchdogScript config != null
-      && lib.removePrefix (watchdogScript config) (watchdogCommand config)
-      == " ${watch.stateDir} ${watch.watchedAddress} ${watch.dnsAddress} ${watch.dnsName} ${toString watch.failAfter} ${toString watch.remindAfter}";
+      &&
+        lib.removePrefix (watchdogScript config) (watchdogCommand config)
+        == " ${watch.stateDir} ${watch.watchedAddress} ${watch.dnsAddress} ${watch.dnsName} ${toString watch.failAfter} ${toString watch.remindAfter}";
     commands =
       config:
       let
@@ -786,9 +788,9 @@ let
     module:
     brokenConfig (
       {
-        broadwell.watchdog.webhookFile = pkgs.writeText "broadwell-watchdog.yaml" (
-          keyFile [ installed.broadwell.watchdog.ageRecipient ]
-        );
+        broadwell.watchdog.webhookFile = pkgs.writeText "broadwell-watchdog.yaml" (keyFile [
+          installed.broadwell.watchdog.ageRecipient
+        ]);
       }
       // module
     );
@@ -803,8 +805,7 @@ let
     {
       name = "watchdog arming rule: a file encrypted for another host leaves the watchdog unarmed, with no secret and no credential";
       pass =
-        !watchdogAnotherHost.broadwell.watchdog.webhookArmed
-        && watchdogPins.webhook watchdogAnotherHost;
+        !watchdogAnotherHost.broadwell.watchdog.webhookArmed && watchdogPins.webhook watchdogAnotherHost;
     }
     {
       name = "watchdog arming rule: the installed unit's command line is the script and its six arguments, the webhook only in front of them";
@@ -812,19 +813,17 @@ let
     }
     {
       name = "watchdog arming rule: the pin refuses an armed unit that loads no credential";
-      pass = !(
-        watchdogPins.webhook (watchdogArmedWith {
+      pass =
+        !(watchdogPins.webhook (watchdogArmedWith {
           systemd.services.${watchdogName}.serviceConfig.LoadCredential = lib.mkForce [ ];
-        })
-      );
+        }));
     }
     {
       name = "watchdog arming rule: the pin refuses an armed unit whose command line lost the webhook";
-      pass = !(
-        watchdogPins.webhook (watchdogArmedWith {
+      pass =
+        !(watchdogPins.webhook (watchdogArmedWith {
           systemd.services.${watchdogName}.serviceConfig.ExecStart = lib.mkForce (watchdogScript installed);
-        })
-      );
+        }));
     }
   ];
 
@@ -1529,8 +1528,7 @@ let
       name = "installed: no secret is declared beyond the client key, the runner's registration token, the NetBird enrollment key and the watchdog's webhook (the last two only while their files are in the tree)";
       pass =
         builtins.all (
-          key:
-          key == clientKey || key == registration || key == netbirdSetupKey || key == webhookKey
+          key: key == clientKey || key == registration || key == netbirdSetupKey || key == webhookKey
         ) declaredKeys
         && (builtins.elem netbirdSetupKey declaredKeys) == netbirdKeyIsArmed
         && (builtins.elem webhookKey declaredKeys) == installed.broadwell.watchdog.webhookArmed;
@@ -1542,8 +1540,7 @@ let
         || (
           builtins.filter (
             key: key != registration && key != netbirdSetupKey && key != webhookKey
-          ) declaredKeys
-          == [ clientKey ]
+          ) declaredKeys == [ clientKey ]
           && installed.sops.secrets.${clientKey}.sopsFile == installed.broadwell.crush.clientKeyFile
           && installed.sops.secrets.${clientKey}.key == "client_key"
           && installed.sops.secrets.${clientKey}.owner == "lars"
@@ -1622,26 +1619,26 @@ let
     }
     {
       name = "runner: takeSharedLabels on without both shared labels is refused at evaluation";
-      pass =
-        builtins.any (assertion: !assertion.assertion)
-        ((brokenConfig {
+      pass = builtins.any (assertion: !assertion.assertion) (
+        (brokenConfig {
           broadwell.forgejoRunner.takeSharedLabels = true;
           services.forgejo-runner.instances.broadwell.settings.runner.labels = lib.mkForce [
             "broadwell:host"
             "native:host"
           ];
-        }).assertions);
+        }).assertions
+      );
     }
     {
       name = "runner: the opt-out label evo-x2 is refused at evaluation";
-      pass =
-        builtins.any (assertion: !assertion.assertion)
-        ((brokenConfig {
+      pass = builtins.any (assertion: !assertion.assertion) (
+        (brokenConfig {
           services.forgejo-runner.instances.broadwell.settings.runner.labels = lib.mkForce [
             "broadwell:host"
             "evo-x2:host"
           ];
-        }).assertions);
+        }).assertions
+      );
     }
     {
       name = "runner arming rule: no registration file, not armed";

@@ -31,7 +31,8 @@ let
 
   hook =
     # The module reads the hardware-identity input (the hwid CLI of the set), so it gets the flake's inputs here.
-    (import ../modules/nixos/services/television-hook.nix { inherit inputs; }).flake.nixosModules.television-hook;
+    (import ../modules/nixos/services/television-hook.nix { inherit inputs; })
+    .flake.nixosModules.television-hook;
 
   dnsLocal = import ../platforms/common/dns-local.nix;
 

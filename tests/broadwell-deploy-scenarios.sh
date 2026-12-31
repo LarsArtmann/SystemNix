@@ -436,7 +436,6 @@ expect_fed "an armed enrollment key reaches verify as true" 1 says "NETBIRD_ARME
 FACTS_JSON="$facts/netbird-off.json" run verify
 expect_fed "a configuration that declares no client feeds the other facts and off" 1 says "NETBIRD=false"
 
-
 echo "--- the off-box watchdog's facts"
 run test
 expect "a configuration from before the watchdog says so" says "watchdog       none: a configuration from before it"

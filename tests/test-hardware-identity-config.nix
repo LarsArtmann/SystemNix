@@ -132,13 +132,13 @@ let
   # A pending case is a line, not a failure; it names what is not there and what makes it arrive.
   failed = builtins.filter (c: !(c ? pending) && !c.ok) cases;
   pending = builtins.filter (c: c ? pending) cases;
-  describeCase =
-    c:
-    if c ? pending then "PENDING ${c.name}: ${c.pending}" else "OK   ${c.name}";
+  describeCase = c: if c ? pending then "PENDING ${c.name}: ${c.pending}" else "OK   ${c.name}";
   okLines = lib.concatStringsSep "\n" (map describeCase cases) + "\n";
   summary =
     "${toString (builtins.length cases - builtins.length pending)} cases OK"
-    + lib.optionalString (pending != [ ]) ", ${toString (builtins.length pending)} pending (named above)";
+    + lib.optionalString (
+      pending != [ ]
+    ) ", ${toString (builtins.length pending)} pending (named above)";
   report =
     "hardware-identity eval test FAILED: ${toString (builtins.length failed)} of"
     + " ${toString (builtins.length cases)} cases\n"
@@ -157,7 +157,9 @@ if failed == [ ] then
       test -e ${runs}
       # And on Linux, when the input carries the static package, this one built the television package and read
       # its hwid link.
-      ${lib.optionalString (pkgs.stdenv.hostPlatform.isLinux && staticHwid != null) "test -e ${televisionCarries}"}
+      ${lib.optionalString (
+        pkgs.stdenv.hostPlatform.isLinux && staticHwid != null
+      ) "test -e ${televisionCarries}"}
       echo "hardware-identity eval test: ${summary} of ${toString (builtins.length cases)}"
       touch $out
     ''
