@@ -3,13 +3,14 @@
 The LG 65UP75003LF (webOS 6.5.3) on the desk is a rooted machine of its own. It runs no Nix, so this folder holds
 the files that live on it and the script that puts them there:
 
-| File               | Lives on the television at                      | What it does                                                                                                                                                                                                                                        |
-| ------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `50-systemnix`     | `/var/lib/webosbrew/init.d/50-systemnix`        | The boot hook the Homebrew Channel's startup script runs at every boot through `run-parts`: DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the authority of dnsblockd put into the database of the set's browser |
-| `dnsblockd-ca.pem` | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem` | The certificate authority of dnsblockd on evo-x2: the dashboard and the block page answer HTTPS with certificates minted from it                                                                                                                    |
-| `hwid`             | `/var/lib/webosbrew/systemnix/hwid`             | The `hwid` CLI of hardware-identity, built statically for armv7l by its own flake (`hwidArmv7lStatic` of `pkgs/television.nix`): the fingerprint of the set                                                                                         |
-| `host-key.sha256`  | nowhere                                         | The fingerprint of the television's SSH host key; the script proves it before it sends anything                                                                                                                                                     |
-| `apply.sh`         | nowhere (it becomes `bin/television-apply`)     | Puts the files above on the television, starts the hook the way the boot does and reads every fact back, among them whether the hook ran since the kernel of the set started and the set's fingerprint; `--check` compares only                     |
+| File               | Lives on the television at                                        | What it does                                                                                                                                                                                                                                        |
+| ------------------ | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `50-systemnix`     | `/var/lib/webosbrew/init.d/50-systemnix`                          | The boot hook the Homebrew Channel's startup script runs at every boot through `run-parts`: DNS to dnsblockd only, the telnet shell limited to evo-x2, SSH with the key only, the authority of dnsblockd put into the database of the set's browser |
+| `dnsblockd-ca.pem` | `/var/lib/webosbrew/systemnix/dnsblockd-ca.pem`                   | The certificate authority of dnsblockd on evo-x2: the dashboard and the block page answer HTTPS with certificates minted from it                                                                                                                    |
+| `hwid`             | `/var/lib/webosbrew/systemnix/hwid`                               | The `hwid` CLI of hardware-identity, built statically for armv7l by its own flake (`hwidArmv7lStatic` of `pkgs/television.nix`): the fingerprint of the set                                                                                         |
+| `btop`, `btop-run` | `/var/lib/webosbrew/systemnix/btop`, `/home/root/.local/bin/btop` | The `btop` resource monitor, built statically for armv7l by the flake (`btop-armv7l-static`, musl, GPU support off), and the launcher on the set's PATH that gives it `LANG=C.UTF-8` (the set has no UTF-8 locale)                                  |
+| `host-key.sha256`  | nowhere                                                           | The fingerprint of the television's SSH host key; the script proves it before it sends anything                                                                                                                                                     |
+| `apply.sh`         | nowhere (it becomes `bin/television-apply`)                       | Puts the files above on the television, starts the hook the way the boot does and reads every fact back, among them whether the hook ran since the kernel of the set started and the set's fingerprint; `--check` compares only                     |
 
 `pkgs/television.nix` renders them: the hook and the script take the television's address from
 `platforms/common/dns-local.nix` (`hostRecords.television`) and the two addresses of evo-x2 and dnsblockd from the
@@ -31,9 +32,10 @@ reads that file back. `television-hook.service` on evo-x2 runs the same comparis
 When something does not work, the script says what: a session the set did not run is named with the words that
 were sent, a set that cannot be read is named as that (not as facts that read as missing), and the label of a
 fingerprint is read whatever its spelling (it is the tool's, not the set's: `sha256 Fingerprint=` from OpenSSL 3.5
-on, `SHA256 Fingerprint=` before). Legs 20 to 26 of `tests/test-television-hook-vm.nix` run this script over ssh
+on, `SHA256 Fingerprint=` before). Legs 20 to 28 of `tests/test-television-hook-vm.nix` run this script over ssh
 against a stand-in of the set: the compare from a difference, the apply, the compare after it, a set that is off,
-an apply that fails halfway, one whose hook does not run, and the hwid file put there, read back and removed again.
+an apply that fails halfway, one whose hook does not run, and the hwid and btop files put there, read back and
+removed again.
 
 ## The hook's first line
 
@@ -61,6 +63,26 @@ script puts it beside the certificate, reads it back by its hash (the fact `hwid
 a file that is not an ELF of a 32-bit ARM machine, and the legs 25 and 26 run the path against the stand-in with a
 file of the tool's shape (the stand-in is no ARM machine and is not asked to run it). What the tool reads on the
 set, and its line: [docs/services/lg-tv.md](../../docs/services/lg-tv.md), "The fingerprint of the set".
+
+## btop on the set
+
+The set runs the `btop` resource monitor from `/home/root/.local/bin/btop` (in the set's PATH):
+`ssh -t root@television.home.lan btop`. The binary is `btop-armv7l-static` of the flake (nixpkgs' btop 1.4.8,
+cross-built statically against musl with `-DBTOP_GPU=OFF`: the set has no `/sys/class/drm`, and a GPU-enabled
+build prints `opendir: No such file or directory` over the screen at every start), named `btopArmv7lStatic` by the
+three call sites of this package. `btop-run` is the launcher the script writes to `/home/root/.local/bin/btop`: it
+exports `LANG=C.UTF-8` (the set has no UTF-8 locale and btop refuses to start without one) and execs
+`/var/lib/webosbrew/systemnix/btop`. The script reads both back by their hashes (facts `btop` and `btop_run`) and, on
+the set alone, runs the launcher's `--version`. The build refuses a binary that is not an ELF of a 32-bit ARM
+machine, as for the hwid; legs 27 and 28 run the path against the stand-in (which is no ARM machine and is not asked
+to run it). Read on the set:
+
+```sh
+ssh -t root@television.home.lan btop
+ssh root@television.home.lan /home/root/.local/bin/btop --version
+```
+
+Runbook: [docs/services/lg-tv.md](../../docs/services/lg-tv.md), "btop".
 
 ## Where the browser's trust lives
 
@@ -98,7 +120,8 @@ Nothing of this lives on a partition of its own. On the television:
 
 ```sh
 rm /var/lib/webosbrew/init.d/50-systemnix          # the next boot runs without the hook
-rm -r /var/lib/webosbrew/systemnix                 # the certificate and the hwid CLI
+rm -r /var/lib/webosbrew/systemnix                 # the certificate, the hwid CLI and btop
+rm /home/root/.local/bin/btop                     # the launcher on the set's PATH
 certutil -D -d sql:/mnt/lg/cache/webbrowser/chrome/nssdb -n dnsblockd-CA   # the browser's database without the entry
 iptables -F SYSTEMNIX_OUT; iptables -F SYSTEMNIX_IN  # right now: DNS and the telnet shell are open again
 ```
