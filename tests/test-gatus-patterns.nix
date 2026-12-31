@@ -990,6 +990,65 @@ in
             ];
           }
           {
+            # "Root FS Early Warning (93%)" (gatus-config.nix Monitoring
+            # group): production conditions verbatim against the HEALTHY
+            # mock, whose / line (89) carries the device name of the live
+            # boot. No pattern may pin a device label: the kernel numbers
+            # the NVMe devices per boot, and behind a label that had moved
+            # to the other disk this check was green from 89 to 98 percent
+            # used (2026-12-21 to 2026-12-31).
+            name = "[TEST] Root FS Early Warning (89 green, no device pin)";
+            url = "http://127.0.0.1:9400/metrics";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} *)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 9[3-9]*)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 100*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the / line reads 94 under the live
+            # device name. The pattern that pinned nvme1n1p6 stayed GREEN on
+            # this body (proven on the pinned binary, 2026-12-31): if this
+            # endpoint ever goes green, the threshold is phantom again.
+            name = "[TEST-RED] Root FS Early Warning fires at / 94";
+            url = "http://127.0.0.1:9400/metrics-root-94";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} *)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 9[3-9]*)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 100*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the / line reads 100.
+            name = "[TEST-RED] Root FS Early Warning fires at / 100";
+            url = "http://127.0.0.1:9400/metrics-root-100";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} *)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 9[3-9]*)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 100*)"
+            ];
+          }
+          {
+            # MUTATION (expected RED): the body has no / line at all (the
+            # fs-90 body carries /nix only). The two negative patterns alone
+            # pass vacuously on it; the positive presence leg must go red.
+            name = "[TEST-RED] Root FS Early Warning goes red without the / line";
+            url = "http://127.0.0.1:9400/metrics-fs-90";
+            interval = "5s";
+            conditions = [
+              "[STATUS] == 200"
+              "[BODY] == pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} *)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 9[3-9]*)"
+              "[BODY] != pat(*storage_collector_fs_used_percent{*,mount_point=\"/\"} 100*)"
+            ];
+          }
+          {
             # "BTRFS Pool Metadata Fill" (gatus-config.nix Filesystem group,
             # 2026-12-13): production conditions verbatim against the healthy
             # mock (pool 0). The HELP trap carries the armed pool text, so an
