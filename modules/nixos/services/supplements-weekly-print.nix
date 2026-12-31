@@ -46,7 +46,7 @@
       trackingPapers =
         inputs.tracking-papers.packages.${pkgs.stdenv.hostPlatform.system}.tracking-papers.overrideAttrs
           {
-            vendorHash = "sha256-ZMarRDHYZA3St18Z/IRrFR4wQFTJhEpdm1jAbe+aK8U=";
+            vendorHash = "sha256-g5hVnpRIOUzkEkH+R+F5AtUuasXFFQRQJRGwVNGzU2s=";
           };
       app = pkgs.callPackage "${inputs.tracking-papers}/pkgs/print-supplements-weekly.nix" {
         tracking-papers = trackingPapers;
