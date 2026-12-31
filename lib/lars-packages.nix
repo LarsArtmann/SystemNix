@@ -71,7 +71,7 @@ lib.filterAttrs (_: v: v != null) {
   art-dupl = flakePkg inputs.art-dupl;
   branching-flow =
     flakePkgShim inputs.branching-flow "default"
-      "sha256-vapbKuoQOf4EfRdL/nO+ZyP9JCKl8f6epsnVLrEhxEY=";
+      "sha256-1IOhOiaKVPA4Wy4x6ZX4W3sIy7Stdf+ktvGKx1NXSeg=";
   # Input is called brandid-lint, not go-branded-id — that name is taken by an
   # older non-flake source pin in flake.nix. CV's change gate takes the binary
   # from PATH.
@@ -135,7 +135,7 @@ lib.filterAttrs (_: v: v != null) {
   # (docs/todo/pipeline.md lock-wave row; got in ~/.cache/lc-deploy/build.log).
   go-humanize-linter =
     flakePkgShim inputs.go-humanize-linter "default"
-      "sha256-d9TQFDfPNkt5HqzemcesQwwt09nVC0qLu8f6qS9dE+4=";
+      "sha256-drfRSF6vDz4PVD6Mo4xL5W4viKLvBC3MRH+cwAknSKk=";
   # Churn × complexity hotspot CLI, the code-risk evidence source for
   # Overview's /risk matrix. Non-follower input. The fix is committed but
   # unpushed in ~/projects/go-hotspot (d647f65); drop the shim once it reaches
