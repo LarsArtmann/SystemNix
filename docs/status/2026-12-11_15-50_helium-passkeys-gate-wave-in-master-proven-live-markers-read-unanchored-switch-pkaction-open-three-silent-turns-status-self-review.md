@@ -68,7 +68,7 @@
 | Item | What is there | What is open | Blocker | Effort |
 | --- | --- | --- | --- | --- |
 | **Live effect of the wave** | T10 runs: KeePassXC has been up since 2026-12-11 08:14:43 (PID 2187054). T09's ini is in place with both vault keys. T11's policy file is in the actions directory | T11: polkit does not list the action; the system is not anchored; a login was not observed | the storm, another session's in-flight deploy, the open polkit question | S, once calm |
-| **T12's two vault gauges** | the policy line works | `system_keepassxc_running` and `system_keepassxc_proxy_alive` read 0 while both processes run: their `pgrep -x` names do not exist on this package | fix the two patterns | none | S |
+| **T12's two vault gauges** | the policy line works | `system_keepassxc_running` and `system_keepassxc_proxy_alive` read 0 while both processes run: their `pgrep -x` names do not exist on this package \| fix the two patterns | none | S |
 | **T04, the ceremony itself** | everything around it is in place | has never run; no KeePassXC database exists on evo-x2 | owner | owner |
 | **T19, the MacBook** | plist, parity leg, three negative legs | no Mac proof, no Mac deploy; `org.chromium.Chromium` domain unconfirmed | owner | owner |
 | **O3** | draft file and post command | decision | owner | owner |

@@ -79,7 +79,8 @@
 - **A root input is never re-pointed** (nix refuses a `url` block and a `follows` attribute on one root input): `go-branded-id`/`brandid-lint` and `art-dupl`/`art-dupl-src` are two names over one source by design (2 nodes).
 - **A `deliberate` row in `lib/lock-audit.nix` excuses the rest** (9 nodes: hermes-agent's graph and the FOD-validated set above).
 - **A stale float is not a twin.** A consumer's copy of a floating source at an OLDER rev than root's moves that consumer's build when followed; it converges at a blanket lock wave and nowhere else. 42 such revs, among 54 sources at more than one rev, were stale on 2026-12-17 (the census counts a rev only when no pinned edge holds it too). List them with the real jq (crush's builtin cannot run this; it marks the stale floating revs):
-  ```bash
+
+```bash
 /run/current-system/sw/bin/jq -r '
   .nodes | [ to_entries[] | select(.value.locked.rev != null) | .value as $v
     | { repo: (($v.locked.owner // "") + "/" + ($v.locked.repo // "") | if . == "/" then $v.locked.url else . end),
@@ -92,7 +93,8 @@
   | .[] | (map(.lm) | max) as $new
       | (.[0].repo + ": " + (unique_by([.rev, .kind]) | map("\(.rev[0:8])[\(.kind)]" + (if .kind == "float" and ($new - .lm) >= 86400 then " stale \(((($new - .lm) / 86400) | floor))d" else "" end)) | join(" ")))
 ' flake.lock
-  ```
+```
+
 - A nested line whose consumer path became a follow is dead: nix accepts it silently at `nix flake metadata` and warns only at the next `nix flake lock` (`… has an override for a non-existent input …`). Remove it in the same change.
 - What remains duplicated is meant to: 55 classes, 172 nodes — pins the consumers declare themselves (106), `deliberate` rows (9), two root names over one source (2).
 

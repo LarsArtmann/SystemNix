@@ -87,7 +87,7 @@ Nothing is broken in the tree or on the host. What went badly in the session:
 | # | Task | Size | Blocks on |
 | --- | --- | --- | --- |
 | 1 | Deploy, then `xrt-smi examine` from `/run/current-system/sw/bin`: expect `NPU Strix Halo`; if "Could not find XRT setup script", the system-path shape differs from the store path | S | shared tree evaluating again (other session's `llama-chat.nix`) |
-| 2 | After deploy: `env \| grep XILINX_XRT equals the new package's `opt/xilinx/xrt; `readlink -f /run/current-system/sw/bin/xrt-smi inside the new package | S | 1 |
+| 2 | After deploy: `env \| grep XILINX_XRT` equals the new package's `opt/xilinx/xrt`; `readlink -f /run/current-system/sw/bin/xrt-smi` inside the new package | S | 1 |
 | 3 | Diagnose the `-12` (`amdxdna_alloc_msg_buffer` → `aie2_error_async_events_alloc`): reproduce with `xrt-smi examine` and a real NPU workload on the new boot state; if it returns, check IOMMU/SWIOTLB and `iommu.passthrough=0` | M | 1 |
 | 4 | Identify what called the driver at 2026-12-08 23:58:58 (question 1 below) | S | owner |
 | 5 | Toplevel eval and `nix flake check --no-build` on the shared tree once it is quiescent | S | other session |

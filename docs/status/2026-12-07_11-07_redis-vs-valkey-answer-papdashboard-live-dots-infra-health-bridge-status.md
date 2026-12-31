@@ -236,7 +236,8 @@ Caught by a second grep over the io-tier allowlist, corrected in the same sessio
 | 18 | Add `infra-health` to `system-health` monitored units if that list is meant to carry infra daemons | Low | S | Feature |
 | 19 | `README.md` for `pkgs/infra-health/` (the `nix-import-lint` precedent) | Low | S | Documentation |
 | 20 | Integration test for `cmd/infra-health` (flag parsing is tested, the serve/shutdown path is not) | Low | S | Quality |
-| 21 | Re-read `modules/nixos/services/infra-health.nix` top to bottom after the foreign 10:04 edit | Low | S | Quality || 22 | Replace the obsolete `services.postgresql.port` reads in `infra-health.nix:44` and `:71` with a non-obsolete source (the renamed path has no value on evo-x2, so the literal default needs a registered home) | Medium | S | Bug |
+| 21 | Re-read `modules/nixos/services/infra-health.nix` top to bottom after the foreign 10:04 edit | Low | S | Quality |
+| 22 | Replace the obsolete `services.postgresql.port` reads in `infra-health.nix:44` and `:71` with a non-obsolete source (the renamed path has no value on evo-x2, so the literal default needs a registered home) | Medium | S | Bug |
 | 23 | Upstream idea: a native TCP or command probe in PapDashboard tiles would retire the bridge | Low | L | Feature (ROADMAP) |
 
 Harvest note: items 1 to 8 are the direct follow-ups of this session. They were NOT harvested into

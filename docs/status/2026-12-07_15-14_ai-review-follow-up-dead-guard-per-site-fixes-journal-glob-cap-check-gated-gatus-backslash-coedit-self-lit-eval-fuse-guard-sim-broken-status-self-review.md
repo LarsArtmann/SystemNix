@@ -51,10 +51,10 @@ body (bash, proven here with a test function: the guard fired, the caller's `||`
 
 | Site | Decision | Reason read from the code |
 | --- | --- | --- |
-| `_forgejo-scripts.nix `default_head, both `branch=$(jq …) | `# dead-guard-ok + comment | The only two callers run it as `fhead=$(default_head …) \|\| fhead=""; a failed jq leaves `$branch empty and the `[[ -n ]] test IS the failure path |
-| `_forgejo-scripts.nix `gsha=$(awk …) | `# dead-guard-ok + comment | awk prints nothing and exits 0 when a ref is absent on GitHub; that is the forgejo-only branch the guard skips. A FAILED awk must abort: `\|\| true would read every branch as in sync (false green) |
-| `memory-emergency-guard.nix 1198-1199 | **real fix**: `\|\| old_epoch="", `\|\| old_lines="" | A real instance of the class. The `2>/dev/null says the pause file may be gone before awk opens it; under errexit that exits the guard AFTER this trip's SIGSTOPs (line 1154) and BEFORE the file that lists them is written, and the resume path (lines 1299-1331) SIGCONTs exactly the pgids it reads back from that file, so the frozen groups would never be released |
-| `monitor365.nix 1139-1140 | `\|\| AS_COUNT="", `\|\| AS_SUM="" | The unit script runs `bash -e; the curl one line above already degrades with `\|\| true. A failed pipeline now takes the designed path (no fresh export, the stale-export rule pages) instead of ending the watchdog |
+| `_forgejo-scripts.nix` `default_head`, both `branch=$(jq …)` | `# dead-guard-ok` + comment | The only two callers run it as `fhead=$(default_head …) \|\| fhead=""`; a failed jq leaves `$branch` empty and the `[[ -n ]]` test IS the failure path |
+| `_forgejo-scripts.nix` `gsha=$(awk …)` | `# dead-guard-ok` + comment | awk prints nothing and exits 0 when a ref is absent on GitHub; that is the forgejo-only branch the guard skips. A FAILED awk must abort: `\|\| true` would read every branch as in sync (false green) |
+| `memory-emergency-guard.nix` 1198-1199 | **real fix**: `\|\| old_epoch=""`, `\|\| old_lines=""` | A real instance of the class. The `2>/dev/null` says the pause file may be gone before awk opens it; under errexit that exits the guard AFTER this trip's SIGSTOPs (line 1154) and BEFORE the file that lists them is written, and the resume path (lines 1299-1331) SIGCONTs exactly the pgids it reads back from that file, so the frozen groups would never be released |
+| `monitor365.nix` 1139-1140 | `\|\| AS_COUNT=""`, `\|\| AS_SUM=""` | The unit script runs `bash -e`; the curl one line above already degrades with `\|\| true`. A failed pipeline now takes the designed path (no fresh export, the stale-export rule pages) instead of ending the watchdog |
 | `home.nix` `mounted_real` 748 | `# dead-guard-ok` + comment | awk prints nothing (exit 0) when no mount matches, which IS the not-mounted answer; all three callers (751, 754, 757) run the function inside an `if` condition |
 
 Proof, per artifact:

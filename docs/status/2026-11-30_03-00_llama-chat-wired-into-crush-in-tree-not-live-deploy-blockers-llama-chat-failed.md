@@ -30,7 +30,7 @@ The user asked why local AI models are not synced with Crush and said "make it w
 | The rendered rc after the change loads cleanly | `scripts/crush-rc-test.sh ~/.cache/crush-local-rc/crushrc --expect-model llama-chat/qwen3.6-35b-a3b-aggressive --expect-live llama-chat` → PASS ×5, 4 `provider add` statements, 1913 models |
 | The model answers through ai-meter | `usage.jsonl` line `2026-11-29T22:43:29Z` client `crush`, upstream `llama-chat`, model `qwen3.6-35b-a3b-aggressive`, status 200, prompt 36,654, completion 4, TTFT 59,916 ms, duration 67,217 ms |
 | Our edits were committed by the daemon | `git log -S 'crushLocalChatProvider'` → `772feac4a`; `git log -S 'gemma-4-12b-qat-uncensored'` → `edc77c065` |
-| The running system does not carry them | live rc store path unchanged; `crush models \| grep '^llama-chat/' → empty |
+| The running system does not carry them | live rc store path unchanged; `crush models \| grep '^llama-chat/'` → empty |
 | A deploy after the change did not carry it | generation 1036 (00:01) is `58d0d3e`; tree pins nixpkgs `78cc855`; the 00:10 deploy exited 0 but its toplevel is not the tree's |
 | The next shared-tree deploy failed to build | `/var/log/systemnix-deploys/2026-11-30_00-35-28.log` tail: `nh os switch FAILED (exit 1)`, `deploy exited code=1 … after 474s` |
 | The build failure is dnsblockd's stale generated templ file | same log lines 5829-5858: `dnsblockd-1bdb26e.drv` builder exit 1; `query_log_page_templ.go:15:2: templ redeclared` + unused import |

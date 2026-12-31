@@ -80,7 +80,7 @@ In `~/projects/crush-config`, now HEAD `a942fec`:
 | `scripts/test-ci-probe.sh` deleted (350 lines) | `abc0883` stat |
 | `modules/home-manager/crush.nix`: `ciProbe` option, `ciProbeGroup`, `ciProbeLine`, `ciProbeHookScript`, the `groups` entry | `abc0883` (`-36`) |
 | `flake.nix`: `rcNoCiProbe`, the presence/absence assertions, `all_hooks` token, `keep_other_hooks rc-no-ci-probe`, the shellcheck hook list, the `scripts-verify` list, the `hook-fixtures` leg | `abc0883` (`-32`) |
-| `docs/hooks.md row deleted, "ten hooks" → "nine hooks", option list corrected | `a942fec; `grep -c '^\| [a-z]' = 9 |
+| `docs/hooks.md` row deleted, "ten hooks" → "nine hooks", option list corrected | `a942fec`; `grep -c '^\| [a-z]'` = 9 |
 | `hooks.html` card (19 lines) | `a942fec` |
 | `README.md` CI-probe bullet (9 lines) | `a942fec` |
 | `FEATURES.md` "Ten registered hooks" → "Nine", shellcheck evidence reworded | `a942fec` |

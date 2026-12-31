@@ -27,7 +27,7 @@ report time: `8ca99ace9` (the daemon had already auto-committed the two snippet 
 | 7 | Plugin is enabled at runtime | `dms ipc call plugins list` → `paste-snippets [loaded]`; `plugin_settings.json` → `enabled: true`, `snippetsDir: ~/.local/share/snippets` |
 | 8 | Clipboard leg proven live | `dms cl copy` rc 0; `dms cl paste` returned the probe text; `dms cl history` listed it as ID 381 |
 | 9 | Keystroke leg proven to dispatch | `dms cl send-paste` rc 0 with `WAYLAND_DISPLAY=wayland-1` (same env as the DMS process, read from `/proc/10801/environ`); outside the session it fails `wayland connect … /run/user/1000/wayland-0: no such file` |
-| 10 | No paste errors in the DMS journal | `journalctl --user -u dms --since "14 days ago" grep for `snippet\|send-paste\|virtual-keyboard: only `Plugin loaded: paste-snippets lines |
+| 10 | No paste errors in the DMS journal | `journalctl --user -u dms --since "14 days ago"` grep for `snippet\|send-paste\|virtual-keyboard`: only `Plugin loaded: paste-snippets` lines |
 
 ## b) Partially done
 

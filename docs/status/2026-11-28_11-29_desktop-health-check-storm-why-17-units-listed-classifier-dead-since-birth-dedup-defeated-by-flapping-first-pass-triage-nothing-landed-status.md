@@ -85,7 +85,7 @@ What the draft does, and where it departs from the deployed script:
 | 5 | Transient units (`Transient=yes`) | listed | skipped: a `systemd-run` unit belongs to whoever ran it and never runs again |
 | 6 | Popup | any change of the set | only when a member appears that was not in the last notified set; a pure shrink is journal only |
 | 7 | State file | sha256 of the set | the member lines of the last notified set (the first run after deploy notifies once, then rewrites it) |
-| 8 | `check_user_service | dead code since the `\|\| true rework (open row in `docs/todo/monitoring.md) | removed |
+| 8 | `check_user_service` | dead code since the `\|\| true` rework (open row in `docs/todo/monitoring.md`) | removed |
 | 9 | Exit 1 while FAILED is non-empty, `-u critical`, title, 15-min timer, critical list, gated forgejo | | unchanged on purpose: changing the alerting contract is the owner's call (§g) |
 
 Known limits of the draft, by construction: a unit that fails twice between two health checks is reported as chronic at once (a pass in between is invisible); an alarm that alternates PASS/ALARM never reaches the health check and relies on its own `OnFailure` path; the ledger adds a second state directory (`~/.cache/service-health-check/failures/`).

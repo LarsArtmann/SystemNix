@@ -25,7 +25,7 @@ The blocked deploy had TWO causes, both upstream of SystemNix. Both are fixed at
 | 6 | Root-caused cause 2 to crm's `flake.nix` pin: go-cqrs-lite at `d0a91eda` (2026-11-26) predates `systemcatalog/v4/deployment.go` (`6c143cf33`, 2026-12-03 23:01); published `systemcatalog/v4.1.0` = `825434fb`, also lacks the file; crm compiles on this box ONLY through its dev `replace … => ../go-cqrs-lite/systemcatalog/v4` | `git merge-base --is-ancestor`, vendored tree listing in `/nix/store/gia7sy…-go-modules` (only `derive.go doc.go options.go`), `git ls-remote --tags` |
 | 7 | Fixed crm at the source: go-cqrs-lite pin → `20ca839fa` (pushed master, has the file); vendorHash → `sha256-xek6ggzA8e6c5SekjmN4gVne1K81qDOUgkqnDxc/gXM=`; crm `flake.lock` updated | crm commit `c9e60ab`, pathspec commit of `flake.nix` + `flake.lock` only |
 | 8 | Proved the crm fix by building the package: rc 0, `6a09ln7f…-kith-crm-dev` built | `~/.cache/deploy-fix/crm-build.log` |
-| 9 | Discovered that no crm rev since 12-03 19:24 can build hermetically, and the RUNNING crm is `cf27e79 (older than everything in the lock history I read) | `readlink -f /run/current-system/sw/bin/crm-server; `/nix/store \| grep kith-crm-… shows built outputs only up to `041cd66 |
+| 9 | Discovered that no crm rev since 12-03 19:24 can build hermetically, and the RUNNING crm is `cf27e79` (older than everything in the lock history I read) | `readlink -f /run/current-system/sw/bin/crm-server`; `/nix/store \| grep kith-crm-…` shows built outputs only up to `041cd66` |
 
 Auto-commit daemon commits that carry this session's SystemNix work: `9fc9154a9` (tracking-papers lock float), `9e19ff220` (crm lock float to the pushed-but-still-broken tip `bd1c8c4`).
 

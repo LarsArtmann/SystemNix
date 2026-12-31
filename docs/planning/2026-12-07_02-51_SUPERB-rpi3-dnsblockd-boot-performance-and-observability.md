@@ -392,6 +392,7 @@ session, the largest items here are `[blocked:deploy]`/`[blocked:push]` (library
 and the mapping decision flips the shape of half this plan. The executor runs
 `docs-health` → HARVEST at dispatch time, after T4's verdict, so the queue never carries a premise this session
 has not proven.
+
 ---
 
 ## 11. Execution log (instance crush-rpi3-perf, 2026-12-07 10:24–)

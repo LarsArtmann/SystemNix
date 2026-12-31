@@ -631,16 +631,31 @@ ext_of() {
   return 0
 }
 
+# split_tsv <line>: COLS gets the tab-separated fields, empty ones included. read(1)
+# cannot do this: a tab is IFS whitespace, so read collapses "a<TAB><TAB>b" to two
+# fields and shifts every column after an empty one.
+split_tsv() {
+  COLS=()
+  local rest=$1
+  while [[ ${rest} == *$'\t'* ]]; do
+    COLS+=("${rest%%$'\t'*}")
+    rest=${rest#*$'\t'}
+  done
+  COLS+=("${rest}")
+  return 0
+}
+
 # tsv_rows <file> <column>...: prints the rows of a header TSV reduced to the
 # named columns in the given order; a column a row may lack prints empty.
 tsv_rows() {
   local file=$1
   shift
   local header c i found
-  local -a h=() idx=()
-  IFS=$'\t' read -r header <"${file}" || true
+  local -a idx=()
+  IFS= read -r header <"${file}" || true
   header=${header%$'\r'}
-  IFS=$'\t' read -r -a h <<<"${header}"
+  split_tsv "${header}"
+  local -a h=("${COLS[@]}")
   for c in "$@"; do
     found=""
     for i in "${!h[@]}"; do
@@ -778,7 +793,10 @@ fi
 
 declare -A STATE_ID=()
 if [[ -r ${STATE} ]]; then
-  while IFS=$'\t' read -r sha docid _origin || [[ -n ${sha} ]]; do
+  while IFS= read -r line || [[ -n ${line} ]]; do
+    split_tsv "${line}"
+    sha=${COLS[0]}
+    docid=${COLS[1]:-}
     [[ -n ${sha} ]] || continue
     if [[ ! ${sha} =~ ^[0-9a-f]{64}$ || ! ${docid} =~ ^[0-9]+$ ]]; then
       if [[ ${sha} != sha256 ]]; then
@@ -821,10 +839,18 @@ if [[ -n ${METADATA} ]]; then
   while IFS= read -r line || [[ -n ${line} ]]; do
     line=${line%$'\r'}
     [[ -n ${line} ]] || continue
-    IFS=$'\t' read -r -a cols <<<"${line}"
+    split_tsv "${line}"
+    cols=("${COLS[@]}")
+    # A header is recognised by a known column name in its first field, not
+    # only by "path", so the columns may be in any order.
+    is_header=0
+    case ${cols[0]} in
+    path | sha256 | kind | doc_date | issuer | recipient | amount | currency | invoice_no | title | notes | entity | source_tag) is_header=1 ;;
+    *) ;;
+    esac
     if ((first)); then
       first=0
-      if [[ ${cols[0]} == path ]]; then
+      if ((is_header)); then
         # A header names the columns; the row order is then free. Columns the
         # script does not read (recipient, notes, source_tag) may be absent,
         # which an index past the last column expresses as an empty value.
@@ -873,6 +899,10 @@ D_DATE=""
 D_AMOUNT=""
 D_CUR=""
 D_INVNO=""
+# The document's calendar day from the row or the file name (never mtime):
+# what created is built from when there is a real date, and what the link
+# pass uses, so a receipt dated only in its file name can still be matched.
+D_DATE_EFF=""
 D_AMEX=0
 D_TAGS_CSV=""
 D_TAG_NAMES=()
@@ -1003,6 +1033,7 @@ derive_created() {
       fi
     fi
   fi
+  D_DATE_EFF=${d}
   if [[ -z ${d} ]]; then
     d=$(date -r "${ROOT}/${p}" +%F)
   fi
@@ -1092,7 +1123,7 @@ remember_eligible() {
     ELIG_TITLE+=("${D_TITLE}")
     ELIG_AMOUNT+=("${D_AMOUNT}")
     ELIG_CUR+=("${D_CUR}")
-    ELIG_DATE+=("${D_DATE}")
+    ELIG_DATE+=("${D_DATE_EFF}")
     ELIG_INVNO+=("${D_INVNO}")
     ELIG_ISSUER+=("${D_ISSUER}")
     ELIG_AMEX+=("${D_AMEX}")
@@ -1116,9 +1147,12 @@ for p in "${FILES[@]}"; do
   if [[ ${CLASS} != document ]]; then
     bump "skip-${CLASS}"
     if [[ ${CLASS} == other ]]; then
-      # The extension tells the staging step which converter is missing.
-      OTHER_EXT[${EXT}]=$(( ${OTHER_EXT[${EXT}]:-0} + 1 ))
-      printf 'SKIP-other %s %s (%s)\n' "${sha:0:12}" "${p}" "${EXT:-(none)}"
+      # The extension tells the staging step which converter is missing; an
+      # extension-less name is counted under "(none)" (an empty key would be
+      # an invalid associative-array subscript).
+      ext_key=${EXT:-(none)}
+      OTHER_EXT[${ext_key}]=$(( ${OTHER_EXT[${ext_key}]:-0} + 1 ))
+      printf 'SKIP-other %s %s (%s)\n' "${sha:0:12}" "${p}" "${ext_key}"
     else
       printf 'SKIP-%s %s %s\n' "${CLASS}" "${sha:0:12}" "${p}"
     fi
@@ -1267,8 +1301,18 @@ tx_day() {
 }
 
 load_transactions() {
-  local id provider balance amount currency desc ref merchant ts i
-  while IFS=$'\t' read -r id provider balance amount currency desc ref merchant ts; do
+  local line id provider balance amount currency desc ref merchant ts i
+  while IFS= read -r line || [[ -n ${line} ]]; do
+    split_tsv "${line}"
+    id=${COLS[0]}
+    provider=${COLS[1]:-}
+    balance=${COLS[2]:-}
+    amount=${COLS[3]:-}
+    currency=${COLS[4]:-}
+    desc=${COLS[5]:-}
+    ref=${COLS[6]:-}
+    merchant=${COLS[7]:-}
+    ts=${COLS[8]:-}
     [[ -n ${id} ]] || continue
     i=${#TX_ID[@]}
     TX_ID+=("${id}")
@@ -1626,16 +1670,27 @@ ledger_time() {
 
 if [[ -n ${STATEMENT_LEDGER} ]]; then
   tsv_rows "${STATEMENT_LEDGER}" provider balance_id window_start window_end currency relpath >"${TMPDIR_RUN}/ledger.tsv"
-  while IFS=$'\t' read -r provider balance ws we currency relpath; do
+  while IFS= read -r line || [[ -n ${line} ]]; do
+    split_tsv "${line}"
+    provider=${COLS[0]}
+    balance=${COLS[1]:-}
+    ws=${COLS[2]:-}
+    we=${COLS[3]:-}
+    currency=${COLS[4]:-}
+    relpath=${COLS[5]:-}
     [[ -n ${provider} ]] || continue
     relpath=${relpath#./}
-    sha=$(sha256sum "${ROOT}/${relpath}" | cut -d' ' -f1)
-    docid=${STATE_ID[${sha}]:-}
+    sha=""
+    docid=""
+    if [[ -f ${ROOT}/${relpath} ]]; then
+      sha=$(sha256sum "${ROOT}/${relpath}" | cut -d' ' -f1)
+      docid=${STATE_ID[${sha}]:-}
+    fi
     if [[ -z ${docid} ]]; then
       # The archive pass records every statement it has seen; a missing entry
-      # means the file was never archived, and a ledger row without a document
-      # would claim a statement that Paperless does not hold.
-      warn "statement not in the state file, archive it first: ${relpath}"
+      # means the file was never archived (or is absent from --root), and a
+      # ledger row without a document would claim a statement Paperless lacks.
+      warn "statement has no state entry (not archived, or missing under --root): ${relpath}"
       FAILED_ITEMS+=("${relpath}: statement has no archived document")
       bump ledger-missing
       continue

@@ -122,7 +122,7 @@
 | 27 | VM test for the bootstrap image contract: no secret needed at first activation, no `keepalived` unit | Medium | L | Quality |
 | 28 | Record cross-building a host's kernel and U-Boot from x86_64 in `docs/agents/nix-flakes.md` | Medium | S | Documentation |
 | 29 | The fixture's 10 red gateway legs: confirm they are the rows 254 / 485 set, or file what is missing | Medium | S | Quality |
-| 30 | `rpi3-deploy.sh: prove the `PATH export against a real sshd; name the cause when the read-back itself fails (`dd ... \|\| true turns it into a hash mismatch) | Low | S | Quality |
+| 30 | `rpi3-deploy.sh`: prove the `PATH` export against a real sshd; name the cause when the read-back itself fails (`dd ... \|\| true` turns it into a hash mismatch) | Low | S | Quality |
 | 31 | Existing rows: "Make rpi3-dns.home.lan resolve to the rpi3"; "rpi3-dns external emergency-mode alarm"; "Gateway-degraded posture signal"; "Second VPN nameserver 192.168.1.151"; "rpi3 netbird enrollment"; "Per-host §11 vendorHash gate (rpi3-dns + darwin parity)"; Gatus check for `192.168.1.151` | High | M | Feature |
 | 32 | BuildFlow's `dependabot-auto-configure` wants a `gomod` entry for `/pkgs/nix-import-lint` in `.github/dependabot.yml`: land it or record a deliberate non-fix | Low | S | Quality |
 | 33 | `docs-gates` on the shared tree after the docs change | Low | S | Quality |
