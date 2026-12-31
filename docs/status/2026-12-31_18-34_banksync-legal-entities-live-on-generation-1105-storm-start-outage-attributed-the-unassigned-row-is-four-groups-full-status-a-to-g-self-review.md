@@ -325,3 +325,82 @@ The profiles behind the 20 unassigned accounts are described by provider,
 type and count. Their names were read from the bank-sync database and are "a
 business profile" in every file of this repository (owner, 2026-12-14); the two
 company names are the ones the tree declares.
+
+## After the report (20:24 to 22:30, same session)
+
+The owner repeated the standing instruction. These are the steps taken since,
+in order, each verified before the next began.
+
+1. **The file's name.** The report was renamed twice. The first rename (about
+   18:45) held the auto-commit daemon off this tree from 18:52 to 19:17: its
+   deletion guard refuses to sweep the deletion of a file it saw written
+   within 30 minutes, and `git mv` is a deletion plus an addition
+   (`pma-daemon/deletionguard.go`, default window 30 m, read from the source).
+   The file went back under its committed name, and after the window it was
+   renamed to the name it carries now; seven citations moved with it (the
+   status index twice, the CHANGELOG entry, three library rows, one queue
+   row) and no earlier name remains in the tree (`git grep`). The lesson is
+   in `AGENTS.md`.
+2. **Re-pinned.** Generation 1106 (`2ed5af376`) and 1107 (`4acd53062`) carry
+   the same bank-sync input `37b5feca`; profile and running system agree.
+   The unit is up since 11:09:14 without a restart. `/banks` read again at
+   20:3x (raw HTTPS, 102,115 bytes): two entities and `Unassigned`. Five
+   ERROR lines at 21:05 to 21:17 (`context deadline exceeded` on a scan and
+   on three queries, among them the entities summaries of the patch stream)
+   are storm-time reads of the kind the journal held 111 times in the seven
+   days before the change.
+3. **Where "(Natural Person)" comes from:** nowhere in bank-sync, its upstream
+   repository or this tree; the books database holds the phrase only inside
+   stored bank terms. It is the owner's own category for his personal
+   profile. Question 1 stands.
+4. **A whole-tree format run damaged 31 documents (found at 21:0x, not this
+   session's run).** Daemon commit `01c4c8f4e` (20:26) carries a dprint run
+   over 517 markdown files. Compared with its parent by word cores (runs of
+   letters and digits), backtick counts and fence lines, 31 files lost about
+   470 words or backticks or a fence: bare pipes inside code spans on table
+   rows (the formatter ends the cell there and drops the overflow), two
+   rows on one line, a wrapped paragraph running into a rule line (joined
+   into a heading without spaces), and a fence inside a list item of
+   `docs/agents/nix-flakes.md` whose broken jq block left 12 anchors dead,
+   so `scripts/check-doc-links.sh` refused every hand commit. The 31 were
+   restored from the commit's parent (no later commit had touched them and
+   no file of the commit gained a word, so nothing of anyone's was left
+   out), then repaired at those structures: 52 pipes escaped, two rows
+   split, one blank line, the jq block made a standalone fence. Proof: each
+   file equals its authored bytes in words and backticks, and
+   `dprint fmt --config dprint.json --stdin md` on a copy now changes no
+   word, backtick or fence in 28 of them (three keep every word and lose one
+   list ordinal, a renumbering). My first escape dropped a closing backtick
+   per span; the compare against the authored bytes caught it before
+   anything was committed. Scripts and outputs under
+   `~/tmp/banksync-legal-entities/` (`repair-format-damage.py`). Harvested:
+   one queue row and one upstream-library row (the format step needs the
+   compare); CHANGELOG entry; lesson in `AGENTS.md`.
+5. **The storm starts, measured (section d, item 3).** Each of the seven
+   failed starts ran its whole start budget and was killed at 180 s
+   (`code=killed, status=9/KILL`, three minutes after `encryption enabled`):
+   the store's open took more than three minutes in that weather, against
+   25 s on the calm start that succeeded. A longer readiness gate alone
+   under a 3-minute budget would have saved none of the seven. Written into
+   the runbook paragraph.
+6. **`Monitor365 API (localhost:3001)` (section f, item 12), read.** The
+   10:37 battery read it during its restart in the storm (`/health`
+   unreachable beside a 200 on the UI); the 18:32 and 20:35 batteries read
+   it 200. The 21:06 and 21:50 deploys ended `code=1` with 2 failed each
+   (other sessions'; their failures unread here).
+7. **`scripts/verify-deployment.sh` (section f, item 11), fixed.** Liveness
+   is `/health`; the certificate-expiration checks are counted from
+   Gatus's store through `scripts/lib/gatus-store.sh` (7 endpoints on the
+   live store; an unreadable store warns, never reads as zero).
+   `scripts/test-gatus-store.sh`: 10 checks, three mutations red (no join,
+   no window, the old route back); `checks.x86_64-linux.verify-deployment-gatus-selftest`
+   built green in the sandbox. The queue row is ticked in both surfaces.
+8. **Not done in this pass.** The whole-flake walk (section b, item 1): the
+   box was not quiet (20:27: load 34, IO PSI some avg10 33 % and full 14 %,
+   six guard trips in the hour) and a full walk is the load class that rule
+   names. The three questions of section g wait for the owner.
+
+Self-harvest of this pass: the queue and the upstream library carry
+"buildflow: `dprint-format --fix` compares each file's word cores before and
+after" (`[blocked:push]`); the Gatus-probe row is ticked in the queue and in
+the services library.
