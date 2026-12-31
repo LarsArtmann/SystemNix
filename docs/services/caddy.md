@@ -99,24 +99,37 @@ A scratch Caddy of a rendered site needs `bind 127.0.0.1` inside the site
 block: a site address of `http://127.0.0.1:<port>` alone listens on every
 interface of the host (`*:39443` in `ss -ltn`, measured 2026-12-31).
 
-### 421 Misdirected Request, once per browser visit (HTTP/2 connection coalescing)
+### 421 Misdirected Request (HTTP/2 connection coalescing) — the guard is gone (2026-12-31)
 
-A browser that has an HTTP/2 connection open to one `*.home.lan` name
-reuses it for another name of the family when both share an address and the
-certificate covers both — every vHost here does (one address, the dnsblockd
-mint's wildcard leaf). The reused connection was opened with the SNI of the
-first name, and Caddy refuses a request whose `Host` names another site than
-that SNI (`strict_sni_host`, on by default): the first request answers `421
-Misdirected Request` with an empty body, the browser opens a connection of its
-own and repeats it. Seen on paperless-facts on 2026-12-31 (eight of the
-owner's visits, the access log naming `"sni":"dash.home.lan"` and
-`"sni":"grimmory.home.lan"`, `proto: HTTP/2.0`) and A/B proven on the
-wire: the same `GET /` with the SNI `paperless-facts.home.lan` answers 200,
-with the SNI `paperless.home.lan` and `Host: paperless-facts.home.lan` it
-answers 421. Nothing is lost and no page shows it; a client that does not
-retry (a script reusing a connection across names) would see it. Not turned
-off: `strict_sni_host off` would trade a security default for a wart the
-browser heals by itself.
+A browser that has an HTTP/2 connection open to one `*.home.lan` name reuses it
+for another name of the family when both share an address and the certificate
+covers both — every vHost here does (one address, the dnsblockd mint's wildcard
+leaf). The reused connection was opened with the SNI of the first name, and
+while `strict_sni_host on` stood in the `servers` block (2026-07-03,
+`a5e688cfe`) Caddy answered every such request `421 Misdirected Request` with
+an empty body. Earlier on 2026-12-31 the behavior was written down as a wart
+"the browser heals by itself" (and `strict_sni_host` as "on by default" — it
+is opt-in, Caddy's default is off); the access logs falsified both the same
+day: Chrome keeps the coalesced connection in its pool and serves background
+fetches from it indefinitely — ciview alone held 95 421s, one connection
+(`remote_port 61972`) answering `/api/overview` every five minutes for twelve
+hours, beside 91 in dash, 37 in quotaboard, 29 each in banksync and immich;
+only full navigations fall back to a fresh connection, so a polling page sat
+on stale data or an error banner for as long as the tab stayed open. A/B on
+the pinned 2.11.9 binary, one wildcard cert over both names, SNI `a` and
+`Host: b`: with the line, 421; without it, 200 served by the Host header. The
+knob's documented purpose is TLS client-auth sharing a listener, which no
+vHost here uses, and with one wildcard leaf covering every served name SNI
+strictness defends nothing. Removed 2026-12-31 (the `servers` block keeps the
+read-body timeout), live since generation 1105 (Caddy restarted 09:32:26); no
+421 in any access log since. The reproduction one-liner:
+
+```bash
+printf 'GET / HTTP/1.1\r\nHost: ciview.home.lan\r\nConnection: close\r\n\r\n' \
+  | openssl s_client -quiet -connect 192.168.1.150:443 -servername overview.home.lan
+```
+
+— 421 before the removal, 200 after.
 
 ## Unknown-host 404 page
 
