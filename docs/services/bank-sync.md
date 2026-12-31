@@ -267,10 +267,12 @@ profile name is not one of them (ruling above), so that profile's accounts
 stay under `Unassigned`, and so do the accounts of every other owner the
 books do not map (read on the host on 2026-12-31: six accounts of a profile
 named after its provider, six of a personal profile, seven of two business
-profiles, and one Qonto account of the holding entity, whose fourth balance
-the books leave unmapped). That row is expected to remain (3 + 5 owned, 20
-unowned: the rehearsal of 2026-12-30 and the host on 2026-12-31). Three
-guards hold it:
+profiles, and one Qonto account of the holding entity, which the books
+mapped later that day — `legalEntities` lists its balance too, so from the
+deploy that carries that edit it sits under the holding). That row is
+expected to remain (3 + 5 owned, 20 unowned on the host on 2026-12-31 and
+in the rehearsal of 2026-12-30; 4 + 5 owned, 19 unowned from the deploy
+that carries the edit of 2026-12-31). Three guards hold it:
 
 - `checks.x86_64-linux.bank-sync-legal-entities`: the host's unit starts
   with the file, every entity owns accounts and carries no registration
