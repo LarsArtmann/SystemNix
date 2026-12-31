@@ -374,8 +374,9 @@ in order, each verified before the next began.
    per span; the compare against the authored bytes caught it before
    anything was committed. Scripts and outputs under
    `~/tmp/banksync-legal-entities/` (`repair-format-damage.py`). Harvested:
-   one queue row and one upstream-library row (the format step needs the
-   compare); CHANGELOG entry; lesson in `AGENTS.md`.
+   one row in the upstream library, library only (the queue holds ready rows;
+   a push-gated row stays in its library); CHANGELOG entry; lesson in
+   `AGENTS.md`.
 5. **The storm starts, measured (section d, item 3).** Each of the seven
    failed starts ran its whole start budget and was killed at 180 s
    (`code=killed, status=9/KILL`, three minutes after `encryption enabled`):
@@ -438,9 +439,12 @@ references to two sops files that exist nowhere (`forgejo-runner-broadwell`,
 The TODO gate (rc 0), the link check and dprint on the edited documents are
 green; the pinned formatter changed nothing in the four code files.
 
-Self-harvest of this pass: the queue and the upstream library carry
-"buildflow: `dprint-format --fix` compares each file's word cores before and
-after" (`[blocked:push]`); the queue and the services library carry
-"scripts/verify-deployment.sh: read whether the Discord channel of SigNoz
-(deployed by signoz-provision) delivers" (`[ready]`); the Gatus-probe row
-is ticked in the queue and in the services library.
+Self-harvest of this pass: the upstream library carries "buildflow:
+`dprint-format --fix` compares each file's word cores before and after"
+(`[blocked:push]`, library only: the queue's routing rule keeps a push-gated
+row out of it); the Gatus-probe row is ticked in the queue and in the
+services library; two findings went into rows that were open, in the queue
+and in their libraries alike: the storm measurement into "Make the bank-sync
+readiness gate storm-tolerant" (services) and the validator's dead Discord
+leg into "SigNoz rule→Discord delivery E2E dry-fire" (monitoring). One row
+was minted today and one closed.
