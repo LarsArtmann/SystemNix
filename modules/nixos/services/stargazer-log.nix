@@ -141,120 +141,119 @@
       };
 
       config = lib.mkIf cfg.enable (
-        lib.mkMerge
-        [
-        # Service-integration registry entry: fans out to the Caddy vHost,
-        # the Gatus checks and the dashboard tile. No `backup` block: the
-        # census is rebuilt by every sweep (see the header). The whole path
-        # sits in optionalAttrs (the registry's guard, the shape of every
-        # sibling module): on a host without the integration module nothing
-        # is defined, so no option is named.
-        (lib.optionalAttrs (options ? services.integration) {
-          services.integration.${unit} = {
-            enable = true;
-            inherit subdomain;
-            # The bare unit name, the convention of the registry (`unitOf`
-            # keys systemd.services, the otel shapes and system-health by it;
-            # a ".service" suffix would name a unit that does not exist).
-            inherit unit;
-            inherit (cfg) port;
-            # Protected layer: the dashboard has no sign-in of its own, and
-            # POST /api/sweeps spends the token's rate limit. Clients outside
-            # the loopback range and the LAN pass through Pocket ID
-            # forward-auth; a LAN device does not. The unit binds loopback
-            # only; Caddy is the LAN door.
-            vHost.layer = "protected";
-            checks = [
-              {
+        lib.mkMerge [
+          # Service-integration registry entry: fans out to the Caddy vHost,
+          # the Gatus checks and the dashboard tile. No `backup` block: the
+          # census is rebuilt by every sweep (see the header). The whole path
+          # sits in optionalAttrs (the registry's guard, the shape of every
+          # sibling module): on a host without the integration module nothing
+          # is defined, so no option is named.
+          (lib.optionalAttrs (options ? services.integration) {
+            services.integration.${unit} = {
+              enable = true;
+              inherit subdomain;
+              # The bare unit name, the convention of the registry (`unitOf`
+              # keys systemd.services, the otel shapes and system-health by it;
+              # a ".service" suffix would name a unit that does not exist).
+              inherit unit;
+              inherit (cfg) port;
+              # Protected layer: the dashboard has no sign-in of its own, and
+              # POST /api/sweeps spends the token's rate limit. Clients outside
+              # the loopback range and the LAN pass through Pocket ID
+              # forward-auth; a LAN device does not. The unit binds loopback
+              # only; Caddy is the LAN door.
+              vHost.layer = "protected";
+              checks = [
+                {
+                  name = "stargazer-log";
+                  # The Gatus group of the forge and forgejo checks.
+                  group = "Development";
+                  # The liveness document of the preset spine: answered in
+                  # microseconds, never behind a sweep.
+                  path = "/healthz";
+                  interval = "60s";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\"status\":\"pass\"*)"
+                  ];
+                  alert = "stargazer-log down: ${publicHost} no longer answers its liveness document. Check: systemctl status ${unit}, journalctl -u ${unit} -n 50.";
+                }
+                {
+                  name = "stargazer-log census";
+                  group = "Development";
+                  # The census as JSON: 200 only when the sweep behind its TTL
+                  # succeeded (the token was accepted, GitHub answered); a failed
+                  # sweep is a 503 whatever the dashboard page shows. The first
+                  # request after the TTL pays for the sweep, so the client
+                  # outwaits the server's own thirty-second answer.
+                  path = "/api/stars";
+                  interval = "5m";
+                  client.timeout = "45s";
+                  alertFailureThreshold = 3;
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
+                  ];
+                  alert = "stargazer-log census: GET /api/stars does not answer the star census (the GitHub sweep fails: no token yet, a rejected token, the API's rate limit or GitHub itself). Check: journalctl -u ${unit} -n 50, the token step in docs/services/stargazer-log.md.";
+                }
+              ];
+              homepage = {
                 name = "stargazer-log";
-                # The Gatus group of the forge and forgejo checks.
+                # Beside the GitHub and Forgejo tiles: what the fleet's public
+                # repositories are worth on GitHub.
                 group = "Development";
-                # The liveness document of the preset spine: answered in
-                # microseconds, never behind a sweep.
-                path = "/healthz";
-                interval = "60s";
-                conditions = [
-                  "[STATUS] == 200"
-                  "[BODY] == pat(*\"status\":\"pass\"*)"
-                ];
-                alert = "stargazer-log down: ${publicHost} no longer answers its liveness document. Check: systemctl status ${unit}, journalctl -u ${unit} -n 50.";
-              }
-              {
-                name = "stargazer-log census";
-                group = "Development";
-                # The census as JSON: 200 only when the sweep behind its TTL
-                # succeeded (the token was accepted, GitHub answered); a failed
-                # sweep is a 503 whatever the dashboard page shows. The first
-                # request after the TTL pays for the sweep, so the client
-                # outwaits the server's own thirty-second answer.
-                path = "/api/stars";
-                interval = "5m";
-                client.timeout = "45s";
-                alertFailureThreshold = 3;
-                conditions = [
-                  "[STATUS] == 200"
-                  "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
-                ];
-                alert = "stargazer-log census: GET /api/stars does not answer the star census (the GitHub sweep fails: no token yet, a rejected token, the API's rate limit or GitHub itself). Check: journalctl -u ${unit} -n 50, the token step in docs/services/stargazer-log.md.";
-              }
-            ];
-            homepage = {
-              name = "stargazer-log";
-              # Beside the GitHub and Forgejo tiles: what the fleet's public
-              # repositories are worth on GitHub.
-              group = "Development";
-              description = "GitHub stars across the fleet's public repositories";
-              # The package's own mark: the brandAssets passthru rides the
-              # same rev as the binary (the timesheets pattern).
-              icon = "stargazer-log.svg";
-              iconFile = cfg.package.brandAssets + "/mark.svg";
-              # The tile probes liveness, never the page: a probe of the href
-              # would sweep GitHub every ten minutes and wait out a failed
-              # sweep (the llama-chat tile precedent: a 30 s probe that does
-              # the backend's work).
-              checkUrl = "http://127.0.0.1:${toString cfg.port}/healthz";
+                description = "GitHub stars across the fleet's public repositories";
+                # The package's own mark: the brandAssets passthru rides the
+                # same rev as the binary (the timesheets pattern).
+                icon = "stargazer-log.svg";
+                iconFile = cfg.package.brandAssets + "/mark.svg";
+                # The tile probes liveness, never the page: a probe of the href
+                # would sweep GitHub every ten minutes and wait out a failed
+                # sweep (the llama-chat tile precedent: a 30 s probe that does
+                # the backend's work).
+                checkUrl = "http://127.0.0.1:${toString cfg.port}/healthz";
+              };
+              monitored = true;
             };
-            monitored = true;
-          };
-        })
-        {
-          systemd.services.${unit} = {
-            description = "stargazer-log: the GitHub stars log of the fleet's public repositories";
-            wantedBy = [ "multi-user.target" ];
-            # Outbound HTTPS to api.github.com: the first request sweeps.
-            after = [ "network-online.target" ];
-            wants = [ "network-online.target" ];
-            startLimitBurst = 5;
-            startLimitIntervalSec = 300;
-            inherit onFailure;
-            serviceConfig = lib.mkMerge [
-              {
-                # The app sends READY=1, WATCHDOG=1 (at half the interval)
-                # and STOPPING=1.
-                Type = "notify";
-                WatchdogSec = "30s";
-                # No state to own: a dynamic user, and the token as a
-                # credential (PID 1 reads the root-owned sops file).
-                DynamicUser = true;
-                LoadCredential = lib.optional (cfg.tokenFile != null) "github_token:${cfg.tokenFile}";
-                Environment = [
-                  "APP_ADDR=${listen}"
-                  # The production posture of the upstream template unit:
-                  # the production header set and the 1 MiB body limit.
-                  "APPKIT_SECURITY=standard"
-                  "APP_STARS_TTL=${cfg.starsTtl}"
-                ];
-                ExecStart = "${lib.getExe launcher} ${lib.getExe cfg.package} serve";
-              }
-              (harden {
-                MemoryMax = "256M";
-                ProtectSystem = "strict";
-              })
-              (serviceDefaults { })
-              ioTier.service
-            ];
-          };
-        }
+          })
+          {
+            systemd.services.${unit} = {
+              description = "stargazer-log: the GitHub stars log of the fleet's public repositories";
+              wantedBy = [ "multi-user.target" ];
+              # Outbound HTTPS to api.github.com: the first request sweeps.
+              after = [ "network-online.target" ];
+              wants = [ "network-online.target" ];
+              startLimitBurst = 5;
+              startLimitIntervalSec = 300;
+              inherit onFailure;
+              serviceConfig = lib.mkMerge [
+                {
+                  # The app sends READY=1, WATCHDOG=1 (at half the interval)
+                  # and STOPPING=1.
+                  Type = "notify";
+                  WatchdogSec = "30s";
+                  # No state to own: a dynamic user, and the token as a
+                  # credential (PID 1 reads the root-owned sops file).
+                  DynamicUser = true;
+                  LoadCredential = lib.optional (cfg.tokenFile != null) "github_token:${cfg.tokenFile}";
+                  Environment = [
+                    "APP_ADDR=${listen}"
+                    # The production posture of the upstream template unit:
+                    # the production header set and the 1 MiB body limit.
+                    "APPKIT_SECURITY=standard"
+                    "APP_STARS_TTL=${cfg.starsTtl}"
+                  ];
+                  ExecStart = "${lib.getExe launcher} ${lib.getExe cfg.package} serve";
+                }
+                (harden {
+                  MemoryMax = "256M";
+                  ProtectSystem = "strict";
+                })
+                (serviceDefaults { })
+                ioTier.service
+              ];
+            };
+          }
         ]
       );
     };
