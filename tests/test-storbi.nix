@@ -34,6 +34,10 @@ let
     (mod "grimmory.nix" "grimmory")
     {
       options.users.primaryUser = lib.mkOption { type = lib.types.str; };
+      options.services.integration = lib.mkOption {
+        type = lib.types.attrsOf lib.types.anything;
+        default = { };
+      };
     }
     {
       networking.domain = "home.lan";
@@ -77,7 +81,7 @@ let
   asList = value: if builtins.isList value then value else [ value ];
   templateLines = lib.filter (line: line != "") (lib.splitString "\n" template.content);
   envFileOnUnit = asList both.systemd.services.storbi.serviceConfig.EnvironmentFile;
-  envFileOnStorbiOnly = storbiOnly.systemd.services.storbi.serviceConfig.EnvironmentFile;
+  envFileOnStorbiOnly = storbiOnly.systemd.services.storbi.serviceConfig.EnvironmentFile or null;
   storbiUnitEnv = both.systemd.services.storbi.serviceConfig.Environment;
   storbiOnlyEnv = storbiOnly.systemd.services.storbi.serviceConfig.Environment;
 
@@ -100,10 +104,10 @@ let
       both.services.storbi.environmentFile == template.path
       && envFileOnUnit == [ template.path ];
     storbi-env-on-unit =
-      storbiUnitEnv.STORBI_GRIMMORY_URL
-      == "http://127.0.0.1:${toString ports.grimmory}"
-      && storbiUnitEnv.STORBI_GRIMMORY_USERNAME == "storbi"
-      && storbiUnitEnv.STORBI_GRIMMORY_CURRENCY == "EUR";
+      lib.elem "STORBI_GRIMMORY_URL=http://127.0.0.1:${toString ports.grimmory}" storbiUnitEnv
+      && lib.elem "STORBI_GRIMMORY_USERNAME=storbi" storbiUnitEnv
+      && lib.elem "STORBI_GRIMMORY_CURRENCY=EUR" storbiUnitEnv
+      && !(lib.any (lib.hasPrefix "STORBI_GRIMMORY_PASSWORD") storbiUnitEnv);
     secret-declared-for-both =
       builtins.hasAttr "storbi_grimmory_password" both.sops.secrets
       && lib.hasSuffix "platforms/nixos/secrets/storbi.yaml" (toString secret.sopsFile)
@@ -137,7 +141,7 @@ let
       && envFileOnStorbiOnly == null
       && !(storbiOnly.services.storbi.environment ? STORBI_GRIMMORY_URL)
       && !(storbiOnly.services.storbi.environment ? STORBI_GRIMMORY_USERNAME)
-      && !(storbiOnlyEnv ? STORBI_GRIMMORY_URL);
+      && !(lib.any (lib.hasPrefix "STORBI_GRIMMORY_") storbiOnlyEnv);
     storbi-only-no-sops-surface =
       !(builtins.hasAttr "storbi_grimmory_password" storbiOnly.sops.secrets)
       && !(builtins.hasAttr "storbi-env" storbiOnly.sops.templates);
