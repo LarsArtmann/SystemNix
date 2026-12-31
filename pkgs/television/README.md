@@ -22,7 +22,7 @@ nix run .#television             # put the files there, start the hook through r
 nix run .#television -- --check  # compare only
 ```
 
-Both exit non-zero on any `DIFF` line. The script proves the television's host key first, so a device that takes
+Both exit non-zero on any `DIFF` line. **The set must be awake:** in standby webOS runs no Linux, so neither the Homebrew Channel's SSH daemon nor the hook's `dropbear` runs, and `television-apply` (which never wakes the set) exits `television-apply: no SSH answer from 192.168.1.10` from its host-key scan. Wake it with `nix run .#television-open -- --no-open --timeout 60` ([docs/services/lg-tv.md](../../docs/services/lg-tv.md), "Apply the files") or the remote, then run the check or the apply. The script proves the television's host key first, so a device that takes
 the television's address cannot be handed the key. The line `ran this boot` is the proof of the boot: the hook
 writes the age of the kernel into `/tmp` of the set when it runs, `/tmp` is empty at every boot, and the script
 reads that file back. `television-hook.service` on evo-x2 runs the same comparison every ten minutes
