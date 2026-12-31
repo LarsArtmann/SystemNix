@@ -133,6 +133,21 @@ ISP WAN is down.
   enables Pocket ID OIDC with auto-provisioning and force-only mode. The
   local admin username matches the Pocket ID user `lars`, so the first
   Pocket ID sign-in links to and keeps the admin permissions.
+- **Storbi service account:** when `services.storbi.enable` (evo-x2),
+  `grimmory-provision` also creates/converges the local library account
+  `storbi` (`Storbi inventory service`, `storbi@larsartmann.cloud`) for
+  Storbi's optional physical-books import. Grimmory's OIDC force-only mode
+  rejects local login for every non-admin account
+  (`AuthenticationService.loginUser`), so the account carries `admin: true`
+  and every other permission stays false; it is called only over loopback by
+  Storbi and is never a browser login. The password lives in
+  `platforms/nixos/secrets/storbi.yaml` key `storbi_grimmory_password`
+  (declared only when both services are enabled) and reaches the provisioner
+  as the `storbi-password` LoadCredential. The provisioner resets the
+  password through the admin API when a local login with the sops value
+  fails, and converges the account onto `Kanyu Library` and `Audible Library`.
+  Verify with `journalctl -u grimmory-provision -n 50 | grep 'storbi service account'`;
+  the Storbi side lives in [storbi.md](./storbi.md#grimmory-physical-books-integration).
 - **Kanyu's account:** Pocket ID must contain a user for Kanyu (with her
   passkey/iPad registered in Pocket ID). Her first Grimmory sign-in
   auto-provisions the user with download, OPDS and stats permissions on
