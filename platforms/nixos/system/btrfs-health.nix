@@ -28,6 +28,7 @@
 {
   pkgs,
   lib,
+  config,
   ...
 }:
 let
@@ -49,6 +50,27 @@ let
   # Metadata utilization above this is the actual 2026-06-26 crash precursor:
   # block GC before metadata-pool ENOSPC, independent of unallocated bytes.
   gcMetaBlockPct = 90;
+
+  # The filesystem the store jobs churn: nix-gc and nix-build-cleanup
+  # spend metadata on the filesystem that holds the nix store, the two
+  # balance jobs on the one they balance. From the guard's birth
+  # (2026-06-26) to 2026-09-07 the store was on the root and the guard
+  # read "/" alone; after the store moved to the Samsung it refused nix-gc
+  # over the ROOT's chunk state (0 to 1 MiB unallocated, 2026-12-22 to
+  # 2026-12-31, one abort per night) while the question it was written
+  # for is the store's own headroom. Longest mount point that is a prefix
+  # of the store directory: the store's own when it is a filesystem, /nix
+  # when that is, else the root.
+  gcStoreFs =
+    let
+      prefixes = lib.filter (m: lib.hasPrefix m config.nix.storeDir) (
+        builtins.attrNames config.fileSystems
+      );
+    in
+    if prefixes == [ ] then
+      "/"
+    else
+      builtins.head (lib.sort (a: b: builtins.stringLength b < builtins.stringLength a) prefixes);
 
   # ── Shared parser: btrfs filesystem usage → KEY=VALUE pairs on stdout ──────
   # Used by both the metrics collector and the GC guard.
@@ -169,31 +191,35 @@ let
       # timeout: same ioctl-wedge class as the metrics collector (2026-08-31);
       # on timeout the UNALLOC_BYTES default of 0 makes the guard ABORT GC —
       # fail-closed (no GC on unknown chunk headroom), never a hang on nix-gc.
-      eval "$(timeout 30 btrfs-chunk-check / 2>/dev/null)"
+      # The guarded filesystem is the first argument (default: the root).
+      # nix-gc and nix-build-cleanup pass the filesystem of the nix store;
+      # the balance jobs pass nothing and read the one they balance.
+      MOUNT="''${1:-/}"
+      eval "$(timeout 30 btrfs-chunk-check "$MOUNT" 2>/dev/null)"
       : "''${UNALLOC_BYTES:=0}"
       : "''${UNALLOC_PCT:=100}"
       : "''${META_PCT:=0}"
 
       if [ "$UNALLOC_BYTES" -lt ${toString gcMinUnallocBytes} ]; then
-        echo "BTRFS GUARD: ABORT — device-unallocated at ''${UNALLOC_BYTES} bytes (''${UNALLOC_PCT}%), below the ${toString gcMinUnallocBytes}-byte floor. GC metadata churn risks ENOSPC." >&2
-        echo "Chunk-headroom recovery runbook (in order):" >&2
-        echo "  1. Free extents: rm /btrfs-emergency-reserve (instant 10 GiB), let old btrbk snapshots expire" >&2
+        echo "BTRFS GUARD: ABORT — device-unallocated at ''${UNALLOC_BYTES} bytes (''${UNALLOC_PCT}%) on ''${MOUNT}, below the ${toString gcMinUnallocBytes}-byte floor. GC metadata churn risks ENOSPC." >&2
+        echo "Chunk-headroom recovery runbook for that filesystem (in order):" >&2
+        echo "  1. Free extents on it: on the root rm /btrfs-emergency-reserve (instant 10 GiB); on the store let old generations go; let old btrbk snapshots expire" >&2
         echo "  2. Wait for QUIET: zram <80% AND low IO pressure. Balance during pressure FROZE the machine (2026-08-24)" >&2
-        echo "  3. One bounded balance at idle IO: sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 /" >&2
+        echo "  3. One bounded balance at idle IO: sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 ''${MOUNT}" >&2
         echo "  4. Re-provision the reserve: sudo systemctl start btrfs-emergency-reserve" >&2
         echo "NEVER 'btrfs balance start' without step 1: with no freed extents there is no relocation write room and the IO livelock freezes the box (2026-08-24 crash #3: manual balance at 0% unalloc + zram 85%, dead in 2.5 min)." >&2
         exit 1
       fi
 
       if [ "$META_PCT" -gt ${toString gcMetaBlockPct} ]; then
-        echo "BTRFS GUARD: ABORT — metadata utilization at ''${META_PCT}% (> ${toString gcMetaBlockPct}%), the 2026-06-26 ENOSPC precursor. Run 'sudo systemctl start btrfs-balance-metadata.service' BEFORE reclaiming." >&2
+        echo "BTRFS GUARD: ABORT — metadata utilization at ''${META_PCT}% (> ${toString gcMetaBlockPct}%) on ''${MOUNT}, the 2026-06-26 ENOSPC precursor. Run 'sudo systemctl start btrfs-balance-metadata.service' BEFORE reclaiming." >&2
         exit 1
       fi
 
       if [ "$META_PCT" -gt 85 ]; then
         echo "BTRFS GUARD: WARNING — metadata at ''${META_PCT}% — GC proceeding but may increase metadata pressure" >&2
       else
-        echo "BTRFS GUARD: OK — device-unallocated=''${UNALLOC_PCT}% (''${UNALLOC_BYTES} bytes) metadata=''${META_PCT}%"
+        echo "BTRFS GUARD: OK — on ''${MOUNT}: device-unallocated=''${UNALLOC_PCT}% (''${UNALLOC_BYTES} bytes) metadata=''${META_PCT}%"
       fi
     '';
   };
@@ -841,11 +867,15 @@ in
       # triggers notify-failure (desktop notification). This PREVENTS the
       # 2026-06-26 crash: GC on a metadata-starved filesystem. IO-storm
       # refusals skip instead (ExecCondition, 2026-10-17).
+      # 2026-12-31: the guard reads the STORE's filesystem (gcStoreFs).
+      # It read the root alone until then, and so refused nix-gc every
+      # night over the root's 1 MiB of unallocated space while the store
+      # has lived on the Samsung since 2026-09-07.
       nix-gc = {
         inherit onFailure;
         serviceConfig = {
           ExecCondition = "${lib.getExe btrfsGcAdmission} --name nix-gc";
-          ExecStartPre = lib.getExe btrfsGcGuard;
+          ExecStartPre = "${lib.getExe btrfsGcGuard} ${gcStoreFs}";
         };
       };
 
@@ -854,7 +884,7 @@ in
       nix-build-cleanup = {
         serviceConfig = {
           ExecCondition = "${lib.getExe btrfsGcAdmission} --name nix-build-cleanup";
-          ExecStartPre = lib.getExe btrfsGcGuard;
+          ExecStartPre = "${lib.getExe btrfsGcGuard} ${gcStoreFs}";
         };
       };
 
