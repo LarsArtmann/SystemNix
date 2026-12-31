@@ -82,7 +82,8 @@
 let
   hookModule =
     # The module reads the hardware-identity input (the hwid CLI of the set), so it gets the flake's inputs here.
-    (import ../modules/nixos/services/television-hook.nix { inherit inputs; }).flake.nixosModules.television-hook;
+    (import ../modules/nixos/services/television-hook.nix { inherit inputs; })
+    .flake.nixosModules.television-hook;
 
   # The key as it is on evo-x2: a file of a user, 0600, not root's. The test
   # makes it after the boot and gives it to nobody.
@@ -99,13 +100,14 @@ let
   # The host key of the stand-in, made once: the ssh server of the node presents it, and a second build of the
   # package reads its fingerprint where the tree reads the real set's. The apply script takes its files from a path
   # its package exports, so nothing a caller sets can point it elsewhere.
-  standinHostKey = pkgs.runCommand "television-standin-host-key" { nativeBuildInputs = [ pkgs.openssh ]; }
-    ''
-      ssh-keygen -q -t ed25519 -N "" -C standin -f key
-      mkdir -p $out
-      cp key key.pub $out/
-      ssh-keygen -lf key.pub -E sha256 | awk '{print $2}' > $out/fingerprint
-    '';
+  standinHostKey =
+    pkgs.runCommand "television-standin-host-key" { nativeBuildInputs = [ pkgs.openssh ]; }
+      ''
+        ssh-keygen -q -t ed25519 -N "" -C standin -f key
+        mkdir -p $out
+        cp key key.pub $out/
+        ssh-keygen -lf key.pub -E sha256 | awk '{print $2}' > $out/fingerprint
+      '';
   standinSrc = pkgs.runCommand "television-standin-src" { } ''
     cp -r ${../pkgs/television} $out
     chmod -R u+w $out
@@ -183,7 +185,12 @@ in
     # remote part of the script ran on the tools of this system, and the client was not found.
     services.openssh = {
       enable = true;
-      hostKeys = [ { path = "/etc/ssh/standin_host_ed25519_key"; type = "ed25519"; } ];
+      hostKeys = [
+        {
+          path = "/etc/ssh/standin_host_ed25519_key";
+          type = "ed25519";
+        }
+      ];
       settings = {
         AuthorizedKeysFile = "/home/root/.ssh/authorized_keys";
         ForceCommand = "/run/current-system/sw/bin/env -i PATH=/usr/bin:/bin HOME=/home/root /run/current-system/sw/bin/busybox sh -c \"\$SSH_ORIGINAL_COMMAND\"";
