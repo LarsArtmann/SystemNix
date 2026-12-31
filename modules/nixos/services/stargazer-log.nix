@@ -190,12 +190,17 @@
                   path = "/api/stars";
                   interval = "5m";
                   client.timeout = "45s";
-                  alertFailureThreshold = 3;
                   conditions = [
                     "[STATUS] == 200"
                     "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
                   ];
-                  alert = "stargazer-log census: GET /api/stars does not answer the star census (the GitHub sweep fails: no token yet, a rejected token, the API's rate limit or GitHub itself). Check: journalctl -u ${unit} -n 50, the token step in docs/services/stargazer-log.md.";
+                  # KNOWN-RED until the owner sets the token: the secret ships
+                  # as a placeholder, every sweep answers 401 until then, and
+                  # a check that fails on purpose must not page. The day this
+                  # check first reads green the reason is stale: drop this
+                  # line and give the check its alert back (runbook: "The
+                  # token").
+                  knownRed = "the GitHub token is a placeholder until the owner mints a fine-grained PAT";
                 }
               ];
               homepage = {

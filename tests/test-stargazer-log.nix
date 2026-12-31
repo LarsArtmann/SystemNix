@@ -97,7 +97,9 @@ let
 
   findCheck = c: name: lib.findFirst (e: e.name == name) null c.services.gatus-config.extraEndpoints;
   livenessCheck = findCheck enabled "stargazer-log";
-  censusCheck = findCheck enabled "stargazer-log census";
+  censusReason = "the GitHub token is a placeholder until the owner mints a fine-grained PAT";
+  censusName = "stargazer-log census (KNOWN-RED: ${censusReason})";
+  censusCheck = findCheck enabled censusName;
   tile = lib.findFirst (t: t.name == "stargazer-log") null enabled.services.papdashboard.extraTiles;
   vhost = enabled.services.caddy.virtualHosts."stargazer-log.home.lan".extraConfig;
   inherit (import ../platforms/common/dns-local.nix) localSubdomains;
@@ -169,13 +171,19 @@ let
         "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
       ];
     gatus-census-outwaits-the-server = censusCheck.client.timeout == "45s";
-    # The threshold rides the alert entry (gatus failure-threshold).
-    gatus-census-pages-after-three = (lib.head censusCheck.alerts)."failure-threshold" == 3;
+    # KNOWN-RED until the owner sets the token: a check that fails on
+    # purpose carries the reason in its name and the gatus tag (the marker
+    # the chronic-red escalation reads) and pages nobody. The day it first
+    # reads green the reason is stale: drop knownRed, give the check its
+    # alert back.
+    gatus-census-known-red-named = lib.hasPrefix "stargazer-log census (KNOWN-RED: " censusCheck.name;
+    gatus-census-known-red-tag = censusCheck.tags == [ "known-red" ];
+    gatus-census-pages-nobody = censusCheck.alerts == [ ];
     gatus-rides-the-pipeline =
       builtins.all (name: builtins.any (e: e.name == name) enabled.services.gatus.settings.endpoints)
         [
           "stargazer-log"
-          "stargazer-log census"
+          censusName
         ];
     tile-present = tile != null;
     tile-group = tile.group == "Development";
