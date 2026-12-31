@@ -12,7 +12,7 @@
 //
 //	POST /page/{label}   one fact from gatus (the custom-provider body)
 //	POST /drill/{label}  a real ring now, the proof of the whole lane
-//	POST /mute           {"hours": N} — no ring until then (0 = unmute)
+//	POST /mute           {"hours": N} — no ring until then
 //	DELETE /mute         unmute
 //	GET  /healthz        armed, reachable, open incidents, counters
 //
@@ -23,6 +23,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -31,9 +32,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path"
 	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,18 +41,22 @@ import (
 )
 
 const (
-	maxBodyBytes       = 8 << 10
-	shutdownBudget     = 5 * time.Second
-	defaultRingVersion = "dev"
+	maxBodyBytes     = 8 << 10
+	shutdownBudget   = 5 * time.Second
+	heldLogInterval  = 10 * time.Minute
+	badgeDescription = "the max mute is 72 hours"
 )
 
-// labelPattern is what webphone accepts as a caller (its dialable set:
-// digits, letters, + * #, at most 32 characters) — the label IS the caller
-// the phone shows, so it is validated here and again at the Nix side.
-var labelPattern = regexp.MustCompile(`^[A-Za-z0-9+*#]{1,32}$`)
+// version is stamped by the Nix build (-X main.version).
+var version = "dev"
 
-// unreachable is the probe's verdict while the origin has not answered yet.
-var errNotProbed = errors.New("not probed yet")
+// labelPattern is what webphone accepts as a caller (its dialable set:
+// digits, letters, + * #, at most 32 characters). The label IS the caller
+// the phone shows, so it is validated here and again at the Nix side.
+var (
+	labelPattern = regexp.MustCompile(`^[A-Za-z0-9+*#]{1,32}$`)
+	originShape  = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(:[0-9]+)?$`)
+)
 
 type serverConfig struct {
 	listen          string
@@ -61,10 +64,7 @@ type serverConfig struct {
 	secretFile      string
 	webphoneOrigin  string
 	owner           string
-	ringFor         time.Duration
-	cooldown        time.Duration
-	remindEvery     time.Duration
-	maxRingsPerHour int
+	rules           Rules
 	tick            time.Duration
 	probeEvery      time.Duration
 	callTimeout     time.Duration
@@ -79,27 +79,33 @@ func parseConfig(arguments []string, output io.Writer) (serverConfig, error) {
 	flags.StringVar(&parsed.secretFile, "secret-file", "", "the webphone webhook secret; absent, empty or a PLACEHOLDER leaves the pager unarmed")
 	flags.StringVar(&parsed.webphoneOrigin, "webphone", "", "origin of webphone, https://host (required)")
 	flags.StringVar(&parsed.owner, "owner", "1000", "the extension the ring wakes (digits)")
-	flags.DurationVar(&parsed.ringFor, "ring-for", 45*time.Second, "how long one ring is left out before it is stood down")
-	flags.DurationVar(&parsed.cooldown, "cooldown", 5*time.Minute, "least time between two rings")
-	flags.DurationVar(&parsed.remindEvery, "remind-every", 30*time.Minute, "re-ring an incident that stays open, at this pace")
-	flags.IntVar(&parsed.maxRingsPerHour, "max-rings-per-hour", 4, "hard cap on rings in any hour")
+	flags.DurationVar(&parsed.rules.RingFor, "ring-for", 45*time.Second, "how long one ring is left out before it is stood down")
+	flags.DurationVar(&parsed.rules.Cooldown, "cooldown", 5*time.Minute, "least time between two rings")
+	flags.DurationVar(&parsed.rules.RemindEvery, "remind-every", 30*time.Minute, "re-ring an incident that stays open, at this pace")
+	flags.IntVar(&parsed.rules.MaxRingsPerHour, "max-rings-per-hour", 4, "hard cap on rings in any hour")
 	flags.DurationVar(&parsed.tick, "tick", 15*time.Second, "decision interval")
 	flags.DurationVar(&parsed.probeEvery, "probe-every", time.Minute, "how often webphone's /version is asked")
 	flags.DurationVar(&parsed.callTimeout, "call-timeout", 10*time.Second, "budget of one call to webphone")
 	if err := flags.Parse(arguments); err != nil {
 		return parsed, err
 	}
-	if parsed.listen == "" || !strings.HasPrefix(parsed.listen, "127.0.0.1:") {
+	if !strings.HasPrefix(parsed.listen, "127.0.0.1:") {
 		return parsed, errors.New("-listen must be 127.0.0.1:<port>: the pager takes orders from this host only")
 	}
 	if parsed.statePath == "" {
 		return parsed, errors.New("-state is required: an incident set that dies with the process would strand a ring")
 	}
-	if !strings.HasPrefix(parsed.webphoneOrigin, "https://") {
-		return parsed, errors.New("-webphone must be an https origin: the ring carries the webhook secret")
+	if !originShape.MatchString(parsed.webphoneOrigin) {
+		return parsed, errors.New("-webphone must be an https origin without a path: the ring carries the webhook secret")
 	}
-	if !regexp.MustCompile(`^[0-9]+$`).MatchString(parsed.owner) {
+	if !ownerPattern.MatchString(parsed.owner) {
 		return parsed, fmt.Errorf("-owner must be digits (an extension), got %q", parsed.owner)
+	}
+	if err := parsed.rules.validate(); err != nil {
+		return parsed, err
+	}
+	if parsed.tick <= 0 || parsed.probeEvery <= 0 || parsed.callTimeout <= 0 {
+		return parsed, errors.New("-tick, -probe-every and -call-timeout must be above zero")
 	}
 	return parsed, nil
 }
@@ -109,6 +115,14 @@ func parseConfig(arguments []string, output io.Writer) (serverConfig, error) {
 type delivery struct {
 	action Action
 	done   chan error
+}
+
+// reachability is what the probe learned about webphone, shared between
+// the probe goroutine and the handlers.
+type reachability struct {
+	ok    atomic.Bool
+	note  atomic.Value // the version, or the error with its time
+	start sync.Once
 }
 
 func main() {
@@ -125,24 +139,32 @@ func run(cfg serverConfig) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	rules := Rules{
-		Cooldown:        cfg.cooldown,
-		RemindEvery:     cfg.remindEvery,
-		RingFor:         cfg.ringFor,
-		MaxRingsPerHour: cfg.maxRingsPerHour,
-	}
 	webphone := NewWebphone(cfg.webphoneOrigin, cfg.secretFile, cfg.callTimeout)
-	pager := NewPager(rules, webphone.Armed)
-	if err := pager.Load(cfg.statePath); err != nil {
-		return fmt.Errorf("loading state: %w", err)
+	pager, err := NewPager(cfg.rules, webphone.Armed)
+	if err != nil {
+		return err
+	}
+	warning, err := pager.Load(cfg.statePath)
+	if err != nil {
+		return fmt.Errorf("loading the state file %s: %w", cfg.statePath, err)
+	}
+	if warning != "" {
+		log.Printf("pager state=reset reason=%q", warning)
 	}
 
 	// One worker delivers every action in order: a ring and its end are
 	// never in flight together, whatever the handlers and the ticker do.
 	deliveries := make(chan delivery, 64)
-	var reachable atomic.Bool
-	var reachableNote atomic.Value
+	var reach reachability
 	var wg sync.WaitGroup
+	enqueue := func(d delivery) bool {
+		select {
+		case deliveries <- d:
+			return true
+		case <-ctx.Done():
+			return false
+		}
+	}
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
@@ -156,35 +178,42 @@ func run(cfg serverConfig) error {
 					d.done <- err
 					continue
 				}
-				if err != nil {
-					log.Printf("pager delivery=failed kind=%s call_id=%s incident=%q error=%v (retried by the ticker)", d.action.Kind, d.action.CallID, d.action.Incident.Key, err)
-				}
 			}
 		}
 	}()
-
-	probeReachable(ctx, webphone, cfg.probeEvery, &reachable, &reachableNote)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		probeReachable(ctx, webphone, cfg.probeEvery, &reach)
+	}()
 
 	ticker := time.NewTicker(cfg.tick)
 	defer ticker.Stop()
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		lastHeld := map[string]time.Time{}
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
 				now := time.Now().UTC()
-				for _, action := range pager.Tick(now) {
+				actions, held := pager.Tick(now)
+				for _, action := range actions {
 					log.Printf("pager decision=%s call_id=%s incident=%q label=%s", action.Kind, action.CallID, action.Incident.Key, action.Label)
-					select {
-					case deliveries <- delivery{action: action}:
-					case <-ctx.Done():
-						return
+					enqueue(delivery{action: action})
+				}
+				if held != nil {
+					id := held.Incident.Key + " " + held.Reason
+					if now.Sub(lastHeld[id]) >= heldLogInterval {
+						lastHeld[id] = now
+						log.Printf("pager decision=held reason=%s incident=%q label=%s (an incident is due and no ring went out)", held.Reason, held.Incident.Key, held.Incident.Label)
 					}
 				}
-				pager.Persist(cfg.statePath)
+				if err := pager.Persist(cfg.statePath); err != nil {
+					log.Printf("pager state=save-failed error=%v", err)
+				}
 			}
 		}
 	}()
@@ -196,20 +225,30 @@ func run(cfg serverConfig) error {
 			http.Error(w, "label must be letters, digits or +*#, at most 32 characters", http.StatusBadRequest)
 			return
 		}
-		event, err := decodeEvent(r)
+		body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
 		if err != nil {
+			http.Error(w, "read body: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		event, err := ParseEvent(body)
+		if err != nil {
+			log.Printf("pager event=rejected error=%v body=%q", err, strings.TrimSpace(string(body)))
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
 		event.Label = label
 		now := time.Now().UTC()
-		for _, action := range pager.Apply(event, now) {
-			log.Printf("pager decision=%s call_id=%s incident=%q label=%s", action.Kind, action.CallID, action.Incident.Key, action.Label)
-			deliveries <- delivery{action: action}
+		actions := pager.Apply(event, now)
+		log.Printf("pager event=%s incident=%q label=%s open=%d armed=%v actions=%d", strings.ToLower(event.State), event.Key(), label, len(pager.OpenIncidents()), pager.Armed(), len(actions))
+		for _, action := range actions {
+			log.Printf("pager decision=%s call_id=%s incident=%q label=%s", action.Kind, action.CallID, event.Key(), label)
+			enqueue(delivery{action: action})
 		}
-		pager.Persist(cfg.statePath)
-		// Acknowledged like the stack's ring hook answers the dialplan:
-		// the sender (gatus) never waits on the phone.
+		if err := pager.Persist(cfg.statePath); err != nil {
+			log.Printf("pager state=save-failed error=%v", err)
+		}
+		// Acknowledged the way the stack's ring hook answers the
+		// dialplan: the sender (gatus) never waits on the phone.
 		w.WriteHeader(http.StatusAccepted)
 	})
 	mux.HandleFunc("POST /drill/{label}", func(w http.ResponseWriter, r *http.Request) {
@@ -219,60 +258,74 @@ func run(cfg serverConfig) error {
 			return
 		}
 		if !pager.Armed() {
-			writeJSON(w, http.StatusConflict, map[string]any{"drill": "unarmed", "hint": "the webhook secret is missing or a PLACEHOLDER: paste it into the sops file and restart phone-pager.service"})
+			writeJSON(w, http.StatusConflict, map[string]any{
+				"drill": "unarmed",
+				"hint":  "the webhook secret is missing or a PLACEHOLDER: paste it into the sops file and restart phone-pager.service",
+			})
 			return
 		}
 		callID := fmt.Sprintf("drill-%d", time.Now().Unix())
-		incident := Incident{Key: "drill/" + label, Label: label, FirstSeen: time.Now().UTC()}
+		incident := Incident{Key: "drill/" + label, Label: label}
 		done := make(chan error, 1)
-		select {
-		case deliveries <- delivery{action: Action{Kind: ActionRing, Label: label, CallID: callID, Incident: incident}, done: done}:
-		case <-ctx.Done():
+		if !enqueue(delivery{action: Action{Kind: ActionRing, Label: label, CallID: callID, Incident: incident}, done: done}) {
 			http.Error(w, "shutting down", http.StatusServiceUnavailable)
 			return
 		}
 		err := <-done
 		if err != nil {
+			log.Printf("pager decision=drill call_id=%s label=%s verdict=failed error=%v", callID, label, err)
 			writeJSON(w, http.StatusBadGateway, map[string]any{"drill": "failed", "call_id": callID, "error": err.Error()})
 			return
 		}
 		log.Printf("pager decision=drill call_id=%s label=%s verdict=delivered", callID, label)
-		writeJSON(w, http.StatusOK, map[string]any{"drill": "delivered", "call_id": callID, "ring_for_seconds": int(cfg.ringFor.Seconds())})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"drill":             "delivered",
+			"call_id":           callID,
+			"ring_for_seconds":  int(cfg.rules.RingFor.Seconds()),
+			"note":              "webphone took the ring; only the phone ringing proves the rest of the lane",
+		})
 		// The drill rings like a page and is stood down the same way.
 		go func() {
-			<-time.After(cfg.ringFor)
-			deliveries <- delivery{action: Action{Kind: ActionEnd, Label: label, CallID: callID, Incident: incident}}
+			select {
+			case <-time.After(cfg.rules.RingFor):
+			case <-ctx.Done():
+				return
+			}
+			enqueue(delivery{action: Action{Kind: ActionEnd, Label: label, CallID: callID, Incident: incident}})
 		}()
 	})
 	mux.HandleFunc("POST /mute", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Hours float64 `json:"hours"`
 		}
-		if err := decodeJSON(r, &body); err != nil {
-			http.Error(w, "body must be {\"hours\": N}", http.StatusBadRequest)
+		if err := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes)).Decode(&body); err != nil || body.Hours < 0 || body.Hours > 72 {
+			http.Error(w, "body must be {\"hours\": N} with N between 0 and 72 ("+badgeDescription+")", http.StatusBadRequest)
 			return
 		}
-		if body.Hours < 0 || body.Hours > 72 {
-			http.Error(w, "hours must be between 0 and 72", http.StatusBadRequest)
-			return
+		until := time.Time{}
+		if body.Hours > 0 {
+			until = time.Now().UTC().Add(time.Duration(body.Hours * float64(time.Hour)))
 		}
-		now := time.Now().UTC()
-		pager.SetMutedUntil(now.Add(time.Duration(body.Hours * float64(time.Hour))), now)
-		pager.Persist(cfg.statePath)
-		log.Printf("pager decision=mute hours=%g", body.Hours)
-		writeHealth(w, pager, webphone, cfg, &reachable, &reachableNote)
+		pager.SetMutedUntil(until, time.Now().UTC())
+		if err := pager.Persist(cfg.statePath); err != nil {
+			log.Printf("pager state=save-failed error=%v", err)
+		}
+		log.Printf("pager decision=mute hours=%g until=%s", body.Hours, until.Format(time.RFC3339))
+		writeHealth(w, pager, webphone, cfg, &reach)
 	})
-	mux.HandleFunc("DELETE /mute", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("DELETE /mute", func(w http.ResponseWriter, _ *http.Request) {
 		pager.SetMutedUntil(time.Time{}, time.Now().UTC())
-		pager.Persist(cfg.statePath)
+		if err := pager.Persist(cfg.statePath); err != nil {
+			log.Printf("pager state=save-failed error=%v", err)
+		}
 		log.Printf("pager decision=unmute")
-		writeHealth(w, pager, webphone, cfg, &reachable, &reachableNote)
+		writeHealth(w, pager, webphone, cfg, &reach)
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeHealth(w, pager, webphone, cfg, &reachable, &reachableNote)
+		writeHealth(w, pager, webphone, cfg, &reach)
 	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
-		writeHealth(w, pager, webphone, cfg, &reachable, &reachableNote)
+		writeHealth(w, pager, webphone, cfg, &reach)
 	})
 
 	srv := &http.Server{
@@ -283,22 +336,25 @@ func run(cfg serverConfig) error {
 		WriteTimeout:      15 * time.Second,
 	}
 	serveErr := make(chan error, 1)
-	go func() { serveErr <- srv.ListenAndServe() }()
-
+	listener, err := netListen(cfg.listen)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.listen, err)
+	}
+	log.Printf("pager listening on %s version=%s (webphone %s, owner %s, armed=%v, ring-for %s, cooldown %s, remind %s, cap %d/h)",
+		cfg.listen, version, cfg.webphoneOrigin, cfg.owner, pager.Armed(), cfg.rules.RingFor, cfg.rules.Cooldown, cfg.rules.RemindEvery, cfg.rules.MaxRingsPerHour)
 	open := pager.OpenIncidents()
-	log.Printf("pager listening on %s (webphone %s, owner %s, armed=%v, open incidents %d, ring-for %s, cooldown %s, remind %s, cap %d/h)",
-		cfg.listen, cfg.webphoneOrigin, cfg.owner, pager.Armed(), len(open), cfg.ringFor, cfg.cooldown, cfg.remindEvery, cfg.maxRingsPerHour)
 	for _, incident := range open {
 		log.Printf("pager state=open incident=%q label=%s since=%s (carried over from the state file)", incident.Key, incident.Label, incident.FirstSeen.Format(time.RFC3339))
 	}
 	if !pager.Armed() {
 		log.Printf("pager state=unarmed reason=the webhook secret is missing, empty or a PLACEHOLDER — page-tier incidents are recorded and journaled, none rings")
 	}
+	go func() { serveErr <- srv.Serve(listener) }()
 
 	select {
 	case err := <-serveErr:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("listen: %w", err)
+			return fmt.Errorf("serve: %w", err)
 		}
 	case <-ctx.Done():
 	}
@@ -307,8 +363,13 @@ func run(cfg serverConfig) error {
 	_ = srv.Shutdown(shutdownCtx)
 	stop()
 	wg.Wait()
-	pager.Persist(cfg.statePath)
-	return nil
+	return pager.Persist(cfg.statePath)
+}
+
+// netListen binds before the server goroutine starts, so a taken port is
+// an exit at once instead of a silent retry loop.
+func netListen(address string) (netListener, error) {
+	return listen("tcp", address)
 }
 
 // deliver performs one action and records its verdict in the pager.
@@ -320,8 +381,7 @@ func deliver(ctx context.Context, pager *Pager, webphone *Webphone, cfg serverCo
 		state = "end"
 	}
 	verdict, err := webphone.Ring(callCtx, cfg.owner, action.Label, action.CallID, state)
-	now := time.Now().UTC()
-	pager.Delivered(action, verdict, err, now)
+	pager.Delivered(action, verdict, err, time.Now().UTC())
 	if err != nil {
 		return err
 	}
@@ -334,18 +394,18 @@ func deliver(ctx context.Context, pager *Pager, webphone *Webphone, cfg serverCo
 // probeReachable keeps one shared flag: did webphone's /version answer in
 // time. A lane that cannot reach webphone rings nothing, so the gatus
 // self-check reads this flag and pages Discord about it.
-func probeReachable(ctx context.Context, webphone *Webphone, every time.Duration, reachable *atomic.Bool, note *atomic.Value) {
+func probeReachable(ctx context.Context, webphone *Webphone, every time.Duration, reach *reachability) {
 	probe := func() {
 		probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		version, err := webphone.Reach(probeCtx)
 		if err != nil {
-			reachable.Store(false)
-			note.Store(fmt.Sprintf("%s: %v", time.Now().UTC().Format(time.RFC3339), err))
+			reach.ok.Store(false)
+			reach.note.Store(fmt.Sprintf("%s: %v", time.Now().UTC().Format(time.RFC3339), err))
 			return
 		}
-		reachable.Store(true)
-		note.Store(version)
+		reach.ok.Store(true)
+		reach.note.Store(version)
 	}
 	probe()
 	ticker := time.NewTicker(every)
@@ -360,47 +420,25 @@ func probeReachable(ctx context.Context, webphone *Webphone, every time.Duration
 	}
 }
 
-func writeHealth(w http.ResponseWriter, pager *Pager, webphone *Webphone, cfg serverConfig, reachable *atomic.Bool, note *atomic.Value) {
+func writeHealth(w http.ResponseWriter, pager *Pager, webphone *Webphone, cfg serverConfig, reach *reachability) {
 	health := pager.Health()
-	health.Webphone = cfg.webphoneOrigin
-	health.WebphoneReachable = reachable.Load()
-	if v, ok := note.Load().(string); ok {
-		if reachable.Load() {
-			health.WebphoneVersion = v
-		} else {
-			health.WebphoneError = v
-		}
-	}
 	health.Version = version
+	health.Webphone = cfg.webphoneOrigin
+	health.WebphoneReachable = reach.ok.Load()
+	if note, ok := reach.note.Load().(string); ok {
+		if health.WebphoneReachable {
+			health.WebphoneVersion = note
+		} else {
+			health.WebphoneError = note
+		}
+	} else {
+		health.WebphoneError = "webphone was not probed yet"
+	}
 	writeJSON(w, http.StatusOK, health)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	enc := jsonNewEncoder(w)
-	_ = enc.Encode(body)
+	_ = json.NewEncoder(w).Encode(body)
 }
-
-func decodeEvent(r *http.Request) (Event, error) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
-	if err != nil {
-		return Event{}, fmt.Errorf("read body: %w", err)
-	}
-	return ParseEvent(body)
-}
-
-func decodeJSON(r *http.Request, target any) error {
-	body, err := io.ReadAll(io.LimitReader(r.Body, maxBodyBytes))
-	if err != nil {
-		return err
-	}
-	return jsonUnmarshal(body, target)
-}
-
-// ensure the imports used by both files resolve even when a helper moves.
-var (
-	_ = path.Base
-	_ = strconv.Itoa
-	_ = os.Getenv
-)
