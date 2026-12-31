@@ -121,7 +121,7 @@ the pinned 2.11.9 binary, one wildcard cert over both names, SNI `a` and
 knob's documented purpose is TLS client-auth sharing a listener, which no
 vHost here uses, and with one wildcard leaf covering every served name SNI
 strictness defends nothing. Removed 2026-12-31 (the `servers` block keeps the
-read-body timeout), live since generation 1105 (Caddy restarted 09:32:26); no
+read-body timeout), live since generation 1104 (switched 09:32, Caddy restarted 09:32:25); no
 421 in any access log since. The reproduction one-liner:
 
 ```bash
