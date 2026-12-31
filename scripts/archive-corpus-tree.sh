@@ -198,6 +198,10 @@ while (($#)); do
   esac
 done
 
+URL=${URL%/}
+# --only is a path prefix relative to the root: one spelling for all.
+ONLY=${ONLY#./}
+ONLY=${ONLY%/}
 [[ -n ${ROOT} ]] || die "--root is required"
 [[ -d ${ROOT} ]] || die "--root is not a directory: ${ROOT}"
 [[ -n ${STATE} ]] || die "--state is required"
@@ -919,6 +923,11 @@ DATE_OK=0
 
 add_tag() {
   local name=$1 t
+  # Paperless caps a tag name at 128 characters; a long folder name must not
+  # stop the archive, so the derived name is cut by code point like titles.
+  if ((${#name} > 128)); then
+    name=$(jq -rn --arg t "${name}" '$t[0:128]')
+  fi
   for t in "${D_TAG_NAMES[@]}"; do
     if [[ ${t,,} == "${name,,}" ]]; then
       return 0
@@ -1181,6 +1190,11 @@ for p in "${FILES[@]}"; do
   if [[ -n ${docid} ]]; then
     action=EXISTS
     bump exists
+    if ((TAG_EXISTING && DRY_RUN == 1)); then
+      # The plan names the write; whether the document already carries the
+      # tags can only be learned from Paperless, which a dry run does not ask.
+      action=EXISTS+tag
+    fi
     if ((TAG_EXISTING && DRY_RUN == 0)); then
       resolve_ids
       UP_CF=$(cf_json "${FIELD_SOURCE}" "${D_SOURCE_PATH}")
