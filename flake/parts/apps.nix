@@ -574,6 +574,22 @@
                 pkgs.sqlite
               ]
               (root + "/scripts/archive-qonto-corpus.sh");
+
+          archive-corpus-tree =
+            mkApp "archive-corpus-tree"
+              "Archive an exported folder tree into Paperless-ngx with deterministic metadata and a source_path field, and link its receipts to bank-sync transactions (checksum-driven, idempotent, dry-run first)"
+              [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.curl
+                pkgs.findutils
+                pkgs.gawk
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.jq
+                pkgs.sqlite
+              ]
+              (root + "/scripts/archive-corpus-tree.sh");
         };
     };
 }
