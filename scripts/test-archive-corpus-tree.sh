@@ -64,6 +64,7 @@ check() {
   fi
 }
 absent() { ! grep -qF -- "$1"; }
+absent_in() { ! grep -qF -- "$1" "$2"; }
 # has / lacks / matches <label> <needle> <text>, or without the text with
 # the text on stdin; *_in take a file instead.
 has() {
@@ -75,7 +76,7 @@ lacks() {
   if [[ $# -gt 2 ]]; then check "$1: lacks '$2'" absent "$2" <<<"$3"
   else check "$1: lacks '$2'" absent "$2"; fi
 }
-lacks_in() { check "$1: lacks '$2' in $3" absent "$2" "$3"; }
+lacks_in() { check "$1: lacks '$2' in $3" absent_in "$2" "$3"; }
 matches() {
   if [[ $# -gt 2 ]]; then check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"
   else check "$1: matches '$2'" grep -qE -- "$2"; fi
@@ -659,9 +660,11 @@ tx="${scratch}/tx.tsv"
   row bank-tx-4 bank chk-1 -5000 EUR -5000 card booked "Payee Beta" "" "" 2024-03-06T10:00:00+01:00 ""
   row bank-tx-7 bank chk-1 -777 EUR -777 transfer booked "Uebertrag alt" "" "" 2024-01-15T10:00:00+01:00 ""
   row transfer-44771122 Wise W-777 -1200 EUR -1200 transfer booked "Karte an jemanden" "" "" 2024-03-06T10:00:00+01:00 ""
-  # 3987 is inside 93987722, 9398772234 is inside 149398772234: neither is a whole word there
+  # 3987 is inside 93987722 and 9398772234 inside 149398772234: not whole words there.
+  # bank-tx-11 holds 3987 as a whole word: too short an invoice number to count as evidence.
   row bank-tx-9 bank chk-1 -100 EUR -100 card booked "Karte 93987722" "" "" 2024-03-04T10:00:00+01:00 ""
   row bank-tx-10 bank chk-1 -100 EUR -100 card booked "Karte 149398772234" "" "" 2024-03-04T10:00:00+01:00 ""
+  row bank-tx-11 bank chk-1 -100 EUR -100 card booked "Vorfall 3987" "" "" 2024-03-04T10:00:00+01:00 ""
 } >"${tx}"
 state5="${scratch}/state-link.tsv"
 row sha256 document_id origin >"${state5}"
@@ -695,12 +698,13 @@ run -- --root "${linkt}" --metadata "${meta5}" --state "${state5}" --link --tx "
   --links-out "${links}" --unmatched-out "${unmatched}" --bank-sync-url https://dashboard.example "${COMMON[@]}"
 eq "leg5: exit status" "${rc}" 0
 has_in "leg5: the fee row is left out of the matching" "(1 fee, balance, direct-debit and bank-detail rows left out" "${err}"
+has_in "leg5: every other transaction row takes part" "transactions: 10 rows from " "${err}"
 has "leg5: linked by reference" "LINK how=reference ${sha_ref:0:12} doc=510 bank/receipt/bank-tx-1 2024-03-02 Nord Handel" "${out}"
 has "leg5: linked by anchored-id, the Wise id without transfer-" "LINK how=anchored-id ${sha_wise:0:12} doc=517 Wise/receipt/44771122 transfer 44771122 receipt" "${out}"
 lacks "leg5: the Wise reference id is never the raw row id" "Wise/receipt/transfer-" "${out}"
 has "leg5: linked by amount+date (the FEE- row and the one outside the window do not count)" "LINK how=amount+date ${sha_bon:0:12} doc=513 bank/receipt/bank-tx-2 2024-03-05 Kassenbon" "${out}"
 has "leg5: ambiguous(2): two candidates, none named by the issuer" "UNMATCHED reason=ambiguous(2) ${sha_essen:0:12} doc=514 2024-03-05 Essen" "${out}"
-has "leg5: 3987 does not match a transaction holding 93987722" "UNMATCHED reason=no-amount ${sha_kurz:0:12} doc=511 2024-03-04 Beleg kurz" "${out}"
+has "leg5: 3987 does not link a transaction holding it inside 93987722, nor one holding it as a word" "UNMATCHED reason=no-amount ${sha_kurz:0:12} doc=511 2024-03-04 Beleg kurz" "${out}"
 has "leg5: a long invoice number inside a longer word is not a whole word" "UNMATCHED reason=no-amount ${sha_lang:0:12} doc=512 2024-03-04 Beleg lang" "${out}"
 lacks "leg5: neither short nor embedded invoice number links" "how=reference ${sha_kurz:0:12}" "${out}"
 lacks "leg5: the embedded long number does not link either" "how=reference ${sha_lang:0:12}" "${out}"

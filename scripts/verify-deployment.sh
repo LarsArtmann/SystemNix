@@ -127,7 +127,8 @@ fi
 # Check the Discord alert channel: the provisioner deploys it into SigNoz (the
 # sops key of the channel, `signoz-provision`), no design writes a webhook file
 # under /var/lib/signoz any more, and a validator posts no test alert. The
-# channel's delivery is not read here (queue: the SigNoz block of this script).
+# channel's delivery is not read here (the open row "SigNoz rule→Discord
+# delivery E2E dry-fire" carries it).
 log_info "SigNoz Discord channel: deployed by signoz-provision, its delivery not read by this script"
 
 # Check provisioned dashboards: every live dashboard is the one its file
