@@ -53,6 +53,7 @@ in
 
   testScript = ''
     base = "http://127.0.0.1:${port}"
+    token_file = "${tokenFile}"
 
     start_all()
 
@@ -105,16 +106,16 @@ in
         # Derived in the machine, never written into the tree.
         token = machine.succeed("printf 'ghp_%s\\n' \"$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \\n')\"").strip()
         # /etc/<file> is a link into the store: replace it by a plain file.
-        machine.succeed(f"rm -f ${tokenFile} && printf '%s\\n' '{token}' >{tokenFile}")
+        machine.succeed(f"rm -f {token_file} && printf '%s\\n' '{token}' >{token_file}")
+        cursor = machine.succeed("journalctl -u stargazer-log.service -n 1 --show-cursor").strip().split(" ", 1)[1]
         machine.succeed("systemctl restart stargazer-log.service")
         machine.wait_for_unit("stargazer-log.service")
         machine.wait_for_open_port(${port})
         pid = machine.succeed("systemctl show -p MainPID --value stargazer-log.service").strip()
         environ = machine.succeed(f"tr '\\0' '\\n' </proc/{pid}/environ")
         assert f"GITHUB_TOKEN={token}" in environ, "the token did not reach the process:\n" + environ
-        since = machine.succeed("systemctl show -p ExecMainStartTimestamp --value stargazer-log.service").strip()
         journal = machine.succeed(
-            "journalctl -u stargazer-log.service --no-pager --since '" + since + "'"
+            "journalctl -u stargazer-log.service --no-pager --after-cursor='" + cursor + "'"
         )
         assert "holds no GitHub token" not in journal, journal[-3000:]
 
