@@ -5622,6 +5622,7 @@
             expireWords = lib.splitString " " expireSvc.ExecStart;
             expirer = lib.head expireWords;
             maxAge = toString host.services.pim-sync.metricsMaxAgeSeconds;
+            legMaxAgeHost = toString host.services.pim-sync.legSuccessMaxAgeSeconds;
             freshChecks = lib.filter (
               e: e.name == "pim-sync-metrics-published"
             ) host.services.gatus-config.extraEndpoints;
@@ -5700,10 +5701,11 @@
               &&
                 lib.throwIfNot
                   (
-                    lib.length expireWords == 3
+                    lib.length expireWords == 4
                     && lib.hasSuffix "/bin/pim-sync-metrics-expire" expirer
                     && lib.elemAt expireWords 1 == "/var/lib/prometheus-node-exporter/textfile_collectors"
                     && lib.elemAt expireWords 2 == maxAge
+                    && lib.elemAt expireWords 3 == legMaxAgeHost
                     && expireSvc.User == "pim-sync"
                     && expireSvc.Type == "oneshot"
                     && host.systemd.timers.pim-sync-metrics-expire.timerConfig.OnUnitActiveSec == "5m"
@@ -5714,7 +5716,7 @@
                         "[BODY] == pat(*\npimsync_metrics_published_unix *)"
                       ]
                   )
-                  "pim-sync-secret-gate-selftest: the expirer must run as pim-sync against the collector dir with the configured max age on a 5-minute timer, and exactly one pim-sync-metrics-published Gatus check must carry the stamp presence condition"
+                  "pim-sync-secret-gate-selftest: the expirer must run as pim-sync against the collector dir with the configured publish and leg-success max ages on a 5-minute timer, and exactly one pim-sync-metrics-published Gatus check must carry the stamp presence condition"
                   true;
           in
           builtins.deepSeq contractGuards (
@@ -5802,28 +5804,53 @@
               [ "$(check "$cfg/client" "$cfg/dav" "$cfg/seeds")" -eq 0 ] || fail "real-shaped material with a seed must pass (exit 0)"
 
               # Metrics expirer: the REAL store script against a fixture
-              # collector dir (directory, then the max age in seconds).
+              # collector dir (directory, then the publish max age, then
+              # the leg-success max age in seconds; the leg arm is the
+              # live outcome watch, disarmed by the argument 0).
               exp="$fx/exp"
               mkdir -p "$exp"
+              LEG=1800
               expire() { rc_of "$expirer" "$@"; }
-              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "no published file must be a quiet no-op (exit 0)"
+              now=$(date +%s)
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "no published file must be a quiet no-op (exit 0)"
               printf 'pimsync_metrics_published_unix %s\n' "$(date +%s)" > "$exp/pim-sync.prom"
-              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "a fresh stamp must be kept (exit 0)"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a fresh stamp must be kept (exit 0)"
               [ -f "$exp/pim-sync.prom" ] || fail "a fresh stamp must keep the file"
               printf 'pimsync_metrics_published_unix %s\n' "$(( $(date +%s) - 4000 ))" > "$exp/pim-sync.prom"
-              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "an expired stamp must not fail the unit (exit 0)"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "an expired stamp must not fail the unit (exit 0)"
               [ ! -e "$exp/pim-sync.prom" ] || fail "an expired stamp must remove the published file"
               grep -q "published metrics expired (age .*s, max 1800s)" "$fx/out" || fail "the expiry must name the age and the max age"
               printf 'pimsync_leg_changes{leg="contacts-in"} 1\n' > "$exp/pim-sync.prom"
-              [ "$(expire "$exp" 1800)" -eq 0 ] || fail "a file without a stamp must not fail the unit (exit 0)"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a file without a stamp must not fail the unit (exit 0)"
               [ ! -e "$exp/pim-sync.prom" ] || fail "a file without a stamp must be removed"
               printf 'other\n' > "$exp/other.prom"
               printf 'pimsync_metrics_published_unix %s\n' "$(date +%s)" > "$exp/pim-sync.prom"
-              [ "$(expire "$exp" 1)" -eq 0 ] || fail "a stamp at most the max age old must be kept (exit 0)"
+              [ "$(expire "$exp" 1 "$LEG")" -eq 0 ] || fail "a stamp at most the max age old must be kept (exit 0)"
               [ -f "$exp/pim-sync.prom" ] || fail "a stamp at most the max age old must keep the file"
               [ -f "$exp/other.prom" ] || fail "the expirer must not touch other collector files"
 
-              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only; metrics publisher copies, stamps, publishes 0644; config check fails loud on missing, placeholder and wrong-shaped material; expirer removes a stale or unstamped copy)"
+              # The leg-success arm (2026-12-31): a fresh publish stamp with
+              # a stale success stamp must expire the copy (the outcome
+              # watch); the disarmed 0 must keep it; a never-green 0 stamp
+              # must expire once armed; a malformed stamp must be skipped.
+              printf 'pimsync_metrics_published_unix %s\npimsync_leg_last_success_unix{leg="contacts-in",account="personal"} %s\n' "$(date +%s)" "$now" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a fresh leg stamp must be kept (exit 0)"
+              [ -f "$exp/pim-sync.prom" ] || fail "a fresh leg stamp must keep the file"
+              printf 'pimsync_metrics_published_unix %s\npimsync_leg_last_success_unix{leg="contacts-in",account="work"} %s\n' "$(date +%s)" "$(( now - 4000 ))" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a stale leg stamp must not fail the unit (exit 0)"
+              [ ! -e "$exp/pim-sync.prom" ] || fail "a stale leg stamp must remove the published file"
+              grep -q "published metrics expired (leg success .*s old, max 1800s)" "$fx/out" || fail "the leg expiry must name the age and the max age"
+              printf 'pimsync_metrics_published_unix %s\npimsync_leg_last_success_unix{leg="contacts-out",account="personal"} %s\npimsync_leg_last_success_unix{leg="contacts-out",account="work"} %s\n' "$(date +%s)" "$now" "$(( now - 4000 ))" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800 0)" -eq 0 ] || fail "the disarmed watch must not fail the unit (exit 0)"
+              [ -f "$exp/pim-sync.prom" ] || fail "the disarmed watch (0) must keep the file even with a stale leg"
+              printf 'pimsync_metrics_published_unix %s\npimsync_leg_last_success_unix{leg="contacts-in",account="personal"} 0\n' "$(date +%s)" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a never-green 0 stamp must not fail the unit (exit 0)"
+              [ ! -e "$exp/pim-sync.prom" ] || fail "a never-green 0 stamp must expire the copy once armed"
+              printf 'pimsync_metrics_published_unix %s\npimsync_leg_last_success_unix{leg="x"} oops\npimsync_leg_last_success_unix{leg="y"} %s\n' "$(date +%s)" "$now" > "$exp/pim-sync.prom"
+              [ "$(expire "$exp" 1800 "$LEG")" -eq 0 ] || fail "a malformed leg stamp must be skipped quietly (exit 0)"
+              [ -f "$exp/pim-sync.prom" ] || fail "a malformed leg stamp must not remove the file when others are fresh"
+
+              echo "pim-sync secret gate OK (0 run, 1 skip, 255 fail; six materials gated; exit-3 tolerance dry-run only; metrics publisher copies, stamps, publishes 0644; config check fails loud on missing, placeholder and wrong-shaped material; expirer removes a stale or unstamped copy and, armed, one whose legs stopped going green)"
               touch $out
             ''
           );
