@@ -395,11 +395,19 @@
               exit 1
             fi
             storbi_update="$(jq -n --arg n "$storbi_name" --arg e "$storbi_email" --argjson library "$library_id" --argjson audio "$audio_library_id" '{name:$n,email:$e,permissions:{admin:true},assignedLibraries:[$library,$audio]}')"
-            curl -fsS --max-time 15 -X PUT "$api/api/v1/users/$storbi_id" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_update" >/dev/null
+            storbi_updated="$(curl -fsS --max-time 15 -X PUT "$api/api/v1/users/$storbi_id" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_update")"
+            if [ "$(jq -r '.permissions.admin // false' <<<"$storbi_updated")" != "true" ]; then
+              echo "grimmory-provision: storbi service account did not keep the admin permission (OIDC force-only blocks non-admin local logins)" >&2
+              exit 1
+            fi
             storbi_login="$(jq -n --arg u "$storbi_user" --arg p "$storbi_password" '{username:$u,password:$p}')"
             if ! curl -fsS --max-time 15 -X POST "$api/api/v1/auth/login" -H 'Content-Type: application/json' --data "$storbi_login" >/dev/null 2>&1; then
               storbi_password_update="$(jq -n --argjson id "$storbi_id" --arg p "$storbi_password" '{userId:$id,newPassword:$p}')"
               curl -fsS --max-time 15 -X PUT "$api/api/v1/users/change-user-password" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_password_update" >/dev/null
+              if ! curl -fsS --max-time 15 -X POST "$api/api/v1/auth/login" -H 'Content-Type: application/json' --data "$storbi_login" >/dev/null 2>&1; then
+                echo "grimmory-provision: storbi service account still cannot log in after the password reset" >&2
+                exit 1
+              fi
               echo "grimmory-provision: reset the storbi service account password from sops"
             fi
             echo "grimmory-provision: converged storbi service account ($storbi_user, libraries $library_id $audio_library_id)"
