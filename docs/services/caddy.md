@@ -59,6 +59,65 @@ the hand-written vHosts (GSC callback exemption, auth oauth2/pocket-id split,
 dns redirect pair) stay canonical while tile/gatus/monitored fan out from the
 registry; the blind table is down to alerts/logs/dnsblockd/paperless.
 
+### The root redirect of an API-only service (2026-12-31)
+
+A registry entry whose backend is an API sets `vHost.rootRedirect = "/path"`
+when that backend has no page at `/`: `renderVHost` then puts a six-line
+block at the top of the rendered site, ahead of everything the layer
+renders —
+
+```
+# root-redirect:/api/census?format=text
+@rootRedirect {
+  method GET
+  path /
+}
+redir @rootRedirect "/api/census?format=text" 302
+```
+
+— and Caddy's directive order runs `redir` before every `handle`, so the
+answer is the same on the plain and the protected layer (the redirect leaks
+nothing: a client outside the LAN meets forward-auth on the target). `GET`
+alone is matched, `HEAD` and `POST` go to the backend; a query string is not
+part of the path, so `/?x=1` redirects too. The code is a 302 on purpose: a
+301 or 308 would stay in the browser's cache for the day the target moves.
+The registry refuses any other shape at eval (another host would turn every
+root into an open redirector; `rootRedirectMisplaced` in `integration.nix`).
+
+Why it exists: paperless-facts answered its own "404 — Page not found" at
+`/` from its first day (2026-12-20) to 2026-12-31 while the dashboard tile
+linked to exactly that root and both of its Gatus checks probed the loopback
+port — 29,502 tile probes (99.9 % of the vHost's access log, `Go-http-client`,
+all 404, all counted as up because PapDashboard treats only 500 and above as
+down) and every one of the owner's 8 browser visits ended there, and nothing
+paged. Proven in a scratch Caddy on loopback with the real rendered site
+(`~/.cache/paperless-facts-triage/scratch-proof.sh`): the site without the
+block answers 404 at `/`, with it 302 to the census and 200 for every other
+path it always answered.
+
+A scratch Caddy of a rendered site needs `bind 127.0.0.1` inside the site
+block: a site address of `http://127.0.0.1:<port>` alone listens on every
+interface of the host (`*:39443` in `ss -ltn`, measured 2026-12-31).
+
+### 421 Misdirected Request, once per browser visit (HTTP/2 connection coalescing)
+
+A browser that has an HTTP/2 connection open to one `*.home.lan` name
+reuses it for another name of the family when both share an address and the
+certificate covers both — every vHost here does (one address, the dnsblockd
+mint's wildcard leaf). The reused connection was opened with the SNI of the
+first name, and Caddy refuses a request whose `Host` names another site than
+that SNI (`strict_sni_host`, on by default): the first request answers `421
+Misdirected Request` with an empty body, the browser opens a connection of its
+own and repeats it. Seen on paperless-facts on 2026-12-31 (eight of the
+owner's visits, the access log naming `"sni":"dash.home.lan"` and
+`"sni":"grimmory.home.lan"`, `proto: HTTP/2.0`) and A/B proven on the
+wire: the same `GET /` with the SNI `paperless-facts.home.lan` answers 200,
+with the SNI `paperless.home.lan` and `Host: paperless-facts.home.lan` it
+answers 421. Nothing is lost and no page shows it; a client that does not
+retry (a script reusing a connection across names) would see it. Not turned
+off: `strict_sni_host off` would trade a security default for a wart the
+browser heals by itself.
+
 ## Unknown-host 404 page
 
 Both catch-alls serve a branded 404 page instead of redirecting to `dash` (a
