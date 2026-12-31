@@ -16,7 +16,7 @@ let
       owner = "a-h";
       repo = "templ";
       rev = "v${version}";
-      hash = "sha256-4ARBfwLD37FSCC3pgYWomsXRThl8NkHLte8awD0/Ddo=";
+      hash = "sha256-NxeVJQ2QV+uGk+873fXjEd/CtVIyS1Sy+KLMZe25llM=";
     };
     vendorHash = "sha256-SI3Y7eqw+sLvBmRi7r4Oc30ovIKvFRGxdXF8fyKog9g=";
   });

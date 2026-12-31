@@ -85,7 +85,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-ShiEST6hGyjy+vayE3De5sHb8mvBHjNF0jxa0aok2so=";
+      "sha256-Zp/AKYtOivKXZFf2UE3Tb7QU/qppt7wrtPrZbAO3gRk=";
   # The birthday-driven networking CLI (`bn`), and `bn web`, which
   # modules/nixos/services/business-networking.nix serves on loopback behind
   # the protected bn.<domain> vHost (runbook docs/services/business-networking.md).
@@ -180,7 +180,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-Fi7mnIj2o+xogbAhpStpemWbHWucJebYyD8XONlX9TQ=";
+      "sha256-Qpqc+nmxxq++zM8/0sERg3L4WNWf1vAMuZwSeCLo8xg=";
   library-policy =
     flakePkgShim inputs.library-policy "default"
       "sha256-t0QEFq2HEwC0v/U2OtiJD2Hi+zYLVR/SQEXJqeJmVGo=";
