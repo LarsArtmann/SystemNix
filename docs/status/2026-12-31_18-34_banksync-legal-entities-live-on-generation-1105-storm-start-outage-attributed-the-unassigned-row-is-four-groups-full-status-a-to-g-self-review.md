@@ -344,7 +344,11 @@ in order, each verified before the next began.
 2. **Re-pinned.** Generation 1106 (`2ed5af376`) and 1107 (`4acd53062`) carry
    the same bank-sync input `37b5feca`; profile and running system agree.
    The unit is up since 11:09:14 without a restart. `/banks` read again at
-   20:3x (raw HTTPS, 102,115 bytes): two entities and `Unassigned`. Five
+   20:3x (raw HTTPS, 102,115 bytes) and at 00:27 (102,119 bytes): two entities
+   and `Unassigned`. The lock moved after generation 1107 was built (bank-sync
+   `ab43834f`, another session's wave of 21:54 and 22:05): a descendant of
+   `37b5feca` that still carries the entities code (21 files at that
+   revision), so the next deploy keeps the page. Five
    ERROR lines at 21:05 to 21:17 (`context deadline exceeded` on a scan and
    on three queries, among them the entities summaries of the patch stream)
    are storm-time reads of the kind the journal held 111 times in the seven
