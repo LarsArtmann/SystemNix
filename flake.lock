@@ -6050,16 +6050,16 @@
     "hardware-identity_3": {
       "flake": false,
       "locked": {
-        "lastModified": 1796141275,
-        "narHash": "sha256-58IYTARpzyXBht88FI1EKMfZMPEzzcoA3cK4FMIevuE=",
-        "ref": "refs/tags/v0.6.1",
-        "rev": "99f7d0ffab4cea50096359dd212e9d351595a108",
-        "revCount": 351,
+        "lastModified": 1796815895,
+        "narHash": "sha256-bS1ZQAZQSQWAo22r0XJ1vrt996bjqvCz2rqc32RhiAw=",
+        "ref": "refs/tags/v0.7.0",
+        "rev": "59f1ec4dcb62cf991b613ef6ab46d8e5a2eda135",
+        "revCount": 385,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/hardware-identity"
       },
       "original": {
-        "ref": "refs/tags/v0.6.1",
+        "ref": "refs/tags/v0.7.0",
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/hardware-identity"
       }
@@ -6816,11 +6816,11 @@
         "wireguard-collector": "wireguard-collector"
       },
       "locked": {
-        "lastModified": 1798694436,
-        "narHash": "sha256-kAdVemUf2neGpXHgjSd5gKI1muabpBuX7pvvdf9LiBo=",
+        "lastModified": 1798695872,
+        "narHash": "sha256-J8Vuj7z5Cji5jIcaZJWODPLfuG7j09C8mzO3hAr0z7k=",
         "ref": "refs/heads/master",
-        "rev": "db1762b50c1bde6b3748ea3069990c1b631f4c43",
-        "revCount": 5695,
+        "rev": "cb876b2d696e9ad08e8d220e294c67f7d64cc0b3",
+        "revCount": 5699,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/monitor365"
       },
