@@ -4,7 +4,7 @@ Committed 2026-12-08 16:58 CET (the file name carries 14:30, the hour the assemb
 
 ## Verdict headline
 
-1. The only surviving journal line of PID 302440 is one line of a stdout stream tagged `llama-server[302440]`, written at 2026-11-02 11:26:58: "Nov 02 11:26:58 evo-x2 llama-server[302440]: 292.01.598.434 I slot print_timing: id  2 | task 2 | prompt processing, n_tokens =    411, progress = 0.06, t =  21.48 s / 19.13 tokens per second" (boot-messages.txt line 99650, block header line 99645). `rg -n '302440' boot-messages.txt` returns exactly this one hit.
+1. The only surviving journal line of PID 302440 is one line of a stdout stream tagged `llama-server[302440]`, written at 2026-11-02 11:26:58: "Nov 02 11:26:58 evo-x2 llama-server[302440]: 292.01.598.434 I slot print_timing: id 2 | task 2 | prompt processing, n_tokens = 411, progress = 0.06, t = 21.48 s / 19.13 tokens per second" (boot-messages.txt line 99650, block header line 99645). `rg -n '302440' boot-messages.txt` returns exactly this one hit.
 2. The kernel PID counter of boot `7b12c3db` wrapped three times in the recovered data. PID 302440 was NOT allocated in the last wrap cycle: at 11:26:58 the counter stood just above 209,778 and passed 302,440 only at about 11:29:41. The number 302,440 was therefore handed out in the previous cycle, in which the counter had already reached 1,544,266 at 01:04:21. Statement: PID 302440 was allocated before 01:04:21 on 2026-11-02, so at 11:26:58 the process behind the `llama-server[302440]` stream was at least 10 h 22 min 37 s old (arithmetic in "Bound for PID 302440" below). Older is possible: an earlier cycle cannot be excluded.
 3. PID 302440 was not the `llama-chat.service` process and not the `llama-embeddings.service` process. Both exclusions are proven below, each by PID-counter arithmetic plus the census of 2026-11-02 01:53:03.
 4. A complete `pgrep -af 'llama-server|llama-chat'` census taken at 2026-11-02 01:53:03 (8 lines, quoted verbatim below) does not contain PID 302440, although PID 302440 had already been allocated by then. At census time, either the process command line no longer matched the census pattern, or the journal stream was opened by PID 302440 but written by a different process.
@@ -47,8 +47,8 @@ The boot id, from a tool block at 2026-10-31 00:01:07 (session `ccb5c26f`, heade
 The same boot's end, from a post-freeze list-boots capture at 2026-11-02 11:37:44 (session `96c7c4de`, header line 97760):
 
 ```
- -1 7b12c3db75ba4d95b86901594936b7b5 Fri 2026-10-30 03:33:49 CET Mon 2026-11-02 11:34:07 CET
-  0 2a64282777784771ae1c53f7279dbdfd Mon 2026-11-02 11:35:45 CET Mon 2026-11-02 11:37:43 CET
+-1 7b12c3db75ba4d95b86901594936b7b5 Fri 2026-10-30 03:33:49 CET Mon 2026-11-02 11:34:07 CET
+ 0 2a64282777784771ae1c53f7279dbdfd Mon 2026-11-02 11:35:45 CET Mon 2026-11-02 11:37:43 CET
 ```
 
 (lines 97774, 97775; for the current boot `0`, list-boots shows the last journal flush as the end column, so 11:37:43 is not a death time; a second capture at 11:40:56, header line 99184, shows the same two boots with `0 2a642827... Mon 2026-11-02 11:35:45 CET Mon 2026-11-02 11:40:56 CET`, line 99187, followed by "---end of previous boot---" and the previous boot's last lines at 11:34:07, lines 99188-99194)
@@ -64,35 +64,35 @@ Two corrections are applied before calling a row "credible fresh":
 
 Credible fresh anchor rows (from `pids-norm.tsv`, verbatim values; full 371-row table in the appendix):
 
-| Journal time | PID | comm | note |
-| --- | --- | --- | --- |
-| 2026-10-30 03:37:28 | 57467 | thermal-pstate-guard-check | first credible row, cycle 1 climbing |
-| 2026-10-31 18:16:19 | 2973756 | sev1-bridge-check | cycle 1 near its top |
-| 2026-10-31 18:19:09 | 3028260 | sev1-bridge-check | about 320 pids/s vs the 18:16:19 row |
-| 2026-10-31 18:19:29 | 3033804 | sev1-bridge-check | last credible fresh pid of cycle 1 |
-| 2026-10-31 20:32:18 | 721748 | memory-emergency-guard-check | WRAP 1 happened between 18:19:29 and here |
-| 2026-10-31 20:35:18 | 857512 | memory-emergency-guard-check | |
-| 2026-10-31 20:37:48 | 1059033 | memory-emergency-guard-check | about 1,022 pids/s vs the 20:32:18 row |
-| 2026-11-01 01:40:12 | 2944743 | fstrim | last credible fresh pid before 01:04:21 |
-| 2026-11-02 01:04:21 | 1544266 | sudo | WRAP 2 happened between 11-01 01:40:12 and here |
-| 2026-11-02 01:04:26 | 1545599 | hm-activate-lars | |
-| 2026-11-02 01:04:27 | 1547624 | mount | |
-| 2026-11-02 01:07:41 | 1633453 | mount | about 446 pids/s vs the 01:04:21 row |
-| 2026-11-02 01:27:02 | 2117368 | llama-server | llama-chat restart 1 |
-| 2026-11-02 01:40:37 | 2449540 | llama-server | llama-chat restart 2 |
-| 2026-11-02 01:43:44 | 2480960 | memory-emergency-guard-check | |
-| 2026-11-02 01:53:39 | 2708378 | memory-emergency-guard-check | last credible fresh pid of the wrap-2 cycle |
-| 2026-11-02 11:21:58 | 82567 | thermal-pstate-guard-check | WRAP 3 happened between 01:53:39 and here |
-| 2026-11-02 11:22:04 | 85038 | thermal-pstate-guard-check | |
-| 2026-11-02 11:22:14 | 94323 | memory-emergency-guard-check | |
-| 2026-11-02 11:23:04 | 130041 | thermal-pstate-guard-check | |
-| 2026-11-02 11:24:33 | 145159 | memory-emergency-guard-check | |
-| 2026-11-02 11:26:35 | 201109 | thermal-pstate-guard-check | |
-| 2026-11-02 11:26:45 | 205029 | thermal-pstate-guard-check | |
-| 2026-11-02 11:26:58 | 209778 | memory-emergency-guard-check | the death-minute guard trip, trip #6008 |
-| 2026-11-02 11:27:25 | 230111 | memory-emergency-guard-check | |
-| 2026-11-02 11:29:29 | 296068 | memory-emergency-guard-check | |
-| 2026-11-02 11:32:39 | 395050 | memory-emergency-guard-check | see inversion note above re 413190 at 11:32:35 |
+| Journal time        | PID     | comm                         | note                                            |
+| ------------------- | ------- | ---------------------------- | ----------------------------------------------- |
+| 2026-10-30 03:37:28 | 57467   | thermal-pstate-guard-check   | first credible row, cycle 1 climbing            |
+| 2026-10-31 18:16:19 | 2973756 | sev1-bridge-check            | cycle 1 near its top                            |
+| 2026-10-31 18:19:09 | 3028260 | sev1-bridge-check            | about 320 pids/s vs the 18:16:19 row            |
+| 2026-10-31 18:19:29 | 3033804 | sev1-bridge-check            | last credible fresh pid of cycle 1              |
+| 2026-10-31 20:32:18 | 721748  | memory-emergency-guard-check | WRAP 1 happened between 18:19:29 and here       |
+| 2026-10-31 20:35:18 | 857512  | memory-emergency-guard-check |                                                 |
+| 2026-10-31 20:37:48 | 1059033 | memory-emergency-guard-check | about 1,022 pids/s vs the 20:32:18 row          |
+| 2026-11-01 01:40:12 | 2944743 | fstrim                       | last credible fresh pid before 01:04:21         |
+| 2026-11-02 01:04:21 | 1544266 | sudo                         | WRAP 2 happened between 11-01 01:40:12 and here |
+| 2026-11-02 01:04:26 | 1545599 | hm-activate-lars             |                                                 |
+| 2026-11-02 01:04:27 | 1547624 | mount                        |                                                 |
+| 2026-11-02 01:07:41 | 1633453 | mount                        | about 446 pids/s vs the 01:04:21 row            |
+| 2026-11-02 01:27:02 | 2117368 | llama-server                 | llama-chat restart 1                            |
+| 2026-11-02 01:40:37 | 2449540 | llama-server                 | llama-chat restart 2                            |
+| 2026-11-02 01:43:44 | 2480960 | memory-emergency-guard-check |                                                 |
+| 2026-11-02 01:53:39 | 2708378 | memory-emergency-guard-check | last credible fresh pid of the wrap-2 cycle     |
+| 2026-11-02 11:21:58 | 82567   | thermal-pstate-guard-check   | WRAP 3 happened between 01:53:39 and here       |
+| 2026-11-02 11:22:04 | 85038   | thermal-pstate-guard-check   |                                                 |
+| 2026-11-02 11:22:14 | 94323   | memory-emergency-guard-check |                                                 |
+| 2026-11-02 11:23:04 | 130041  | thermal-pstate-guard-check   |                                                 |
+| 2026-11-02 11:24:33 | 145159  | memory-emergency-guard-check |                                                 |
+| 2026-11-02 11:26:35 | 201109  | thermal-pstate-guard-check   |                                                 |
+| 2026-11-02 11:26:45 | 205029  | thermal-pstate-guard-check   |                                                 |
+| 2026-11-02 11:26:58 | 209778  | memory-emergency-guard-check | the death-minute guard trip, trip #6008         |
+| 2026-11-02 11:27:25 | 230111  | memory-emergency-guard-check |                                                 |
+| 2026-11-02 11:29:29 | 296068  | memory-emergency-guard-check |                                                 |
+| 2026-11-02 11:32:39 | 395050  | memory-emergency-guard-check | see inversion note above re 413190 at 11:32:35  |
 
 Supporting rows quoted from `pids-norm.tsv`:
 
@@ -107,6 +107,7 @@ Nov 02 01:04:21 evo-x2 sudo[1544266]:     lars : TTY=pts/61 ; PWD=/home/lars/pro
 ```
 
 (The corresponding pids-norm.tsv row, `2026-11-02 01:04:21	short	f66864fb	sudo	1544266	     lars : TTY=pts/61 ; PWD=/home/lars/projects/SystemNix ; USER=root ; COMMAND=/run/current-system/sw/bin/env LOCALE_ARCHIVE=/run/current-system/sw/lib/locale/locale-ar`, truncates at 170 chars exactly as shown; no secrets in either version.)
+
 - The two llama-server restart rows are fresh starts, not daemon sightings: their own init lines carry process-internal uptime of about zero, e.g. `Nov 02 01:27:02 evo-x2 llama-server[2117368]: 0.00.000.647 W Setting 'enable_thinking' via --chat-template-kwargs is deprecated.` and `Nov 02 01:40:37 evo-x2 llama-server[2449540]: 0.00.000.817 W Setting 'enable_thinking' via --chat-template-kwargs is deprecated.` (lines 55708 and 55719, block header line 55700).
 
 Allocation rates vary by three orders of magnitude (about 20/s in the calm first stretch, 1,022/s in the 10-31 evening storm), so a bare pid comparison across hours means nothing; only the wrap brackets carry information. pid_max is not stated in the extracted sources; the live host answers 4194304 (`cat /proc/sys/kernel/pid_max`, read 2026-12-08; no file under `platforms/` or `modules/` of this repo sets it, so it is the kernel's 64-bit default).

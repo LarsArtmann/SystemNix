@@ -21,47 +21,47 @@ So the work is judged against the plan's own task list (§3: T1–T24), not agai
 
 ## 1. Headline
 
-| Question | Answer |
-| --- | --- |
-| Did the work land? | **Yes.** Generation `1i6jvf40…` is live on rpi3-dns, `dnsblockd` active with 0 restarts, DNS verified working (see §4.1) |
+| Question                                                 | Answer                                                                                                                                                                                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Did the work land?                                       | **Yes.** Generation `1i6jvf40…` is live on rpi3-dns, `dnsblockd` active with 0 restarts, DNS verified working (see §4.1)                                                                                                                                        |
 | Did the plan's biggest optimization survive measurement? | **No.** T5 (drop the 86 MB `mapping.json`) is **rejected**: 3 596 of 2 160 110 domains get a different source label without it. The plan's own §2.2 premise ("prove it is redundant, then delete") was wrong, and the proof step is why it was safe to be wrong |
-| Did the promised CPU win materialize? | **No — and I said so after measuring it.** The 4 230 ms → 245 ms "improvement" in the first read-back was **burst phase**, not change (§4.3). T1's value is correctness, not CPU. The real ~3 %-of-a-core win is T2 (the observer), which is a separate unit |
-| Is anything broken? | Not by this session. Two **pre-existing** tree-gate breakages owned by other live sessions block `nix flake check` (§5.4) |
+| Did the promised CPU win materialize?                    | **No — and I said so after measuring it.** The 4 230 ms → 245 ms "improvement" in the first read-back was **burst phase**, not change (§4.3). T1's value is correctness, not CPU. The real ~3 %-of-a-core win is T2 (the observer), which is a separate unit    |
+| Is anything broken?                                      | Not by this session. Two **pre-existing** tree-gate breakages owned by other live sessions block `nix flake check` (§5.4)                                                                                                                                       |
 
 ---
 
 ## 2. a) FULLY DONE
 
-| # | Item | Evidence |
-| --- | --- | --- |
-| 1 | **Plan-execution tombstone** written and committed before the first edit (`plan-marker.sh start`), flipped to `EXECUTED` at the end | `ca21692dc`, `048606129` |
-| 2 | **T1 — `otelEndpoint` option** (`nullOr str`, default `localhost:4318`); the render uses `lib.optionalAttrs (cfg.otelEndpoint != null)`; `rpi3-dns` sets `null` | `modules/nixos/services/dns-blocker.nix:328-341` (render), `:640-659` (option); live config on the Pi has **no `otlp_endpoint` key** |
-| 3 | **T2 — `otelObserver.enable` option** (default true), service **and** timer behind `lib.mkIf`; `rpi3-dns` sets false | `:2109`, `:2267`, `:661-680`; deploy log: *"stopping the following units: dnsblockd-otel-observer.timer"*; on the Pi `systemctl list-unit-files 'dnsblockd-otel*'` = 0 |
-| 4 | **T3 — `nix-gc` off the Pi's boot path** (`persistent = mkForce false`, `dates = "04:30"`) | `platforms/nixos/rpi3/default.nix:74-91`; live: `OnCalendar=*-*-* 04:30:00`, `Persistent` unset→off |
-| 5 | **T6 — the 104 MB `unbound.conf` is gone** from the processed artifact (written to `$TMPDIR`) | `dns-blocker.nix:245-270`; built artifact `/nix/store/1mlnfp30…-dns-blocker-processed` = **83 MB**, `mapping.json` only |
-| 6 | **T4 — the driving proof, executed** (not deferred): built `map[domain]source` from the same 23 lists, loaded the real tree, compared all 2 160 110 domains | probe preserved at `~/.cache/rpi3-perf/evidence/t4_mapping_parity_test.go` (+ `lists.txt`); verdict in plan §11.1 |
-| 7 | **T5 — closed as a decision**, not left ambiguous: rejected on measurement, with the parity probe named as the specification for any future format change | plan §11.1, §11.6 |
-| 8 | **Render-contract legs** added to the existing check (no new check, no third full-tree eval): both hosts' options, unit/timer presence **and** absence, the real rendered YAML for the shipped and the `null` branch | `flake/parts/checks/dnsblockd-guards.nix:180-200, 236-260, 262-300`; `nix build .#checks.x86_64-linux.dnsblockd-block-listener` **exit 0** (it realizes both configs and runs four new asserts) |
-| 9 | **Deploy** from a frozen worktree (three other sessions were committing), `--keep-going` toplevel build first | worktree `~/.cache/rpi3-perf/deploy` @ `26c64304e`; toplevel `/nix/store/1i6jvf40…`; log `~/.cache/rpi3/deploy-20261207-105625.log`, exit 0 |
-| 10 | **Live functional verification after the restart** | `dig` blocked name → `192.168.1.151` (the block IP), unblocked → real IPs, local zone → `192.168.1.150`; `/health` 200 @ 27 ms; `memory.events` all zero; keepalived active |
-| 11 | **Docs**: measured Pi boot/steady profile + before/after table in `docs/services/rpi3-dns.md`; the stale "gate polls :80" sentence corrected in `docs/services/dnsblockd.md` | `docs/services/rpi3-dns.md:123-196`, `dnsblockd.md:7` |
-| 12 | **Queue hygiene**: existing row re-scoped with the new evidence (no new queue row), one new upstream row for the only real remaining optimization | `docs/todo/services.md` (row "Re-audit TODO row 40 …"), `docs/todo/upstream.md` (T11 row) |
-| 13 | **T15 — resolved as a no-op, correctly**: the 2 "unpushed" upstream commits are daemon auto-commits of a sibling session's in-flight slab spike, and that repo carries its own ratified RAM plan | plan §11.3 |
-| 14 | **Corrections of my own earlier claims** (§4.2), written into the runbook and the plan rather than quietly dropped | plan §11.4, §11.5 |
+| #  | Item                                                                                                                                                                                                                 | Evidence                                                                                                                                                                                        |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | **Plan-execution tombstone** written and committed before the first edit (`plan-marker.sh start`), flipped to `EXECUTED` at the end                                                                                  | `ca21692dc`, `048606129`                                                                                                                                                                        |
+| 2  | **T1 — `otelEndpoint` option** (`nullOr str`, default `localhost:4318`); the render uses `lib.optionalAttrs (cfg.otelEndpoint != null)`; `rpi3-dns` sets `null`                                                      | `modules/nixos/services/dns-blocker.nix:328-341` (render), `:640-659` (option); live config on the Pi has **no `otlp_endpoint` key**                                                            |
+| 3  | **T2 — `otelObserver.enable` option** (default true), service **and** timer behind `lib.mkIf`; `rpi3-dns` sets false                                                                                                 | `:2109`, `:2267`, `:661-680`; deploy log: _"stopping the following units: dnsblockd-otel-observer.timer"_; on the Pi `systemctl list-unit-files 'dnsblockd-otel*'` = 0                          |
+| 4  | **T3 — `nix-gc` off the Pi's boot path** (`persistent = mkForce false`, `dates = "04:30"`)                                                                                                                           | `platforms/nixos/rpi3/default.nix:74-91`; live: `OnCalendar=*-*-* 04:30:00`, `Persistent` unset→off                                                                                             |
+| 5  | **T6 — the 104 MB `unbound.conf` is gone** from the processed artifact (written to `$TMPDIR`)                                                                                                                        | `dns-blocker.nix:245-270`; built artifact `/nix/store/1mlnfp30…-dns-blocker-processed` = **83 MB**, `mapping.json` only                                                                         |
+| 6  | **T4 — the driving proof, executed** (not deferred): built `map[domain]source` from the same 23 lists, loaded the real tree, compared all 2 160 110 domains                                                          | probe preserved at `~/.cache/rpi3-perf/evidence/t4_mapping_parity_test.go` (+ `lists.txt`); verdict in plan §11.1                                                                               |
+| 7  | **T5 — closed as a decision**, not left ambiguous: rejected on measurement, with the parity probe named as the specification for any future format change                                                            | plan §11.1, §11.6                                                                                                                                                                               |
+| 8  | **Render-contract legs** added to the existing check (no new check, no third full-tree eval): both hosts' options, unit/timer presence **and** absence, the real rendered YAML for the shipped and the `null` branch | `flake/parts/checks/dnsblockd-guards.nix:180-200, 236-260, 262-300`; `nix build .#checks.x86_64-linux.dnsblockd-block-listener` **exit 0** (it realizes both configs and runs four new asserts) |
+| 9  | **Deploy** from a frozen worktree (three other sessions were committing), `--keep-going` toplevel build first                                                                                                        | worktree `~/.cache/rpi3-perf/deploy` @ `26c64304e`; toplevel `/nix/store/1i6jvf40…`; log `~/.cache/rpi3/deploy-20261207-105625.log`, exit 0                                                     |
+| 10 | **Live functional verification after the restart**                                                                                                                                                                   | `dig` blocked name → `192.168.1.151` (the block IP), unblocked → real IPs, local zone → `192.168.1.150`; `/health` 200 @ 27 ms; `memory.events` all zero; keepalived active                     |
+| 11 | **Docs**: measured Pi boot/steady profile + before/after table in `docs/services/rpi3-dns.md`; the stale "gate polls :80" sentence corrected in `docs/services/dnsblockd.md`                                         | `docs/services/rpi3-dns.md:123-196`, `dnsblockd.md:7`                                                                                                                                           |
+| 12 | **Queue hygiene**: existing row re-scoped with the new evidence (no new queue row), one new upstream row for the only real remaining optimization                                                                    | `docs/todo/services.md` (row "Re-audit TODO row 40 …"), `docs/todo/upstream.md` (T11 row)                                                                                                       |
+| 13 | **T15 — resolved as a no-op, correctly**: the 2 "unpushed" upstream commits are daemon auto-commits of a sibling session's in-flight slab spike, and that repo carries its own ratified RAM plan                     | plan §11.3                                                                                                                                                                                      |
+| 14 | **Corrections of my own earlier claims** (§4.2), written into the runbook and the plan rather than quietly dropped                                                                                                   | plan §11.4, §11.5                                                                                                                                                                               |
 
 ---
 
 ## 3. b) PARTIALLY DONE
 
-| # | Item | What is missing |
-| --- | --- | --- |
-| 1 | **T3's payoff is unmeasured.** The unit contract is proven; the 70 s `nix-gc.service` blame only disappears on a **boot** | Needs a reboot, which I refused to perform (the Pi resets for unknown reasons). No scheduled follow-up exists either |
-| 2 | **T16 (test hygiene)** — the render legs landed in the existing check, but there is **no `negative-test-lints.sh` group** that mutates each gate and proves it trips | A mutant that flips `otelObserver.enable` back on and expects red is not written. The legs are positive-direction only (they would catch a wrong host config, not a broken mkIf) |
-| 3 | **T22 (docs)** — Pi profile + corrected `:80` line done; the **Pi-vs-evo comparison table in `dnsblockd.md`** was not added (the rpi3 runbook got the table instead) | One table moves/duplicates |
-| 4 | **T17 (flake/lock/deploy verification)** — build, deploy and read-back done; `nix flake check` never went green (blocked by §5.4) | I ran it only implicitly through the pre-commit hook, which aborts at `with-pkgs-lint` before reaching the later checks |
-| 5 | **Commit attribution** — 5 logical changes exist, but only 3 commits carry a real message (`ca21692dc`, `66913312b`, `048606129`). T1/T2 rode `2fbef1813`, T6/T3 rode `21a9a1bb1`, the render legs rode `4ba5746b7`, the comment corrections rode `283228337`/`aeb704843`/`26c64304e` | See §5.2 — my process error, not the daemon's |
-| 6 | **The 8 domains the mapping labels but the runtime never blocks** — recorded in the plan §11.1, **not** filed as an upstream row | Half a finding |
-| 7 | **`tmpfiles.rules` still creates `/var/lib/dnsblockd-otel`** on the Pi although the observer is gone | Dead directory, 0 bytes; would belong to the same change that re-arms it |
+| # | Item                                                                                                                                                                                                                                                                                  | What is missing                                                                                                                                                                  |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | **T3's payoff is unmeasured.** The unit contract is proven; the 70 s `nix-gc.service` blame only disappears on a **boot**                                                                                                                                                             | Needs a reboot, which I refused to perform (the Pi resets for unknown reasons). No scheduled follow-up exists either                                                             |
+| 2 | **T16 (test hygiene)** — the render legs landed in the existing check, but there is **no `negative-test-lints.sh` group** that mutates each gate and proves it trips                                                                                                                  | A mutant that flips `otelObserver.enable` back on and expects red is not written. The legs are positive-direction only (they would catch a wrong host config, not a broken mkIf) |
+| 3 | **T22 (docs)** — Pi profile + corrected `:80` line done; the **Pi-vs-evo comparison table in `dnsblockd.md`** was not added (the rpi3 runbook got the table instead)                                                                                                                  | One table moves/duplicates                                                                                                                                                       |
+| 4 | **T17 (flake/lock/deploy verification)** — build, deploy and read-back done; `nix flake check` never went green (blocked by §5.4)                                                                                                                                                     | I ran it only implicitly through the pre-commit hook, which aborts at `with-pkgs-lint` before reaching the later checks                                                          |
+| 5 | **Commit attribution** — 5 logical changes exist, but only 3 commits carry a real message (`ca21692dc`, `66913312b`, `048606129`). T1/T2 rode `2fbef1813`, T6/T3 rode `21a9a1bb1`, the render legs rode `4ba5746b7`, the comment corrections rode `283228337`/`aeb704843`/`26c64304e` | See §5.2 — my process error, not the daemon's                                                                                                                                    |
+| 6 | **The 8 domains the mapping labels but the runtime never blocks** — recorded in the plan §11.1, **not** filed as an upstream row                                                                                                                                                      | Half a finding                                                                                                                                                                   |
+| 7 | **`tmpfiles.rules` still creates `/var/lib/dnsblockd-otel`** on the Pi although the observer is gone                                                                                                                                                                                  | Dead directory, 0 bytes; would belong to the same change that re-arms it                                                                                                         |
 
 ---
 
@@ -91,13 +91,13 @@ same two empties), not a regression from this change.
 
 ### 4.2 Claims of mine that the evidence overturned (all corrected in-tree)
 
-| Claim (source) | Reality |
-| --- | --- |
-| "dnsblockd burns ~24 % of one Pi core" (plan §1.4) | **0.76 %** averaged over 10 h. The 24 % was the boot window |
-| The exporter goroutine is "~6 % of a core forever" | Measured over the **first 400 s** only; no steady share is claimed any more |
-| "`/health` and `/metrics` hang on the Pi" | True at **generation 4**, false at generation 7 (200 @ 16 ms / 28 ms). Intermittent, not a host property |
-| "4 230 ms → 245 ms, the exporter was the CPU cost" | **Burst phase.** Twelve 10 s windows post-deploy: `23, 490, 3587, 22, 26, 31, 25, 25, 23, 25, 25, 25` ms. Baseline ~25 ms/10 s + silent multi-second bursts; T1 changed none of it (§4.3) |
-| "mapping.json is redundant, prove and delete" (plan §2.2) | **3 596 label mismatches + 8 phantom labels.** Kept |
+| Claim (source)                                            | Reality                                                                                                                                                                                   |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "dnsblockd burns ~24 % of one Pi core" (plan §1.4)        | **0.76 %** averaged over 10 h. The 24 % was the boot window                                                                                                                               |
+| The exporter goroutine is "~6 % of a core forever"        | Measured over the **first 400 s** only; no steady share is claimed any more                                                                                                               |
+| "`/health` and `/metrics` hang on the Pi"                 | True at **generation 4**, false at generation 7 (200 @ 16 ms / 28 ms). Intermittent, not a host property                                                                                  |
+| "4 230 ms → 245 ms, the exporter was the CPU cost"        | **Burst phase.** Twelve 10 s windows post-deploy: `23, 490, 3587, 22, 26, 31, 25, 25, 23, 25, 25, 25` ms. Baseline ~25 ms/10 s + silent multi-second bursts; T1 changed none of it (§4.3) |
+| "mapping.json is redundant, prove and delete" (plan §2.2) | **3 596 label mismatches + 8 phantom labels.** Kept                                                                                                                                       |
 
 ### 4.3 The measurement that refuted my own headline
 
@@ -171,7 +171,7 @@ the duty cycle can degrade to 45 s (the `TimeoutStartSec`). Re-arming it needs t
    become permanent floor damage.
 5. **Sequence is not causation, and this host cannot prove I/O causation at all.** Write "during", not "racing",
    unless a counter attributes it.
-6. **Every plan task needs its measurement attached at authoring time** — including *when* it can be read (boot,
+6. **Every plan task needs its measurement attached at authoring time** — including _when_ it can be read (boot,
    timer, next deploy). Otherwise "done" means "config looks right".
 7. **Deploy from a frozen worktree by default** when >1 session is active. That part went right and should be the
    default, not a rescue.
@@ -181,6 +181,7 @@ the duty cycle can degrade to 45 s (the `TimeoutStartSec`). Re-arming it needs t
 ## 7. f) Up to 50 things to get done next
 
 **Immediate (this thread, minutes each)**
+
 1. Read the next boot's `systemd-analyze blame` on the Pi and confirm `nix-gc.service` is absent from it (T3's proof) — needs the reboot.
 2. Add a `negative-test-lints.sh` group that flips `otelObserver.enable` back on for rpi3-dns and asserts the eval legs go red (T16's missing half).
 3. Add the Pi-vs-evo comparison table to `docs/services/dnsblockd.md` (T22 remainder).
@@ -258,7 +259,7 @@ the duty cycle can degrade to 45 s (the `TimeoutStartSec`). Re-arming it needs t
    drill (T23). I will not reboot a node that resets for an unknown cause four times without your call; if the
    supply is sorted, a reboot is a 2-minute verification and I will take the measurement.
 3. **Q3 — Do you want me to fix the two foreign tree-gate breakages (§5.4), or file them for their owners?** Right
-   now *nobody* in this repo can pass `nix flake check`: a darwin asset with a space in its filename, and a
+   now _nobody_ in this repo can pass `nix flake check`: a darwin asset with a space in its filename, and a
    gitignored `netbird-rpi3.yaml` reference. Both are small; both are another session's in-flight work, so I left
    them alone rather than clobber a migration in progress.
 
@@ -266,17 +267,17 @@ the duty cycle can degrade to 45 s (the `TimeoutStartSec`). Re-arming it needs t
 
 ## 9. Files changed by this session (all committed)
 
-| File | Nature |
-| --- | --- |
-| `modules/nixos/services/dns-blocker.nix` | two new options, `optionalAttrs` render, two `mkIf` gates, `$TMPDIR` unbound output |
-| `platforms/nixos/rpi3/default.nix` | `otelEndpoint = null`, `otelObserver.enable = false`, `nix.gc` off the boot path |
-| `flake/parts/checks/dnsblockd-guards.nix` | four eval legs + two realized-config asserts for the null branch |
-| `docs/services/rpi3-dns.md` | measured boot/steady profile, before/after table, the burst refutation, the intermittent wedge |
-| `docs/services/dnsblockd.md` | stale ":80 gate" sentence corrected |
-| `docs/todo/services.md` | existing `/health` wedge row re-scoped with the Pi evidence (no new row) |
-| `docs/todo/upstream.md` | one new row: the mapping format, with the 3 596/8 parity requirement |
-| `docs/planning/2026-12-07_02-51_…` | tombstone, §11 execution log, T4 verdict, corrections, routing, two foreign blockers |
-| `AGENTS.md` | **not touched by me** — it is dirty from another session |
+| File                                      | Nature                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/dns-blocker.nix`  | two new options, `optionalAttrs` render, two `mkIf` gates, `$TMPDIR` unbound output            |
+| `platforms/nixos/rpi3/default.nix`        | `otelEndpoint = null`, `otelObserver.enable = false`, `nix.gc` off the boot path               |
+| `flake/parts/checks/dnsblockd-guards.nix` | four eval legs + two realized-config asserts for the null branch                               |
+| `docs/services/rpi3-dns.md`               | measured boot/steady profile, before/after table, the burst refutation, the intermittent wedge |
+| `docs/services/dnsblockd.md`              | stale ":80 gate" sentence corrected                                                            |
+| `docs/todo/services.md`                   | existing `/health` wedge row re-scoped with the Pi evidence (no new row)                       |
+| `docs/todo/upstream.md`                   | one new row: the mapping format, with the 3 596/8 parity requirement                           |
+| `docs/planning/2026-12-07_02-51_…`        | tombstone, §11 execution log, T4 verdict, corrections, routing, two foreign blockers           |
+| `AGENTS.md`                               | **not touched by me** — it is dirty from another session                                       |
 
 **Evidence kept outside the repo:** `~/.cache/rpi3-perf/evidence/{t4_mapping_parity_test.go,lists.txt}`,
 `~/.cache/rpi3/deploy-20261207-105625.log`. Both worktrees were removed with `git worktree remove`.

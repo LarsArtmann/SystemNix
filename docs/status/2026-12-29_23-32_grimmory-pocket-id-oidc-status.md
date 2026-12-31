@@ -221,7 +221,7 @@
 
 1. Verify the guard-trip window and I/O pressure are clear; run `nix run .#deploy`.
 2. Confirm deploy exit code and activation success; inspect failed units (especially Pocket ID/Grimmory).
-3. Check `systemctl is-active grimmory.service ` and `grimmory-provision.service`.
+3. Check `systemctl is-active grimmory.service` and `grimmory-provision.service`.
 4. Inspect `journalctl -u grimmory-provision -n 100`.
 5. Verify `/api/v1/setup/status` returns `data: true`.
 6. Verify `/setup` redirects to `/login` instead of showing the wizard.

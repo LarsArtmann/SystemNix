@@ -16,17 +16,17 @@ capture-boot scope, and ratification of what this session did unasked.
 
 ## a) FULLY DONE (verified this session)
 
-| Item | Evidence |
-| --- | --- |
-| Scrub question resolved | guard journal 02:20:58 trip #13960 "I/O churn units only", top io `system-btrfs\x2dscrub.slice` +103 GB; unit journal 02:20:54 "Stopping btrfs scrub on /" + three deferral lines; `btrfs scrub status /` aborted, 343 of 527 GiB, "no errors found"; 0 scrub processes at 03:17 |
-| CHANGELOG | two entries at the top (freeze #67 with gen/time/live check filled, kdump first capture); placeholders gone (`grep` 0 hits); committed by the daemon (`c0ce09021`) |
-| 17:20 report §e | "Update 2026-11-30 02:40: LIVE" block appended, old text kept as the 20:31 state (`087f131b2`) |
-| 20:31 report | "Update 2026-11-30 02:40 (deploy outcome)" block; §f/2 "four drop-ins" corrected to three (`769a09ede`) |
-| Stale scrub pair ticked | `tick-todo-rows.sh` dry-run then `--apply`: LIB-ONLY:stability + QUEUE-ONLY (titles differ between surfaces), WROTE both, committed (`ad93417c2`) |
-| Worktrees | `wt2`, `wt3` removed; `git worktree list` has no `crash-20261129` entry |
-| TODO gate read | rc 0, ratchet +17 (3572 open, cap 3555), 3 DRIFT lines; log `~/.cache/crash-20261129/todo-gate-final.log` |
-| Failed units triaged (read-only) | see the 01:40 report's close-out update; five failed at 03:17: `inboxclean-sync`, `llama-chat`, `paperless-exporter`, `pim-sync`, `service-health-check` |
-| Two deploy logs read | `23-53-54`: foreign attempt, exit 13 flock, 42 s. `00-35-28`: foreign attempt from HEAD `edc77c065`, `nh os switch` exit 1 at 00:43:22 on the `dnsblockd` derivation build, nothing activated |
+| Item                             | Evidence                                                                                                                                                                                                                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scrub question resolved          | guard journal 02:20:58 trip #13960 "I/O churn units only", top io `system-btrfs\x2dscrub.slice` +103 GB; unit journal 02:20:54 "Stopping btrfs scrub on /" + three deferral lines; `btrfs scrub status /` aborted, 343 of 527 GiB, "no errors found"; 0 scrub processes at 03:17 |
+| CHANGELOG                        | two entries at the top (freeze #67 with gen/time/live check filled, kdump first capture); placeholders gone (`grep` 0 hits); committed by the daemon (`c0ce09021`)                                                                                                               |
+| 17:20 report §e                  | "Update 2026-11-30 02:40: LIVE" block appended, old text kept as the 20:31 state (`087f131b2`)                                                                                                                                                                                   |
+| 20:31 report                     | "Update 2026-11-30 02:40 (deploy outcome)" block; §f/2 "four drop-ins" corrected to three (`769a09ede`)                                                                                                                                                                          |
+| Stale scrub pair ticked          | `tick-todo-rows.sh` dry-run then `--apply`: LIB-ONLY:stability + QUEUE-ONLY (titles differ between surfaces), WROTE both, committed (`ad93417c2`)                                                                                                                                |
+| Worktrees                        | `wt2`, `wt3` removed; `git worktree list` has no `crash-20261129` entry                                                                                                                                                                                                          |
+| TODO gate read                   | rc 0, ratchet +17 (3572 open, cap 3555), 3 DRIFT lines; log `~/.cache/crash-20261129/todo-gate-final.log`                                                                                                                                                                        |
+| Failed units triaged (read-only) | see the 01:40 report's close-out update; five failed at 03:17: `inboxclean-sync`, `llama-chat`, `paperless-exporter`, `pim-sync`, `service-health-check`                                                                                                                         |
+| Two deploy logs read             | `23-53-54`: foreign attempt, exit 13 flock, 42 s. `00-35-28`: foreign attempt from HEAD `edc77c065`, `nh os switch` exit 1 at 00:43:22 on the `dnsblockd` derivation build, nothing activated                                                                                    |
 
 ## b) PARTIALLY DONE
 

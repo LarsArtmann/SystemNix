@@ -7,6 +7,7 @@
 ## Short answers
 
 **What did you forget?**
+
 1. Check whether another deploy was in flight before touching the shared tree. Another session's deploy started at 18:54:07; my edits landed at 18:55–19:01 while its battery ran, moving the tree under §11 (the deploy's own `[tree 3ac6e8c]` stamp showed it). The tree already had the unrelated Home Assistant assertion failure, but my timing made the race worse than necessary.
 2. The healer false-negative was already a known row (`docs/todo/desktop.md` row 1320: root `systemctl --user` over `/run/user/$uid` fails with "Operation not permitted"). I found that by reading the runbook after reproducing the failure instead of pre-checking it before trusting the healer's "nothing to heal" line.
 3. A durable test/pin and docs follow-up: I did not commit a fixture or negative leg for the healer, did not update `docs/agents/desktop.md`, the TODO rows, or a `docs/services/display-manager.md` runbook, and did not verify the PAM login path got the new healer (it is still the old store path until deploy).
@@ -14,6 +15,7 @@
 5. My first 30 seconds of cleanup did not notice `graphical-session.target` stop was canceled by `monitor365-graphical-helper-revive.path` and needed a second stop; the healer's stop list still lacks that path/service.
 
 **What could you have done better?**
+
 1. Prove the reachability of the user manager before interpreting "inactive" — one `systemctl --user --machine=lars@.host show-environment` as root in the first minute would have shown the healer was blind; the fix now has `user_bus_reachable` so a failed probe is a WARN, not "nothing to heal."
 2. Check `pgrep -af 'bin/deploy|nh os switch'` and the newest `/var/log/systemnix-deploys/*.log` holder before any edit or deploy; I discovered the holder only after editing.
 3. Write the healer fixture into the tree immediately instead of an ad-hoc `~/.cache/heal-fixture`; the first stub also had a bug (it checked the wrong state string and printed "could not stop") and I had to rerun it.
@@ -23,6 +25,7 @@
 7. Keep the ephemeral override clearly separate from durable config: the `/run` drop-in works now but is not a substitute for the failed deploy; a reboot reverts `display-manager` to the old deployed script and PAM stays old.
 
 **What could you still improve?**
+
 1. Land a successful deploy so `/etc/systemd` and `/etc/pam.d/sddm` carry the rebuilt healer (`/nix/store/72mxl…` pre-start; new PAM path) and remove the `/run` override after verification.
 2. Add committed fixtures and negative legs for `display-manager-heal`: active greeter skipped, `closing` greeter reaped, stale niri/dms stopped, unreachable user bus WARNs, `graphical-session.target` stop, env scrub.
 3. Decide what to do with the stuck `closing` greeter `c8` (do not kill it out from under the live desktop; reap via a restart later or let the next `display-manager` restart handle it).
@@ -86,6 +89,7 @@
 ## f) Up to 50 things we should get done next
 
 **Deploy and live proof (1–12)**
+
 1. Wait for the shared-tree Home Assistant assertion (`sensor.weight_change_in_7_days`) and memory-emergency-guard window to clear, then run `nix run .#deploy` from a quiescent worktree.
 2. Read back `/etc/systemd/system/display-manager.service` + `systemctl show display-manager -p ExecStartPre` for the new `/nix/store/72mxl…-unit-script-display-manager-pre-start` path (or the deploy's equivalent).
 3. Read back `/etc/pam.d/sddm` for the new display-manager-heal store path and `stdout` before the module path.

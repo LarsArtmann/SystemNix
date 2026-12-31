@@ -10,14 +10,14 @@
 
 **Verified fresh at report time (05:19 to 05:24), all read-only:**
 
-| Claim | How |
-| --- | --- |
-| Live proxy runs the new code | `:8108/metrics` HELP text reads "since the ledger began, priced at the CURRENT per-model cost table"; `ai_meter_start_time_seconds` decodes to 05:09:14 |
-| Real ledger replayed on the live start | `journalctl -u ai-meter --since 05:05`: `ledger replayed calls=867680 cost_usd=13805.24 skipped=0 elapsed_ms=1151` at 05:09:15.530, with `proxy listening` at 05:09:14.379 (1.15 s earlier) |
-| Live cost counter is all-time | glm-5.3 11429.31, glm-5.3-flash 2375.85, cvagent glm-5.3-flash 0.535, glm-5.4 0 (no price row yet); 34 cost series; `ai_meter_metering_errors_total 0` |
-| Dashboard provisioned | `journalctl -u signoz-provision`: `OK dashboard updated: systemnix-ai-meter (HTTP 200)` at 05:09:16; `OK 10 dashboards provisioned, exact desired set` |
-| Provisioned queries run on SigNoz's own engine | `GET /api/v1/query` with the two rendered spend queries: `status=success`; Spend Rate 1.896 USD/h; by model glm-5.3 0.932, glm-5.3-flash 0.964; no lone backslash in either |
-| Go and check at `c7b7d2376` | `go vet` + `go test -race ./...` PASS; `nix build .#checks.x86_64-linux.ai-meter-spend-promql` PASS; `signoz-query-lint` PASS |
+| Claim                                          | How                                                                                                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live proxy runs the new code                   | `:8108/metrics` HELP text reads "since the ledger began, priced at the CURRENT per-model cost table"; `ai_meter_start_time_seconds` decodes to 05:09:14                                     |
+| Real ledger replayed on the live start         | `journalctl -u ai-meter --since 05:05`: `ledger replayed calls=867680 cost_usd=13805.24 skipped=0 elapsed_ms=1151` at 05:09:15.530, with `proxy listening` at 05:09:14.379 (1.15 s earlier) |
+| Live cost counter is all-time                  | glm-5.3 11429.31, glm-5.3-flash 2375.85, cvagent glm-5.3-flash 0.535, glm-5.4 0 (no price row yet); 34 cost series; `ai_meter_metering_errors_total 0`                                      |
+| Dashboard provisioned                          | `journalctl -u signoz-provision`: `OK dashboard updated: systemnix-ai-meter (HTTP 200)` at 05:09:16; `OK 10 dashboards provisioned, exact desired set`                                      |
+| Provisioned queries run on SigNoz's own engine | `GET /api/v1/query` with the two rendered spend queries: `status=success`; Spend Rate 1.896 USD/h; by model glm-5.3 0.932, glm-5.3-flash 0.964; no lone backslash in either                 |
+| Go and check at `c7b7d2376`                    | `go vet` + `go test -race ./...` PASS; `nix build .#checks.x86_64-linux.ai-meter-spend-promql` PASS; `signoz-query-lint` PASS                                                               |
 
 **Verified earlier in the session, on the tree as it stood then (about 03:46, before other sessions moved HEAD), NOT re-run at `c7b7d2376`:** the VM test (`ai-meter-vm`, my three subtests green), the negative legs (`CASES=aimeter`, 6 of 6), the evo-x2 toplevel eval, golangci-lint on the package (findings empty), canonical formatting (0 changed). I stopped a re-run of the heavier ones at 05:20 because another session's switch was in flight under 99% I/O pressure.
 
@@ -129,39 +129,39 @@ The self-review questions, answered plainly.
 
 Ranked by impact. Impact: C critical, H high, M medium, L low. Effort: S under 30 min, M 30 min to 2 h, L more.
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Re-check the deploy anchor once the foreign deploy's process tree is empty: `readlink /run/current-system` must equal the newest `system-N-link`; repair per AGENTS.md if not | C | S | Bug |
-| 2 | Owner visual check of `ai-meter.home.lan`: "Spend (all-time)" near $13.8k, by-model chart history intact, no dead panel | H | S | Bug |
-| 3 | When z.ai lists glm-5.4: add the `services.ai-meter.costs` row and the crushrc `--price-*` flags in one wave (existing watch row); the restart restates | H | S | Feature |
-| 4 | Read crush's upstream source: does it re-price stored sessions when `--price-*` lands later? Write the answer into the runbook row | H | S | Documentation |
-| 5 | Rehearse the replay under the unit's real `MemoryMax=256M` with a real-size ledger copy | H | M | Bug |
-| 6 | Run the full `nix flake check --no-build --all-systems` at a quiet time, and the `aimeter` negative legs once more at the final HEAD | H | M | Quality |
-| 7 | Decide ledger retention: keep forever, or compact to per-day token sums (restatement needs them) | H | M | Decision |
-| 8 | Add a cumulative "Spend by model (all-time)" panel: `sum by (model) (ai_meter_cost_usd_total)` | M | M | Feature |
-| 9 | Build the ledger report consumer (queued): exact per-day and per-month restated spend | M | M | Feature |
-| 10 | Monthly-spend alert as `increase(ai_meter_cost_usd_total[30d])`; note that a restatement shows as one step | M | S | Feature |
-| 11 | Generalize the lone-backslash lint to `signoz-query-lint` for every dashboard and alert | M | S | Quality |
-| 12 | Post-deploy smoke: run the provisioned spend queries against SigNoz `/api/v1/query` | M | M | Quality |
-| 13 | Regression test for "serving starts before the replay ends": extract the wiring so a test can observe order | M | S | Quality |
-| 14 | Verify `/var/lib/ai-meter` is in btrbk's snapshot set; it is the durable source of restated cost | M | S | Bug |
-| 15 | Harvest this section into `TODO_LIST.md` and the domain libraries | M | S | Documentation |
-| 16 | Tighten the timing wording in runbook and CHANGELOG: the 12.6 s run was taken under this session's own load | M | S | Documentation |
-| 17 | Flip "rides next deploy" to the live generation in the CHANGELOG entry and the watch row | M | S | Documentation |
-| 18 | Decide on a descriptive commit message or history note for the daemon's heuristic batches | M | S | Cleanup |
-| 19 | Record the trash lesson in crush-config `references/lessons.md`: never wildcard `trash`; `trash-restore` is cwd-relative | M | S | Documentation |
-| 20 | FEATURES.md: add an ai-meter row including restatement | L | S | Documentation |
-| 21 | Decide whether unpriced models stay visible on the by-model chart (they vanished with the token-derived panel) | M | S | Decision |
-| 22 | Skip zero-cost series at replay, or keep the 34 flat series after each start | L | S | Cleanup |
-| 23 | gofmt debt in `pkgs/ai-meter`: `config.go`, `metrics.go`, `usage_test.go` are not gofmt-clean (pre-existing) | L | S | Cleanup |
-| 24 | Remove stray `pkgs/ai-meter/reports/coverage.out` and the local `ai-meter` binary | L | S | Cleanup |
-| 25 | Re-measure replay time on a calm box from the journal's `elapsed_ms` | L | S | Quality |
-| 26 | Check whether `docs/status/README.md` indexes reports; add this one if so | L | S | Documentation |
-| 27 | ai-meter debugging cheat-sheet row in `docs/agents/monitoring.md` (queued) with restatement pointers | L | S | Documentation |
-| 28 | cvagent's direct z.ai traffic is unmetered (queued row); restatement cannot see it | M | M | Feature |
-| 29 | SigNoz's own parser in CI instead of promtool only, if it can run offline | L | L | Quality |
-| 30 | I/O discipline for agents: no VM or harness runs while the deploy gate is refusing | M | S | Process |
-| 31 | Four trash entries carry today's date instead of 11-24; nothing to do unless you care | L | S | Cleanup |
+| #  | Task                                                                                                                                                                          | Impact | Effort | Category      |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- |
+| 1  | Re-check the deploy anchor once the foreign deploy's process tree is empty: `readlink /run/current-system` must equal the newest `system-N-link`; repair per AGENTS.md if not | C      | S      | Bug           |
+| 2  | Owner visual check of `ai-meter.home.lan`: "Spend (all-time)" near $13.8k, by-model chart history intact, no dead panel                                                       | H      | S      | Bug           |
+| 3  | When z.ai lists glm-5.4: add the `services.ai-meter.costs` row and the crushrc `--price-*` flags in one wave (existing watch row); the restart restates                       | H      | S      | Feature       |
+| 4  | Read crush's upstream source: does it re-price stored sessions when `--price-*` lands later? Write the answer into the runbook row                                            | H      | S      | Documentation |
+| 5  | Rehearse the replay under the unit's real `MemoryMax=256M` with a real-size ledger copy                                                                                       | H      | M      | Bug           |
+| 6  | Run the full `nix flake check --no-build --all-systems` at a quiet time, and the `aimeter` negative legs once more at the final HEAD                                          | H      | M      | Quality       |
+| 7  | Decide ledger retention: keep forever, or compact to per-day token sums (restatement needs them)                                                                              | H      | M      | Decision      |
+| 8  | Add a cumulative "Spend by model (all-time)" panel: `sum by (model) (ai_meter_cost_usd_total)`                                                                                | M      | M      | Feature       |
+| 9  | Build the ledger report consumer (queued): exact per-day and per-month restated spend                                                                                         | M      | M      | Feature       |
+| 10 | Monthly-spend alert as `increase(ai_meter_cost_usd_total[30d])`; note that a restatement shows as one step                                                                    | M      | S      | Feature       |
+| 11 | Generalize the lone-backslash lint to `signoz-query-lint` for every dashboard and alert                                                                                       | M      | S      | Quality       |
+| 12 | Post-deploy smoke: run the provisioned spend queries against SigNoz `/api/v1/query`                                                                                           | M      | M      | Quality       |
+| 13 | Regression test for "serving starts before the replay ends": extract the wiring so a test can observe order                                                                   | M      | S      | Quality       |
+| 14 | Verify `/var/lib/ai-meter` is in btrbk's snapshot set; it is the durable source of restated cost                                                                              | M      | S      | Bug           |
+| 15 | Harvest this section into `TODO_LIST.md` and the domain libraries                                                                                                             | M      | S      | Documentation |
+| 16 | Tighten the timing wording in runbook and CHANGELOG: the 12.6 s run was taken under this session's own load                                                                   | M      | S      | Documentation |
+| 17 | Flip "rides next deploy" to the live generation in the CHANGELOG entry and the watch row                                                                                      | M      | S      | Documentation |
+| 18 | Decide on a descriptive commit message or history note for the daemon's heuristic batches                                                                                     | M      | S      | Cleanup       |
+| 19 | Record the trash lesson in crush-config `references/lessons.md`: never wildcard `trash`; `trash-restore` is cwd-relative                                                      | M      | S      | Documentation |
+| 20 | FEATURES.md: add an ai-meter row including restatement                                                                                                                        | L      | S      | Documentation |
+| 21 | Decide whether unpriced models stay visible on the by-model chart (they vanished with the token-derived panel)                                                                | M      | S      | Decision      |
+| 22 | Skip zero-cost series at replay, or keep the 34 flat series after each start                                                                                                  | L      | S      | Cleanup       |
+| 23 | gofmt debt in `pkgs/ai-meter`: `config.go`, `metrics.go`, `usage_test.go` are not gofmt-clean (pre-existing)                                                                  | L      | S      | Cleanup       |
+| 24 | Remove stray `pkgs/ai-meter/reports/coverage.out` and the local `ai-meter` binary                                                                                             | L      | S      | Cleanup       |
+| 25 | Re-measure replay time on a calm box from the journal's `elapsed_ms`                                                                                                          | L      | S      | Quality       |
+| 26 | Check whether `docs/status/README.md` indexes reports; add this one if so                                                                                                     | L      | S      | Documentation |
+| 27 | ai-meter debugging cheat-sheet row in `docs/agents/monitoring.md` (queued) with restatement pointers                                                                          | L      | S      | Documentation |
+| 28 | cvagent's direct z.ai traffic is unmetered (queued row); restatement cannot see it                                                                                            | M      | M      | Feature       |
+| 29 | SigNoz's own parser in CI instead of promtool only, if it can run offline                                                                                                     | L      | L      | Quality       |
+| 30 | I/O discipline for agents: no VM or harness runs while the deploy gate is refusing                                                                                            | M      | S      | Process       |
+| 31 | Four trash entries carry today's date instead of 11-24; nothing to do unless you care                                                                                         | L      | S      | Cleanup       |
 
 ## g) Questions I can not answer myself
 

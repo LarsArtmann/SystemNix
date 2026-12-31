@@ -14,16 +14,16 @@
 
 ## 2. Evidence
 
-| Fact | How it was read | Result |
-| --- | --- | --- |
-| Audio threads had no RT | `/proc/<tid>/stat` field 41 for all tasks of pipewire 7435, wireplumber 7437 | `policy=0` on all threads (SCHED_OTHER) |
-| PipeWire started before rtkit | `journalctl -b` with precise timestamps | PipeWire `14:42:20.869`, rtkit-daemon `Started` `14:42:21.022` |
-| rtkit never served this boot's PipeWire | `journalctl -u rtkit-daemon` filtered by PID 7435 / 7437 | zero entries for this boot |
-| Other user's PipeWire got RT | same journal | user 175, started `14:43:26`, `RT at priority 20` at `14:43:26` |
-| Earlier boot was fine | `journalctl -b 9d597963…` | PipeWire `03:54:44.250`, rtkit grant `03:54:44.277` |
-| Repair verified | rtkit journal `01:41:06` to `01:41:07`, `/proc/<tid>/stat` at 03:07 | 3 processes granted RT prio 20 and nice -11; data thread `policy=2` |
-| Amplifier | `/proc/pressure/cpu`, `/sys/fs/cgroup/user.slice/cpu.pressure` | system CPU `some avg60=58%`, user slice `some avg10=86%`; load average 194 to 206 on 32 cores at 01:11, 91 at 03:07 |
-| Load sources | `ps --sort=-pcpu`, `pgrep`, `/proc/<pid>/cwd` | 53 to 55 `crush` processes across about 10 project directories, 36 `go-build*/*.test` binaries, two `nix flake check --no-build --all-systems` (one 50 min, 53% CPU), one `nix eval` (60 min, 41% CPU) |
+| Fact                                    | How it was read                                                              | Result                                                                                                                                                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Audio threads had no RT                 | `/proc/<tid>/stat` field 41 for all tasks of pipewire 7435, wireplumber 7437 | `policy=0` on all threads (SCHED_OTHER)                                                                                                                                                                |
+| PipeWire started before rtkit           | `journalctl -b` with precise timestamps                                      | PipeWire `14:42:20.869`, rtkit-daemon `Started` `14:42:21.022`                                                                                                                                         |
+| rtkit never served this boot's PipeWire | `journalctl -u rtkit-daemon` filtered by PID 7435 / 7437                     | zero entries for this boot                                                                                                                                                                             |
+| Other user's PipeWire got RT            | same journal                                                                 | user 175, started `14:43:26`, `RT at priority 20` at `14:43:26`                                                                                                                                        |
+| Earlier boot was fine                   | `journalctl -b 9d597963…`                                                    | PipeWire `03:54:44.250`, rtkit grant `03:54:44.277`                                                                                                                                                    |
+| Repair verified                         | rtkit journal `01:41:06` to `01:41:07`, `/proc/<tid>/stat` at 03:07          | 3 processes granted RT prio 20 and nice -11; data thread `policy=2`                                                                                                                                    |
+| Amplifier                               | `/proc/pressure/cpu`, `/sys/fs/cgroup/user.slice/cpu.pressure`               | system CPU `some avg60=58%`, user slice `some avg10=86%`; load average 194 to 206 on 32 cores at 01:11, 91 at 03:07                                                                                    |
+| Load sources                            | `ps --sort=-pcpu`, `pgrep`, `/proc/<pid>/cwd`                                | 53 to 55 `crush` processes across about 10 project directories, 36 `go-build*/*.test` binaries, two `nix flake check --no-build --all-systems` (one 50 min, 53% CPU), one `nix eval` (60 min, 41% CPU) |
 
 Other findings from the session, not acted on:
 

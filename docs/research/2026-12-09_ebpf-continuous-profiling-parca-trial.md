@@ -12,13 +12,13 @@ Every number below was measured in this session on the live host or read from th
 
 ## 2. Stack choice
 
-| Option | Verdict | Why |
-| ------ | ------- | --- |
-| **Parca 0.29.1 + parca-agent 0.49.1** (locked nixpkgs) | **ADOPT** | Two binaries from the locked nixpkgs, own UI, profiles on local disk, no object store, no Grafana. Agent is whole-host and needs no change to any target. Upstream alive (agent v0.52.0 on 2026-11-23, server v0.30.0 on 2026-11-06: `gh api repos/parca-dev/<repo>/releases`). |
-| Grafana Pyroscope 2.x + Alloy | Rejected | Pyroscope 2 writes "directly to object storage" and its UI is Grafana Profiles Drilldown (README): object store + Grafana + Alloy for one host. |
-| Coroot / DeepFlow | Not re-opened | Rejected in [coroot-evaluation.md](coroot-evaluation.md) (4.55/10) and [deepflow-evaluation.md](deepflow-evaluation.md); both need their own ClickHouse. |
-| SigNoz profiles | Absent | `rg -il profil` over the locked `signoz-src` (`200b332a`): only SigNoz's own `pkg/pprof` self-profiling, no `profiles` store. |
-| bpftrace one-liners | Kept as complement | Already installed. Answers "who is on CPU" in one command (§4), keeps no history. |
+| Option                                                 | Verdict            | Why                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Parca 0.29.1 + parca-agent 0.49.1** (locked nixpkgs) | **ADOPT**          | Two binaries from the locked nixpkgs, own UI, profiles on local disk, no object store, no Grafana. Agent is whole-host and needs no change to any target. Upstream alive (agent v0.52.0 on 2026-11-23, server v0.30.0 on 2026-11-06: `gh api repos/parca-dev/<repo>/releases`). |
+| Grafana Pyroscope 2.x + Alloy                          | Rejected           | Pyroscope 2 writes "directly to object storage" and its UI is Grafana Profiles Drilldown (README): object store + Grafana + Alloy for one host.                                                                                                                                 |
+| Coroot / DeepFlow                                      | Not re-opened      | Rejected in [coroot-evaluation.md](coroot-evaluation.md) (4.55/10) and [deepflow-evaluation.md](deepflow-evaluation.md); both need their own ClickHouse.                                                                                                                        |
+| SigNoz profiles                                        | Absent             | `rg -il profil` over the locked `signoz-src` (`200b332a`): only SigNoz's own `pkg/pprof` self-profiling, no `profiles` store.                                                                                                                                                   |
+| bpftrace one-liners                                    | Kept as complement | Already installed. Answers "who is on CPU" in one command (§4), keeps no history.                                                                                                                                                                                               |
 
 Earlier research already pointed here and nothing executed it: [coroot-evaluation.md](coroot-evaluation.md) §10, "Try Grafana Pyroscope for profiling", option "Parca for eBPF Profiling".
 
@@ -26,11 +26,11 @@ Earlier research already pointed here and nothing executed it: [coroot-evaluatio
 
 Parca server as user `lars` on `127.0.0.1:17907`, parca-agent as root, scratch bucket under `~/.cache` (deleted after each trial: 9.1 GB in total).
 
-| Trial | Settings | Result |
-| ----- | -------- | ------ |
-| 1, 180 s | defaults | 947 build IDs uploaded, **2.1 GB** debuginfo. 136 `level=ERROR` lines ("batch update: key too big for map"). |
+| Trial     | Settings                                               | Result                                                                                                                                                                   |
+| --------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1, 180 s  | defaults                                               | 947 build IDs uploaded, **2.1 GB** debuginfo. 136 `level=ERROR` lines ("batch update: key too big for map").                                                             |
 | 2, 20 min | `--debuginfo-strip --debuginfo-compress`, fresh bucket | **1477 build IDs, 3.7 GB** in the bucket + **2.2 GB** extracted cache (`--debuginfo-cache-dir`). Server wrote 3.89 GB, 25 s CPU, RSS 290–325 MB. **42,350** error lines. |
-| 3, 10 min | + `--dwarf-unwinding-disable`, same bucket | +173 build IDs, +0.88 GB. Agent CPU 13.5 s per 60 s (**22 % of one core**) and RSS **337 MB** while rediscovering executables. **5,098** error lines. |
+| 3, 10 min | + `--dwarf-unwinding-disable`, same bucket             | +173 build IDs, +0.88 GB. Agent CPU 13.5 s per 60 s (**22 % of one core**) and RSS **337 MB** while rediscovering executables. **5,098** error lines.                    |
 
 Reading:
 
@@ -56,18 +56,18 @@ Whole-host ranking, `bpftrace -e 'profile:hz:49 { @[comm, pid] = count(); }'` fo
 
 Parca merged profile per process (`comm` is the kernel's 15-character name):
 
-| Process | CPU time in window | Where it goes |
-| ------- | ------------------ | ------------- |
-| crush | 4128 s | Terminal rendering: `lipgloss/v2.Style.Render` 26 % cumulative, `x/ansi.stringWidth` 18 %, `ultraviolet` buffer diffing and hashing, grapheme iteration 13 %, `displaywidth.Options.String` 2.3 %. |
-| compile (Go) | 3203 s | GC 20 % (`tryDeferToSpanScan`, `scanSpan`, `mallocgc`), SSA rewrites 5 %, regalloc 5 %. |
-| llama-server | 876 s | ROCm runtime busy-waiting: `BusyWaitSignal::WaitRelaxed` 25 % + `InterruptSignal::WaitRelaxed` 20 % flat. |
-| gatus | 203 s | **80 % in `path/filepath.Match`**: `pat()` conditions evaluated on every response body. |
-| node_exporter | 273 s | client_golang `Gather`: `MetricSorter.Less`, `checkMetricConsistency` on every scrape. |
-| ai-meter | 62 s | TLS record reads 12 %, `encoding/json/v2` token and string decoding. |
-| cvagent | 34 s | JSON string decoding 27 % flat (`ConsumeStringResumable`, `AppendUnquote`): the streamed-LLM parse. |
-| caddy | 17 s | TLS handshakes (`bigmod.Exp` 14 % cumulative), compression. |
-| dnsblockd | 13 s | P-384 signature arithmetic 18 %, GC scan. |
-| monitor365-server (Rust) | 40 s | `duckdb::TaskSchedulerPool::Wait` 6 %, malloc/free 10 %. Fully symbolized. |
+| Process                  | CPU time in window | Where it goes                                                                                                                                                                                      |
+| ------------------------ | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| crush                    | 4128 s             | Terminal rendering: `lipgloss/v2.Style.Render` 26 % cumulative, `x/ansi.stringWidth` 18 %, `ultraviolet` buffer diffing and hashing, grapheme iteration 13 %, `displaywidth.Options.String` 2.3 %. |
+| compile (Go)             | 3203 s             | GC 20 % (`tryDeferToSpanScan`, `scanSpan`, `mallocgc`), SSA rewrites 5 %, regalloc 5 %.                                                                                                            |
+| llama-server             | 876 s              | ROCm runtime busy-waiting: `BusyWaitSignal::WaitRelaxed` 25 % + `InterruptSignal::WaitRelaxed` 20 % flat.                                                                                          |
+| gatus                    | 203 s              | **80 % in `path/filepath.Match`**: `pat()` conditions evaluated on every response body.                                                                                                            |
+| node_exporter            | 273 s              | client_golang `Gather`: `MetricSorter.Less`, `checkMetricConsistency` on every scrape.                                                                                                             |
+| ai-meter                 | 62 s               | TLS record reads 12 %, `encoding/json/v2` token and string decoding.                                                                                                                               |
+| cvagent                  | 34 s               | JSON string decoding 27 % flat (`ConsumeStringResumable`, `AppendUnquote`): the streamed-LLM parse.                                                                                                |
+| caddy                    | 17 s               | TLS handshakes (`bigmod.Exp` 14 % cumulative), compression.                                                                                                                                        |
+| dnsblockd                | 13 s               | P-384 signature arithmetic 18 %, GC scan.                                                                                                                                                          |
+| monitor365-server (Rust) | 40 s               | `duckdb::TaskSchedulerPool::Wait` 6 %, malloc/free 10 %. Fully symbolized.                                                                                                                         |
 
 **crush is the host's largest CPU consumer.** 92 crush processes were alive; `ps -o times` 60 s apart over 87 of them: 375 CPU-seconds in that minute (**6.25 cores**), and the split matters:
 
@@ -106,17 +106,17 @@ Read from source at `6aa202d6c4019f89b27b8b45b265e65f50da1ac9` (2026-12-09):
 
 Fleet inventory, 2026-12-09, 348 directories under `~/projects` (script: one `rg` per column, root `go.mod` / `Cargo.toml` only).
 
-| Signal | Go (222 projects) | Rust (14 projects) |
-| ------ | ------------------ | ------------------- |
-| Imports `pprof` | 20 | n/a |
-| Benchmarks | 97 have none | 8 use criterion |
-| `default.pgo` | 0 | nightly-only `?` |
-| Mentions `GOAMD64` | 3 | n/a |
-| Mentions `GOMEMLIMIT` or `GOGC` | 39 | n/a |
-| BuildFlow config present | 104 | 2 |
-| Perf linters configured (`gocritic`, `perfsprint`, `prealloc`) | 205 | n/a |
-| Tuned `[profile.release]` | n/a | 1 (monitor365) |
-| Go version | 153 on `1.27`, rest on `1.26`/`1.27.x` | edition 2021 in 13, 2024 in 1 |
+| Signal                                                         | Go (222 projects)                      | Rust (14 projects)            |
+| -------------------------------------------------------------- | -------------------------------------- | ----------------------------- |
+| Imports `pprof`                                                | 20                                     | n/a                           |
+| Benchmarks                                                     | 97 have none                           | 8 use criterion               |
+| `default.pgo`                                                  | 0                                      | nightly-only `?`              |
+| Mentions `GOAMD64`                                             | 3                                      | n/a                           |
+| Mentions `GOMEMLIMIT` or `GOGC`                                | 39                                     | n/a                           |
+| BuildFlow config present                                       | 104                                    | 2                             |
+| Perf linters configured (`gocritic`, `perfsprint`, `prealloc`) | 205                                    | n/a                           |
+| Tuned `[profile.release]`                                      | n/a                                    | 1 (monitor365)                |
+| Go version                                                     | 153 on `1.27`, rest on `1.26`/`1.27.x` | edition 2021 in 13, 2024 in 1 |
 
 BuildFlow has `test-race`, `test-coverage` and `test-compile` for Go and no benchmark step (`buildflow list providers`).
 
@@ -134,12 +134,12 @@ BuildFlow has `test-race`, `test-coverage` and `test-compile` for Go and no benc
 
 The first version of the module passed a units-only eval and would have failed at start on the deployed host. Transient-unit probes (`systemd-run`, the module's own sandbox properties, scratch under `/run`, no tracked file touched) found four defects before any deploy:
 
-| Finding | Evidence | Where it is pinned |
-| ------- | -------- | ------------------ |
-| The server exits 1 on `--analytics-opt-out` ("unknown flag"). That flag belongs to the agent, which ships anonymous usage statistics ON by default | `parca --help` at 0.29.1 has no analytics flag; the probe unit failed with status 1 | build-time flag-contract gate (`system.extraDependencies`): every flag either unit passes must appear in that binary's `--help` |
-| The server's `--storage-path` defaults to `data`, relative to its working directory, which is `/` for a system unit: the metastore would go to `/data/metastore` | the first session's repo pollution (`data/metastore/*`, badger files) and `--storage-path` on `parca --help` | assertion and negative leg `server-storage-path-dropped` |
-| The agent does nothing until the store answers: five gRPC tries about 50 s apart, then exit. Its HTTP listener comes up with that connection and serves `/metrics` only (`/healthz` and `/` answer 404) | a 150 s run without a store: three tries, no listener, 143 ms CPU; with a store: `/metrics` 200, 61 KB |
-| The server runs under `IPAddressAllow=localhost` with `IPAddressDeny=any`, `--debuginfod-upstream-servers=` and `--profile-share-server=` empty | server active, agent delivered 320 `comm` names in 45 s under those settings | assertion and negative leg `server-network-opened` |
+| Finding                                                                                                                                                                                                 | Evidence                                                                                                     | Where it is pinned                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| The server exits 1 on `--analytics-opt-out` ("unknown flag"). That flag belongs to the agent, which ships anonymous usage statistics ON by default                                                      | `parca --help` at 0.29.1 has no analytics flag; the probe unit failed with status 1                          | build-time flag-contract gate (`system.extraDependencies`): every flag either unit passes must appear in that binary's `--help` |
+| The server's `--storage-path` defaults to `data`, relative to its working directory, which is `/` for a system unit: the metastore would go to `/data/metastore`                                        | the first session's repo pollution (`data/metastore/*`, badger files) and `--storage-path` on `parca --help` | assertion and negative leg `server-storage-path-dropped`                                                                        |
+| The agent does nothing until the store answers: five gRPC tries about 50 s apart, then exit. Its HTTP listener comes up with that connection and serves `/metrics` only (`/healthz` and `/` answer 404) | a 150 s run without a store: three tries, no listener, 143 ms CPU; with a store: `/metrics` 200, 61 KB       |                                                                                                                                 |
+| The server runs under `IPAddressAllow=localhost` with `IPAddressDeny=any`, `--debuginfod-upstream-servers=` and `--profile-share-server=` empty                                                         | server active, agent delivered 320 `comm` names in 45 s under those settings                                 | assertion and negative leg `server-network-opened`                                                                              |
 
 Measured in the same probes: a graceful stop keeps the unflushed samples (334 `comm` names still readable after a restart with no write-ahead log), so the log matters for crashes, freezes and power loss only; badger's metastore value log is a 2 GB sparse file (report allocated bytes, not `du -sb`); one merged pprof over ten minutes of the whole host is 110 KB of base64; sampling alone costs the agent about a fifth of a core on this host (15 s of CPU in 69 s with debuginfo upload switched off).
 

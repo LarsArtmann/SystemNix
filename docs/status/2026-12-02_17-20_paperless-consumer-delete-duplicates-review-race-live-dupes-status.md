@@ -7,21 +7,21 @@
 
 ## a) Fully done (each claim names its evidence)
 
-| # | Item | Evidence | Privilege |
-| - | ---- | -------- | --------- |
-| 1 | Setting located, declared once | `modules/nixos/services/paperless.nix:648` = `true`; repo-wide grep finds no second declaration | lars |
-| 2 | Parser accepts `true` on the live version | 3.5.1 source `paperless/settings/parsers.py:13-29` (`str_to_bool`), read from the store path the live unit runs (`06sy7q…-paperless-ngx-3.5.1`) | lars |
-| 3 | No UI/DB override exists for this key | `rg` over `paperless/config.py`, `models.py`, migrations: zero hits | lars |
-| 4 | Same `EnvironmentFile` on all four live units | `/run/current-system/etc/systemd/system/paperless-{consumer,task-queue,scheduler,web}.service` | lars |
-| 5 | Check site and semantics on 3.5.1 | `documents/consumer.py:1052-1103` (`ConsumerPreflightPlugin.pre_check_duplicate`), `documents/tasks.py:185-281` | lars |
-| 6 | Check runs first, before OCR, barcodes, workflows, AI | `documents/tasks.py:201-216` plugin order | lars |
-| 7 | Match = SHA-256 vs original AND archive checksum, trash included | `documents/utils.py:217`, `consumer.py:1056-1062` (`global_objects`) | lars |
-| 8 | Rejection unlinks the incoming file and marks the task FAILED | `consumer.py:1082`, `:1096` | lars |
-| 9 | No second check at save time, no unique index on `checksum` | `documents/models.py:277-293` (`db_index=True` only), `consumer.py:271-279`, `:901-911` | lars |
-| 10 | Setting is live on 3.5.1 | 13 rejections in the journal 10:39 to 13:15 today (the message exists only inside the enabled branch) | lars, `journalctl` |
-| 11 | Archive holds live byte-identical duplicates from after the setting | export manifest of 2026-11-21: 4900 docs, 23 duplicate groups, 22 all-live, all added 2026-10-28 to 2026-11-11, pair spread 0 to 29 s | lars (file is world-readable) |
-| 12 | Failed-task alert is latched | `paperless_tasks_failed_unack_total` 3514 at 15:2x, 3574 at 17:20; `consume_file` 2164 | lars |
-| 13 | Test coverage exists | `tests/test-paperless.nix:223` asserts the rendered env in the VM test | lars |
+| #  | Item                                                                | Evidence                                                                                                                                        | Privilege                     |
+| -- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| 1  | Setting located, declared once                                      | `modules/nixos/services/paperless.nix:648` = `true`; repo-wide grep finds no second declaration                                                 | lars                          |
+| 2  | Parser accepts `true` on the live version                           | 3.5.1 source `paperless/settings/parsers.py:13-29` (`str_to_bool`), read from the store path the live unit runs (`06sy7q…-paperless-ngx-3.5.1`) | lars                          |
+| 3  | No UI/DB override exists for this key                               | `rg` over `paperless/config.py`, `models.py`, migrations: zero hits                                                                             | lars                          |
+| 4  | Same `EnvironmentFile` on all four live units                       | `/run/current-system/etc/systemd/system/paperless-{consumer,task-queue,scheduler,web}.service`                                                  | lars                          |
+| 5  | Check site and semantics on 3.5.1                                   | `documents/consumer.py:1052-1103` (`ConsumerPreflightPlugin.pre_check_duplicate`), `documents/tasks.py:185-281`                                 | lars                          |
+| 6  | Check runs first, before OCR, barcodes, workflows, AI               | `documents/tasks.py:201-216` plugin order                                                                                                       | lars                          |
+| 7  | Match = SHA-256 vs original AND archive checksum, trash included    | `documents/utils.py:217`, `consumer.py:1056-1062` (`global_objects`)                                                                            | lars                          |
+| 8  | Rejection unlinks the incoming file and marks the task FAILED       | `consumer.py:1082`, `:1096`                                                                                                                     | lars                          |
+| 9  | No second check at save time, no unique index on `checksum`         | `documents/models.py:277-293` (`db_index=True` only), `consumer.py:271-279`, `:901-911`                                                         | lars                          |
+| 10 | Setting is live on 3.5.1                                            | 13 rejections in the journal 10:39 to 13:15 today (the message exists only inside the enabled branch)                                           | lars, `journalctl`            |
+| 11 | Archive holds live byte-identical duplicates from after the setting | export manifest of 2026-11-21: 4900 docs, 23 duplicate groups, 22 all-live, all added 2026-10-28 to 2026-11-11, pair spread 0 to 29 s           | lars (file is world-readable) |
+| 12 | Failed-task alert is latched                                        | `paperless_tasks_failed_unack_total` 3514 at 15:2x, 3574 at 17:20; `consume_file` 2164                                                          | lars                          |
+| 13 | Test coverage exists                                                | `tests/test-paperless.nix:223` asserts the rendered env in the VM test                                                                          | lars                          |
 
 Working data: `~/.cache/paperless-dup-review/docs.jsonl` (4900 document records pulled from `/mnt/pool/services/paperless/export/manifest.json`).
 

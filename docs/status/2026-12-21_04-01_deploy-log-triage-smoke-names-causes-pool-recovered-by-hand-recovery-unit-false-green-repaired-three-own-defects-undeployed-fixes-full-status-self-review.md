@@ -31,32 +31,32 @@
 
 ## 1. Live state at 04:00
 
-| Fact | Reading |
-| --- | --- |
-| Generation | 1077, switched 2026-12-20 22:18 by another session's forced deploy |
-| Pool | mounted since 00:49:09 by hand from a member device; `systemd` shows it as `mnt-pool.mount` with a kernel device name, not the declared by-label link; it does not survive a reboot |
-| Disk bridge | all four DAS disks still report 253879390758630 sectors (`0xe6e6e6e6e6e6`), so the next boot repeats the outage until the enclosure is power-cycled or the repaired unit is deployed |
-| Failing units | `hydra-metrics.service` (my column defect, every 5 minutes since 22:14), `btrfs-verify-pool-backups.service` (its run of 00:07 fell in the outage), `nix-gc.service` (control process exit 1 at boot), `paperless-exporter.service` (exit 1 at 01:36 after 6 minutes), `service-health-check.service` (the notifier) |
-| Health hub | one failing check (`dnsblockd/reachable`, 503); warnings: cv disk 89.4 %, indexer projection lag 5 h 54 m, `tq/dlq` 559, `tq/projection` behind, no worker heartbeat in 10 minutes |
-| Machine | io PSI some avg60 27 % at 04:00 (68 % at 01:40), load 23 (197 at 01:40); the gates of an unforced deploy refuse in such windows |
-| Deploy in flight | another session's `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` since 02:46:58, in its configuration evaluation at 04:00 |
+| Fact             | Reading                                                                                                                                                                                                                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generation       | 1077, switched 2026-12-20 22:18 by another session's forced deploy                                                                                                                                                                                                                                                   |
+| Pool             | mounted since 00:49:09 by hand from a member device; `systemd` shows it as `mnt-pool.mount` with a kernel device name, not the declared by-label link; it does not survive a reboot                                                                                                                                  |
+| Disk bridge      | all four DAS disks still report 253879390758630 sectors (`0xe6e6e6e6e6e6`), so the next boot repeats the outage until the enclosure is power-cycled or the repaired unit is deployed                                                                                                                                 |
+| Failing units    | `hydra-metrics.service` (my column defect, every 5 minutes since 22:14), `btrfs-verify-pool-backups.service` (its run of 00:07 fell in the outage), `nix-gc.service` (control process exit 1 at boot), `paperless-exporter.service` (exit 1 at 01:36 after 6 minutes), `service-health-check.service` (the notifier) |
+| Health hub       | one failing check (`dnsblockd/reachable`, 503); warnings: cv disk 89.4 %, indexer projection lag 5 h 54 m, `tq/dlq` 559, `tq/projection` behind, no worker heartbeat in 10 minutes                                                                                                                                   |
+| Machine          | io PSI some avg60 27 % at 04:00 (68 % at 01:40), load 23 (197 at 01:40); the gates of an unforced deploy refuse in such windows                                                                                                                                                                                      |
+| Deploy in flight | another session's `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` since 02:46:58, in its configuration evaluation at 04:00                                                                                                                                                                                                |
 
 ## a) FULLY DONE
 
 1. **The deploy log of 2026-12-19 is triaged: every FAIL and WARN line has a cause.**
 
-   | Line of that deploy | Cause | State |
-   | --- | --- | --- |
-   | activation exit 4: paperless-facts start limit | another session's trial on its port | resolved by that session (trial moved) |
-   | activation exit 4: `bank-sync-qonto-import` start limit | a oneshot in the multi-user want set, started by every switch | fixed (item 2) |
-   | activation exit 4: binsh | a stale directory at `//.bin.tmp` where the hook expects a link target | fixed (item 3) |
-   | FAIL DNS Blocker 503 | six files under `/var/lib/dnsblockd` are 0444 root since an interactive command of 2026-12-16 21:12 | owner decision (question 3) |
-   | FAIL Health Hub 503 | the checks that depend on the pool | one check fails now (the DNS blocker) |
-   | FAIL Hydra jobsets, no name | the battery printed a count | fixed (items 5 and 6) |
-   | WARN `pimsync.home.lan` 401, `paperless-facts.home.lan` 404 | the backends' own answer to an anonymous request | PASS lines since the 22:08 battery (item 5) |
-   | WARN cvagent scan | the scan exits 1: the AI extractor's retries are exceeded (a quota class) | the cause is printed; no fix |
-   | WARN sops `removing secrets` | noise, by inference | not confirmed |
-   | buildcache-gc journal flood | the legacy trim wrote one journal line per file | fixed (item 4) |
+   | Line of that deploy                                         | Cause                                                                                               | State                                       |
+   | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+   | activation exit 4: paperless-facts start limit              | another session's trial on its port                                                                 | resolved by that session (trial moved)      |
+   | activation exit 4: `bank-sync-qonto-import` start limit     | a oneshot in the multi-user want set, started by every switch                                       | fixed (item 2)                              |
+   | activation exit 4: binsh                                    | a stale directory at `//.bin.tmp` where the hook expects a link target                              | fixed (item 3)                              |
+   | FAIL DNS Blocker 503                                        | six files under `/var/lib/dnsblockd` are 0444 root since an interactive command of 2026-12-16 21:12 | owner decision (question 3)                 |
+   | FAIL Health Hub 503                                         | the checks that depend on the pool                                                                  | one check fails now (the DNS blocker)       |
+   | FAIL Hydra jobsets, no name                                 | the battery printed a count                                                                         | fixed (items 5 and 6)                       |
+   | WARN `pimsync.home.lan` 401, `paperless-facts.home.lan` 404 | the backends' own answer to an anonymous request                                                    | PASS lines since the 22:08 battery (item 5) |
+   | WARN cvagent scan                                           | the scan exits 1: the AI extractor's retries are exceeded (a quota class)                           | the cause is printed; no fix                |
+   | WARN sops `removing secrets`                                | noise, by inference                                                                                 | not confirmed                               |
+   | buildcache-gc journal flood                                 | the legacy trim wrote one journal line per file                                                     | fixed (item 4)                              |
 
 2. **`bank-sync-qonto-import` runs from a timer** (07:29 with a stamp and a readiness wait for bank-sync instead of a start in every switch; `modules/nixos/services/bank-sync.nix`). Live since generation 1076. Its first timer run (16:54 to 17:07) imported and then failed at the stamp on a root-owned stage directory; the directory is given to the `bank-sync` user since generation 1077. Evidence: the unit reads `inactive success`; its journal shows two boot catch-ups of the timer that failed on the pool dependency (20:13:11, 20:48:12, the pool was down); next run 07:19:40.
 
@@ -82,17 +82,17 @@
 
 ## b) PARTIALLY DONE
 
-| Item | What is there | What is open | Size |
-| --- | --- | --- | --- |
-| Deploy of the repairs | another session's forced deploy is in flight since 02:46:58 | its outcome; whether the tree evaluates at all (the ai-meter finding of another session) | M |
-| `hydra-metrics.service` | column repaired in tree | dead every 5 minutes since 22:14 until a deploy carries the repair; the alert rule is blind meanwhile | S once deployed |
-| `bank-sync-qonto-import` | timer live, ownership repaired | the first run on the repaired unit is at 07:19:40: the stamp must appear at `/mnt/pool/services/bank-sync/qonto-import/.import.sha256` | S |
-| buildcache-gc | root trim proven | the three attempts of `go clean -cache` are not exercised (next gc 05:00) | S |
-| Recovery unit | VM test green | no evo-x2 toplevel evaluation after the last two edits; the host's zero exit of `mount` is not reproduced by the VM (it answers 32 there) | S |
-| Runbooks | lessons and changelog written | no runbook text for the qonto timer (`docs/services/bank-sync.md`), for the jobset series and the SQL read (`docs/services/hydra.md`), for the root trim (`docs/agents/storage.md`) | S |
-| Pool | mounted, consumers up | the mount is hand-made and does not survive a reboot; the bridge still lies; `btrfs-verify-pool-backups` waits for its next run (Tuesday 00:33) | owner step |
-| Queue files | my rows pass the gate | `TODO_LIST.md` and `docs/todo/services.md` are not formatted on other sessions' rows, so a hand commit of them through the hook's formatter leg would be refused | S |
-| Worktrees | `wt4` was the clean tree of every proof | `wt` (`c5477f01d`), `wt3`, `wt4` under `~/.cache/deploy-2026-12-19-triage/` are not removed | S |
+| Item                     | What is there                                               | What is open                                                                                                                                                                        | Size            |
+| ------------------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| Deploy of the repairs    | another session's forced deploy is in flight since 02:46:58 | its outcome; whether the tree evaluates at all (the ai-meter finding of another session)                                                                                            | M               |
+| `hydra-metrics.service`  | column repaired in tree                                     | dead every 5 minutes since 22:14 until a deploy carries the repair; the alert rule is blind meanwhile                                                                               | S once deployed |
+| `bank-sync-qonto-import` | timer live, ownership repaired                              | the first run on the repaired unit is at 07:19:40: the stamp must appear at `/mnt/pool/services/bank-sync/qonto-import/.import.sha256`                                              | S               |
+| buildcache-gc            | root trim proven                                            | the three attempts of `go clean -cache` are not exercised (next gc 05:00)                                                                                                           | S               |
+| Recovery unit            | VM test green                                               | no evo-x2 toplevel evaluation after the last two edits; the host's zero exit of `mount` is not reproduced by the VM (it answers 32 there)                                           | S               |
+| Runbooks                 | lessons and changelog written                               | no runbook text for the qonto timer (`docs/services/bank-sync.md`), for the jobset series and the SQL read (`docs/services/hydra.md`), for the root trim (`docs/agents/storage.md`) | S               |
+| Pool                     | mounted, consumers up                                       | the mount is hand-made and does not survive a reboot; the bridge still lies; `btrfs-verify-pool-backups` waits for its next run (Tuesday 00:33)                                     | owner step      |
+| Queue files              | my rows pass the gate                                       | `TODO_LIST.md` and `docs/todo/services.md` are not formatted on other sessions' rows, so a hand commit of them through the hook's formatter leg would be refused                    | S               |
+| Worktrees                | `wt4` was the clean tree of every proof                     | `wt` (`c5477f01d`), `wt3`, `wt4` under `~/.cache/deploy-2026-12-19-triage/` are not removed                                                                                         | S               |
 
 ## c) NOT STARTED
 
@@ -144,44 +144,44 @@
 
 ## f) Next, ranked (36 items; "row" says where it lives)
 
-| # | Task | Impact | Effort | Category | Where |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Let the in-flight deploy finish or re-fire one from a clean worktree; it carries the collector's and the recovery unit's repairs | Critical | M | Bug | deploy |
-| 2 | Read `hydra-metrics.service` and `hydra.prom` after that deploy: no `jobset` error, a fresh stamp | Critical | S | Bug | this report |
-| 3 | Power-cut the disk enclosure and confirm real disk sizes (`/sys/block/*/size`), then `ls /dev/disk/by-label/pool` | Critical | S | Hardware | owner (question 1) |
-| 4 | Make the six DNS blocker files writable again (`chmod 644`): ends the 503 and the hub's one failing check | High | S | Bug | row `docs/todo/services.md` 26, owner (question 3) |
-| 5 | Prove the first timer run of the repaired qonto unit at 07:19:40 (the stamp file) | High | S | Bug | row in `docs/todo/services.md` |
-| 6 | Evaluate the evo-x2 toplevel after `f0055815e` and the atticd edit; read the ai-meter failure of the lock wave | High | S | Quality | this session |
-| 7 | Triage `nix-gc.service` (boot, exit 1) and `paperless-exporter.service` (01:36) | High | S | Bug | not harvested (cap of 3); `paperless-exporter` rows exist |
-| 8 | Re-run `btrfs-verify-pool-backups.service` now that the pool is mounted | High | S | Bug | none |
-| 9 | Order `tq-api` after `tq-serve`, or wait longer between its restarts (five locked starts at 00:50) | High | S | Bug | existing rows: queue 1310, library 1342 |
-| 10 | Run `checks.x86_64-linux.hydra` for the collector series in a quiet window | High | M | Quality | harvested (row 3) |
-| 11 | Fixture test of the recovery script with a stubbed `mount` that answers 0 and mounts nothing | High | S | Quality | harvested (row 2) |
-| 12 | A reboot with the repaired unit deployed is the proof of the member fallback on the host; read `pool-usb-recovery`'s journal at that boot | High | S | Bug | row 401 / 4222 of another session |
-| 13 | Write the three runbook sections (qonto timer, jobset series and SQL read, root trim) | Medium | S | Documentation | harvested (row 1) |
-| 14 | Decide the pool's durable mount source: by-label with fallback, or a member path in the fstab | Medium | S | Decision | owner (question 1) |
-| 15 | Find why the bridge reports 130 PB after a hard power-off (JMS567 firmware state; a udev rule or a boot-time rescan cannot fix it, both were tried) | Medium | M | Bug | row 4222 (other session) |
-| 16 | cvagent scan: the AI extractor's retries are exceeded (a quota class); next run 05:54 | Medium | S | Bug | row `docs/todo/services.md` 1464 |
-| 17 | `indexer-web` projection lag (5 h 54 m after the outage): confirm it drains | Medium | S | Bug | none seen |
-| 18 | `tq/dlq` 559 dead-lettered tasks: read the queue | Medium | M | Bug | existing pool rows |
-| 19 | `tq/projection` 30,479 facts behind: the fold is wedged or restarting | Medium | M | Bug | existing pool rows |
-| 20 | `tq/workers`: no heartbeat in 10 minutes (`tq-agent-pool` waits for the brain by design) | Medium | S | Bug | existing pool rows |
-| 21 | Root filesystem at 90 % (76 GB free): the next storm fills it | Medium | M | Cleanup | `docs/todo/storage.md` |
-| 22 | Read the 05:00 buildcache-gc run: the three attempts of `go clean -cache` | Medium | S | Bug | none |
-| 23 | Remove `wt`, `wt3`, `wt4` under `~/.cache/deploy-2026-12-19-triage/` | Low | S | Cleanup | this session |
-| 24 | `~/tmp/go-lint` regrows (14,217 files in a day): move the writer's `GOLANGCI_LINT_CACHE` to the buildcache | Low | S | Decision | row 337 |
-| 25 | Hydra's `systemnix-evaluates` error clears at the next mirror update; expect the post-deploy probe to FAIL on it until then | Low | S | Bug | none |
-| 26 | The sops `removing secrets` line of the 23:35 log: read the activation script's source once | Low | S | Bug | none |
-| 27 | The I/O storm of the night: which units wrote (the pool session's 130 GB bash, builds); the gates refused every unforced deploy | Medium | M | Stability | `docs/todo/stability.md` (other sessions) |
-| 28 | `pool-recovery`'s consumer list against the units that exist on the host (a lint: every name resolves to a unit) | Low | S | Quality | idea, not harvested |
-| 29 | The health hub's disk check names the filesystem it read (a pool check that reads the root behind an empty mount point) | Medium | S | Bug | idea, not harvested |
-| 30 | A gate that refuses a deploy while `hydra.prom` is older than its budget is already in the battery; make the same true for the collector's first run after a deploy | Low | S | Quality | idea |
-| 31 | The formatter over `TODO_LIST.md` and `docs/todo/services.md` (red on other sessions' rows) | Low | S | Cleanup | none |
-| 32 | Archive the live reports of `docs/status/` (1,841 files in the directory, 15 live is the threshold) | Low | M | Documentation | docs-gates cadence |
-| 33 | The status index and this report: read `git log -3` on the three files of the collector before quoting them again | Low | S | Documentation | this report |
-| 34 | A shorter interrupt path: this session lost its forgejo-back-pull subagent report and two summaries' worth of context | Low | M | Process | ROADMAP |
-| 35 | The queue's intake rule (three rows a session) hides small real failures such as item 7 behind "not harvested" | Low | S | Process | ROADMAP |
-| 36 | Tell the owner which of the five failed units at 04:00 were his to fix by hand (two) and which a deploy repairs (one) | High | S | Communication | questions below |
+| #  | Task                                                                                                                                                                | Impact   | Effort | Category      | Where                                                     |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | --------------------------------------------------------- |
+| 1  | Let the in-flight deploy finish or re-fire one from a clean worktree; it carries the collector's and the recovery unit's repairs                                    | Critical | M      | Bug           | deploy                                                    |
+| 2  | Read `hydra-metrics.service` and `hydra.prom` after that deploy: no `jobset` error, a fresh stamp                                                                   | Critical | S      | Bug           | this report                                               |
+| 3  | Power-cut the disk enclosure and confirm real disk sizes (`/sys/block/*/size`), then `ls /dev/disk/by-label/pool`                                                   | Critical | S      | Hardware      | owner (question 1)                                        |
+| 4  | Make the six DNS blocker files writable again (`chmod 644`): ends the 503 and the hub's one failing check                                                           | High     | S      | Bug           | row `docs/todo/services.md` 26, owner (question 3)        |
+| 5  | Prove the first timer run of the repaired qonto unit at 07:19:40 (the stamp file)                                                                                   | High     | S      | Bug           | row in `docs/todo/services.md`                            |
+| 6  | Evaluate the evo-x2 toplevel after `f0055815e` and the atticd edit; read the ai-meter failure of the lock wave                                                      | High     | S      | Quality       | this session                                              |
+| 7  | Triage `nix-gc.service` (boot, exit 1) and `paperless-exporter.service` (01:36)                                                                                     | High     | S      | Bug           | not harvested (cap of 3); `paperless-exporter` rows exist |
+| 8  | Re-run `btrfs-verify-pool-backups.service` now that the pool is mounted                                                                                             | High     | S      | Bug           | none                                                      |
+| 9  | Order `tq-api` after `tq-serve`, or wait longer between its restarts (five locked starts at 00:50)                                                                  | High     | S      | Bug           | existing rows: queue 1310, library 1342                   |
+| 10 | Run `checks.x86_64-linux.hydra` for the collector series in a quiet window                                                                                          | High     | M      | Quality       | harvested (row 3)                                         |
+| 11 | Fixture test of the recovery script with a stubbed `mount` that answers 0 and mounts nothing                                                                        | High     | S      | Quality       | harvested (row 2)                                         |
+| 12 | A reboot with the repaired unit deployed is the proof of the member fallback on the host; read `pool-usb-recovery`'s journal at that boot                           | High     | S      | Bug           | row 401 / 4222 of another session                         |
+| 13 | Write the three runbook sections (qonto timer, jobset series and SQL read, root trim)                                                                               | Medium   | S      | Documentation | harvested (row 1)                                         |
+| 14 | Decide the pool's durable mount source: by-label with fallback, or a member path in the fstab                                                                       | Medium   | S      | Decision      | owner (question 1)                                        |
+| 15 | Find why the bridge reports 130 PB after a hard power-off (JMS567 firmware state; a udev rule or a boot-time rescan cannot fix it, both were tried)                 | Medium   | M      | Bug           | row 4222 (other session)                                  |
+| 16 | cvagent scan: the AI extractor's retries are exceeded (a quota class); next run 05:54                                                                               | Medium   | S      | Bug           | row `docs/todo/services.md` 1464                          |
+| 17 | `indexer-web` projection lag (5 h 54 m after the outage): confirm it drains                                                                                         | Medium   | S      | Bug           | none seen                                                 |
+| 18 | `tq/dlq` 559 dead-lettered tasks: read the queue                                                                                                                    | Medium   | M      | Bug           | existing pool rows                                        |
+| 19 | `tq/projection` 30,479 facts behind: the fold is wedged or restarting                                                                                               | Medium   | M      | Bug           | existing pool rows                                        |
+| 20 | `tq/workers`: no heartbeat in 10 minutes (`tq-agent-pool` waits for the brain by design)                                                                            | Medium   | S      | Bug           | existing pool rows                                        |
+| 21 | Root filesystem at 90 % (76 GB free): the next storm fills it                                                                                                       | Medium   | M      | Cleanup       | `docs/todo/storage.md`                                    |
+| 22 | Read the 05:00 buildcache-gc run: the three attempts of `go clean -cache`                                                                                           | Medium   | S      | Bug           | none                                                      |
+| 23 | Remove `wt`, `wt3`, `wt4` under `~/.cache/deploy-2026-12-19-triage/`                                                                                                | Low      | S      | Cleanup       | this session                                              |
+| 24 | `~/tmp/go-lint` regrows (14,217 files in a day): move the writer's `GOLANGCI_LINT_CACHE` to the buildcache                                                          | Low      | S      | Decision      | row 337                                                   |
+| 25 | Hydra's `systemnix-evaluates` error clears at the next mirror update; expect the post-deploy probe to FAIL on it until then                                         | Low      | S      | Bug           | none                                                      |
+| 26 | The sops `removing secrets` line of the 23:35 log: read the activation script's source once                                                                         | Low      | S      | Bug           | none                                                      |
+| 27 | The I/O storm of the night: which units wrote (the pool session's 130 GB bash, builds); the gates refused every unforced deploy                                     | Medium   | M      | Stability     | `docs/todo/stability.md` (other sessions)                 |
+| 28 | `pool-recovery`'s consumer list against the units that exist on the host (a lint: every name resolves to a unit)                                                    | Low      | S      | Quality       | idea, not harvested                                       |
+| 29 | The health hub's disk check names the filesystem it read (a pool check that reads the root behind an empty mount point)                                             | Medium   | S      | Bug           | idea, not harvested                                       |
+| 30 | A gate that refuses a deploy while `hydra.prom` is older than its budget is already in the battery; make the same true for the collector's first run after a deploy | Low      | S      | Quality       | idea                                                      |
+| 31 | The formatter over `TODO_LIST.md` and `docs/todo/services.md` (red on other sessions' rows)                                                                         | Low      | S      | Cleanup       | none                                                      |
+| 32 | Archive the live reports of `docs/status/` (1,841 files in the directory, 15 live is the threshold)                                                                 | Low      | M      | Documentation | docs-gates cadence                                        |
+| 33 | The status index and this report: read `git log -3` on the three files of the collector before quoting them again                                                   | Low      | S      | Documentation | this report                                               |
+| 34 | A shorter interrupt path: this session lost its forgejo-back-pull subagent report and two summaries' worth of context                                               | Low      | M      | Process       | ROADMAP                                                   |
+| 35 | The queue's intake rule (three rows a session) hides small real failures such as item 7 behind "not harvested"                                                      | Low      | S      | Process       | ROADMAP                                                   |
+| 36 | Tell the owner which of the five failed units at 04:00 were his to fix by hand (two) and which a deploy repairs (one)                                               | High     | S      | Communication | questions below                                           |
 
 **Harvest record.** Three new rows were written for the direct follow-ups (the session's cap under the intake rule): f 13 (runbooks), f 11 (stub fixture), f 10 (the collector's VM test), each with its library row. Deliberately not harvested: f 5, 12, 16, 18, 19, 20, 24 (existing rows, named in the table); f 3, 4, 14 (owner steps, asked below); f 7 (the cap; the failures are listed in d 4 and the units page by their own toasts); f 28 to 30, 34, 35 (ideas for the ROADMAP, not bounded tasks); everything else is this session's or another session's open work without a row worth a dispatch.
 

@@ -19,6 +19,7 @@ Underlying fix in tree: `systemd.services.ai-meter-keys.restartTriggers = [ mint
 ## Work state
 
 ### a) FULLY DONE
+
 - Diagnosed the `ai-meter` start-limit: missing `paperless-ai` key file in `/run/ai-meter-keys/config/paperless-ai`; 5 restarts in 21.7 s then start-limit-hit.
 - Restored the service live: `systemctl restart ai-meter-keys` minted `paperless-ai` key/env/mirror at 08:36:42; `reset-failed` + `start ai-meter` → active, `/health` = ok.
 - Fixed the mint PATH bug: added `pkgs.diffutils` beside `pkgs.coreutils` in `mintScript.runtimeInputs`.
@@ -28,22 +29,26 @@ Underlying fix in tree: `systemd.services.ai-meter-keys.restartTriggers = [ mint
 - Verified live files: `/run/ai-meter-keys/paperless-ai` (paperless:paperless 0400), `paperless-ai.env`, `config/paperless-ai` (ai-meter:ai-meter 0400).
 
 ### b) PARTIALLY DONE
+
 - Tree fix is committed by the auto-commit daemon (`056a1c7a1`, `8302e7832`) but **not deployed**; the live host runs the old generation's unit files (though manual keys restart fixed the runtime state). The next completed deploy will carry the restart trigger + diffutils PATH.
 - Verification of the new mint derivation: only eval/parse done; the new mint script (with diffutils in PATH) was not built or executed. `cmp` availability in the new derivation is asserted by construction, not run.
 - Regression coverage: no test leg added to `tests/test-ai-meter.nix` for the restart trigger or for running the mint twice with `cmp` present.
 
 ### c) NOT STARTED
+
 - No new test case pinning `ai-meter-keys.restartTriggers` / mint PATH in `tests/test-ai-meter.nix` or negative legs.
 - No VM/unit test of "add a client → switch → key minted before daemon start".
 - No deploy of the tree fix from this session (blocked by another session's in-flight switch and the deploy gates).
 - Did not investigate why the `08:14` deploy failed (`Unit nixos-rebuild-switch-to-configuration.service was already loaded`) or why profile `system-1102-link` points at `rbfris…` while `/run/current-system` is `nk1cn3dq…` (anchor mismatch) — another session owns those.
 
 ### d) TOTALLY FUCKED UP
+
 - Nothing destructive or wrong was done; no data lost, no process killed. The only process-level action was restarting `ai-meter-keys.service` and `ai-meter.service` (intended fix). No `rm`, no checkout/restore, no manual activation.
 - Mild failure of process: I initially assumed `systemctl start ai-meter-keys` would re-run the mint, but because it is `active (exited)` a plain `start` is a no-op; had to `restart` explicitly. I should have noticed that immediately from `RemainAfterExit=true`.
 - Mild oversight: I edited and evaluated without checking the concurrent `switch-to-configuration` job list first; vision of the stuck switch came only while checking generations. Not harmful, but a deploy attempt would have failed as it did at 08:14.
 
 ### e) WHAT WE SHOULD IMPROVE
+
 - The deploy path's "provisioner loop" is the second net only: `switch-to-configuration` itself must re-run changed `RemainAfterExit` oneshots via `restartTriggers`, or a failed/partial switch leaves new config referencing keys that were never minted (this incident).
 - The mint should fail loudly when `cmp` is absent (shellcheck/runtimeInputs test), rather than letting `! cmd` invert a missing binary into success. Any `if ! tool …` needs a `command -v` or a test that runs it.
 - Add a VM test leg: run the mint when only the persistent key differs and when a new runtime client is present; assert no `command not found` and that restart/cmp works.
@@ -53,6 +58,7 @@ Underlying fix in tree: `systemd.services.ai-meter-keys.restartTriggers = [ mint
 - Report the actual deploy state of a fix accurately: "in tree, auto-committed, not yet live via deploy" vs "live state restored manually".
 
 ### f) UP TO 50 THINGS TO GET DONE NEXT
+
 1. Deploy the tree fix (after the concurrent switch settles) and verify `X-Restart-Triggers` on the running `ai-meter-keys` unit.
 2. Build the new `ai-meter-keys-mint` derivation and run it once to confirm `cmp` resolves and no `command not found` is logged.
 3. Add a test in `tests/test-ai-meter.nix` that asserts `ai-meter-keys.restartTriggers` names the mint script.
@@ -105,6 +111,7 @@ Underlying fix in tree: `systemd.services.ai-meter-keys.restartTriggers = [ mint
 50. Run `nix flake check --no-build` on our module change (or targeted checks) once the tree is quiescent.
 
 ### g) QUESTIONS I CANNOT FIGURE OUT MYSELF (up to 3)
+
 1. The `08:01` `switch-to-configuration` from another session is still running (blocked on `post-crash-calm-gate`, which waits for a 60-min window without a memory-guard trip and its max-wait is 60 min from 08:01:33). Should I let it run to completion, or stop/ignore it?
 2. Profile `system-1102-link` (`rbfris…`) and `/run/current-system` (`nk1cn…`) currently point at different store paths (and the 08:14 deploy failed with "switch-to-configuration.service was already loaded"). Is that in-flight state from another session that I must leave alone, or do you want me to anchor/repair it after the switch settles?
 3. Do you want me to deploy this tree fix (`056a1c7a1`, `8302e7832`) once gates open, or leave deployment to the other session/next planned deploy?

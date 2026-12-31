@@ -8,16 +8,16 @@
 
 ## Architecture
 
-| Piece   | Value                                                                                                          |
-| ------- | -------------------------------------------------------------------------------------------------------------- |
-| Listen  | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)       |
-| vHost   | `https://reports.home.lan`, registry layer **plain** (in tree 2026-12-10; the live vHost still carries the Layer 2 gateway until the next deploy): the app's own login page is the only gate — Pocket ID or the app's passkey. Nothing from outside the LAN passes oauth2-proxy any more. Deploy check: `/etc/caddy/vhost-layers` reads `plain reports 8113`. |
-| Origin  | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check. |
-| Config file | `/etc/reports-system/config.yaml` (mode 0444, carries no secret: the client is public), rendered by `modules/nixos/services/reports-system.nix` and read through `extraArgs = [ "--config" … ]`; a change restarts the unit (`restartTriggers`) |
-| Runs as | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing) |
-| Truth   | three SQLite stores in `/var/lib/reports-system`: `reports.db` (reports), `cqrs.db` (report event journal) and `identity.db` (accounts, passkeys, sessions) |
-| Backup  | `reports-system-backup.timer`, nightly 03:25 local + up to 5 min random delay, `Persistent`                     |
-| Monitoring | three Gatus checks (see below); NOT in signoz-coverage: the binary ships no OTLP exporter (upstream `tracing.endpoint` is a dead config key) |
+| Piece       | Value                                                                                                                                                                                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Listen      | `127.0.0.1:8113` (`lib/ports.nix` `reports-system`; the upstream module default is 8080, overridden here)                                                                                                                                                                                                                                                     |
+| vHost       | `https://reports.home.lan`, registry layer **plain** (in tree 2026-12-10; the live vHost still carries the Layer 2 gateway until the next deploy): the app's own login page is the only gate — Pocket ID or the app's passkey. Nothing from outside the LAN passes oauth2-proxy any more. Deploy check: `/etc/caddy/vhost-layers` reads `plain reports 8113`. |
+| Origin      | `services.reports-system.publicOrigin = https://reports.<domain>` — the WebAuthn rpid and the only origin allowed to assert a passkey. Leaving the upstream default (`https://reports.example.com`) makes every passkey ceremony fail the origin check.                                                                                                       |
+| Config file | `/etc/reports-system/config.yaml` (mode 0444, carries no secret: the client is public), rendered by `modules/nixos/services/reports-system.nix` and read through `extraArgs = [ "--config" … ]`; a change restarts the unit (`restartTriggers`)                                                                                                               |
+| Runs as     | system user `reports-system` (`StateDirectory = reports-system`); SystemNix hardening on top (`harden`, `MemoryMax = 1G`, `ProtectSystem = "strict"`, `ioTier.background`, `onFailure` alert routing)                                                                                                                                                         |
+| Truth       | three SQLite stores in `/var/lib/reports-system`: `reports.db` (reports), `cqrs.db` (report event journal) and `identity.db` (accounts, passkeys, sessions)                                                                                                                                                                                                   |
+| Backup      | `reports-system-backup.timer`, nightly 03:25 local + up to 5 min random delay, `Persistent`                                                                                                                                                                                                                                                                   |
+| Monitoring  | three Gatus checks (see below); NOT in signoz-coverage: the binary ships no OTLP exporter (upstream `tracing.endpoint` is a dead config key)                                                                                                                                                                                                                  |
 
 ## Secrets
 
@@ -53,9 +53,9 @@ identity:
         issuer_url: https://auth.home.lan
         redirect_url: https://reports.home.lan/auth/oauth/pocket-id/callback
         scopes:
-        - openid
-        - email
-        - profile
+          - openid
+          - email
+          - profile
 ```
 
 - **Public client, no secret.** Client `reports-system` is a public PKCE client (`client_type: public`, S256 on every flow): Pocket ID stores no secret for it and this service holds none, so there is no `LoadCredential` bridge and nothing to rotate. It is registered through the registry entry (`services.integration.reports-system.oidc`: `pkceEnabled`, `isPublic`, the callback above).
@@ -93,11 +93,11 @@ Restore procedure (as root):
 
 ## Monitoring
 
-| Check              | Path       | Interval | Proves                                                     |
-| ------------------ | ---------- | -------- | ---------------------------------------------------------- |
-| Reports live       | `/live`    | 30s      | process up, vHost reachable                                |
-| Reports ready      | `/ready`   | 60s      | the database check passes: readiness answers 503 when it fails, and the body must name the service (`"service":"reports-system"`) |
-| Reports version    | `/version` | 5m       | build metadata is stamped and the serving binary is reports-system (JSON body names the service and carries `git_commit`, which an unstamped build omits) |
+| Check           | Path       | Interval | Proves                                                                                                                                                    |
+| --------------- | ---------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Reports live    | `/live`    | 30s      | process up, vHost reachable                                                                                                                               |
+| Reports ready   | `/ready`   | 60s      | the database check passes: readiness answers 503 when it fails, and the body must name the service (`"service":"reports-system"`)                         |
+| Reports version | `/version` | 5m       | build metadata is stamped and the serving binary is reports-system (JSON body names the service and carries `git_commit`, which an unstamped build omits) |
 
 ## Troubleshooting
 

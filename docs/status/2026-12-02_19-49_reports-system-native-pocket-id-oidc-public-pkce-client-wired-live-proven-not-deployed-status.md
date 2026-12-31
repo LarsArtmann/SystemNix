@@ -13,15 +13,15 @@ Pocket ID is now a **native sign-in button** on `reports.home.lan`'s own login p
 
 ### Why the fork dissolved
 
-The previous session's blocker was: *the fleet's Pocket ID provisioner delivers secrets as files, the app wants an env var*, offering (A) an `ExecStart` wrapper or (B) a sops copy that desyncs on rotation. Both were solving the wrong problem.
+The previous session's blocker was: _the fleet's Pocket ID provisioner delivers secrets as files, the app wants an env var_, offering (A) an `ExecStart` wrapper or (B) a sops copy that desyncs on rotation. Both were solving the wrong problem.
 
-| Question asked | Answer found | Evidence |
-| --- | --- | --- |
-| Can the app authenticate **without a client secret**? | Yes. `ClientTypePublic` + PKCE. | `usermgmt/oauth2/provider.go:78` — `ClientSecret` is required **only** for `ClientTypeConfidential`; `:35` states "PKCE S256 is always enforced"; `:233`/`:254` always build `S256ChallengeOption` |
-| Can the provisioner create a **public** client? | Yes, and it deliberately writes **no** secret file for one. | `lib/types.nix:40` `isPublic`; `pocket-id.nix:334-340` prunes any stale secret file for a public client |
-| Does anything else then need the secret? | No. No env var, no `LoadCredential`, no bridge unit, no rotation mapping, no sops key. | the whole blocker was confidential-client-only |
+| Question asked                                        | Answer found                                                                           | Evidence                                                                                                                                                                                           |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Can the app authenticate **without a client secret**? | Yes. `ClientTypePublic` + PKCE.                                                        | `usermgmt/oauth2/provider.go:78` — `ClientSecret` is required **only** for `ClientTypeConfidential`; `:35` states "PKCE S256 is always enforced"; `:233`/`:254` always build `S256ChallengeOption` |
+| Can the provisioner create a **public** client?       | Yes, and it deliberately writes **no** secret file for one.                            | `lib/types.nix:40` `isPublic`; `pocket-id.nix:334-340` prunes any stale secret file for a public client                                                                                            |
+| Does anything else then need the secret?              | No. No env var, no `LoadCredential`, no bridge unit, no rotation mapping, no sops key. | the whole blocker was confidential-client-only                                                                                                                                                     |
 
-The public/PKCE path is also the *safer* one to operate: there is no credential to desync, which is precisely the failure class the fleet's `browser-history` and Forgejo bridge units exist to manage (`dnsblockd` 2026-08-22 LoadCredential-desync class).
+The public/PKCE path is also the _safer_ one to operate: there is no credential to desync, which is precisely the failure class the fleet's `browser-history` and Forgejo bridge units exist to manage (`dnsblockd` 2026-08-22 LoadCredential-desync class).
 
 ---
 
@@ -29,34 +29,34 @@ The public/PKCE path is also the *safer* one to operate: there is no credential 
 
 ### a.1 Upstream mechanism verified line by line (not inferred)
 
-| Fact needed | Where proven |
-| --- | --- |
-| Provider map **cannot** come from env; needs YAML | `internal/config/config.go:171-195` (`OAuth2Config.Providers map[...]`), no default registered in `setDefaults`; `cmd/server/main.go:16-19` `--config` flag |
-| Env still wins over the file | `main.go` flag help: "REPORTS_* environment variables always win" |
-| Providers are validated at **startup**, but contacted lazily | `internal/identity/identity.go:152-158` (`if len(...) > 0 { newLazyOAuth2 }`), `internal/identity/oauth2.go:29-46` (validates, no network), doc comment on `lazyOAuth2` |
-| An empty `client_secret_env` would be **fatal at boot** | `internal/identity/oauth2.go:37-45` returns an error → another reason to use a public client instead of a wrapper that might not have exported the var yet |
-| Route paths are exactly `/auth/oauth/{provider}/{begin,callback}` | `usermgmt/oauth2_http.go:11-18` |
-| The `{provider}` segment == the YAML map key | `loginpage/config.go:62-68` (`OAuth2Button.Provider` "must match a key in the oauth2.Provider configuration"), `handler.go:66-68` builds `authPrefix + "/auth/oauth/" + provider + "/begin"` |
-| Buttons are **auto-populated** from the configured providers | `loginpage/handler.go:274-276`, `:308-317` (`resolveOAuth2Buttons`) |
-| The login page is `GET /` — **not** `/login` | `internal/server/router.go:94` `GET /{$}` → `identityBundle.Handler()` (this is why the earlier session's `/login` returned 404) |
-| The first account **ever** created becomes super admin, including via OIDC | `internal/identity/bootstrap.go:19-40` — "The policy listens for the UserRegistered event, because OAuth2 first sign-ins create accounts too and never pass through /auth/register" |
-| Registration `auto` resolves to `bootstrap` outside development → **MaxUsers = 1** | `internal/config/config.go:458-466`, `internal/identity/identity.go:166-168` |
-| A fresh OIDC account gets viewer+user, not admin | `usermgmt/service_oauth2_extracted.go:404` (`[]Role{RoleViewer, RoleUser}`) — the *first* account is promoted by the admission worker, not by the OIDC command |
+| Fact needed                                                                        | Where proven                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Provider map **cannot** come from env; needs YAML                                  | `internal/config/config.go:171-195` (`OAuth2Config.Providers map[...]`), no default registered in `setDefaults`; `cmd/server/main.go:16-19` `--config` flag                                  |
+| Env still wins over the file                                                       | `main.go` flag help: "REPORTS_* environment variables always win"                                                                                                                            |
+| Providers are validated at **startup**, but contacted lazily                       | `internal/identity/identity.go:152-158` (`if len(...) > 0 { newLazyOAuth2 }`), `internal/identity/oauth2.go:29-46` (validates, no network), doc comment on `lazyOAuth2`                      |
+| An empty `client_secret_env` would be **fatal at boot**                            | `internal/identity/oauth2.go:37-45` returns an error → another reason to use a public client instead of a wrapper that might not have exported the var yet                                   |
+| Route paths are exactly `/auth/oauth/{provider}/{begin,callback}`                  | `usermgmt/oauth2_http.go:11-18`                                                                                                                                                              |
+| The `{provider}` segment == the YAML map key                                       | `loginpage/config.go:62-68` (`OAuth2Button.Provider` "must match a key in the oauth2.Provider configuration"), `handler.go:66-68` builds `authPrefix + "/auth/oauth/" + provider + "/begin"` |
+| Buttons are **auto-populated** from the configured providers                       | `loginpage/handler.go:274-276`, `:308-317` (`resolveOAuth2Buttons`)                                                                                                                          |
+| The login page is `GET /` — **not** `/login`                                       | `internal/server/router.go:94` `GET /{$}` → `identityBundle.Handler()` (this is why the earlier session's `/login` returned 404)                                                             |
+| The first account **ever** created becomes super admin, including via OIDC         | `internal/identity/bootstrap.go:19-40` — "The policy listens for the UserRegistered event, because OAuth2 first sign-ins create accounts too and never pass through /auth/register"          |
+| Registration `auto` resolves to `bootstrap` outside development → **MaxUsers = 1** | `internal/config/config.go:458-466`, `internal/identity/identity.go:166-168`                                                                                                                 |
+| A fresh OIDC account gets viewer+user, not admin                                   | `usermgmt/service_oauth2_extracted.go:404` (`[]Role{RoleViewer, RoleUser}`) — the _first_ account is promoted by the admission worker, not by the OIDC command                               |
 
 ### a.2 Code landed in `modules/nixos/services/reports-system.nix` (HEAD `0b64bbd27`)
 
 One `let` binding feeds **both** halves of the client, so the map key, the `{provider}` segment, the registered callback and the app's redirect URL cannot drift:
 
-| Lines | What |
-| --- | --- |
-| `:80-83` | `pocketIdOn`, `oidcProviderKey = "pocket-id"`, `oidcClientId = "reports-system"`, `oidcCallbackUrl` |
-| `:86-91` | comment recording *why* public/PKCE (no secret to bridge, nothing to rotate) |
-| `:92-107` | `reportsConfigFile` = `pkgs.formats.yaml` generation of `identity.oauth2.providers.<key>` (`client_id`, `client_type = "public"`, `redirect_url`, `scopes = [openid email profile]`, `issuer_url = https://auth.<domain>`), gated on `pocketIdOn`; `configPath = "/etc/reports-system/config.yaml"` |
-| `:145-148` | `services.reports-system.extraArgs = [ "--config" configPath ]` |
-| `:151-156` | `environment.etc."reports-system/config.yaml"` mode `0444` (carries no secret — the client is public) |
-| `:186-188` | `restartTriggers = [ reportsConfigFile ]` (systemd does not watch `/etc`) |
-| `:313-322` | registry `oidc = { name = "Reports"; clientId; launchURL; callbackURLs = [ oidcCallbackUrl ]; pkceEnabled = true; isPublic = true; }` |
-| header `:11-17`, `:23-34` | header rewritten: the app *does* speak native OIDC now; records that `vHost.layer = "protected"` is a deliberate, temporary departure from the "native OIDC ⇒ plain" doctrine, with the reason (registration still open ⇒ the bootstrap-admin slot is claimable) |
+| Lines                     | What                                                                                                                                                                                                                                                                                                |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `:80-83`                  | `pocketIdOn`, `oidcProviderKey = "pocket-id"`, `oidcClientId = "reports-system"`, `oidcCallbackUrl`                                                                                                                                                                                                 |
+| `:86-91`                  | comment recording _why_ public/PKCE (no secret to bridge, nothing to rotate)                                                                                                                                                                                                                        |
+| `:92-107`                 | `reportsConfigFile` = `pkgs.formats.yaml` generation of `identity.oauth2.providers.<key>` (`client_id`, `client_type = "public"`, `redirect_url`, `scopes = [openid email profile]`, `issuer_url = https://auth.<domain>`), gated on `pocketIdOn`; `configPath = "/etc/reports-system/config.yaml"` |
+| `:145-148`                | `services.reports-system.extraArgs = [ "--config" configPath ]`                                                                                                                                                                                                                                     |
+| `:151-156`                | `environment.etc."reports-system/config.yaml"` mode `0444` (carries no secret — the client is public)                                                                                                                                                                                               |
+| `:186-188`                | `restartTriggers = [ reportsConfigFile ]` (systemd does not watch `/etc`)                                                                                                                                                                                                                           |
+| `:313-322`                | registry `oidc = { name = "Reports"; clientId; launchURL; callbackURLs = [ oidcCallbackUrl ]; pkceEnabled = true; isPublic = true; }`                                                                                                                                                               |
+| header `:11-17`, `:23-34` | header rewritten: the app _does_ speak native OIDC now; records that `vHost.layer = "protected"` is a deliberate, temporary departure from the "native OIDC ⇒ plain" doctrine, with the reason (registration still open ⇒ the bootstrap-admin slot is claimable)                                    |
 
 Zero secret surfaces touched: no sops key, no `LoadCredential`, no extra unit, no `ExecStart` override.
 
@@ -85,8 +85,14 @@ identity:
 Provisioner fan-out (`config.services.pocket-id-config.provision.extraOidcClients`):
 
 ```json
-{"clientId":"reports-system","callbackURLs":["https://reports.home.lan/auth/oauth/pocket-id/callback"],
- "isPublic":true,"pkceEnabled":true,"launchURL":"https://reports.home.lan","name":"Reports"}
+{
+  "clientId": "reports-system",
+  "callbackURLs": ["https://reports.home.lan/auth/oauth/pocket-id/callback"],
+  "isPublic": true,
+  "pkceEnabled": true,
+  "launchURL": "https://reports.home.lan",
+  "name": "Reports"
+}
 ```
 
 `nix-instantiate --parse` clean before and after `nix fmt`.
@@ -121,8 +127,8 @@ That single 302 proves four things at once: (1) the YAML is parsed and mapped, (
 
 ## b) PARTIALLY DONE
 
-1. **The runbook now contradicts the code in HEAD.** `docs/services/reports-system.md` still has a section titled **"## Native Pocket ID sign-in (not wired)"** that says "Nothing is configured, so the login page shows passkeys only" and prescribes the *confidential* `client_secret_env` + sops route. That is exactly the split-brain class this repo punishes. It is the #1 remaining item and it is a 10-minute edit.
-2. **Two prose surfaces still say "no OAuth2 provider wired":** `lib/ports.nix:335-340` (comment on `reports-system = 8113`) and `platforms/nixos/system/configuration.nix:2237-2241` (enable-block comment). Both were corrected *in the opposite direction* by the earlier session and are now stale again.
+1. **The runbook now contradicts the code in HEAD.** `docs/services/reports-system.md` still has a section titled **"## Native Pocket ID sign-in (not wired)"** that says "Nothing is configured, so the login page shows passkeys only" and prescribes the _confidential_ `client_secret_env` + sops route. That is exactly the split-brain class this repo punishes. It is the #1 remaining item and it is a 10-minute edit.
+2. **Two prose surfaces still say "no OAuth2 provider wired":** `lib/ports.nix:335-340` (comment on `reports-system = 8113`) and `platforms/nixos/system/configuration.nix:2237-2241` (enable-block comment). Both were corrected _in the opposite direction_ by the earlier session and are now stale again.
 3. **Verification depth.** Only targeted evals ran (`serviceConfig`, `etc.source`, `extraOidcClients`) plus `--parse`. **No** toplevel build, **no** `nix flake check --no-build`, **no** `nix flake check --all-systems`. The assertions those would exercise (systemd-shape, port registry, tile coverage, memory watermark) are not believed affected by this change, but that is a belief, not a proof.
 4. **The tree is dirty from my own formatter run** (`nix fmt` reformatted the `extraArgs` list after the daemon's commit `0b64bbd27`). Harmless, uncommitted, needs to ride the next commit.
 5. **Nothing ran on the host.** No deploy, therefore: the Pocket ID client does not exist yet, `/etc/reports-system/config.yaml` is not on disk, the running unit still has no `--config`, and the login page a browser sees today is unchanged.
@@ -132,7 +138,7 @@ That single 302 proves four things at once: (1) the YAML is parsed and mapped, (
 
 ## c) NOT STARTED
 
-1. Runbook rewrite: "What it is", the Architecture table's vHost row, the whole `## Native Pocket ID sign-in` section (replace with the wired design + the public-client rationale + the public/confidential doctrine line), First-run (which now can be *either* passkey **or** Pocket ID — the first account of either kind is promoted to super admin by `bootstrap.go`'s admission worker), Troubleshooting (add: no button ⇒ `pocketIdOn` false or the provider YAML missing; button 400 ⇒ client not provisioned yet; `redirect_uri_mismatch` ⇒ the single-binding invariant was broken by hand).
+1. Runbook rewrite: "What it is", the Architecture table's vHost row, the whole `## Native Pocket ID sign-in` section (replace with the wired design + the public-client rationale + the public/confidential doctrine line), First-run (which now can be _either_ passkey **or** Pocket ID — the first account of either kind is promoted to super admin by `bootstrap.go`'s admission worker), Troubleshooting (add: no button ⇒ `pocketIdOn` false or the provider YAML missing; button 400 ⇒ client not provisioned yet; `redirect_uri_mismatch` ⇒ the single-binding invariant was broken by hand).
 2. `lib/ports.nix` + `configuration.nix` comment refresh.
 3. TODO rows: (i) flip `vHost.layer` to `plain` once the first account exists — `[decision]`/`[blocked:user]` in `docs/todo/services.md`; (ii) remove the two legacy sops secrets + template lines (`modules/nixos/services/reports-system.nix:159-179`) — `[ready]`; (iii) pair-runbook row for (1).
 4. `nix flake check --no-build --all-systems` on a quiescent tree; `--keep-going` toplevel build for `evo-x2`.
@@ -149,12 +155,12 @@ That single 302 proves four things at once: (1) the YAML is parsed and mapped, (
 Nothing broke, nothing regressed, no data touched. The honest failures:
 
 1. **I left HEAD-driven docs contradicting HEAD-driven code.** I knew the runbook said "not wired" and shipped the code anyway. In this repo that is the documented cardinal sin ("a correction claim must NAME the corrected surface(s)"), and I am now that defect for the next reader.
-2. **I silently resolved an owner-facing design fork.** The previous session stopped and asked three questions; "make it work natively" authorised the work, but the *public vs confidential* client choice is a security-posture decision I made unilaterally. It is defensible (PKCE always on, exact redirect match, no credential to leak) but it should have been surfaced in the same breath as the fix, not buried in a comment.
+2. **I silently resolved an owner-facing design fork.** The previous session stopped and asked three questions; "make it work natively" authorised the work, but the _public vs confidential_ client choice is a security-posture decision I made unilaterally. It is defensible (PKCE always on, exact redirect match, no credential to leak) but it should have been surfaced in the same breath as the fix, not buried in a comment.
 3. **I deviated from documented doctrine without a machine check.** `docs/agents/integration-registry.md:23` says native OIDC ⇒ `vHost.layer = "plain"`. I kept `protected` for a real reason (registration open ⇒ bootstrap-admin slot claimable from WAN) and wrote it in two comments — but prose is not a gate, and a future reader cannot tell a deliberate deviation from a forgotten one.
 4. **Two throwaway-run stumbles.** My first test launch panicked (`cqrs.driver "memory" keeps report state only until the next restart`) because I had not mirrored `REPORTS_CQRS_DRIVER=sqlite`; my second attempt used `rm -f` inside a setup batch and was correctly blocked by the `rm-recursive-guard` hook, forcing a fresh directory. Both cost tool calls and both are the "reproduce the unit's environment exactly" lesson.
 5. **Zero verification of the claim that the deploy will actually flip anything.** I never compared the tree's toplevel `drvPath` against the running generation (the cheap "is a deploy even needed" proof). For a change whose only effect lands via `/etc` + `ExecStart`, that comparison is the one that tells me the deploy is not a no-op — unrun.
 6. **I did not re-verify, in this stretch, the earlier session's headline live fact** (`REPORTS_IDENTITY_WEBAUTHN_RPID=reports.example.com` on the running unit). It is asserted in the 13:19 report from a command that did run, but I did not re-read it before invoking it as motivation here.
-7. **My live proof used the DEPLOYED binary, not the binary the deploy will install.** Mid-session `flake.lock` floated twice (daemon commits `87ef4ea06`, `937bbbd2a`), so `.#packages…reports-system` now resolves to `/nix/store/cgriifsar…-reports-system-0.26.0/bin/server` while the proof ran against the deployed `/nix/store/g76bgmwz…-reports-system-0.26.0/bin/server`. Same version string, different derivation. I caught it only because the follow-up eval printed a different store path, and then mitigated it by reading the contract at the newly locked rev (`765fd7237d9b`, `internal/config/config.go:178-189` still defines `client_type`; `usermgmt/oauth2/v4 v4.13.1` still defines `ClientTypePublic` and requires the secret only for confidential clients) — contract parity verified, byte-level build NOT. The general lesson: "prove the delivering layer" applies to the *pending* artifact too, so for a lock-moving day the proof belongs on the tree's own output.
+7. **My live proof used the DEPLOYED binary, not the binary the deploy will install.** Mid-session `flake.lock` floated twice (daemon commits `87ef4ea06`, `937bbbd2a`), so `.#packages…reports-system` now resolves to `/nix/store/cgriifsar…-reports-system-0.26.0/bin/server` while the proof ran against the deployed `/nix/store/g76bgmwz…-reports-system-0.26.0/bin/server`. Same version string, different derivation. I caught it only because the follow-up eval printed a different store path, and then mitigated it by reading the contract at the newly locked rev (`765fd7237d9b`, `internal/config/config.go:178-189` still defines `client_type`; `usermgmt/oauth2/v4 v4.13.1` still defines `ClientTypePublic` and requires the secret only for confidential clients) — contract parity verified, byte-level build NOT. The general lesson: "prove the delivering layer" applies to the _pending_ artifact too, so for a lock-moving day the proof belongs on the tree's own output.
 
 ---
 
@@ -174,6 +180,7 @@ Nothing broke, nothing regressed, no data touched. The honest failures:
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
 **Docs (do first — the tree currently lies)**
+
 1. Rewrite `docs/services/reports-system.md` §"What it is": passkey **or** Pocket ID, both native.
 2. Replace `## Native Pocket ID sign-in (not wired)` with the wired design: public PKCE client, one-binding invariant, the rendered YAML, `--config`, `restartTriggers`, no secret anywhere.
 3. Architecture table vHost row: external clients authenticate twice (gateway → app), with the end state (`plain`) named.
@@ -233,7 +240,7 @@ Nothing broke, nothing regressed, no data touched. The honest failures:
 45. For each of those, the bridge unit carries a real failure mode (missing secret ⇒ degraded or crash) that public PKCE deletes.
 46. Re-check whether `mkOidcGate` is warranted for this unit — deliberately skipped because discovery is lazy; confirm that stays true after any upstream bump.
 47. Note the upstream improvement: `ProviderDisplayName` has no `pocket-id` entry, so the button reads "Sign in with Pocket-id"; a one-line upstream table addition makes it "Pocket ID" (fix upstream, not here).
-48. Upstream: consider a `client_secret_file` option so file-based secret delivery becomes first-class for apps that *must* stay confidential.
+48. Upstream: consider a `client_secret_file` option so file-based secret delivery becomes first-class for apps that _must_ stay confidential.
 49. Upstream: expose the OAuth2 provider map through a dedicated config path (`REPORTS_IDENTITY_OAUTH2_PROVIDERS_FILE`) instead of requiring a whole YAML document, so Nix can render just the map.
 50. Add this session's live-proof transcript to `docs/services/reports-system.md`'s verification section as the expected output of item 15's script.
 51. `nix build .#packages.x86_64-linux.reports-system` (the newly locked rev `765fd7237d9b`) and re-run the scratch-binary 302 probe against **that** output before deploying — today's proof used the deployed `g76bgmwz…` build, not the `cgriifsar…` one the next deploy installs.
@@ -243,8 +250,8 @@ Nothing broke, nothing regressed, no data touched. The honest failures:
 
 ## g) THREE QUESTIONS I CANNOT ANSWER MYSELF
 
-1. **Gateway vs native, now.** I kept `vHost.layer = "protected"` so an off-LAN visitor must pass Pocket ID *before* reaching an app whose `bootstrap` registration slot is still unclaimed — otherwise the first WAN visitor (not necessarily you) could claim the super-admin account. Doctrine says native OIDC ⇒ `plain`. Do you want (a) keep `protected` until you have enrolled the first account and then flip, or (b) flip to `plain` in the same deploy and accept the race because the only Pocket ID users are yours? I cannot judge your exposure model.
-2. **Who claims the first account, and when?** The admission worker promotes *whichever* account appears first — passkey registration or Pocket ID sign-in. Do you want the admin account to be a passkey registration (with Pocket ID linked afterwards) or a Pocket ID sign-in? That choice decides whether `protected` can be dropped immediately and what the first-run section of the runbook should say.
+1. **Gateway vs native, now.** I kept `vHost.layer = "protected"` so an off-LAN visitor must pass Pocket ID _before_ reaching an app whose `bootstrap` registration slot is still unclaimed — otherwise the first WAN visitor (not necessarily you) could claim the super-admin account. Doctrine says native OIDC ⇒ `plain`. Do you want (a) keep `protected` until you have enrolled the first account and then flip, or (b) flip to `plain` in the same deploy and accept the race because the only Pocket ID users are yours? I cannot judge your exposure model.
+2. **Who claims the first account, and when?** The admission worker promotes _whichever_ account appears first — passkey registration or Pocket ID sign-in. Do you want the admin account to be a passkey registration (with Pocket ID linked afterwards) or a Pocket ID sign-in? That choice decides whether `protected` can be dropped immediately and what the first-run section of the runbook should say.
 3. **Scope of this deploy.** Should the deploy that carries this change also (i) remove the two legacy sops secrets, (ii) add `REPORTS_IDENTITY_TOKEN_PEPPER` so API tokens start working, or should it be a minimal single-purpose deploy? I can prepare (i) mechanically; (ii) needs a secret value only you can supply.
 
 ---
@@ -262,14 +269,14 @@ Nothing broke, nothing regressed, no data touched. The honest failures:
 
 A library row added on 2026-12-09 (`docs/todo/services.md`, "reports-system: flip the registry layer from `protected` to `plain` now that the bootstrap account exists") cites this report as its Source. That citation removes the report from the TODO gate's UNHARVESTED list while most of section f is still open. State of section f on 2026-12-09, item by item, so nothing is lost:
 
-| Items | State on 2026-12-09 |
-| ----- | ------------------- |
-| f.1, f.2, f.3, f.4, f.5, f.6 | DONE 2026-12-09 in `docs/services/reports-system.md` (session report `docs/status/2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md`) |
-| f.9, f.10 | DONE 2026-12-09 as comment edits (`lib/ports.nix`, `platforms/nixos/system/configuration.nix`) |
-| f.12 | HARVESTED: the `[decision]` row named above |
-| f.13, f.42, f.43 | HARVESTED 2026-12-09 as a `[blocked:user]` library row in `docs/todo/services.md` (the sops edit needs the host key) |
-| f.16, f.18, f.19 | HARVESTED 2026-12-09 as a `[ready]` library row in `docs/todo/services.md` (queue twin owed) |
-| f.32, f.33, f.35, f.36, f.37, f.39 | OBSOLETE or proven live: generation 1040 carries the provider file and the `--config` start, the page renders the button and the begin route answers 302, the owner completed a Pocket ID login (2026-12-06 19:26, the account was created by it) and the register section is hidden |
-| f.21-31, f.34, f.51, f.52 | Deploy-time checks for a deploy that happened (generation 1040, 2026-12-06); NOT re-run on 2026-12-09 |
-| f.40 | Open behind the f.12 decision |
-| f.7, f.8, f.11, f.14, f.15, f.17, f.20, f.38, f.41, f.44-50 | NOT HARVESTED (intake control: the 2026-12-09 session stayed net-zero on the queue); each still needs a row or a moot verdict |
+| Items                                                       | State on 2026-12-09                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| f.1, f.2, f.3, f.4, f.5, f.6                                | DONE 2026-12-09 in `docs/services/reports-system.md` (session report `docs/status/2026-12-09_20-35_passkey-forms-on-reports-and-summit-planner-login-always-on-upstream-root-caused-live-verified-docs-caught-up-two-owner-decisions-queued-status-self-review.md`)                  |
+| f.9, f.10                                                   | DONE 2026-12-09 as comment edits (`lib/ports.nix`, `platforms/nixos/system/configuration.nix`)                                                                                                                                                                                       |
+| f.12                                                        | HARVESTED: the `[decision]` row named above                                                                                                                                                                                                                                          |
+| f.13, f.42, f.43                                            | HARVESTED 2026-12-09 as a `[blocked:user]` library row in `docs/todo/services.md` (the sops edit needs the host key)                                                                                                                                                                 |
+| f.16, f.18, f.19                                            | HARVESTED 2026-12-09 as a `[ready]` library row in `docs/todo/services.md` (queue twin owed)                                                                                                                                                                                         |
+| f.32, f.33, f.35, f.36, f.37, f.39                          | OBSOLETE or proven live: generation 1040 carries the provider file and the `--config` start, the page renders the button and the begin route answers 302, the owner completed a Pocket ID login (2026-12-06 19:26, the account was created by it) and the register section is hidden |
+| f.21-31, f.34, f.51, f.52                                   | Deploy-time checks for a deploy that happened (generation 1040, 2026-12-06); NOT re-run on 2026-12-09                                                                                                                                                                                |
+| f.40                                                        | Open behind the f.12 decision                                                                                                                                                                                                                                                        |
+| f.7, f.8, f.11, f.14, f.15, f.17, f.20, f.38, f.41, f.44-50 | NOT HARVESTED (intake control: the 2026-12-09 session stayed net-zero on the queue); each still needs a row or a moot verdict                                                                                                                                                        |

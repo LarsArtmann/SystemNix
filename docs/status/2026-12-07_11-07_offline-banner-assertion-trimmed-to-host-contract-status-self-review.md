@@ -8,16 +8,16 @@
 
 The question was "why are these assertions not in `~/projects/offline-banner`, and do we need this file at all?" The honest answers, verified against both trees:
 
-1. **The two option overrides cannot move upstream** — `layerNamespace = "systemnix:offline-banner"` and `dnsProbeName = "lars.software"` encode *this host's* facts (dnsblockd answers upstream's default `one.one.one.one` with its block page `192.168.1.200` from config alone; the niri verification recipes grep the namespace).
-2. **The assertion largely could — and now does — live upstream.** Written 2026-11-10, it targeted a real upstream hole: upstream's gate was a *name-grep*. That hole is closed: upstream `module-contract` (`~/projects/offline-banner/flake.nix:511`) now RESOLVES the rendered PATH (`PATH="$path_line" command -v timeout getent ping head cut`) and checks the same env keys, and upstream's `nixpkgs` follows this flake's (`SystemNix/flake.nix:1452`), so a nixpkgs that stops shipping `pkgs.getent` fails *their* check too. My local copy of the 8-key env leg and the `hasInfix "coreutils"/"iputils"` greps was therefore re-checking another repo's CI from here.
+1. **The two option overrides cannot move upstream** — `layerNamespace = "systemnix:offline-banner"` and `dnsProbeName = "lars.software"` encode _this host's_ facts (dnsblockd answers upstream's default `one.one.one.one` with its block page `192.168.1.200` from config alone; the niri verification recipes grep the namespace).
+2. **The assertion largely could — and now does — live upstream.** Written 2026-11-10, it targeted a real upstream hole: upstream's gate was a _name-grep_. That hole is closed: upstream `module-contract` (`~/projects/offline-banner/flake.nix:511`) now RESOLVES the rendered PATH (`PATH="$path_line" command -v timeout getent ping head cut`) and checks the same env keys, and upstream's `nixpkgs` follows this flake's (`SystemNix/flake.nix:1452`), so a nixpkgs that stops shipping `pkgs.getent` fails _their_ check too. My local copy of the 8-key env leg and the `hasInfix "coreutils"/"iputils"` greps was therefore re-checking another repo's CI from here.
 3. **The file stays** — it is the module's import point (`systems/evo-x2.nix:107` auto-imports every discovered module) and the single place the per-service consumer contract is stated. Inlining it into `systems/evo-x2.nix` + `platforms/nixos/system/configuration.nix:1293` is possible (`inputs` is reachable there) but fragments one service's contract across two files for no gain.
 
 So: assertion trimmed to the slice upstream cannot see; header comment rewritten off its now-stale premise; the two doc sentences that described the old shape corrected.
 
 ## §a Fully done
 
-1. **Read both sides before judging** — upstream `module.nix:1084` (its four `assertions`: probe-overlap, `failuresToShow <= 10`, absolute `historyPath`, provisioned ledger parent — note: *no* env-contract assertion), upstream `flake.nix` checks (`module-contract`, `leg-contract`, `vm-smoke`), upstream `systemd.user.services.offline-banner.environment` (`module.nix:1114-1185`, mkForce'd PATH = bash + coreutils + `pkgs.getent` + iputils ± pipewire) and SystemNix's wrapper, docs claim (`docs/agents/desktop.md:30`) and wiring (`systems/evo-x2.nix:95-107`, `platforms/nixos/system/configuration.nix:1293`).
-2. **Trimmed the assertion** (`modules/nixos/desktop/offline-banner.nix:56-84`) to three clauses: `layerNamespace == "systemnix:offline-banner"`, `(env.OFFLINE_BANNER_DNS_NAME or null) == "lars.software"` (the value the QML actually reads), and `lib.elem "${pkgs.getent}/bin" (lib.splitString ":" (env.PATH or ""))` (exact entry: a store path merely *containing* "getent" cannot satisfy it; a nixpkgs that stops shipping `pkgs.getent` fails this eval loudly). Dropped: the 8-key `OFFLINE_BANNER_*` leg, `hasInfix "coreutils"`, `hasInfix "iputils"`.
+1. **Read both sides before judging** — upstream `module.nix:1084` (its four `assertions`: probe-overlap, `failuresToShow <= 10`, absolute `historyPath`, provisioned ledger parent — note: _no_ env-contract assertion), upstream `flake.nix` checks (`module-contract`, `leg-contract`, `vm-smoke`), upstream `systemd.user.services.offline-banner.environment` (`module.nix:1114-1185`, mkForce'd PATH = bash + coreutils + `pkgs.getent` + iputils ± pipewire) and SystemNix's wrapper, docs claim (`docs/agents/desktop.md:30`) and wiring (`systems/evo-x2.nix:95-107`, `platforms/nixos/system/configuration.nix:1293`).
+2. **Trimmed the assertion** (`modules/nixos/desktop/offline-banner.nix:56-84`) to three clauses: `layerNamespace == "systemnix:offline-banner"`, `(env.OFFLINE_BANNER_DNS_NAME or null) == "lars.software"` (the value the QML actually reads), and `lib.elem "${pkgs.getent}/bin" (lib.splitString ":" (env.PATH or ""))` (exact entry: a store path merely _containing_ "getent" cannot satisfy it; a nixpkgs that stops shipping `pkgs.getent` fails this eval loudly). Dropped: the 8-key `OFFLINE_BANNER_*` leg, `hasInfix "coreutils"`, `hasInfix "iputils"`.
 3. **Added a `lib.mkIf config.services.offline-banner.enable` guard.** The old form read `config.systemd.user.services.offline-banner.environment` unguarded, so any host importing the module with `enable = false` would have crashed eval on a missing attribute. Pre-existing hazard, fixed while touching the block.
 4. **Rewrote the file header comment** (lines 12-20). It claimed the gen-995 PATH-phantom "shipped through upstream's own name-grep check" and that the local assertion was the fix; both are now wrong (upstream resolves the PATH itself). The comment now names the owning gate and says why only three things remain local.
 5. **Corrected two stale sentences in `docs/agents/desktop.md`**: the unit PATH is "bash + coreutils + the standalone `pkgs.getent` + iputils (+ pipewire when a sound theme is on)", not "bash + iputils only"; and the "negative-tested at both layers" claim now says which layer owns which leg.
@@ -39,7 +39,7 @@ So: assertion trimmed to the slice upstream cannot see; header comment rewritten
 ## §c Not started
 
 1. Wiring upstream's `checks.x86_64-linux.module-contract` into SystemNix's checks (the "consume the real gate instead of re-implementing it" option). Deliberately deferred: it adds a build to every `nix flake check`, and the checks list is curated — this is an owner-cost decision, not a code decision (§g.1).
-2. A sweep of the *other* wrapper modules for the same duplication class (`quotaboard`, `dms-paste`, `niri-session-manager`, …): do their local assertions also re-check a gate the upstream repo already owns and resolves?
+2. A sweep of the _other_ wrapper modules for the same duplication class (`quotaboard`, `dms-paste`, `niri-session-manager`, …): do their local assertions also re-check a gate the upstream repo already owns and resolves?
 3. A sweep for other assertions that read a resolved unit without an `enable` guard.
 4. A mechanical queue-`[x]` vs library-`[ ]` pair check (this session found one drifted pair by accident; the class suggests more).
 5. No `CHANGELOG.md` entry (judged below the "significant user-facing/architectural" bar for this repo's changelog; the pruned row's narrative lives here — §g.2 asks whether that is the right call).
@@ -50,7 +50,7 @@ So: assertion trimmed to the slice upstream cannot see; header comment rewritten
 2. **Two rc=102 `contents have changed` evals in the shared tree before switching to a worktree.** `AGENTS.md` ("prove a repaired toplevel from a FROZEN worktree first") says exactly this; I tried the shared tree twice anyway. Fix: worktree first for anything heavier than a parse.
 3. **A 6-second syntax mistake in my own `--apply`** (`(import … + "/x" or "")` — `or` does not apply there). Cheap, but it is the same class as §e.1.
 4. **The drift was not noticed while working in it.** I edited an assertion whose owning library row said `[ ] [ready]` **and** whose queue row said `[x]` — I did not check either until the report. `rg` of the option name across `TODO_LIST.md` + `docs/todo/` costs two seconds and would have surfaced it at trim time.
-5. **First answer leaned on inherited claims.** I initially repeated the file's own premise ("upstream's name-grep check") in my head before reading `flake.nix`; had I answered from the comment, the whole conclusion would have been wrong. The comment was the artifact under suspicion — reading the artifact's own justification as evidence is the mistake this session was *about*.
+5. **First answer leaned on inherited claims.** I initially repeated the file's own premise ("upstream's name-grep check") in my head before reading `flake.nix`; had I answered from the comment, the whole conclusion would have been wrong. The comment was the artifact under suspicion — reading the artifact's own justification as evidence is the mistake this session was _about_.
 6. **The daemon swept two foreign files into my commit** (`TODO_LIST.md`, `docs/services/rpi3-dns.md` in `8fc9dfd4a`). I did not author those changes and left them alone; I also could not produce a clean message for my own edit. Provenance for this session is this report, not the commit.
 
 ## §e What we should improve
@@ -61,20 +61,21 @@ So: assertion trimmed to the slice upstream cannot see; header comment rewritten
 4. **A local gate must name its upstream owner.** The trimmed comment now says which gate owns what; that sentence is the thing that stops the next agent from re-adding the duplicate.
 5. **Harvest pairing should be mechanical, not accidental.** One queue `[x]` with an open library `[ ]` was found today; that is a two-line script over both files, not a report-time memory test.
 6. **Wrapper assertions should be `mkIf enable`-guarded as a rule.** The unguarded read of a resolved unit is a latent eval crash on any host that imports the module disabled; the pattern should be applied wherever it appears.
-7. **`pkgs.getent`-style exact-entry pins are worth keeping** even when a behavioural gate exists upstream: they are the only local proof that the *host's* nixpkgs still ships the package the unit's PATH assumes.
+7. **`pkgs.getent`-style exact-entry pins are worth keeping** even when a behavioural gate exists upstream: they are the only local proof that the _host's_ nixpkgs still ships the package the unit's PATH assumes.
 
 ## §f Up to 50 things to get done next
 
-*(Menu, not a harvest — see "Harvest" at the end. Ordered by value per minute.)*
+_(Menu, not a harvest — see "Harvest" at the end. Ordered by value per minute.)_
 
 **This file / this subsystem**
+
 1. Decide §g.1: wire upstream's `checks.x86_64-linux.module-contract` into SystemNix checks, or write the "upstream-only" ruling into the wrapper comment so nobody asks again.
 2. Audit the other wrapper modules (`quotaboard`, `dms-paste`, `niri-session-manager`, `shutdown-overlay`, `focus-new-windows`) for the same duplicate-a-gate pattern.
 3. `grep -rn "systemd.user.services.*environment" modules/ | grep -i assert` → add `mkIf enable` guards where missing.
 4. Add the queue-`[x]` vs library-`[ ]` pair check (script + `scripts/check-todo-system.sh` leg, or a selftest) — this session's drift class.
 5. Re-run the pair check across the whole `TODO_LIST.md` ↔ `docs/todo/*.md` corpus once and record the drift count in the pipeline library.
 6. Prove the current HEAD with `nix flake check --no-build` at a quiescent moment (the §b.1 gap), in a worktree if the tree is busy.
-7. Re-evaluate `docs/todo/desktop.md:196` (the still-open `[decision]` on a deploy-time gate for the DNS leg) with the new knowledge that the *env* leg is upstream-owned and only the name choice is ours.
+7. Re-evaluate `docs/todo/desktop.md:196` (the still-open `[decision]` on a deploy-time gate for the DNS leg) with the new knowledge that the _env_ leg is upstream-owned and only the name choice is ours.
 8. Fold this session's `assets`/`README` wording in the upstream repo if it still presents `module-contract` as a "name-grep" (read-only check first; the upstream repo is a separate push).
 
 **Verification hygiene**
@@ -107,7 +108,7 @@ So: assertion trimmed to the slice upstream cannot see; header comment rewritten
 29. The daemon's heuristic commits keep absorbing foreign files into sessions' work; consider a per-session pathspec hint the hook can read.
 30. Add a `status-archive` note for reports like this one that are 100% internal (no live state) — they age fast.
 
-*(I am stopping the list at 30: items 31-50 would require research outside this session's scope, which the brief forbids. What remains is a menu for the owner, not a backlog.)*
+_(I am stopping the list at 30: items 31-50 would require research outside this session's scope, which the brief forbids. What remains is a menu for the owner, not a backlog.)_
 
 ## §g Three questions I cannot answer myself
 
@@ -142,6 +143,6 @@ $ rg docs → upstream module-contract resolves PATH (offline-banner flake.nix:5
 ## Harvest
 
 - **Closed 1 row**: `docs/todo/desktop.md:109` (library) marked `[x]` with the reshaped scope, and its done counterpart pruned out of `TODO_LIST.md` (it was a `[x]` row persisting in the queue — forbidden by the TODO contract).
-- **Minted 0 queue rows** — intake control (0 rows closed *before* this pass, ≤3 mints, "close at least as many as you mint"); §f is deliberately a menu, not a harvest.
+- **Minted 0 queue rows** — intake control (0 rows closed _before_ this pass, ≤3 mints, "close at least as many as you mint"); §f is deliberately a menu, not a harvest.
 - **Recorded 1 doc trap**: `docs/agents/nix-flakes.md` "`nix eval …config.assertions --json` cannot force every message".
 - **Deliberately not harvested**: §f items 1-30 (owner menu; several are decisions, not work), §g decisions (owner), and the upstream-side items 12-13/8 (they live in `github:LarsArtmann/offline-banner` and `sops-nix`, not SystemNix).

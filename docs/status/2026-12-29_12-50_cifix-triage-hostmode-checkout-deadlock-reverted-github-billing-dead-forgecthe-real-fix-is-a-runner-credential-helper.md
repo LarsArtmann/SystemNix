@@ -47,7 +47,7 @@
 7. Confirm go-compliance dispatch (its tasks read came back empty yesterday).
 8. broadwell stays opt-in (ruled — watch evo-x2 first).
 9. ubuntu-22.04: NEVER alias (owner ruled "bloated"); the stale v13.2 registrations carrying that label strengthen the cleanup row.
-10-50: the carried list from `docs/status/2026-12-28_17-35_…` stands (Gatus scope check, screenshot proof, negative guard legs, stale registration deletion, sops provisioning, fork hygiene, docs, deploy machinery polish, tv-dashboard CI block idea).
+   10-50: the carried list from `docs/status/2026-12-28_17-35_…` stands (Gatus scope check, screenshot proof, negative guard legs, stale registration deletion, sops provisioning, fork hygiene, docs, deploy machinery polish, tv-dashboard CI block idea).
 
 ## Questions I cannot answer myself
 

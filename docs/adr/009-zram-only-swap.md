@@ -118,12 +118,12 @@ filesystem IO → 133). The earlier wording in this ADR and in boot.nix, kernel 
 
 **Live state at 150** (boot `0737ecd7`, 54.5 h up, read-only probes 17:35-17:54):
 
-| Reading                      | Value                                                                                          |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| zram0                        | 100 % full: 60.0 GiB of originals in 23.9 GiB of RAM, `SwapFree` 0.8-60 MiB of 62 GiB          |
-| Memory                       | `MemAvailable` 32-39 GiB, file cache (`Cached`) 29-43 GiB, `AnonPages` 33.5 GiB                  |
-| Swap traffic since boot      | `pswpout` 7.84 TiB, `pswpin` 7.27 TiB; `pgsteal_anon` 19.5 TiB against `pgsteal_file` 14.9 TiB |
-| Where the swapped pages sat  | `user-1000.slice` 48.0 GiB (pinned at its `MemorySwapMax=48G`), `system.slice` 13.6 GiB        |
+| Reading                     | Value                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------- |
+| zram0                       | 100 % full: 60.0 GiB of originals in 23.9 GiB of RAM, `SwapFree` 0.8-60 MiB of 62 GiB          |
+| Memory                      | `MemAvailable` 32-39 GiB, file cache (`Cached`) 29-43 GiB, `AnonPages` 33.5 GiB                |
+| Swap traffic since boot     | `pswpout` 7.84 TiB, `pswpin` 7.27 TiB; `pgsteal_anon` 19.5 TiB against `pgsteal_file` 14.9 TiB |
+| Where the swapped pages sat | `user-1000.slice` 48.0 GiB (pinned at its `MemorySwapMax=48G`), `system.slice` 13.6 GiB        |
 
 **Why 100 and not lower:** every value below 100 tells the kernel that swapping is
 dearer than file IO, and both values this box ran below 100 ended in an incident

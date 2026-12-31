@@ -110,4 +110,4 @@ Executed: all four gortex trash entries purged with `trash-rm` by literal origin
 
 Evidence: before — `trash-list | grep gortex` = 4 entries (three state dirs + the package file, all trashed 2026-12-16 15:14/15:15), `du -sh ~/.local/share/Trash/files` = 25 GB; after — `trash-list | grep -ci gortex` = **0**, no `gortex*` entry left in `Trash/files/` or `Trash/info/`, `du -sh ~/.local/share/Trash/files` = **17 GB** (≈ 7.7 GB store + WAL/config reclaimed). The purge ran as background job `01F`, all four `trash-rm` calls rc=0, absence re-listed and counted — not inferred from exit codes.
 
-*Report ends. Waiting for instructions.*
+_Report ends. Waiting for instructions._

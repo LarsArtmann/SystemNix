@@ -12,15 +12,15 @@ After four sessions with a finished linter wired to nothing, it is now enforced 
 nix-import-lint OK: 0 finding(s) in 396 .nix files (393 used, 3 intentional orphans, 0 orphans)
 ```
 
-| Surface | State | Evidence |
-| --- | --- | --- |
-| Package `packages.x86_64-linux.nix-import-lint` | built | drv `1ixjai2x…`, `checkPhase` runs all 11 Go packages (35 s, selftest 26.6 s) |
-| Check `checks.x86_64-linux.nix-import-lint` | built green on the store copy | `-L` log prints the `OK` line; absent on `aarch64-darwin` (Linux-only, by design) |
-| Default devShell | binary on PATH on Linux | both devShell drvs eval (`x86_64-linux`, `aarch64-darwin`) |
-| Pre-commit leg | in tree, shellcheck clean | isolated branch test, see b) |
-| Negative tests, group `niximportlint` | 8/8 PASS | `~/.cache/nix-import-lint/negtest3.txt` |
-| `doc-counts` check | green after FEATURES re-stamp 55 to 56 | built 07:5x |
-| Tree sweep, working directory | 0 findings, 0.9 to 1.4 s per run (3 runs) | — |
+| Surface                                         | State                                     | Evidence                                                                          |
+| ----------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| Package `packages.x86_64-linux.nix-import-lint` | built                                     | drv `1ixjai2x…`, `checkPhase` runs all 11 Go packages (35 s, selftest 26.6 s)     |
+| Check `checks.x86_64-linux.nix-import-lint`     | built green on the store copy             | `-L` log prints the `OK` line; absent on `aarch64-darwin` (Linux-only, by design) |
+| Default devShell                                | binary on PATH on Linux                   | both devShell drvs eval (`x86_64-linux`, `aarch64-darwin`)                        |
+| Pre-commit leg                                  | in tree, shellcheck clean                 | isolated branch test, see b)                                                      |
+| Negative tests, group `niximportlint`           | 8/8 PASS                                  | `~/.cache/nix-import-lint/negtest3.txt`                                           |
+| `doc-counts` check                              | green after FEATURES re-stamp 55 to 56    | built 07:5x                                                                       |
+| Tree sweep, working directory                   | 0 findings, 0.9 to 1.4 s per run (3 runs) | —                                                                                 |
 
 ## a) Fully done
 
@@ -116,25 +116,25 @@ nix-import-lint OK: 0 finding(s) in 396 .nix files (393 used, 3 intentional orph
 
 Row numbers are the §f rows. "Filed" = a queue/library row exists; "closed" = finished in this session; "not harvested" = stays here on purpose, with the reason.
 
-| Rows | Disposition |
-| ---- | ----------- |
-| 1, 3, 4, 5 | closed, see (h) below: hook in HEAD, both commit legs run for real, `nix flake check` green on the 14:0x tree, CI line added |
-| 2 | closed: `bash scripts/check-todo-system.sh` ends `OK: TODO queue/library structure clean`; its one WARN about my work was this report's missing harvest marker, answered by this log |
-| 6 | filed: `docs/todo/pipeline.md` `[ready]` staged scope from the index content |
-| 7, 8, 16 | filed: `docs/todo/pipeline.md` two `[decision]` rows; the owner questions (g)1 to (g)3 stay open |
-| 9, 28 | not harvested: both are one owner question ((g)2: an end date on every declaration) |
-| 10, 13, 14, 36 | not harvested: linter feature ideas without a user yet; the queue cap (3 rows a session) was spent on 6, 7 and 8 |
-| 11 | closed: no other package has the gap. `pkgs/gatus-alert-relay.nix` has no `subPackages`, so its checkPhase already runs `./...`; `pkgs/govalid.nix` sets `doCheck = false` on purpose |
-| 12 | not harvested: a detached worktree is the race-free venue for a real hook run ((h) below); a script is worth writing only when a second leg needs one |
+| Rows                           | Disposition                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1, 3, 4, 5                     | closed, see (h) below: hook in HEAD, both commit legs run for real, `nix flake check` green on the 14:0x tree, CI line added                                                                                                                                                                                                                                       |
+| 2                              | closed: `bash scripts/check-todo-system.sh` ends `OK: TODO queue/library structure clean`; its one WARN about my work was this report's missing harvest marker, answered by this log                                                                                                                                                                               |
+| 6                              | filed: `docs/todo/pipeline.md` `[ready]` staged scope from the index content                                                                                                                                                                                                                                                                                       |
+| 7, 8, 16                       | filed: `docs/todo/pipeline.md` two `[decision]` rows; the owner questions (g)1 to (g)3 stay open                                                                                                                                                                                                                                                                   |
+| 9, 28                          | not harvested: both are one owner question ((g)2: an end date on every declaration)                                                                                                                                                                                                                                                                                |
+| 10, 13, 14, 36                 | not harvested: linter feature ideas without a user yet; the queue cap (3 rows a session) was spent on 6, 7 and 8                                                                                                                                                                                                                                                   |
+| 11                             | closed: no other package has the gap. `pkgs/gatus-alert-relay.nix` has no `subPackages`, so its checkPhase already runs `./...`; `pkgs/govalid.nix` sets `doCheck = false` on purpose                                                                                                                                                                              |
+| 12                             | not harvested: a detached worktree is the race-free venue for a real hook run ((h) below); a script is worth writing only when a second leg needs one                                                                                                                                                                                                              |
 | 15, 23, 27, 30, 31, 32, 33, 37 | closed or already true: README `Limits` names `scriptGlobs`; the harness header documents `appendg:`; the empty `reports/` directory is trashed; `FEATURES.md` count row, root `README.md` tree comment and `docs/agents/README.md` row are updated; `scripts/test-precommit-eval-skip.sh` is green; `docs/agents/secrets.md` line 19 already carries `git add -f` |
-| 17, 18 | closed by the README BuildFlow table (each site is a dated disposition) |
-| 19 | closed: the package comment states the 26 s rebuild |
-| 20 | closed: no `testdata` corpus exists to commit |
-| 21 | closed, see (h) |
-| 24 | closed: `docs/CONTRIBUTING.md` has a "Adding Any New `.nix` File" section |
-| 25, 26, 29, 38, 40 | nothing to do: CI's job; no Go edit since the table was dated; the LSP warnings are false positives; the scratch helpers are dropped; the memory profile is unchanged |
-| 35 | not harvested: needs the MacBook |
-| 39 | this log |
+| 17, 18                         | closed by the README BuildFlow table (each site is a dated disposition)                                                                                                                                                                                                                                                                                            |
+| 19                             | closed: the package comment states the 26 s rebuild                                                                                                                                                                                                                                                                                                                |
+| 20                             | closed: no `testdata` corpus exists to commit                                                                                                                                                                                                                                                                                                                      |
+| 21                             | closed, see (h)                                                                                                                                                                                                                                                                                                                                                    |
+| 24                             | closed: `docs/CONTRIBUTING.md` has a "Adding Any New `.nix` File" section                                                                                                                                                                                                                                                                                          |
+| 25, 26, 29, 38, 40             | nothing to do: CI's job; no Go edit since the table was dated; the LSP warnings are false positives; the scratch helpers are dropped; the memory profile is unchanged                                                                                                                                                                                              |
+| 35                             | not harvested: needs the MacBook                                                                                                                                                                                                                                                                                                                                   |
+| 39                             | this log                                                                                                                                                                                                                                                                                                                                                           |
 
 ## g) Questions for the owner
 

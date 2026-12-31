@@ -13,11 +13,11 @@
 
 The answer, verified in both repos:
 
-| Surface the audit pins | Where the knowledge actually lives | Can `dms-paste` assert it? |
-| --- | --- | --- |
-| `Mod+Shift+V` / `Mod+Shift+C` / `Mod+Ctrl+C` spawn argv | `platforms/nixos/desktop/niri-wrapped.nix:534-576` (consumer keymap) | No. It is one consumer's keymap; asserting it upstream would hard-code SystemNix into a general library |
-| `plugins ? "paste-snippets"`, `snippetsDir`, clipboard settings | `dms-paste/flake.nix:195-215` (`checks.module-contract`) | Yes, and it already does |
-| manifest trigger `:s` == component default | `dms-paste/tests/plugin-contract.mjs:64-87` | Yes, and it does |
+| Surface the audit pins                                          | Where the knowledge actually lives                                   | Can `dms-paste` assert it?                                                                              |
+| --------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `Mod+Shift+V` / `Mod+Shift+C` / `Mod+Ctrl+C` spawn argv         | `platforms/nixos/desktop/niri-wrapped.nix:534-576` (consumer keymap) | No. It is one consumer's keymap; asserting it upstream would hard-code SystemNix into a general library |
+| `plugins ? "paste-snippets"`, `snippetsDir`, clipboard settings | `dms-paste/flake.nix:195-215` (`checks.module-contract`)             | Yes, and it already does                                                                                |
+| manifest trigger `:s` == component default                      | `dms-paste/tests/plugin-contract.mjs:64-87`                          | Yes, and it does                                                                                        |
 
 So the file was half justified and half duplicate. The duplicate half exists because a flake input's own `checks` never run during the consumer's `nix flake check`, and `dms-paste`'s checks evaluate a synthetic config (`evalModule [ { programs.dms-paste.enable = true; } ]`), which cannot see evo-x2's keymap.
 
@@ -29,16 +29,16 @@ So the file was half justified and half duplicate. The duplicate half exists bec
 
 `modules/nixos/desktop/pastebot-parity-audit.nix` (116 → 258 lines):
 
-| Concern | Before | Now |
-| --- | --- | --- |
-| Spotlight trigger source | three hard-coded strings (`:s`, `:e`, `=`) | read from `plugins.<key>.src/plugin.json` at eval; argv built from the manifest |
-| Plugin id vs registration key | unchecked | manifest `id` must equal the attr key (DMS keys the enabled flag it writes by manifest id) |
-| Manifest missing `trigger` | n/a | fails: a bind cannot open a triggerless plugin |
-| Verifiability | n/a | a plugin whose manifest is unreadable **and** has no pinned literal now FAILS (unverifiable is not a pass) |
-| Pinned literal vs readable manifest | n/a | the literal must equal the manifest (a pin cannot drift once its plugin becomes path-delivered) |
-| Clipboard entrypoints | `Mod+Shift+V` only | `Mod+Shift+V` + `Alt+C` (both pinned) |
-| Failure messages | "bind missing or repointed", "got: (bind absent)" | distinguishes bind absent vs action-is-not-a-spawn (naming the actual keys) vs wrong argv; names the exact file to fix per failure class |
-| Emoji / calculator binds | unguarded | pinned (argv only; their manifests are behind IFD, see §3) |
+| Concern                             | Before                                            | Now                                                                                                                                      |
+| ----------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Spotlight trigger source            | three hard-coded strings (`:s`, `:e`, `=`)        | read from `plugins.<key>.src/plugin.json` at eval; argv built from the manifest                                                          |
+| Plugin id vs registration key       | unchecked                                         | manifest `id` must equal the attr key (DMS keys the enabled flag it writes by manifest id)                                               |
+| Manifest missing `trigger`          | n/a                                               | fails: a bind cannot open a triggerless plugin                                                                                           |
+| Verifiability                       | n/a                                               | a plugin whose manifest is unreadable **and** has no pinned literal now FAILS (unverifiable is not a pass)                               |
+| Pinned literal vs readable manifest | n/a                                               | the literal must equal the manifest (a pin cannot drift once its plugin becomes path-delivered)                                          |
+| Clipboard entrypoints               | `Mod+Shift+V` only                                | `Mod+Shift+V` + `Alt+C` (both pinned)                                                                                                    |
+| Failure messages                    | "bind missing or repointed", "got: (bind absent)" | distinguishes bind absent vs action-is-not-a-spawn (naming the actual keys) vs wrong argv; names the exact file to fix per failure class |
+| Emoji / calculator binds            | unguarded                                         | pinned (argv only; their manifests are behind IFD, see §3)                                                                               |
 
 **IFD decision (the important constraint).** DMS's plugin option is `src = types.either types.package types.path` (`/nix/store/qynyzalbyy44jjrvm73rm48s0smfij3d-source/distro/nix/options.nix:91-103`). `paste-snippets` arrives as a source path (the `dms-paste` input's `plugins/snippets`), so `builtins.readFile` on it is pure. `dms-emoji-launcher` and `dms-calculator` are `pkgs.fetchFromGitHub` derivations: reading them at eval would be import-from-derivation, i.e. every eval would depend on a network FOD being buildable. This fleet's eval guards are the critical path (`builtins.seq allEvalGuards` kills every eval on a parse error), so that is refused by construction: derivation `src` yields `null` and the entry must carry a literal.
 
@@ -96,7 +96,7 @@ Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), s
 
 1. Single-sourcing the contract in `dms-paste` (`lib.pluginContract = { id; trigger; }`) — the architecturally clean answer to the original question. It needs a commit + push in `dms-paste` and a SystemNix lock float; both are owner-gated.
 2. A build-time check that reads the two realised community manifests (the only IFD-free way to verify their triggers).
-3. Consumer-side assertions for the clipboard *behaviour* settings (`clipboardEnterToPaste`, `clipboardClickToPaste`, `maxHistory`, `clipboardSize`, `clipboardVisibleEntryActions`) — today only `dms-paste`'s own `module-contract` checks them, i.e. never on this host. Same class of hole as the plugin registration.
+3. Consumer-side assertions for the clipboard _behaviour_ settings (`clipboardEnterToPaste`, `clipboardClickToPaste`, `maxHistory`, `clipboardSize`, `clipboardVisibleEntryActions`) — today only `dms-paste`'s own `module-contract` checks them, i.e. never on this host. Same class of hole as the plugin registration.
 4. Consumer-side assertion that `plugins.paste-snippets.settings.snippetsDir` equals the directory `quickshell.nix` populates from `home.file` — a second coupling of exactly the same shape as the trigger.
 5. `nix flake check --no-build` / `--all-systems` (darwin eval) on the final tree.
 6. A "no deploy needed" drv-equality proof (assertions are not part of the toplevel closure, so the running generation should already equal the tree's toplevel).
@@ -116,14 +116,14 @@ Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), s
 8. **Claimed nothing about the assertion count until the end** — a measured "20 assertions" was available far earlier; `builtins.tryEval` cannot catch type errors (it only catches `throw`/`assert`), so my counting attempts over the whole `config.assertions` list failed instead of telling me the truth, and I kept trying over the full config instead of applying the module to the one subtree it reads (§2.15).
 9. **Ran every eval on the shared, churning tree** instead of a detached worktree, against the doctrine that a parallel session's edit can kill a long eval with `rc=102 contents have changed`. Nothing died; that was luck, given 1645+ status files and a very busy daemon.
 10. **Let the daemon split and mingle my change.** I edited four files before the commit question was even on the table; by the time I checked, three heuristic commits held them (one with five foreign paths). A single properly-messaged commit ("pastebot audit derives plugin triggers from the manifests") is the honest artifact; it does not exist.
-11. **Wrote a negative leg by mutating the guard's own table** (`plugin-src-repointed` mutates `quickshell.nix`, not the audit — this one is clean) but the *literal-drift* branch would need mutating the audit itself, which I skipped rather than reasoned through.
+11. **Wrote a negative leg by mutating the guard's own table** (`plugin-src-repointed` mutates `quickshell.nix`, not the audit — this one is clean) but the _literal-drift_ branch would need mutating the audit itself, which I skipped rather than reasoned through.
 12. **Left the report README addendum and the archive accounting for last**, so this report is written while the conventional pointer at the top of `docs/status/README.md` is a separate, still-open action (§3.5).
 
 ---
 
 ## 6. e) WHAT WE SHOULD IMPROVE
 
-1. **Move the contract, not just the string.** The audit still knows `paste-snippets` by name and still holds two third-party triggers. `dms-paste` should publish `{ id, trigger }` as a flake `lib` output (it already parses `plugins/snippets/plugin.json` in its own tests); SystemNix then asserts *against the library* and keeps only the keymap. That is the real answer to "why isn't this in dms-paste".
+1. **Move the contract, not just the string.** The audit still knows `paste-snippets` by name and still holds two third-party triggers. `dms-paste` should publish `{ id, trigger }` as a flake `lib` output (it already parses `plugins/snippets/plugin.json` in its own tests); SystemNix then asserts _against the library_ and keeps only the keymap. That is the real answer to "why isn't this in dms-paste".
 2. **Treat "upstream checks never run here" as a standing class.** `dms-paste`'s `module-contract` covers seven invariants of this host's paste behaviour and runs zero times on evo-x2. Either the consumer asserts them, or CI must be green and trusted. Today it is neither (§8).
 3. **One negative leg per assertion branch, plus a comment-control pass leg.** The harness has a `*-comment-control pass` idiom (`kdumpcapture` group) that this group lacks; a guard with no leg and no control is a claim, not a gate.
 4. **Reach for `--show-trace` before filtering a 2 876-element list.** And avoid `tryEval` for type errors; it does not catch them.
@@ -142,7 +142,7 @@ Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), s
 2. Add negative leg `unverifiable`: repoint a spotlight entry at a derivation `src` with no literal, expect the "cannot verify" marker.
 3. Add negative leg for "manifest declares no trigger", pinned explicitly rather than only incidentally via leg `plugin-src-repointed`.
 4. Add a `pastebot comment-control pass` leg (comment-only mutation must keep the eval green) so the group cannot go phantom-green.
-5. ~~Read the full rendered messages~~ (done: all 20, two defects fixed). Remaining: capture the five legs' rendered eval *errors* into `~/.cache/` so a human sees exactly what a failing deploy prints, and re-read them for tone.
+5. ~~Read the full rendered messages~~ (done: all 20, two defects fixed). Remaining: capture the five legs' rendered eval _errors_ into `~/.cache/` so a human sees exactly what a failing deploy prints, and re-read them for tone.
 6. Assert `programs.dms-paste.enable` directly for DMS users (not just the derived plugin key).
 7. Assert the five clipboard-parity settings consumer-side (`clipboardEnterToPaste`, `clipboardClickToPaste`, `maxHistory`, `clipboardSize`, `clipboardVisibleEntryActions`).
 8. Assert `plugins.paste-snippets.settings.snippetsDir` equals the `home.file` snippets directory wired in `platforms/nixos/desktop/quickshell.nix`.
@@ -192,7 +192,7 @@ Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), s
 
 **Verification habits worth adopting fleet-wide**
 
-37. Whenever an eval-guard adds a *branch*, add the leg in the same commit; the harness's own header contract already implies it.
+37. Whenever an eval-guard adds a _branch_, add the leg in the same commit; the harness's own header contract already implies it.
 38. Prefer `nix eval --impure --show-trace` as the first diagnostic for "cannot coerce/regex" errors instead of bisecting by index.
 39. Measure counts by construction-insensitive means (index-skipping around known-bad foreign entries) and quote them.
 40. When a foreign module breaks a fleet-wide query, record the index + file path in the report so the next session starts there.
@@ -203,7 +203,7 @@ Run twice: 7m40s before the message-wording fix and 7m26s after it (both 5/5), s
 42. Add a fixture manifest without `trigger` and one with a mismatching `id` under `tests/` for that unit suite.
 43. Consider a `dms-plugin-manifest` schema check (`plugin.json` shape) shared by all in-tree plugins — 12 widgets currently share the convention only by imitation.
 44. Sweep for other "literal duplicated across a seam" guards of this shape (port literals are already audit-covered; keybind/plugin triggers were not).
-45. Decide whether the audit should also fail when a *new* DMS user appears without binds (today it silently covers only DMS-enabled users, which is right, but the transition is unannounced).
+45. Decide whether the audit should also fail when a _new_ DMS user appears without binds (today it silently covers only DMS-enabled users, which is right, but the transition is unannounced).
 46. Re-run `CASES=pastebot` under the pinned treefmt formatter only (no partial formatting mid-run) to keep the harness reproducible.
 47. Add a `--dry-run`-style listing mode to the harness so the 7-minute cost is visible before launch.
 48. Capture the five legs' rendered eval errors into `~/.cache/` for the report appendix so future readers see the actual messages.

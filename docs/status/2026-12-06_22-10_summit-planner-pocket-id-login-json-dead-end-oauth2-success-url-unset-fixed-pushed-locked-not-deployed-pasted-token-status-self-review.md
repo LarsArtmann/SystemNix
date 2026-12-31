@@ -14,23 +14,23 @@ The session token the owner pasted into this chat is valid until 2026-12-07 19:2
 
 ## Verified here (every line is a command run in this session)
 
-| What | Evidence |
-| --- | --- |
-| Root cause, read from the library | `usermgmt/v4@v4.20.0/oauth2_http.go:40-71`: the callback calls `setSessionCookie`, then `http.Redirect` only when `oauth2SuccessURL != ""`, else `writeJSON(w, 200, resp)`. The field is documented at `http.go:91-98`. summit-planner's `handlerCfg` (`internal/identity/identity.go:203-214` before the fix) set neither URL |
-| Fix | `internal/identity/identity.go:218-219`: `OAuth2SuccessURL: "/"`, `OAuth2ErrorURL: "/login"`. Commit `ea1176f` (daemon-swept 20:20:11, heuristic message) |
-| The landing matches the passkey flow | `loginpage/v4@v4.16.0/handler.go:249` (`Redirect: safeRedirectPath(config.Redirect)`), fed from `setup.go:350` with `LoginRedirect: "/"` (`identity.go:224` at `ea1176f`) |
-| Regression test | `TestOIDCAddsFederatedLogin`, `identity_test.go:369-387`: a parameter-less callback must answer 302 to `/login?error=…` |
-| Mutation proof | Detached worktree at `ea1176f`. Fix present: `ok`. Reverse hunk applied: `--- FAIL: TestOIDCAddsFederatedLogin` with `identity_test.go:380: failed callback: want 302 to the login page, got 400 body: {"error":"code and state query parameters are required"}`. Forward hunk applied: `ok`. Worktree clean and removed |
-| Suite | `go test ./... -count=1`: all packages ok (go1.27.4), run on the fix and again after the lint edits |
-| Format | `gofmt -l internal/identity/` prints nothing |
-| Lint | `golangci-lint run ./internal/identity/...`: 20 findings at `9ca753e` (before), 20 at `ee2620f` (after); the sets are identical once line numbers are stripped. My first test version added one `noctx` finding and its first fix swapped it for a `golines` one (repo `max-len: 120`); both are gone (`3dfcda5`, `ee2620f`) |
-| Live unit | `journalctl -u summit-planner`: stopped 13:34:41, started 13:35:52 CET with `summit-planner: Pocket ID sign-in enabled (https://auth.home.lan)`, launcher `d3x2a1wwvmq56ypa2hwqk56gapj766f6-summit-planner-launch` (the pre-fix binary). No later start. `ActiveState=active` |
-| First login worked up to the redirect | Pasted JSON: user created 19:27:34 CET, Pocket ID account linked 19:27:35, session expires 2026-12-07 19:27:35. Journal: `identity: first user granted super_admin` at 19:29:21, then gated pages `/events` and `/budget` 200 at 19:30:50 to 19:30:52 (the "reload the root" way in worked) |
-| Publish state | `git reflog show origin/master`: `ea1176f … 21:15:26 update by push` (automation; this session pushed nothing). `git ls-remote origin refs/heads/master` = `0e49b103…` at 21:59 |
-| Lock state | SystemNix `flake.lock`: `summit-planner.locked.rev = 0e49b103…`, committed in `7b5b0b515` (21:51:24, a daemon batch of 9 files). `git merge-base --is-ancestor ea1176f 0e49b10` exits 0 |
-| Logout evicts | `usermgmt/v4@v4.20.0/service_login.go:11-15`: `Logout` calls `sessions.Delete` |
-| The pasted token cannot reach SystemNix git through the session DB | `git ls-files .crush` prints nothing; `.crush` resolves beyond a symlink |
-| Other consumers of the same satellite | crm `internal/identity/identity.go:213-214` and browser-history `api/middleware.go:53,57` set the same two values. media-atlas `internal/identity/bundle.go:99-100` uses `/map` and `/`. `testing/internal/identity/identity.go:207` sets only `OAuth2SuccessURL`; a grep finds no `OAuth2ErrorURL` in its non-test Go files. dnsblockd imports the provider package only (`internal/server/sso/sso.go:27`), no `RegisterOAuth2Routes` |
+| What                                                               | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root cause, read from the library                                  | `usermgmt/v4@v4.20.0/oauth2_http.go:40-71`: the callback calls `setSessionCookie`, then `http.Redirect` only when `oauth2SuccessURL != ""`, else `writeJSON(w, 200, resp)`. The field is documented at `http.go:91-98`. summit-planner's `handlerCfg` (`internal/identity/identity.go:203-214` before the fix) set neither URL                                                                                                         |
+| Fix                                                                | `internal/identity/identity.go:218-219`: `OAuth2SuccessURL: "/"`, `OAuth2ErrorURL: "/login"`. Commit `ea1176f` (daemon-swept 20:20:11, heuristic message)                                                                                                                                                                                                                                                                              |
+| The landing matches the passkey flow                               | `loginpage/v4@v4.16.0/handler.go:249` (`Redirect: safeRedirectPath(config.Redirect)`), fed from `setup.go:350` with `LoginRedirect: "/"` (`identity.go:224` at `ea1176f`)                                                                                                                                                                                                                                                              |
+| Regression test                                                    | `TestOIDCAddsFederatedLogin`, `identity_test.go:369-387`: a parameter-less callback must answer 302 to `/login?error=…`                                                                                                                                                                                                                                                                                                                |
+| Mutation proof                                                     | Detached worktree at `ea1176f`. Fix present: `ok`. Reverse hunk applied: `--- FAIL: TestOIDCAddsFederatedLogin` with `identity_test.go:380: failed callback: want 302 to the login page, got 400 body: {"error":"code and state query parameters are required"}`. Forward hunk applied: `ok`. Worktree clean and removed                                                                                                               |
+| Suite                                                              | `go test ./... -count=1`: all packages ok (go1.27.4), run on the fix and again after the lint edits                                                                                                                                                                                                                                                                                                                                    |
+| Format                                                             | `gofmt -l internal/identity/` prints nothing                                                                                                                                                                                                                                                                                                                                                                                           |
+| Lint                                                               | `golangci-lint run ./internal/identity/...`: 20 findings at `9ca753e` (before), 20 at `ee2620f` (after); the sets are identical once line numbers are stripped. My first test version added one `noctx` finding and its first fix swapped it for a `golines` one (repo `max-len: 120`); both are gone (`3dfcda5`, `ee2620f`)                                                                                                           |
+| Live unit                                                          | `journalctl -u summit-planner`: stopped 13:34:41, started 13:35:52 CET with `summit-planner: Pocket ID sign-in enabled (https://auth.home.lan)`, launcher `d3x2a1wwvmq56ypa2hwqk56gapj766f6-summit-planner-launch` (the pre-fix binary). No later start. `ActiveState=active`                                                                                                                                                          |
+| First login worked up to the redirect                              | Pasted JSON: user created 19:27:34 CET, Pocket ID account linked 19:27:35, session expires 2026-12-07 19:27:35. Journal: `identity: first user granted super_admin` at 19:29:21, then gated pages `/events` and `/budget` 200 at 19:30:50 to 19:30:52 (the "reload the root" way in worked)                                                                                                                                            |
+| Publish state                                                      | `git reflog show origin/master`: `ea1176f … 21:15:26 update by push` (automation; this session pushed nothing). `git ls-remote origin refs/heads/master` = `0e49b103…` at 21:59                                                                                                                                                                                                                                                        |
+| Lock state                                                         | SystemNix `flake.lock`: `summit-planner.locked.rev = 0e49b103…`, committed in `7b5b0b515` (21:51:24, a daemon batch of 9 files). `git merge-base --is-ancestor ea1176f 0e49b10` exits 0                                                                                                                                                                                                                                                |
+| Logout evicts                                                      | `usermgmt/v4@v4.20.0/service_login.go:11-15`: `Logout` calls `sessions.Delete`                                                                                                                                                                                                                                                                                                                                                         |
+| The pasted token cannot reach SystemNix git through the session DB | `git ls-files .crush` prints nothing; `.crush` resolves beyond a symlink                                                                                                                                                                                                                                                                                                                                                               |
+| Other consumers of the same satellite                              | crm `internal/identity/identity.go:213-214` and browser-history `api/middleware.go:53,57` set the same two values. media-atlas `internal/identity/bundle.go:99-100` uses `/map` and `/`. `testing/internal/identity/identity.go:207` sets only `OAuth2SuccessURL`; a grep finds no `OAuth2ErrorURL` in its non-test Go files. dnsblockd imports the provider package only (`internal/server/sso/sso.go:27`), no `RegisterOAuth2Routes` |
 
 ## NOT verified here
 
@@ -54,18 +54,18 @@ The session token the owner pasted into this chat is valid until 2026-12-07 19:2
 
 ## What happened (CET, 2026-12-06)
 
-| Time | Event | Source |
-| --- | --- | --- |
-| 13:35:52 | `summit-planner` restarts with Pocket ID sign-in enabled: the 2026-12-04 wiring goes live | journal |
-| 13:35:58 | Warning: admin panel mounted, nobody holds admin (no users yet) | journal |
-| 19:27:34 | First Pocket ID login. User #1 created, account linked, session minted, cookie set, JSON printed | pasted JSON |
-| 19:29:21 | First user granted super_admin | journal |
-| 19:30:50 | Owner is in after a reload (`/events`, `/budget` 200) | journal |
-| 20:20:11 | `ea1176f`: fix and test, swept by the auto-commit daemon | git |
-| 21:15:26 | `origin/master` moves to `ea1176f` by an automated push | reflog |
-| 21:39:54, 21:58:34 | `3dfcda5`, `ee2620f`: test-only lint fixes (unpushed at 21:59) | git |
-| 21:51:24 | SystemNix `7b5b0b515` locks summit-planner at `0e49b10`, which contains the fix | flake.lock |
-| 22:09 | Live unit still the 13:35:52 binary: the defect is live, 8 h 33 min and counting | journal |
+| Time               | Event                                                                                            | Source      |
+| ------------------ | ------------------------------------------------------------------------------------------------ | ----------- |
+| 13:35:52           | `summit-planner` restarts with Pocket ID sign-in enabled: the 2026-12-04 wiring goes live        | journal     |
+| 13:35:58           | Warning: admin panel mounted, nobody holds admin (no users yet)                                  | journal     |
+| 19:27:34           | First Pocket ID login. User #1 created, account linked, session minted, cookie set, JSON printed | pasted JSON |
+| 19:29:21           | First user granted super_admin                                                                   | journal     |
+| 19:30:50           | Owner is in after a reload (`/events`, `/budget` 200)                                            | journal     |
+| 20:20:11           | `ea1176f`: fix and test, swept by the auto-commit daemon                                         | git         |
+| 21:15:26           | `origin/master` moves to `ea1176f` by an automated push                                          | reflog      |
+| 21:39:54, 21:58:34 | `3dfcda5`, `ee2620f`: test-only lint fixes (unpushed at 21:59)                                   | git         |
+| 21:51:24           | SystemNix `7b5b0b515` locks summit-planner at `0e49b10`, which contains the fix                  | flake.lock  |
+| 22:09              | Live unit still the 13:35:52 binary: the defect is live, 8 h 33 min and counting                 | journal     |
 
 The owner found the defect 5 h 51 min after it went live. Nothing monitored it: the gatus check
 probes `/healthz` (runbook row), a public route that never touches the sign-in flow.
@@ -177,32 +177,32 @@ probes `/healthz` (runbook row), a public route that never touches the sign-in f
 
 ## f) Things to get done next (ranked)
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Owner: log out of the planner in the browser that did the Pocket ID login, then confirm `/` bounces to the login page | Critical | S | Security |
-| 2 | Deploy evo-x2 from a SystemNix rev at or after `7b5b0b515` when the lane is quiescent | Critical | M | Bug |
-| 3 | Prove it: `ExecStart` names a launcher other than `d3x2a1wwvmq56ypa2hwqk56gapj766f6-…`, the Pocket ID hop ends in a 302 to `/`, the dashboard renders | Critical | S | Bug |
-| 4 | Annotate the open row on both surfaces (`TODO_LIST.md`, `docs/todo/upstream.md`): live since 13:35:52, callback dead-end, fix `ea1176f`, locked in `7b5b0b515` | High | S | Documentation |
-| 5 | After task 3: tick that row on both surfaces in one edit | High | S | Documentation |
-| 6 | Post-deploy leg in `scripts/post-deploy-check.sh`: every registry entry with an `oidc` client must answer 303 on `/auth/oauth/<provider>/begin` | High | M | Feature |
-| 7 | summit-planner: success-path test with a fake identity provider (302 to `/`, cookie set) | High | M | Quality |
-| 8 | cqrs-htmx `setup`: default both OAuth URLs from the mounted login page (waits on question 2) | High | M | Feature |
-| 9 | CHANGELOG: replace "in tree, deploy pending" with live 13:35:52, the defect and the fix | Medium | S | Documentation |
-| 10 | `docs/services/summit-planner.md`: trap entry, "callback answers JSON means `OAuth2SuccessURL` is unset" | Medium | S | Documentation |
-| 11 | `testing` (reports app): add `OAuth2ErrorURL`; a failed sign-in there answers with a JSON error (grep fact, not exercised) | Medium | S | Bug |
-| 12 | summit-planner docs: record the trap in its own `AGENTS.md` or `CHANGELOG.md` | Medium | S | Documentation |
-| 13 | Library: a navigation with `Accept: text/html` gets a redirect or an HTML error, never a JSON body carrying a token | Medium | M | Feature |
-| 14 | Library docs: consumer checklist line for the two URLs | Medium | S | Documentation |
-| 15 | Lint rule: an OAuth2 provider configured with an empty `OAuth2SuccessURL` | Medium | M | Quality |
-| 16 | Investigate `email_verified: false` on the OAuth-provisioned user (`service_oauth2_extracted.go`) | Medium | M | Research |
-| 17 | Gatus check on `/login`: 200 and the "Sign in with PocketID" button in the body | Medium | S | Feature |
-| 18 | SystemNix `.crush/crush.db` is 13.98 GB with a 56 MB WAL and mode 0777 on its target. Noticed while locating the pasted token; not researched | Medium | M | Cleanup |
-| 19 | summit-planner: full-mux test that `/login?error=…` renders the login page with the message | Medium | S | Quality |
-| 20 | `docs/status/README.md`: decide whether the live-pool addendum is still a convention (newest is 2026-12-01) | Low | S | Documentation |
-| 21 | summit-planner: fix or baseline the 20 pre-existing lint findings in `internal/identity` | Low | M | Cleanup |
-| 22 | Re-message the daemon commits that carry the fix and the lint edits, or accept them (daemon-race policy: check HEAD's identity and content first) | Low | S | Cleanup |
-| 23 | Rule for short sessions: run `scripts/session-start-probe.sh` and the close-out (mutation proof, lint, doc surfaces) even for a two-line fix | Low | S | Process |
-| 24 | Owner: keep or strip the nine comment lines I added (rule deviation) | Low | S | Cleanup |
+| #  | Task                                                                                                                                                           | Impact   | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Owner: log out of the planner in the browser that did the Pocket ID login, then confirm `/` bounces to the login page                                          | Critical | S      | Security      |
+| 2  | Deploy evo-x2 from a SystemNix rev at or after `7b5b0b515` when the lane is quiescent                                                                          | Critical | M      | Bug           |
+| 3  | Prove it: `ExecStart` names a launcher other than `d3x2a1wwvmq56ypa2hwqk56gapj766f6-…`, the Pocket ID hop ends in a 302 to `/`, the dashboard renders          | Critical | S      | Bug           |
+| 4  | Annotate the open row on both surfaces (`TODO_LIST.md`, `docs/todo/upstream.md`): live since 13:35:52, callback dead-end, fix `ea1176f`, locked in `7b5b0b515` | High     | S      | Documentation |
+| 5  | After task 3: tick that row on both surfaces in one edit                                                                                                       | High     | S      | Documentation |
+| 6  | Post-deploy leg in `scripts/post-deploy-check.sh`: every registry entry with an `oidc` client must answer 303 on `/auth/oauth/<provider>/begin`                | High     | M      | Feature       |
+| 7  | summit-planner: success-path test with a fake identity provider (302 to `/`, cookie set)                                                                       | High     | M      | Quality       |
+| 8  | cqrs-htmx `setup`: default both OAuth URLs from the mounted login page (waits on question 2)                                                                   | High     | M      | Feature       |
+| 9  | CHANGELOG: replace "in tree, deploy pending" with live 13:35:52, the defect and the fix                                                                        | Medium   | S      | Documentation |
+| 10 | `docs/services/summit-planner.md`: trap entry, "callback answers JSON means `OAuth2SuccessURL` is unset"                                                       | Medium   | S      | Documentation |
+| 11 | `testing` (reports app): add `OAuth2ErrorURL`; a failed sign-in there answers with a JSON error (grep fact, not exercised)                                     | Medium   | S      | Bug           |
+| 12 | summit-planner docs: record the trap in its own `AGENTS.md` or `CHANGELOG.md`                                                                                  | Medium   | S      | Documentation |
+| 13 | Library: a navigation with `Accept: text/html` gets a redirect or an HTML error, never a JSON body carrying a token                                            | Medium   | M      | Feature       |
+| 14 | Library docs: consumer checklist line for the two URLs                                                                                                         | Medium   | S      | Documentation |
+| 15 | Lint rule: an OAuth2 provider configured with an empty `OAuth2SuccessURL`                                                                                      | Medium   | M      | Quality       |
+| 16 | Investigate `email_verified: false` on the OAuth-provisioned user (`service_oauth2_extracted.go`)                                                              | Medium   | M      | Research      |
+| 17 | Gatus check on `/login`: 200 and the "Sign in with PocketID" button in the body                                                                                | Medium   | S      | Feature       |
+| 18 | SystemNix `.crush/crush.db` is 13.98 GB with a 56 MB WAL and mode 0777 on its target. Noticed while locating the pasted token; not researched                  | Medium   | M      | Cleanup       |
+| 19 | summit-planner: full-mux test that `/login?error=…` renders the login page with the message                                                                    | Medium   | S      | Quality       |
+| 20 | `docs/status/README.md`: decide whether the live-pool addendum is still a convention (newest is 2026-12-01)                                                    | Low      | S      | Documentation |
+| 21 | summit-planner: fix or baseline the 20 pre-existing lint findings in `internal/identity`                                                                       | Low      | M      | Cleanup       |
+| 22 | Re-message the daemon commits that carry the fix and the lint edits, or accept them (daemon-race policy: check HEAD's identity and content first)              | Low      | S      | Cleanup       |
+| 23 | Rule for short sessions: run `scripts/session-start-probe.sh` and the close-out (mutation proof, lint, doc surfaces) even for a two-line fix                   | Low      | S      | Process       |
+| 24 | Owner: keep or strip the nine comment lines I added (rule deviation)                                                                                           | Low      | S      | Cleanup       |
 
 ## g) Questions I cannot answer myself
 

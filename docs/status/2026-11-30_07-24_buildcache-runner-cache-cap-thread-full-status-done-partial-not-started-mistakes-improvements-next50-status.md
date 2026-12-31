@@ -6,15 +6,15 @@ running generation `system-1036`. Not researched: anything outside this thread.
 
 **Numbers at 07:24** (root as user; cache tree, timers, Samsung subvols as root):
 
-| Surface | Value |
-| --- | --- |
-| `/` (QLC root) | 491G used, 72 % (was 538G / 79 % at 05:48) |
-| `/mnt/buildcache` | 179G used, 87 % (was 170G / 82 % at 05:57) |
-| `ci-runner-cache` | 41G (40.53 GiB by the script's count), cap 50 GiB, `over_limit 0` |
-| `go-build` (standard Go build cache) | 66G, growing; the daily GC wipes it at 90 % |
-| `~/.cache/.Trash-1000` | 26G (3G at 06:15; other sessions keep trashing) |
-| `~/.local/share/Trash` | 50G (owner's meeting recordings) |
-| Samsung `/mnt/hot/users/lars/cache/go-{build,mod,golangci-lint}` | 145G + 15G + ~2G, residue of the reversal |
+| Surface                                                          | Value                                                             |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/` (QLC root)                                                   | 491G used, 72 % (was 538G / 79 % at 05:48)                        |
+| `/mnt/buildcache`                                                | 179G used, 87 % (was 170G / 82 % at 05:57)                        |
+| `ci-runner-cache`                                                | 41G (40.53 GiB by the script's count), cap 50 GiB, `over_limit 0` |
+| `go-build` (standard Go build cache)                             | 66G, growing; the daily GC wipes it at 90 %                       |
+| `~/.cache/.Trash-1000`                                           | 26G (3G at 06:15; other sessions keep trashing)                   |
+| `~/.local/share/Trash`                                           | 50G (owner's meeting recordings)                                  |
+| Samsung `/mnt/hot/users/lars/cache/go-{build,mod,golangci-lint}` | 145G + 15G + ~2G, residue of the reversal                         |
 
 ## a) Fully done (verified this session)
 

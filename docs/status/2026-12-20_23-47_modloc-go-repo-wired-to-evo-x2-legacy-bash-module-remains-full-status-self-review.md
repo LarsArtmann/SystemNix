@@ -55,7 +55,7 @@
 ## e) WHAT WE SHOULD IMPROVE!
 
 1. **Never call a wiring change done while live PATH still serves the old binary** — say "in tree, deploy pending" and give the exact deploy command/proof.
-2. **Use the daemon-pause lease for every logical multi-file change** so the commit message explains *why* (owner asked why the Go modloc repo existed; PATH was still the bash module).
+2. **Use the daemon-pause lease for every logical multi-file change** so the commit message explains _why_ (owner asked why the Go modloc repo existed; PATH was still the bash module).
 3. **When replacing an upstream module with a tool's own flake, remove the old module in the same wave** (nixos-modules) and add one eval check pinning the source of truth.
 4. **Verify parity between old and new CLI before retiring one**, not just build + version.
 5. **Run `nix flake check --no-build` or a targeted set** after adding a root input, not only evo-x2 eval; lock-audit and unrelated checks could catch a follow edge issue.

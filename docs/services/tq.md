@@ -85,7 +85,7 @@ web client    ──▶ problems.home.lan/beacon.js ──▶ /report (Caddy inj
   ⇒ a persistent failure dispatches an agent ~10–20 min after onset.
 - **Web beacon**: `https://problems.home.lan/beacon.js` (classic script,
   `data-project="<repo>"`, optional `data-endpoint` override — default
-derives from the flake domain). Captures `onerror` +
+  derives from the flake domain). Captures `onerror` +
   `unhandledrejection`, dedup, ≤5 events/page, `fetch keepalive`. LAN
   reporting is open (CORS on `/report`); EXTERNAL reporting dies at the
   oauth2 forward-auth gate by design — the token never reaches the browser

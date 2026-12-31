@@ -4,17 +4,17 @@
 
 ## What is done
 
-| Task | State | Evidence |
-| ---- | ----- | -------- |
-| Budget 270 s | committed (`0792bfa75`), **not live** | `modules/nixos/services/ai-meter.nix` |
-| Repository lint | 0 findings | `golangci-lint run ./...`; `buildflow --build-mode dev` rc 0 |
-| Repository flake, CI | green | `nix build`, `nix flake check`, `nix fmt`; README quick start run against a fake upstream |
-| Pushed | `f2a21aa` on Forgejo and GitHub | `git ls-remote origin master`, `git ls-remote github master` |
-| Input and lock | `708573735`, floats on `master` | hook: all-systems flake check and toplevel gate passed |
-| Call sites moved, in-tree copy removed | `23ed59f99` | toplevel eval, guards, `aimeter` negative group 13/13 |
-| Go suite as a flake check here | `2ad010ee8` | `nix build .#checks.x86_64-linux.ai-meter-go-suite` rc 0 |
-| VM test with the input-built binary | green | `nix build .#checks.x86_64-linux.ai-meter-vm -L` rc 0, 31.7 s |
-| Runbook, changelog, domain terms, data ownership, plan progress | `551f11b54`, `2ad010ee8` | `docs/services/ai-meter.md` "Admission control" |
+| Task                                                            | State                                 | Evidence                                                                                  |
+| --------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Budget 270 s                                                    | committed (`0792bfa75`), **not live** | `modules/nixos/services/ai-meter.nix`                                                     |
+| Repository lint                                                 | 0 findings                            | `golangci-lint run ./...`; `buildflow --build-mode dev` rc 0                              |
+| Repository flake, CI                                            | green                                 | `nix build`, `nix flake check`, `nix fmt`; README quick start run against a fake upstream |
+| Pushed                                                          | `f2a21aa` on Forgejo and GitHub       | `git ls-remote origin master`, `git ls-remote github master`                              |
+| Input and lock                                                  | `708573735`, floats on `master`       | hook: all-systems flake check and toplevel gate passed                                    |
+| Call sites moved, in-tree copy removed                          | `23ed59f99`                           | toplevel eval, guards, `aimeter` negative group 13/13                                     |
+| Go suite as a flake check here                                  | `2ad010ee8`                           | `nix build .#checks.x86_64-linux.ai-meter-go-suite` rc 0                                  |
+| VM test with the input-built binary                             | green                                 | `nix build .#checks.x86_64-linux.ai-meter-vm -L` rc 0, 31.7 s                             |
+| Runbook, changelog, domain terms, data ownership, plan progress | `551f11b54`, `2ad010ee8`              | `docs/services/ai-meter.md` "Admission control"                                           |
 
 ## What is not done, and why
 

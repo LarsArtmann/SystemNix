@@ -6,13 +6,13 @@
 
 **Dispatch-time dedup.** No earlier report covers this task set: the five task ids and the status task id appear, outside their own `docs/status/tasks/` files, only in `TODO_LIST.md`, four `docs/todo/*.md` libraries, `docs/services/llama-rag.md` and the 2026-11-28 llama-chat report; the newest window closeout before this one is `2026-11-29_02-13_window-closeout-seven-task-window-20261123-29.md`. This is a full pass, not a re-verification.
 
-| Task | Window item | Verdict at 2026-12-14 01:20 | Section |
-| ---- | ----------- | --------------------------- | ------- |
-| `000001a20f19…` (services batch of 2026-11-24) | Remove the stale auto-deduplicate commit-graph lock (owner sudo line) | Not moved: open `[blocked:user]`, no evidence the line was run; the notice cadence is absent from the whole retained journal, and so is every sync line of that mirror | b |
-| `000001a22f8…` (storage batch, closeout 2026-12-03) | First live `storage_collector_dir_bytes{path="/var/lib/monitor365-server"}` reading | Not achieved, and it cannot be today: the ledger is deployed, and its io PSI gate skipped every dir-size refresh of the last seven days | b |
-| `000001a245c…` (ai-stack batch of five, closeout 2026-12-05) | Pinned 0.3.0 build accepts `--no-mmap`/`--direct-io` | Done, with the premise corrected (both are deprecated aliases of `--load-mode`); ticked on both surfaces | a |
-| `000001a263f69…` (incident, closeout 2026-12-11) | Memcg OOM Collector check failing | Fixed and live: 53 storm timeouts since the activation, 53 replays, 0 pages | a |
-| `000001a263f65…` (services batch, closeout 2026-12-12) | kaby static address | Done on 2026-12-10, before the dispatch; ticked on both surfaces. The batch's DNS probe fix is live on evo-x2 since 2026-12-13 and has moved `.53` once in production | a, b |
+| Task                                                         | Window item                                                                         | Verdict at 2026-12-14 01:20                                                                                                                                            | Section |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| `000001a20f19…` (services batch of 2026-11-24)               | Remove the stale auto-deduplicate commit-graph lock (owner sudo line)               | Not moved: open `[blocked:user]`, no evidence the line was run; the notice cadence is absent from the whole retained journal, and so is every sync line of that mirror | b       |
+| `000001a22f8…` (storage batch, closeout 2026-12-03)          | First live `storage_collector_dir_bytes{path="/var/lib/monitor365-server"}` reading | Not achieved, and it cannot be today: the ledger is deployed, and its io PSI gate skipped every dir-size refresh of the last seven days                                | b       |
+| `000001a245c…` (ai-stack batch of five, closeout 2026-12-05) | Pinned 0.3.0 build accepts `--no-mmap`/`--direct-io`                                | Done, with the premise corrected (both are deprecated aliases of `--load-mode`); ticked on both surfaces                                                               | a       |
+| `000001a263f69…` (incident, closeout 2026-12-11)             | Memcg OOM Collector check failing                                                   | Fixed and live: 53 storm timeouts since the activation, 53 replays, 0 pages                                                                                            | a       |
+| `000001a263f65…` (services batch, closeout 2026-12-12)       | kaby static address                                                                 | Done on 2026-12-10, before the dispatch; ticked on both surfaces. The batch's DNS probe fix is live on evo-x2 since 2026-12-13 and has moved `.53` once in production  | a, b    |
 
 ## a) FULLY DONE
 
@@ -119,16 +119,16 @@ Not a new question: the lock row (`TODO_LIST.md:599`) is the standing owner ask 
 
 ## Verification table of this pass
 
-| Check | Result |
-| ----- | ------ |
-| Four closeouts read in full | yes (`docs/status/tasks/2026-12-03_07-03_…`, `2026-12-05_17-05_…`, `2026-12-11_15-27_…`, `2026-12-12_16-18_…`) |
-| Tree landings (`rg` at `c5b5e88e5`) | all present: section a |
-| `scripts/test-system-health-memcg-oom.sh modules/nixos/services/system-health.nix` | 38 passed, 0 failed |
-| Live anchor | `/run/current-system` = the `system-1048-link` target (`dsxdv3h6…`); the booted system is generation 1044 (`brsqjbad…`); a deploy of another session was in its post-switch tail |
-| Forgejo journal reads | 127,077 lines from 2026-12-12 00:00 to 2026-12-14 00:57; the earlier slice from 2026-12-06 10:40 was read for prune and `Repository 182` lines only |
-| `nix flake check`, check builds, VM tests | not run (scope line) |
-| TODO gate (`scripts/check-todo-system.sh`) on the final tree | rc 0, `OK: TODO queue/library structure clean`; three WARN classes, none naming this report or the new rows: 3598 open rows against the ratchet cap 3555 (3593 before this pass, so the cap was already exceeded by 38), 159 unharvested §f-bearing reports, and the pre-existing queue/library drift set |
-| Formatter | documentation only; no `.nix` file touched |
+| Check                                                                              | Result                                                                                                                                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Four closeouts read in full                                                        | yes (`docs/status/tasks/2026-12-03_07-03_…`, `2026-12-05_17-05_…`, `2026-12-11_15-27_…`, `2026-12-12_16-18_…`)                                                                                                                                                                                            |
+| Tree landings (`rg` at `c5b5e88e5`)                                                | all present: section a                                                                                                                                                                                                                                                                                    |
+| `scripts/test-system-health-memcg-oom.sh modules/nixos/services/system-health.nix` | 38 passed, 0 failed                                                                                                                                                                                                                                                                                       |
+| Live anchor                                                                        | `/run/current-system` = the `system-1048-link` target (`dsxdv3h6…`); the booted system is generation 1044 (`brsqjbad…`); a deploy of another session was in its post-switch tail                                                                                                                          |
+| Forgejo journal reads                                                              | 127,077 lines from 2026-12-12 00:00 to 2026-12-14 00:57; the earlier slice from 2026-12-06 10:40 was read for prune and `Repository 182` lines only                                                                                                                                                       |
+| `nix flake check`, check builds, VM tests                                          | not run (scope line)                                                                                                                                                                                                                                                                                      |
+| TODO gate (`scripts/check-todo-system.sh`) on the final tree                       | rc 0, `OK: TODO queue/library structure clean`; three WARN classes, none naming this report or the new rows: 3598 open rows against the ratchet cap 3555 (3593 before this pass, so the cap was already exceeded by 38), 159 unharvested §f-bearing reports, and the pre-existing queue/library drift set |
+| Formatter                                                                          | documentation only; no `.nix` file touched                                                                                                                                                                                                                                                                |
 
 ## Re-verification appendix (2026-12-14 18:21, the queue's second reporting run of this window)
 

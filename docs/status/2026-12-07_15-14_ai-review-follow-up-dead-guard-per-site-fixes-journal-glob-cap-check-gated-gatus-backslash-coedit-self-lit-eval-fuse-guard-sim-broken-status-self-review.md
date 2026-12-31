@@ -36,11 +36,11 @@ here, so the flake checks were used); the Gatus crash-loop on a backslash in an 
 
 ### 1. The two lint findings are measured, attributed and resolved
 
-| Fact | Evidence |
-| --- | --- |
-| Baseline before any edit | `dead-guard-lint` rc=1 (6 findings), `journal-glob-lint` rc=1 (1 finding); the previous report could only infer this |
+| Fact                      | Evidence                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline before any edit  | `dead-guard-lint` rc=1 (6 findings), `journal-glob-lint` rc=1 (1 finding); the previous report could only infer this                                                                                                                                                                                                                                                            |
 | Age of every flagged line | `git blame`: `_forgejo-scripts.nix` 1238/1243/1464 all `30c1b4575` (2026-12-02 10:55); `memory-emergency-guard.nix:1199` `7e04a5fa2` (2026-11-26); `monitor365.nix:1139` `3a8a00dab` (2026-11-27); `home.nix:748` `2b5d8738c` (2026-12-01); `buildcache.nix:913` `53f4d5b7d` (2026-11-30). None came from the AI review; none of the five files had a commit in the 18 h before |
-| After | `checks.x86_64-linux.dead-guard-lint` rc=0, `journal-glob-lint` rc=0 (re-built on the final tree, `25e95db8b`); `with-pkgs-lint` and `gatus-pattern-lint` rc=0 |
+| After                     | `checks.x86_64-linux.dead-guard-lint` rc=0, `journal-glob-lint` rc=0 (re-built on the final tree, `25e95db8b`); `with-pkgs-lint` and `gatus-pattern-lint` rc=0                                                                                                                                                                                                                  |
 
 ### 2. `dead-guard-lint`: the six sites, decided per site from the code (owner question 1)
 
@@ -49,13 +49,13 @@ capture exits before the guard runs. That is only true when the capture sits in 
 A function called as the left operand of `||` or as an `if` condition runs with errexit ignored in its whole
 body (bash, proven here with a test function: the guard fired, the caller's `||` branch ran, script alive).
 
-| Site | Decision | Reason read from the code |
-| --- | --- | --- |
-| `_forgejo-scripts.nix` `default_head`, both `branch=$(jq …)` | `# dead-guard-ok` + comment | The only two callers run it as `fhead=$(default_head …) || fhead=""`; a failed jq leaves `$branch` empty and the `[[ -n ]]` test IS the failure path |
-| `_forgejo-scripts.nix` `gsha=$(awk …)` | `# dead-guard-ok` + comment | awk prints nothing and exits 0 when a ref is absent on GitHub; that is the forgejo-only branch the guard skips. A FAILED awk must abort: `|| true` would read every branch as in sync (false green) |
-| `memory-emergency-guard.nix` 1198-1199 | **real fix**: `|| old_epoch=""`, `|| old_lines=""` | A real instance of the class. The `2>/dev/null` says the pause file may be gone before awk opens it; under errexit that exits the guard AFTER this trip's SIGSTOPs (line 1154) and BEFORE the file that lists them is written, and the resume path (lines 1299-1331) SIGCONTs exactly the pgids it reads back from that file, so the frozen groups would never be released |
-| `monitor365.nix` 1139-1140 | `|| AS_COUNT=""`, `|| AS_SUM=""` | The unit script runs `bash -e`; the curl one line above already degrades with `|| true`. A failed pipeline now takes the designed path (no fresh export, the stale-export rule pages) instead of ending the watchdog |
-| `home.nix` `mounted_real` 748 | `# dead-guard-ok` + comment | awk prints nothing (exit 0) when no mount matches, which IS the not-mounted answer; all three callers (751, 754, 757) run the function inside an `if` condition |
+| Site                                                         | Decision                    | Reason read from the code                                                                                                                                       |
+| ------------------------------------------------------------ | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_forgejo-scripts.nix` `default_head`, both `branch=$(jq …)` | `# dead-guard-ok` + comment | The only two callers run it as `fhead=$(default_head …)                                                                                                         |
+| `_forgejo-scripts.nix` `gsha=$(awk …)`                       | `# dead-guard-ok` + comment | awk prints nothing and exits 0 when a ref is absent on GitHub; that is the forgejo-only branch the guard skips. A FAILED awk must abort: `                      |
+| `memory-emergency-guard.nix` 1198-1199                       | **real fix**: `             |                                                                                                                                                                 |
+| `monitor365.nix` 1139-1140                                   | `                           |                                                                                                                                                                 |
+| `home.nix` `mounted_real` 748                                | `# dead-guard-ok` + comment | awk prints nothing (exit 0) when no mount matches, which IS the not-mounted answer; all three callers (751, 754, 757) run the function inside an `if` condition |
 
 Proof, per artifact:
 
@@ -78,13 +78,13 @@ Commits (auto-commit daemon, heuristic messages): `217c7bcc4`, `9522f1e2a`, `c35
 
 ### 3. `journal-glob-lint` at `buildcache.nix`: measured, then fixed (owner question 2)
 
-| Fact | Evidence |
-| --- | --- |
-| The glob in the alert was operator harm, not only a lint hit | `journalctl -u 'forgejo-runner-evo\x2dx2-cache-trim.service' -n 3 --since '7 days ago'` → 1432 ms; the alert's `journalctl -u 'forgejo-runner-evo*cache-trim.service'` → the same three lines after 38391 ms |
-| Name read back, not copied | New `let` binding `runnerCacheTrimService` finds the trim timer in `config.systemd.timers` (keyed WITHOUT the `.timer` suffix) and derives the service name; forgejo.nix keeps the only composition from the host name |
-| Cap check now honest about its precondition | `lib.optional (runnerCacheTrimService != null)`: no trim timer means nothing writes the `ci_runner_cache_*` metrics, so the "CI Runner Cache Cap" check could only be red |
-| Final alert text | "Read: that unit's journal (systemctl list-timers 'forgejo-runner-*cache-trim.timer' names it) plus the …" |
-| Render proof | `services.integration.buildcache.checks` on evo-x2: 5 checks, cap check present; Gatus YAML rendered from `services.gatus.settings` is the same store path the unit's `GATUS_CONFIG_PATH` evaluates to (`16cwrns8…-gatus.yaml`); decoded with a YAML parser: cap endpoint present, 4 conditions and `6h` intact, both alert descriptions carry the new wording; evo-x2 failing assertions `[]` |
+| Fact                                                         | Evidence                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The glob in the alert was operator harm, not only a lint hit | `journalctl -u 'forgejo-runner-evo\x2dx2-cache-trim.service' -n 3 --since '7 days ago'` → 1432 ms; the alert's `journalctl -u 'forgejo-runner-evo*cache-trim.service'` → the same three lines after 38391 ms                                                                                                                                                                                   |
+| Name read back, not copied                                   | New `let` binding `runnerCacheTrimService` finds the trim timer in `config.systemd.timers` (keyed WITHOUT the `.timer` suffix) and derives the service name; forgejo.nix keeps the only composition from the host name                                                                                                                                                                         |
+| Cap check now honest about its precondition                  | `lib.optional (runnerCacheTrimService != null)`: no trim timer means nothing writes the `ci_runner_cache_*` metrics, so the "CI Runner Cache Cap" check could only be red                                                                                                                                                                                                                      |
+| Final alert text                                             | "Read: that unit's journal (systemctl list-timers 'forgejo-runner-*cache-trim.timer' names it) plus the …"                                                                                                                                                                                                                                                                                     |
+| Render proof                                                 | `services.integration.buildcache.checks` on evo-x2: 5 checks, cap check present; Gatus YAML rendered from `services.gatus.settings` is the same store path the unit's `GATUS_CONFIG_PATH` evaluates to (`16cwrns8…-gatus.yaml`); decoded with a YAML parser: cap endpoint present, 4 conditions and `6h` intact, both alert descriptions carry the new wording; evo-x2 failing assertions `[]` |
 
 This block was co-edited. My first alert text interpolated the escaped unit name; a parallel session replaced
 it within minutes (commits `9577b87d7` 13:20 and `238c7e6a6` 13:30) because a backslash in a Gatus alert

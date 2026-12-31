@@ -21,12 +21,12 @@
 
 ## Change (in tree)
 
-| File | Change |
-| --- | --- |
+| File                                   | Change                                                                                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `modules/nixos/services/llama-rag.nix` | `CAP_SYS_PTRACE` added to the collector's `CapabilityBoundingSet`; module assertion on the rendered unit fails eval with "CapabilityBoundingSet lost CAP_SYS_PTRACE" |
-| `scripts/negative-test-lints.sh` | `CASES=ragleak`: `cap-stripped` must throw the marker, `comment-control` must stay green |
-| `docs/services/llama-rag.md` | runbook bullet: cause, evidence, post-deploy proof |
-| `CHANGELOG.md` | one entry |
+| `scripts/negative-test-lints.sh`       | `CASES=ragleak`: `cap-stripped` must throw the marker, `comment-control` must stay green                                                                             |
+| `docs/services/llama-rag.md`           | runbook bullet: cause, evidence, post-deploy proof                                                                                                                   |
+| `CHANGELOG.md`                         | one entry                                                                                                                                                            |
 
 No explicit commit by this session; the auto-commit daemon swept the four files into heuristic commits.
 

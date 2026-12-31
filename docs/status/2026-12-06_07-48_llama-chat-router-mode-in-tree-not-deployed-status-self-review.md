@@ -378,5 +378,5 @@ household is trusted. That is a doctrine call, not a code fact.
 
 ---
 
-*Written 2026-12-06 07:48 CET. Report describes HEAD `bbdace70d`; nothing in
-this report was deployed.*
+_Written 2026-12-06 07:48 CET. Report describes HEAD `bbdace70d`; nothing in
+this report was deployed._

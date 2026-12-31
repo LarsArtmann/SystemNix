@@ -15,21 +15,21 @@ is the subject/date/refresh-trigger index (M16, caddy edge plan 2026-10-25).
 
 ## Files
 
-| File                      | Scope                                                                     |
-| ------------------------- | ------------------------------------------------------------------------- |
-| `nix-flakes.md`           | Flake updates, lock/pin policy, Nix & nixpkgs gotchas, packaging notes, the nix-import-lint orphan-file rule    |
-| `go-ecosystem.md`         | LarsArtmann Go repos, GOPRIVATE, go floors, vendorHash, CI deploy keys    |
-| `integration-registry.md` | Adding a Service checklist, gate helpers, consuming upstream modules      |
-| `systemd.md`              | Unit gotchas, activation/deploy semantics, BFQ tiers, boot mirror, Docker |
-| `storage.md`              | BTRFS, snapshot pinning, pool/DAS, offsite Borg, buildcache               |
-| `stability.md`            | Freeze history, memory guard, zram, kernel/network hardening              |
-| `sso-dns.md`              | SSO/OIDC layers, Pocket ID, Caddy gotchas                                 |
-| `secrets.md`              | Sops+Age, crush provider keys, secret-leak incident + purge runbook       |
-| `desktop.md`              | DMS/Quickshell, niri, smart-audio, Helium, ActivityWatch                  |
-| `monitoring.md`           | Gatus patterns, SigNoz, textfile collectors, ClickHouse traps             |
-| `shell-devtools.md`       | Shell traps, direnv/fish/zellij/btop, qmd wiring                          |
-| `git.md`                  | Git corruption recovery, history-rewrite checklist, push protection       |
-| `data-ownership.md`       | Who owns which data domain, truth vs mirror vs projection, restore paths  |
+| File                      | Scope                                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `nix-flakes.md`           | Flake updates, lock/pin policy, Nix & nixpkgs gotchas, packaging notes, the nix-import-lint orphan-file rule |
+| `go-ecosystem.md`         | LarsArtmann Go repos, GOPRIVATE, go floors, vendorHash, CI deploy keys                                       |
+| `integration-registry.md` | Adding a Service checklist, gate helpers, consuming upstream modules                                         |
+| `systemd.md`              | Unit gotchas, activation/deploy semantics, BFQ tiers, boot mirror, Docker                                    |
+| `storage.md`              | BTRFS, snapshot pinning, pool/DAS, offsite Borg, buildcache                                                  |
+| `stability.md`            | Freeze history, memory guard, zram, kernel/network hardening                                                 |
+| `sso-dns.md`              | SSO/OIDC layers, Pocket ID, Caddy gotchas                                                                    |
+| `secrets.md`              | Sops+Age, crush provider keys, secret-leak incident + purge runbook                                          |
+| `desktop.md`              | DMS/Quickshell, niri, smart-audio, Helium, ActivityWatch                                                     |
+| `monitoring.md`           | Gatus patterns, SigNoz, textfile collectors, ClickHouse traps                                                |
+| `shell-devtools.md`       | Shell traps, direnv/fish/zellij/btop, qmd wiring                                                             |
+| `git.md`                  | Git corruption recovery, history-rewrite checklist, push protection                                          |
+| `data-ownership.md`       | Who owns which data domain, truth vs mirror vs projection, restore paths                                     |
 
 ## Provenance map (old AGENTS.md section → new home)
 
@@ -71,7 +71,7 @@ is the subject/date/refresh-trigger index (M16, caddy edge plan 2026-10-25).
 | Non-Obvious Gotchas → Other Services (per bullet)                  | `nix-flakes.md`, `monitoring.md`, `docs/services/{bank-sync,projects-management-automation,browser-history,forgejo,systemd-graph,systemd-timer-monitor}.md`, `integration-registry.md`, `desktop.md`, `sso-dns.md` |
 | Non-Obvious Gotchas → WiFi Failover                                | `docs/services/wifi-failover.md`                                                                                                                                                                                   |
 | Non-Obvious Gotchas → Shell & DevTools + qmd                       | `shell-devtools.md`                                                                                                                                                                                                |
-| Non-Obvious Gotchas → Infrastructure Patterns (per bullet)         | `monitoring.md` (SigNoz/collectors), `integration-registry.md` (lib/VM-test), `systemd.md` (timeouts/smoke), `nix-flakes.md` (packaging/substituters)                                                                     |
+| Non-Obvious Gotchas → Infrastructure Patterns (per bullet)         | `monitoring.md` (SigNoz/collectors), `integration-registry.md` (lib/VM-test), `systemd.md` (timeouts/smoke), `nix-flakes.md` (packaging/substituters)                                                              |
 | Build & Deploy / Platform Constraints / Architecture / TODO System | root `AGENTS.md` (kept; boot-mirror detail → `systemd.md`)                                                                                                                                                         |
 
 Anything not listed here was either kept in the root `AGENTS.md` or already

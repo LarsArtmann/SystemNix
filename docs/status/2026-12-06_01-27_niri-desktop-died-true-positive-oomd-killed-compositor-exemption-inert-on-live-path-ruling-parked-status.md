@@ -12,12 +12,12 @@ Nothing in the repo is wrong, so nothing was edited. The live check clears itsel
 
 ## a) Fully done
 
-| # | Item                                                                                                          | Evidence                                                                                                                     |
-| - | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| a1 | Alert classified TRUE POSITIVE; no defect found in collector, Gatus check or alert text                      | timeline below; `niri.prom` read 01:12; `loginctl list-sessions` (only the sddm greeter `c2` left, no niri process)        |
-| a2 | Kill chain attributed: 14 oomd kills in 4 min 13 s, all "for memory pressure for /user.slice", niri 9th      | `journalctl -u systemd-oomd --since "2026-12-05 23:30" --until "2026-12-06 01:15"`                                          |
-| a3 | Exemption semantics read from the PINNED systemd, not from memory (the assumed `ManagedOOMMemoryPressure=omit` does not exist in 262) | `systemd.resource-control(5)` at `/run/current-system/sw/share/man/man5/`, systemd 262 (262.2)                               |
-| a4 | Library row filed as `[decision]` (owner question, library only per the queue's routing rules)                | `docs/todo/stability.md`, title "Exempt the compositor from systemd-oomd kills (third live kill 2026-12-06)"                |
+| #  | Item                                                                                                                                  | Evidence                                                                                                            |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| a1 | Alert classified TRUE POSITIVE; no defect found in collector, Gatus check or alert text                                               | timeline below; `niri.prom` read 01:12; `loginctl list-sessions` (only the sddm greeter `c2` left, no niri process) |
+| a2 | Kill chain attributed: 14 oomd kills in 4 min 13 s, all "for memory pressure for /user.slice", niri 9th                               | `journalctl -u systemd-oomd --since "2026-12-05 23:30" --until "2026-12-06 01:15"`                                  |
+| a3 | Exemption semantics read from the PINNED systemd, not from memory (the assumed `ManagedOOMMemoryPressure=omit` does not exist in 262) | `systemd.resource-control(5)` at `/run/current-system/sw/share/man/man5/`, systemd 262 (262.2)                      |
+| a4 | Library row filed as `[decision]` (owner question, library only per the queue's routing rules)                                        | `docs/todo/stability.md`, title "Exempt the compositor from systemd-oomd kills (third live kill 2026-12-06)"        |
 
 ## b) Partially done
 
@@ -54,29 +54,29 @@ What drove `/user.slice` to 75.60–95.51 % pressure. The kill list names 4 sess
 
 ## Timeline (CET)
 
-| Time       | Event                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------- |
-| 00:59:39   | first kill: `app.slice/helium.service`, `/user.slice` at 95.51 %                                            |
-| 01:00:24   | `session-10050.scope` killed (93.84 %)                                                                       |
-| 01:00:39   | Chromium scope `754760` killed (83.30 %)                                                                      |
-| 01:00:55   | Chromium scope `1126590` killed (94.49 %)                                                                     |
-| 01:01:11   | `app-niri-spotify-22557.scope` killed (83.75 %)                                                               |
-| 01:01:27   | Chromium scope `22557` killed (79.49 %)                                                                       |
-| 01:01:42   | `app-signal-4183071.scope` killed (88.41 %)                                                                    |
-| 01:01:58   | `session-10811.scope` killed (82.72 %)                                                                         |
-| 01:02:14   | **`session.slice/niri.service` marked (85.10 %); "systemd-oomd killed 43 process(es) in this unit"**          |
-| 01:02:22   | `niri.service: Main process exited, code=killed, status=9/KILL`; `Failed with result 'oom-kill'`              |
-| 01:02:24   | restart job refused (`graphical-session.target has 'stop' job queued`): no headless zombie, `niri_zombie 0`   |
-| 01:02:29   | `app-niri-ghostty-22348.scope` killed (75.60 %)                                                                |
-| 01:02:45   | `app-dms-signal-mx6hks0w27mu.scope` killed (91.90 %)                                                            |
-| 01:02:46   | collector: first bad tick in this boot (`down_boot` written)                                                  |
-| 01:03:00   | `session-10809.scope` killed (95.25 %)                                                                         |
-| 01:03:16   | `session-3601.scope` killed (76.72 %)                                                                          |
-| 01:03:50   | collector: `down_count` reaches 3, `niri_desktop_died 1`                                                       |
-| 01:03:52   | last kill: `app.slice/dms.service` (90.27 %)                                                                   |
-| 01:04:00   | `sddm-helper exited successfully`; greeter back at 01:04:26                                                    |
-| 01:06      | Gatus: 3 strikes in a row, Discord alert                                                                       |
-| 01:12      | read: `niri_running 0`, `niri_graphical_session 0`, `niri_desktop_died 1`, `niri_zombie 0`                    |
+| Time     | Event                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------- |
+| 00:59:39 | first kill: `app.slice/helium.service`, `/user.slice` at 95.51 %                                            |
+| 01:00:24 | `session-10050.scope` killed (93.84 %)                                                                      |
+| 01:00:39 | Chromium scope `754760` killed (83.30 %)                                                                    |
+| 01:00:55 | Chromium scope `1126590` killed (94.49 %)                                                                   |
+| 01:01:11 | `app-niri-spotify-22557.scope` killed (83.75 %)                                                             |
+| 01:01:27 | Chromium scope `22557` killed (79.49 %)                                                                     |
+| 01:01:42 | `app-signal-4183071.scope` killed (88.41 %)                                                                 |
+| 01:01:58 | `session-10811.scope` killed (82.72 %)                                                                      |
+| 01:02:14 | **`session.slice/niri.service` marked (85.10 %); "systemd-oomd killed 43 process(es) in this unit"**        |
+| 01:02:22 | `niri.service: Main process exited, code=killed, status=9/KILL`; `Failed with result 'oom-kill'`            |
+| 01:02:24 | restart job refused (`graphical-session.target has 'stop' job queued`): no headless zombie, `niri_zombie 0` |
+| 01:02:29 | `app-niri-ghostty-22348.scope` killed (75.60 %)                                                             |
+| 01:02:45 | `app-dms-signal-mx6hks0w27mu.scope` killed (91.90 %)                                                        |
+| 01:02:46 | collector: first bad tick in this boot (`down_boot` written)                                                |
+| 01:03:00 | `session-10809.scope` killed (95.25 %)                                                                      |
+| 01:03:16 | `session-3601.scope` killed (76.72 %)                                                                       |
+| 01:03:50 | collector: `down_count` reaches 3, `niri_desktop_died 1`                                                    |
+| 01:03:52 | last kill: `app.slice/dms.service` (90.27 %)                                                                |
+| 01:04:00 | `sddm-helper exited successfully`; greeter back at 01:04:26                                                 |
+| 01:06    | Gatus: 3 strikes in a row, Discord alert                                                                    |
+| 01:12    | read: `niri_running 0`, `niri_graphical_session 0`, `niri_desktop_died 1`, `niri_zombie 0`                  |
 
 The collector's logged-out HOLD keeps `niri_desktop_died 1` until niri runs again (by design since the 2026-08-24 lockout, `niri-config.nix:335-350`). So the check stays red for as long as the greeter waits.
 

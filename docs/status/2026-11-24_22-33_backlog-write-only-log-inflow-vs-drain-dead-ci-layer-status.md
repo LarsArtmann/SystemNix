@@ -104,21 +104,21 @@ Severity: high. It is the mechanism behind items 2 to 5. Root cause: every rule 
 
 Open rows (`git show <rev>:<file> | grep -c '^- \[ \]'` over `TODO_LIST.md` + `docs/todo/*.md`):
 
-| Date | Rev | Queue open | Library open | Total | Bytes |
-| --- | --- | ---: | ---: | ---: | ---: |
-| 2026-09-19 (split day) | `816d177` | 213 | 447 | 660 | 226,055 |
-| 2026-09-30 | `dfcfa95` | 458 | 664 | 1,122 | 541,782 |
-| 2026-10-24 | `6ce9696` | 1,367 | 1,773 | 3,140 | 2,136,590 |
-| 2026-11-17 | `98dfd86` | 3,386 | 3,934 | 7,320 | 3,472,786 |
-| 2026-11-24 (HEAD at count time) | n/a | 3,536 | 4,078 | 7,614 | 3,829,914 |
+| Date                            | Rev       | Queue open | Library open | Total |     Bytes |
+| ------------------------------- | --------- | ---------: | -----------: | ----: | --------: |
+| 2026-09-19 (split day)          | `816d177` |        213 |          447 |   660 |   226,055 |
+| 2026-09-30                      | `dfcfa95` |        458 |          664 | 1,122 |   541,782 |
+| 2026-10-24                      | `6ce9696` |      1,367 |        1,773 | 3,140 | 2,136,590 |
+| 2026-11-17                      | `98dfd86` |      3,386 |        3,934 | 7,320 | 3,472,786 |
+| 2026-11-24 (HEAD at count time) | n/a       |      3,536 |        4,078 | 7,614 | 3,829,914 |
 
 Row events (`git log -p --unified=0` over the same files; "ticked" = a row flipped `[ ]` to `[x]`):
 
-| Window | Open-row lines added | Removed | Net | Rows ticked | Ticked rows pruned |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 7 days | 588 | 295 | +293 | 167 | 24 |
-| 30 days | 5,862 | 1,493 | +4,369 | 870 | 375 |
-| Since the 09-19 split | 10,424 | 3,239 | +7,185 | 1,592 | 1,088 |
+| Window                | Open-row lines added | Removed |    Net | Rows ticked | Ticked rows pruned |
+| --------------------- | -------------------: | ------: | -----: | ----------: | -----------------: |
+| 7 days                |                  588 |     295 |   +293 |         167 |                 24 |
+| 30 days               |                5,862 |   1,493 | +4,369 |         870 |                375 |
+| Since the 09-19 split |               10,424 |   3,239 | +7,185 |       1,592 |              1,088 |
 
 - In 30 days: 5,862 open-row lines added against 870 rows closed. About 6.7 added per closure; net +5 per closure.
 - The queue (`TODO_LIST.md`): 3,982 lines, 1,492,594 bytes, 3,536 open rows, of which 2,432 `[ready]` and 156 `[blocked:user]`.
@@ -132,13 +132,13 @@ Row events (`git log -p --unified=0` over the same files; "ticked" = a row flipp
 
 Severity: high. Every gate that exists only in CI (VM tests, the negative-test harness, the built lint-static checks, the dep audit, the history scan) has had no green run for months. Root cause: private `git+ssh` inputs that Actions cannot fetch (`docs/todo/pipeline.md:44`, `:73`), one local-path input (`flake.nix:966`, `project-meta = "git+file:///home/lars/projects/project-meta"`), plus content reds (the `nix-check` job fails at step "Run statix linter"; `dead-guard-lint`). Mitigation: local gated builds only. The owner row for the read-only token dates from 2026-09-03 (82 days); the deploy-key rows are younger (`docs/todo/pipeline.md:44` was found 2026-10-05, `:116` on 2026-11-21).
 
-| Workflow | Runs retained (window) | Successes | Last green |
-| --- | --- | ---: | --- |
-| Nix flake check | 1,000 (2026-09-17 to now, cap hit) | 0 | 2026-07-29 (118 days) |
-| Negative lint tests | 502 (2026-10-10 to now) | 0 | none in the API's history |
-| Secret history scan | 1,000 (2026-09-17 to now, cap hit) | 0 | none in the API's history |
-| Go deps audit | 583 (2026-09-02 to now) | 7 (all 2026-10-29 to 10-31) | 2026-10-31 |
-| nixpkgs compatibility | 110 (2026-08-07 to now) | 110 | 2026-11-24 |
+| Workflow              | Runs retained (window)             |                   Successes | Last green                |
+| --------------------- | ---------------------------------- | --------------------------: | ------------------------- |
+| Nix flake check       | 1,000 (2026-09-17 to now, cap hit) |                           0 | 2026-07-29 (118 days)     |
+| Negative lint tests   | 502 (2026-10-10 to now)            |                           0 | none in the API's history |
+| Secret history scan   | 1,000 (2026-09-17 to now, cap hit) |                           0 | none in the API's history |
+| Go deps audit         | 583 (2026-09-02 to now)            | 7 (all 2026-10-29 to 10-31) | 2026-10-31                |
+| nixpkgs compatibility | 110 (2026-08-07 to now)            |                         110 | 2026-11-24                |
 
 Latest runs: `nix-check` run 45484418850 → `shellcheck` success, `nix-check` failed at "Run statix linter", all 23 `vm-tests (*)` jobs failed. Go deps audit run 45484418826 → "FATAL: nix eval of input outPaths failed", exit 2. The AGENTS.md Prevention Layers table still lists CI as a live layer, with no dead marker.
 
@@ -152,36 +152,36 @@ Severity: medium (a lint, but the tree fails a check the repo advertises, and no
 
 Local build at `6a5ecfd`, rc=1:
 
-| File:line | Capture |
-| --- | --- |
-| `modules/nixos/services/cv.nix:1850` | `expiry=$(...)` |
-| `modules/nixos/services/cv.nix:1870` | `d=$(...)` |
+| File:line                                       | Capture         |
+| ----------------------------------------------- | --------------- |
+| `modules/nixos/services/cv.nix:1850`            | `expiry=$(...)` |
+| `modules/nixos/services/cv.nix:1870`            | `d=$(...)`      |
 | `modules/nixos/services/journal-import.nix:231` | `MAPPED=$(...)` |
-| `modules/nixos/services/rust-cache.nix:592` | `pct=$(...)` |
+| `modules/nixos/services/rust-cache.nix:592`     | `pct=$(...)`    |
 
 ### 5. The negative-test harness has never been green, and its signal is buried
 
 Severity: medium. Latest run 45484418690 (head `2ed765c`): "35 passed, 60 failed" of 95.
 
-| Verdict class | Count | Meaning |
-| --- | ---: | --- |
-| PASS | 35 | control or mutation behaved as expected |
-| FAIL, one cause | 54 | `Failed to fetch git repository` for the private `audiblesync` input |
-| FAIL, real | 2 | `dead-guard-lint` control + `deadguard/exempt-capture-guard` (item 4) |
-| HARNESS BUG | 4 | the mutation no longer applies to the tree |
+| Verdict class   | Count | Meaning                                                               |
+| --------------- | ----: | --------------------------------------------------------------------- |
+| PASS            |    35 | control or mutation behaved as expected                               |
+| FAIL, one cause |    54 | `Failed to fetch git repository` for the private `audiblesync` input  |
+| FAIL, real      |     2 | `dead-guard-lint` control + `deadguard/exempt-capture-guard` (item 4) |
+| HARNESS BUG     |     4 | the mutation no longer applies to the tree                            |
 
-The 2 real failures sat between 54 identical infrastructure errors. The 4 harness bugs are untracked (`rg "HARNESS BUG|mutation (was a )?NO-OP|expr matched nothing"` over the planning corpus → 0 hits). Three are hardcoded doc counts that drifted: README now says 156 modules (harness mutates "→ 141;"), `FEATURES.md` says 54 packages (harness mutates "46 packages in"), README no longer contains "` → 247;`". The fourth is an invalid sed expression against `platforms/nixos/system/snapshots.nix` (anchor present at `:905`; cause not verified).
+The 2 real failures sat between 54 identical infrastructure errors. The 4 harness bugs are untracked (`rg "HARNESS BUG|mutation (was a )?NO-OP|expr matched nothing"` over the planning corpus → 0 hits). Three are hardcoded doc counts that drifted: README now says 156 modules (harness mutates "→ 141;"), `FEATURES.md` says 54 packages (harness mutates "46 packages in"), README no longer contains "`→ 247;`". The fourth is an invalid sed expression against `platforms/nixos/system/snapshots.nix` (anchor present at `:905`; cause not verified).
 
 ### 6. The drain side: `tq-agent-pool` is capped, refused, and restarting
 
 Severity: high for the backlog. Config: `daily-budget = "30"` (`modules/nixos/services/tq-agent-pool.nix:242`), shared by three repos ("3 agent(s) over CV,SystemNix,go-taskqueue" in its own startup log). Journal line counts per day (raw; the "harvest: enqueued" lines appear twice per item in this journal, so that column is an upper bound):
 
-| Date | Harvest enqueued (lines) | Preflight refused: repo has uncommitted changes | Provider rate-limited requeues | Budget blocks / skipped ticks | Unit restarts |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 2026-11-22 | 49 | 345 | 22 | 83 | 0 |
-| 2026-11-23 | 42 | 112 | 66 | 63 | 73 |
-| 2026-11-24 | 51 | 159 | 52 | 27 | 14 |
-| Total | 142 | 616 | 140 | 173 | 87 |
+| Date       | Harvest enqueued (lines) | Preflight refused: repo has uncommitted changes | Provider rate-limited requeues | Budget blocks / skipped ticks | Unit restarts |
+| ---------- | -----------------------: | ----------------------------------------------: | -----------------------------: | ----------------------------: | ------------: |
+| 2026-11-22 |                       49 |                                             345 |                             22 |                            83 |             0 |
+| 2026-11-23 |                       42 |                                             112 |                             66 |                            63 |            73 |
+| 2026-11-24 |                       51 |                                             159 |                             52 |                            27 |            14 |
+| Total      |                      142 |                                             616 |                            140 |                           173 |            87 |
 
 - 87 restarts (88 "process exited, code=exited, status=1/FAILURE" lines) between 11-23 05:12 and 11-24. Root cause: not diagnosed.
 - Budget line at 21:58: "daily budget exhausted: 39/30 tasks enqueued today; 10 derived runs: 993027 prompt + 2035 completion tokens".
@@ -189,14 +189,14 @@ Severity: high for the backlog. Config: `daily-budget = "30"` (`modules/nixos/se
 
 ### 7. Live failed units at 22:00 (5 system + 1 user)
 
-| Unit | Observed | Tracked |
-| --- | --- | --- |
-| `audiblesync-backup-dir.service` | `chmod: changing permissions of '/mnt/pool/backups/audiblesync': Operation not permitted`; first failure 2026-11-24 21:36:57, 3 failures since 11-23; succeeded at 20:46:54 the same day | NO: 0 mentions in the TODO corpus |
-| `rust-cache-gc.service` | `touch: cannot touch '/mnt/rust-cache/.gc-stamp': Permission denied` at 21:51:00 | No open row found by the `gc-stamp` grep; probably owned by the active rust-cache session (its report is 21:58) |
-| `forgejo-github-sync.service` | exit 1; "Re-interval summary: checked=488 patched=0 already-at-target=487 failed=1" | YES: `docs/todo/services.md:1274` |
-| `post-crash-calm-gate.service` | designed REFUSE after 60 min storming | YES: `docs/todo/stability.md:531` (the llama-embeddings re-arm) |
-| `service-health-check.service` | lists the failed set, exits 1 (inferred reporter) | not checked |
-| `nextd-refresh.service` (user) | listed as failed by the reporter | YES (watch): `docs/todo/services.md:768` |
+| Unit                             | Observed                                                                                                                                                                                 | Tracked                                                                                                         |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `audiblesync-backup-dir.service` | `chmod: changing permissions of '/mnt/pool/backups/audiblesync': Operation not permitted`; first failure 2026-11-24 21:36:57, 3 failures since 11-23; succeeded at 20:46:54 the same day | NO: 0 mentions in the TODO corpus                                                                               |
+| `rust-cache-gc.service`          | `touch: cannot touch '/mnt/rust-cache/.gc-stamp': Permission denied` at 21:51:00                                                                                                         | No open row found by the `gc-stamp` grep; probably owned by the active rust-cache session (its report is 21:58) |
+| `forgejo-github-sync.service`    | exit 1; "Re-interval summary: checked=488 patched=0 already-at-target=487 failed=1"                                                                                                      | YES: `docs/todo/services.md:1274`                                                                               |
+| `post-crash-calm-gate.service`   | designed REFUSE after 60 min storming                                                                                                                                                    | YES: `docs/todo/stability.md:531` (the llama-embeddings re-arm)                                                 |
+| `service-health-check.service`   | lists the failed set, exits 1 (inferred reporter)                                                                                                                                        | not checked                                                                                                     |
+| `nextd-refresh.service` (user)   | listed as failed by the reporter                                                                                                                                                         | YES (watch): `docs/todo/services.md:768`                                                                        |
 
 ### 8. This session's own mistakes
 
@@ -223,36 +223,36 @@ Listed in §0: omissions in the first answer (items 2, 3, 4), five failed first 
 
 Impact: Critical / High / Medium / Low. Effort: S (<30 min) / M (30 min to 2 h) / L (>2 h).
 
-| # | Task | Impact | Effort | Category | Status |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Kill the two public-history keys (delete the Google key in the console project named in the row; rotate the Context7 key) | Critical | S | Security | QUEUED: `docs/todo/security.md:13`, `:14` |
-| 2 | Un-dark CI: create the read-only PAT and finish the deploy-key bundles (summit-planner, audiblesync) | Critical | S | Bug | QUEUED: `docs/todo/pipeline.md:73`, `:225`, `:116`, `:44` |
-| 3 | Decide the backlog policy: cap intake per session, raise the pool budget, or both | High | S | Decision | NEW |
-| 4 | Rule on a bulk age-out of old `[ready]` rows (data-deletion class, needs an owner call) | Medium | S | Decision | NEW |
-| 5 | Fix the 4 `dead-guard-lint` captures and rebuild the check locally | High | S | Bug | QUEUED: `TODO_LIST.md:1859` |
-| 6 | Triage `audiblesync-backup-dir.service` (chmod EPERM since 21:36:57): stat the directory, check whether `audiblesync-backup` depends on it | High | S | Bug | NEW |
-| 7 | Mark the CI layer dead in the AGENTS.md Prevention Layers table, with last-green dates | High | S | Documentation | NEW |
-| 8 | Add the backlog size ratchet to `scripts/check-todo-system.sh` | High | S | Quality | NEW |
-| 9 | Put a severity-ranked "now" list (max 10 rows) at the top of `TODO_LIST.md`; read it at session start | High | M | Process | NEW |
-| 10 | Add the 3-command session-start probe (workflow last-green ages, open-row delta, pool budget state) | Medium | S | Process | NEW |
-| 11 | Harness: derive the 3 doc-count mutations from the live text; fix the invalid sed expression (`snapshots.nix` case) | Medium | S | Quality | NEW |
-| 12 | Harness: INFRA verdict separate from FAIL; abort eval groups when the pristine control fails on an input fetch | Medium | S | Quality | NEW |
-| 13 | Age-out policy: `[ready]` unclaimed for 30 days moves to `ROADMAP.md` | Medium | M | Process | NEW (after 4) |
-| 14 | Single-source the backlog (library = store, queue = generated view); retire the drift lints `docs/todo/pipeline.md:217`, `:227`, `:228` | Medium | L | Cleanup | NEW |
-| 15 | Diagnose the `tq-agent-pool` restart loop (87 restarts, status=1, 11-23 05:12 onward) | High | M | Bug | PARTLY QUEUED: `docs/todo/services.md:168`, `:470` |
-| 16 | Pool dirty-tree preflight: decide between refusing (616 refusals in 3 days) and running in a clean worktree | Medium | M | Design | NEW (related: `docs/todo/services.md:471`) |
-| 17 | Local execution path for the CI-only gates (PSI-gated nightly: lint-static build, harness, history scan) | High | M | Feature | related: `docs/todo/pipeline.md:108`, `:31` |
-| 18 | Secret history scan: baseline-delta design (green on the known digest set, red on new hits) | Medium | S | Quality | NEW (`docs/todo/security.md:14` covers the allowlist decision only) |
-| 19 | `ci-watchdog`: cover this repo's own workflow conclusions once CI can go green | Medium | S | Feature | NEW |
-| 20 | `rust-cache-gc` `.gc-stamp` Permission denied (21:51:00): confirm the rust-cache session owns it, else queue | Medium | S | Bug | NEW (unverified) |
-| 21 | Re-arm llama-embeddings after the calm-gate refusal | High | S | Bug | QUEUED: `docs/todo/stability.md:531` |
-| 22 | `forgejo-github-sync`: one failed PATCH fails the unit (488 checked, 1 failed) | Medium | S | Bug | QUEUED: `docs/todo/services.md:1274` |
-| 23 | `nextd-refresh` (user unit) failed | Low | S | Bug | QUEUED (watch): `docs/todo/services.md:768` |
-| 24 | AGENTS.md context tax (92,624 bytes in 193 lines) and `docs/agents/stability.md` (217,110 bytes): move dated narratives to the archive | Medium | M | Documentation | NEW (tracking not checked) |
-| 25 | After un-dark: first honest full-harness run and re-baseline of the 4 harness-bug cases | High | M | Quality | QUEUED: `TODO_LIST.md:3583` |
-| 26 | History purge: purge vs rotation-only decision | Medium | S | Decision | QUEUED: `docs/todo/security.md:23` |
-| 27 | A designed refusal (`post-crash-calm-gate` REFUSE) ends as a failed unit and triggers `OnFailure=`; decide whether that should be a non-failed result | Low | S | Design | NEW (tracking not checked) |
-| 28 | `scripts/backlog-flow.sh`: one command that prints the inflow/drain tables of §d.1 | Medium | S | Feature | NEW |
+| #  | Task                                                                                                                                                  | Impact   | Effort | Category      | Status                                                              |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ------------------------------------------------------------------- |
+| 1  | Kill the two public-history keys (delete the Google key in the console project named in the row; rotate the Context7 key)                             | Critical | S      | Security      | QUEUED: `docs/todo/security.md:13`, `:14`                           |
+| 2  | Un-dark CI: create the read-only PAT and finish the deploy-key bundles (summit-planner, audiblesync)                                                  | Critical | S      | Bug           | QUEUED: `docs/todo/pipeline.md:73`, `:225`, `:116`, `:44`           |
+| 3  | Decide the backlog policy: cap intake per session, raise the pool budget, or both                                                                     | High     | S      | Decision      | NEW                                                                 |
+| 4  | Rule on a bulk age-out of old `[ready]` rows (data-deletion class, needs an owner call)                                                               | Medium   | S      | Decision      | NEW                                                                 |
+| 5  | Fix the 4 `dead-guard-lint` captures and rebuild the check locally                                                                                    | High     | S      | Bug           | QUEUED: `TODO_LIST.md:1859`                                         |
+| 6  | Triage `audiblesync-backup-dir.service` (chmod EPERM since 21:36:57): stat the directory, check whether `audiblesync-backup` depends on it            | High     | S      | Bug           | NEW                                                                 |
+| 7  | Mark the CI layer dead in the AGENTS.md Prevention Layers table, with last-green dates                                                                | High     | S      | Documentation | NEW                                                                 |
+| 8  | Add the backlog size ratchet to `scripts/check-todo-system.sh`                                                                                        | High     | S      | Quality       | NEW                                                                 |
+| 9  | Put a severity-ranked "now" list (max 10 rows) at the top of `TODO_LIST.md`; read it at session start                                                 | High     | M      | Process       | NEW                                                                 |
+| 10 | Add the 3-command session-start probe (workflow last-green ages, open-row delta, pool budget state)                                                   | Medium   | S      | Process       | NEW                                                                 |
+| 11 | Harness: derive the 3 doc-count mutations from the live text; fix the invalid sed expression (`snapshots.nix` case)                                   | Medium   | S      | Quality       | NEW                                                                 |
+| 12 | Harness: INFRA verdict separate from FAIL; abort eval groups when the pristine control fails on an input fetch                                        | Medium   | S      | Quality       | NEW                                                                 |
+| 13 | Age-out policy: `[ready]` unclaimed for 30 days moves to `ROADMAP.md`                                                                                 | Medium   | M      | Process       | NEW (after 4)                                                       |
+| 14 | Single-source the backlog (library = store, queue = generated view); retire the drift lints `docs/todo/pipeline.md:217`, `:227`, `:228`               | Medium   | L      | Cleanup       | NEW                                                                 |
+| 15 | Diagnose the `tq-agent-pool` restart loop (87 restarts, status=1, 11-23 05:12 onward)                                                                 | High     | M      | Bug           | PARTLY QUEUED: `docs/todo/services.md:168`, `:470`                  |
+| 16 | Pool dirty-tree preflight: decide between refusing (616 refusals in 3 days) and running in a clean worktree                                           | Medium   | M      | Design        | NEW (related: `docs/todo/services.md:471`)                          |
+| 17 | Local execution path for the CI-only gates (PSI-gated nightly: lint-static build, harness, history scan)                                              | High     | M      | Feature       | related: `docs/todo/pipeline.md:108`, `:31`                         |
+| 18 | Secret history scan: baseline-delta design (green on the known digest set, red on new hits)                                                           | Medium   | S      | Quality       | NEW (`docs/todo/security.md:14` covers the allowlist decision only) |
+| 19 | `ci-watchdog`: cover this repo's own workflow conclusions once CI can go green                                                                        | Medium   | S      | Feature       | NEW                                                                 |
+| 20 | `rust-cache-gc` `.gc-stamp` Permission denied (21:51:00): confirm the rust-cache session owns it, else queue                                          | Medium   | S      | Bug           | NEW (unverified)                                                    |
+| 21 | Re-arm llama-embeddings after the calm-gate refusal                                                                                                   | High     | S      | Bug           | QUEUED: `docs/todo/stability.md:531`                                |
+| 22 | `forgejo-github-sync`: one failed PATCH fails the unit (488 checked, 1 failed)                                                                        | Medium   | S      | Bug           | QUEUED: `docs/todo/services.md:1274`                                |
+| 23 | `nextd-refresh` (user unit) failed                                                                                                                    | Low      | S      | Bug           | QUEUED (watch): `docs/todo/services.md:768`                         |
+| 24 | AGENTS.md context tax (92,624 bytes in 193 lines) and `docs/agents/stability.md` (217,110 bytes): move dated narratives to the archive                | Medium   | M      | Documentation | NEW (tracking not checked)                                          |
+| 25 | After un-dark: first honest full-harness run and re-baseline of the 4 harness-bug cases                                                               | High     | M      | Quality       | QUEUED: `TODO_LIST.md:3583`                                         |
+| 26 | History purge: purge vs rotation-only decision                                                                                                        | Medium   | S      | Decision      | QUEUED: `docs/todo/security.md:23`                                  |
+| 27 | A designed refusal (`post-crash-calm-gate` REFUSE) ends as a failed unit and triggers `OnFailure=`; decide whether that should be a non-failed result | Low      | S      | Design        | NEW (tracking not checked)                                          |
+| 28 | `scripts/backlog-flow.sh`: one command that prints the inflow/drain tables of §d.1                                                                    | Medium   | S      | Feature       | NEW                                                                 |
 
 ---
 
@@ -299,32 +299,32 @@ journalctl -u tq-agent-pool.service --since "2026-11-22 00:00" --no-pager -o sho
 
 28 items: 17 new rows covering 18 items (9 `[ready]` rows with a queue line, 8 library-only gated rows), 9 existing rows, 1 declined.
 
-| Source (report §item) | Disposition | Destination / reason |
-| --- | --- | --- |
-| §f.1 keys | existing row | `docs/todo/security.md`: the PERSISTENT NAG row and the "scan stays red until 2 rotations" row; owner action |
-| §f.2 CI auth | existing row | `docs/todo/pipeline.md`: 4 rows (branching-flow input, read-only PAT, summit-planner key, create the token); owner action |
-| §f.3 intake policy | new row | `docs/todo/pipeline.md` `[decision]`: Backlog intake policy: per-session cap or close-before-open |
-| §f.4 age-out ruling, §f.13 age-out policy | merged | one new `[decision]` row in `docs/todo/pipeline.md`: The 2026-11-07 harvest block (1,509 open queue rows) |
-| §f.5 dead-guard-lint | existing row | `TODO_LIST.md`: Fix dead-guard-lint control failure blocking the CI negative-test harness |
-| §f.6 audiblesync-backup-dir | new row | queue + `docs/todo/services.md` `[ready]`: Triage audiblesync-backup-dir.service: chmod EPERM on the backup directory |
-| §f.7 AGENTS.md dead marking | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.8 size ratchet | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.9 NOW list | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.10 session-start probe | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.11 harness doc-count mutations | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.12 harness INFRA verdict | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.14 single-source | new row | `docs/todo/pipeline.md` `[decision]` |
-| §f.15 pool restart loop | existing row | `docs/todo/services.md`: 3 pool rows (start-limit placement, unstick, gate refusals); annotate at execution, no new row |
-| §f.16 pool dirty-tree preflight | new row | `docs/todo/services.md` `[decision]`: Pool: dirty-tree preflight and the 30-per-day budget shared by three repos |
-| §f.17 local gate path | new row | queue + `docs/todo/pipeline.md` `[ready]` |
-| §f.18 secret-scan baseline | new row | `docs/todo/security.md` `[decision]` |
-| §f.19 ci-watchdog extension | new row | `docs/todo/services.md` `[blocked:user]` |
-| §f.20 rust-cache-gc stamp | declined | no journal entry since the 21:51 failure and the rust-cache session owns the unit; reason to re-evaluate: a new EPERM line at its next run |
-| §f.21 llama re-arm | existing row | `docs/todo/stability.md`: the calm-gate failure row |
-| §f.22 forgejo-github-sync | existing row | `docs/todo/services.md`: the failing exit 1 row |
-| §f.23 nextd-refresh | existing row | `docs/todo/services.md`: the watch row; the fix lives in the nextd repo |
-| §f.24 AGENTS.md context tax | new row | `docs/todo/pipeline.md` `[decision]` |
-| §f.25 honest harness run | existing row | `TODO_LIST.md`: the Red-CI pair row |
-| §f.26 history purge | existing row | `docs/todo/security.md`: the purge versus rotation-only row |
-| §f.27 designed refusals | new row | `docs/todo/pipeline.md` `[decision]` |
-| §f.28 backlog-flow script | new row | queue + `docs/todo/pipeline.md` `[ready]` |
+| Source (report §item)                     | Disposition  | Destination / reason                                                                                                                       |
+| ----------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| §f.1 keys                                 | existing row | `docs/todo/security.md`: the PERSISTENT NAG row and the "scan stays red until 2 rotations" row; owner action                               |
+| §f.2 CI auth                              | existing row | `docs/todo/pipeline.md`: 4 rows (branching-flow input, read-only PAT, summit-planner key, create the token); owner action                  |
+| §f.3 intake policy                        | new row      | `docs/todo/pipeline.md` `[decision]`: Backlog intake policy: per-session cap or close-before-open                                          |
+| §f.4 age-out ruling, §f.13 age-out policy | merged       | one new `[decision]` row in `docs/todo/pipeline.md`: The 2026-11-07 harvest block (1,509 open queue rows)                                  |
+| §f.5 dead-guard-lint                      | existing row | `TODO_LIST.md`: Fix dead-guard-lint control failure blocking the CI negative-test harness                                                  |
+| §f.6 audiblesync-backup-dir               | new row      | queue + `docs/todo/services.md` `[ready]`: Triage audiblesync-backup-dir.service: chmod EPERM on the backup directory                      |
+| §f.7 AGENTS.md dead marking               | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.8 size ratchet                         | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.9 NOW list                             | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.10 session-start probe                 | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.11 harness doc-count mutations         | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.12 harness INFRA verdict               | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.14 single-source                       | new row      | `docs/todo/pipeline.md` `[decision]`                                                                                                       |
+| §f.15 pool restart loop                   | existing row | `docs/todo/services.md`: 3 pool rows (start-limit placement, unstick, gate refusals); annotate at execution, no new row                    |
+| §f.16 pool dirty-tree preflight           | new row      | `docs/todo/services.md` `[decision]`: Pool: dirty-tree preflight and the 30-per-day budget shared by three repos                           |
+| §f.17 local gate path                     | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |
+| §f.18 secret-scan baseline                | new row      | `docs/todo/security.md` `[decision]`                                                                                                       |
+| §f.19 ci-watchdog extension               | new row      | `docs/todo/services.md` `[blocked:user]`                                                                                                   |
+| §f.20 rust-cache-gc stamp                 | declined     | no journal entry since the 21:51 failure and the rust-cache session owns the unit; reason to re-evaluate: a new EPERM line at its next run |
+| §f.21 llama re-arm                        | existing row | `docs/todo/stability.md`: the calm-gate failure row                                                                                        |
+| §f.22 forgejo-github-sync                 | existing row | `docs/todo/services.md`: the failing exit 1 row                                                                                            |
+| §f.23 nextd-refresh                       | existing row | `docs/todo/services.md`: the watch row; the fix lives in the nextd repo                                                                    |
+| §f.24 AGENTS.md context tax               | new row      | `docs/todo/pipeline.md` `[decision]`                                                                                                       |
+| §f.25 honest harness run                  | existing row | `TODO_LIST.md`: the Red-CI pair row                                                                                                        |
+| §f.26 history purge                       | existing row | `docs/todo/security.md`: the purge versus rotation-only row                                                                                |
+| §f.27 designed refusals                   | new row      | `docs/todo/pipeline.md` `[decision]`                                                                                                       |
+| §f.28 backlog-flow script                 | new row      | queue + `docs/todo/pipeline.md` `[ready]`                                                                                                  |

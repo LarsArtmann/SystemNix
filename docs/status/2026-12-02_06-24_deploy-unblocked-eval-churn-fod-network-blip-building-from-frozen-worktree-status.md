@@ -4,21 +4,21 @@
 
 ## a) Fully done
 
-| # | Item | Evidence |
-| - | ---- | -------- |
+| # | Item                                                                             | Evidence                                                                                                                                                                                            |
+| - | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 | Diagnosed failure §2 (evo-x2 eval failed): shared-tree churn, not a config error | `nix eval …toplevel.drvPath` in the shared tree: rc=102 `contents have changed` while a parallel session had `pkgs/nix-import-lint/internal/nixlex/lexer_test.go` modified + 2 untracked test files |
-| 2 | Proved eval in a detached worktree | `~/.cache/deploy-fix/wt` at `7328ad985` rc=0, then moved to HEAD `59988bd66` (`git switch --detach`) rc=0, drv `f7kvs2ggj9fa…-nixos-system-evo-x2-27.05.20261129.e713fda.drv` |
-| 3 | Diagnosed + fixed failure §11 (both legs): `library-policy-68974c30…-go-modules` | log: `charm.land/log/v2@v2.0.1: proxy.golang.org … TLS handshake timeout`; one `nix-store --realise --keep-going <drv>` retry rc=0, output `g4n4qsksag…-go-modules` now valid |
-| 4 | Confirmed a deploy was needed | running deriver `s9awpdqsggc7…-evo-x2-26.11.20261124.58d0d3e.drv` != tree drv |
-| 5 | Waited out the 60-min guard-trip window instead of forcing | fired at trip age 61 min, no `DEPLOY_FORCE_PRESSURE` |
-| 6 | Deploy fired from the frozen worktree | `~/.cache/deploy-fix/wt`, log `~/.cache/deploy-fix/deploy.log`; battery **149 passed, 89 warnings, 0 failed** (owner's run: 146/92/3) |
+| 2 | Proved eval in a detached worktree                                               | `~/.cache/deploy-fix/wt` at `7328ad985` rc=0, then moved to HEAD `59988bd66` (`git switch --detach`) rc=0, drv `f7kvs2ggj9fa…-nixos-system-evo-x2-27.05.20261129.e713fda.drv`                       |
+| 3 | Diagnosed + fixed failure §11 (both legs): `library-policy-68974c30…-go-modules` | log: `charm.land/log/v2@v2.0.1: proxy.golang.org … TLS handshake timeout`; one `nix-store --realise --keep-going <drv>` retry rc=0, output `g4n4qsksag…-go-modules` now valid                       |
+| 4 | Confirmed a deploy was needed                                                    | running deriver `s9awpdqsggc7…-evo-x2-26.11.20261124.58d0d3e.drv` != tree drv                                                                                                                       |
+| 5 | Waited out the 60-min guard-trip window instead of forcing                       | fired at trip age 61 min, no `DEPLOY_FORCE_PRESSURE`                                                                                                                                                |
+| 6 | Deploy fired from the frozen worktree                                            | `~/.cache/deploy-fix/wt`, log `~/.cache/deploy-fix/deploy.log`; battery **149 passed, 89 warnings, 0 failed** (owner's run: 146/92/3)                                                               |
 
 ## b) Partially done
 
-| # | Item | State at 06:24 |
-| - | ---- | -------------- |
-| 1 | The deploy itself | `nh os switch .` running (pid 624638), **2664 derivations** to build (nixpkgs float `58d0d3e` → `e713fda`, near-full rebuild), log shows 338 `building` lines, last in Rust `cargo-package-*` crates |
-| 2 | Post-switch verification | NOT done: profile == current-system, boot-entry anchor, failed units, core services. deploy.sh does its own anchor assertion; my independent check is pending |
+| # | Item                     | State at 06:24                                                                                                                                                                                       |
+| - | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | The deploy itself        | `nh os switch .` running (pid 624638), **2664 derivations** to build (nixpkgs float `58d0d3e` → `e713fda`, near-full rebuild), log shows 338 `building` lines, last in Rust `cargo-package-*` crates |
+| 2 | Post-switch verification | NOT done: profile == current-system, boot-entry anchor, failed units, core services. deploy.sh does its own anchor assertion; my independent check is pending                                        |
 
 ## c) Not started (out of this session's scope, noticed)
 

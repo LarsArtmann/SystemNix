@@ -83,7 +83,7 @@
 12. Add a small pure-Python or scratch-HA regression test for `InputNumber`: `initial` set → saved value ignored; `initial` absent + saved value → restored; `initial` absent + no saved value → `min`. Prefer a flake check if it runs in <1 min.
 13. Add a live probe script (or extend the post-deploy battery) that reads `input_number.body_height`, asserts it equals the expected persisted value across an HA restart, and warns if it is 0 while a non-zero value was saved.
 14. Extend `~/.cache/health-connect/height-fix-verify.sh` (or move it under `scripts/` as a repo selftest) so the three eval shapes are repeatable rather than a one-off cache script; reference it in the report/runbook.
-15. Verify a *fresh* Home Assistant instance (no restore state) starts `input_number.body_height` at 0 and `sensor.body_mass_index` at `unknown` after the fix; the source read predicts this.
+15. Verify a _fresh_ Home Assistant instance (no restore state) starts `input_number.body_height` at 0 and `sensor.body_mass_index` at `unknown` after the fix; the source read predicts this.
 16. Check the restore-state file behavior: confirm `.storage/core.restore_state` saves after a UI change before a restart (the 183.0 restore proves it at least once); test a change immediately followed by a restart.
 17. Check the HA recorder history for `input_number.body_height` around the 11:37 restart to confirm the saved state was read (the API showed 183.0 with last_changed 10:37:36 UTC; add the post-restart row to evidence if useful).
 18. Run a `dprint check` on the two docs files at a later pass; fix the pre-existing unformatted block only in an isolated change (do not mix with this fix).
@@ -150,4 +150,3 @@
 - Config check: `nix build --impure --no-link --print-out-paths --expr 'let f = builtins.getFlake "path:/home/lars/projects/SystemNix"; in f.nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'` → `/nix/store/s2x2yh4nml6kazdfr09lqy0hdyadlia2-home-assistant-config-check`.
 - Carrying deploy: `/var/log/systemnix-deploys/2026-12-17_11-25-55.log` — pre-deploy `156 passed, 6 warnings, 0 failed`, `[tree a61c59b]`, switch at 11:37, `deploy exited code=3 at 2026-12-17 11:53:36 after 1661s` with NEW smoke failure `Health Hub`; generation 1068 link at 11:46:45.
 - Live generation at 16:30: `/run/current-system` → `/nix/store/8bqvbb2rw82s1qrc918hcapcwwfqrxz7-nixos-system-evo-x2-27.05.20261209.a349d4b` (system-1069-link, 13:39:06).
-

@@ -199,6 +199,7 @@ mirror repository ... could not read Password ... terminal prompts disabled", ~2
 2026-09-24). ~~the mirror's FETCH/UPDATE itself succeeds and stays fresh~~ **FALSIFIED + ROOT-CAUSED
 2026-11-24 (task 000001a20e33, deployed v15.0.10 source + live journal): TWO stacked defects, and the
 mirror is SILENTLY STALE, not healthy —**
+
 1. **Trigger:** every sync's `git fetch` dies `fatal: Unable to create '.../auto-deduplicate.git/./objects/info/commit-graphs/commit-graph-chain.lock': File exists` — a STALE commit-graph lock left by an interrupted/concurrent git process on 2026-09-24. That stderr matches `checkRecoverableSyncError` ("Unable to create" + ".lock"), so the code logs "failed to update mirror repository due to broken references → Attempting Prune" (journal-proven every cycle).
 2. **Prune-leg credential bug (v15.0.10 `services/mirror/mirror_pull.go`):** since the DB-side encrypted credential store, `remote.origin.url` in the repo config is SANITIZED (no creds); the fetch authenticates via `AddAuthCredentialHelperForRemote` — but `pruneBrokenReferences` runs `git remote prune origin` WITHOUT that helper → `GIT_TERMINAL_PROMPT=0` → "could not read Username for 'https://github.com': terminal prompts disabled" → the notice. Same bug present in current forgejo main (unfixed upstream as of 2026-11-24).
 3. **Silent-staleness bug:** when the prune fails, the recoverable branch leaves `err = nil`, so `runSync` falls through and returns SUCCESS (`m.UpdatedUnix = now`, "Successfully updated") — the mirror claims fresh while NO refs were updated. The ~2.5h notices are the only signal; the mirror content is frozen at its 2026-09-24 state.
@@ -859,14 +860,14 @@ dnsblockd's DoT forwarder dials time out in bursts — measured 12-02: 40
 bursts, the ten longest 106 s to 701 s). Every later phase was skipped and
 OnFailure paged for a hiccup.
 
-| Piece | Where | Behaviour |
-| ----- | ----- | --------- |
-| `net_retry <what> <cmd>…` | `netRetryPrelude` in `_forgejo-scripts.nix` | 5 attempts (`FORGEJO_NET_TRIES`), pause 5 s doubling to 60 s (`FORGEJO_NET_BACKOFF`), 75 s span. Exit 0 = answer, 22 = final (never retried), 1 = transport failure after the last attempt |
-| `net_attempt` | same | Only `git …` / `timeout N git …` are classified: exit 128 whose stderr names no transport reason (login refused, repo gone) becomes 22; a `timeout` kill (124) stays retryable |
-| `gh_fetch <url>` | `ghFetchPrelude` | GitHub API GET on `net_retry`; used by all nine listing calls (mirror-github ×3, reconcile ×3, avatar-sync ×2, mirror-starred ×1) |
-| Offline breaker | `net_retry` | After one call spends its whole backoff, every later call of that run gets ONE attempt; the first success ends it. State lives in a temp FILE: every caller runs `net_retry` inside `$(…)`, so a shell variable was always lost (caught by the `bp-breaker` fixture leg) |
-| WAN gate | `forgejo-*-wait-wan` (`ExecStartPre`, `+` prefix) | Polls `https://api.github.com/` every 5 s for up to 900 s; any HTTP status counts as reachable; one closing line on exit 1 |
-| Unit ceilings | `forgejo.nix` | sync `TimeoutStartSec=2h`, back-pull `30min`; `gate-timeout-audit` knows the `-wait-wan` class (floor 18 min) |
+| Piece                     | Where                                             | Behaviour                                                                                                                                                                                                                                                                |
+| ------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `net_retry <what> <cmd>…` | `netRetryPrelude` in `_forgejo-scripts.nix`       | 5 attempts (`FORGEJO_NET_TRIES`), pause 5 s doubling to 60 s (`FORGEJO_NET_BACKOFF`), 75 s span. Exit 0 = answer, 22 = final (never retried), 1 = transport failure after the last attempt                                                                               |
+| `net_attempt`             | same                                              | Only `git …` / `timeout N git …` are classified: exit 128 whose stderr names no transport reason (login refused, repo gone) becomes 22; a `timeout` kill (124) stays retryable                                                                                           |
+| `gh_fetch <url>`          | `ghFetchPrelude`                                  | GitHub API GET on `net_retry`; used by all nine listing calls (mirror-github ×3, reconcile ×3, avatar-sync ×2, mirror-starred ×1)                                                                                                                                        |
+| Offline breaker           | `net_retry`                                       | After one call spends its whole backoff, every later call of that run gets ONE attempt; the first success ends it. State lives in a temp FILE: every caller runs `net_retry` inside `$(…)`, so a shell variable was always lost (caught by the `bp-breaker` fixture leg) |
+| WAN gate                  | `forgejo-*-wait-wan` (`ExecStartPre`, `+` prefix) | Polls `https://api.github.com/` every 5 s for up to 900 s; any HTTP status counts as reachable; one closing line on exit 1                                                                                                                                               |
+| Unit ceilings             | `forgejo.nix`                                     | sync `TimeoutStartSec=2h`, back-pull `30min`; `gate-timeout-audit` knows the `-wait-wan` class (floor 18 min)                                                                                                                                                            |
 
 **What a retry can and cannot do.** The 75 s span rides out blips, not the
 measured multi-minute bursts. A burst longer than that still fails the run,
@@ -914,11 +915,11 @@ load off this host; it is no redundancy for `native`.
 [broadwell.md](broadwell.md), "The runner".) Three layers bound the dark
 windows:
 
-| Layer                                                                    | Covers                                                          | Worst-case gap |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------- | -------------- |
+| Layer                                                                                                          | Covers                                                             | Worst-case gap |
+| -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------- |
 | `Restart=always` + `RestartSec=5s` (mkForce over the v13 module's plain on-failure, forgejo.nix serviceConfig) | In-place deaths incl. clean exit (on-failure missed exit-0 deaths) | ~5 s           |
-| `forgejo-runner-ensure` timer, 1-min cadence (was 5 min)                 | Manual/stop-propagated stops (Restart NEVER fires for those)     | ~75 s          |
-| `recoveryRestartUnits` buildcache row                                    | Real remounts (converged inside the recovery run itself)         | same-run       |
+| `forgejo-runner-ensure` timer, 1-min cadence (was 5 min)                                                       | Manual/stop-propagated stops (Restart NEVER fires for those)       | ~75 s          |
+| `recoveryRestartUnits` buildcache row                                                                          | Real remounts (converged inside the recovery run itself)           | same-run       |
 
 Job survival across restarts: `runner.shutdown_timeout=60s` (was `0s`) lets
 short tasks finish on a restart SIGTERM instead of being force-cancelled;

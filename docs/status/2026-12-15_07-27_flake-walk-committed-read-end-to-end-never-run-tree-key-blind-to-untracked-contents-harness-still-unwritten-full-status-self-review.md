@@ -60,32 +60,32 @@ Nothing was completed in this window. The items of the 05:32 report stand: the b
 
 ## f) Next tasks (ranked; all inside the queue row "Finish the flake-walk nightly walk: selftest, module, SigNoz rules, runbook, first live verdict", which is why none is harvested again)
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Fix `tree_key`: hash the contents of untracked non-ignored files as well (`scripts/flake-walk.sh:165-173`) | High | S | Bug |
-| 2 | First smoke run: a fake `nix` script on `PATH`, scratch state dir, the real gate with fixture PSI files; read the journal line and the `.prom` file | Critical | S | Quality |
-| 3 | `scripts/test-flake-walk.sh`: one fixture per verdict and skip reason, a throwaway git repo for the key, a fake nix, a deploy log that appears mid-walk, mutation legs each proven to fail the suite | Critical | M | Quality |
-| 4 | Wire `flake-walk-selftest` into `flake/parts/checks/selftests.nix` (bash, coreutils, git, util-linux, grep; the shape of `deploy-pipeline-selftest` at `:741-752`) | Critical | S | Quality |
-| 5 | `modules/nixos/services/flake-walk.nix`: unit, timer, sandbox, token-free mode, `MemoryMax` above the walk, `MemorySwapMax`, `SuccessExitStatus = [ 143 ]`; create, `git add` and `nix-instantiate --parse` in one batch | Critical | M | Feature |
-| 6 | Enable for evo-x2 in `platforms/nixos/system/configuration.nix` with the repo path | Critical | S | Feature |
-| 7 | Three SigNoz rules in `modules/nixos/services/_signoz-alerts.nix`; edit and parse in one batch | High | S | Feature |
-| 8 | Runbook `docs/services/flake-walk.md` | High | M | Documentation |
-| 9 | Removal docs sweep: `docs/agents/nix-flakes.md` (146 to 174), `AGENTS.md`, `docs/CONTRIBUTING.md`, `docs/services/dnsblockd.md` | High | M | Documentation |
-| 10 | README and FEATURES module counts, the `FEATURES.md` Scheduled Tasks row, the `CHANGELOG.md` entry | Medium | S | Documentation |
-| 11 | Calm window: build the `pre-deploy-check` wrapper (A4) and `flake-walk-selftest`; run `deploy-pipeline-selftest` through nix | High | S | Quality |
-| 12 | Calm window: evo-x2 toplevel eval with the module enabled | Critical | M | Quality |
-| 13 | Deploy (quiescent path), then the first verdict: timer listed, `.prom` file, journal, one forced walk | Critical | S | Feature |
-| 14 | Reconcile the classifier with the first real log (keep it as a trimmed fixture); settle the `is not valid` class and the `partial` verdict | High | S | Quality |
-| 15 | Record the walk's duration and `memory.peak` under the unit; tune `memoryMaxGiB` | Medium | S | Quality |
-| 16 | Negative-test legs in `scripts/negative-test-lints.sh` if the module gains an eval-time assertion | Medium | S | Quality |
-| 17 | Close-out: tick the queue row on both surfaces, re-pin the live state after any pause, final report | High | S | Cleanup |
-| 18 | Harvest or retire the 33 follow-ups of the 2026-12-11 16:43 report (inside the queue's "Run a dedicated unharvested-§f-report sweep") | High | M | Cleanup |
-| 19 | Read the three `code=3` deploy exits since the removal and classify them | Low | S | Bug |
-| 20 | Confirm the pre-commit hook's own walk still completes on this box; it is the only automatic whole-flake gate until task 13 | Medium | S | Bug |
-| 21 | Owner: the `env jq` sentence in the global `AGENTS.md` (crush-config repo, read-only from here) | Medium | S | Documentation |
-| 22 | A patient runner for storm-blocked proofs (`psi-wait-gate` in a transient user unit) | Medium | M | Quality |
-| 23 | After the first live verdict: a pre-deploy advisory that reads `flake_walk_due_since_unix`, never a gate | Low | S | Feature |
-| 24 | Archive pass on `docs/status/` (1,751 top-level report files at 07:26 by `ls docs/status/*.md`) | Low | M | Cleanup |
+| #  | Task                                                                                                                                                                                                                     | Impact   | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------- |
+| 1  | Fix `tree_key`: hash the contents of untracked non-ignored files as well (`scripts/flake-walk.sh:165-173`)                                                                                                               | High     | S      | Bug           |
+| 2  | First smoke run: a fake `nix` script on `PATH`, scratch state dir, the real gate with fixture PSI files; read the journal line and the `.prom` file                                                                      | Critical | S      | Quality       |
+| 3  | `scripts/test-flake-walk.sh`: one fixture per verdict and skip reason, a throwaway git repo for the key, a fake nix, a deploy log that appears mid-walk, mutation legs each proven to fail the suite                     | Critical | M      | Quality       |
+| 4  | Wire `flake-walk-selftest` into `flake/parts/checks/selftests.nix` (bash, coreutils, git, util-linux, grep; the shape of `deploy-pipeline-selftest` at `:741-752`)                                                       | Critical | S      | Quality       |
+| 5  | `modules/nixos/services/flake-walk.nix`: unit, timer, sandbox, token-free mode, `MemoryMax` above the walk, `MemorySwapMax`, `SuccessExitStatus = [ 143 ]`; create, `git add` and `nix-instantiate --parse` in one batch | Critical | M      | Feature       |
+| 6  | Enable for evo-x2 in `platforms/nixos/system/configuration.nix` with the repo path                                                                                                                                       | Critical | S      | Feature       |
+| 7  | Three SigNoz rules in `modules/nixos/services/_signoz-alerts.nix`; edit and parse in one batch                                                                                                                           | High     | S      | Feature       |
+| 8  | Runbook `docs/services/flake-walk.md`                                                                                                                                                                                    | High     | M      | Documentation |
+| 9  | Removal docs sweep: `docs/agents/nix-flakes.md` (146 to 174), `AGENTS.md`, `docs/CONTRIBUTING.md`, `docs/services/dnsblockd.md`                                                                                          | High     | M      | Documentation |
+| 10 | README and FEATURES module counts, the `FEATURES.md` Scheduled Tasks row, the `CHANGELOG.md` entry                                                                                                                       | Medium   | S      | Documentation |
+| 11 | Calm window: build the `pre-deploy-check` wrapper (A4) and `flake-walk-selftest`; run `deploy-pipeline-selftest` through nix                                                                                             | High     | S      | Quality       |
+| 12 | Calm window: evo-x2 toplevel eval with the module enabled                                                                                                                                                                | Critical | M      | Quality       |
+| 13 | Deploy (quiescent path), then the first verdict: timer listed, `.prom` file, journal, one forced walk                                                                                                                    | Critical | S      | Feature       |
+| 14 | Reconcile the classifier with the first real log (keep it as a trimmed fixture); settle the `is not valid` class and the `partial` verdict                                                                               | High     | S      | Quality       |
+| 15 | Record the walk's duration and `memory.peak` under the unit; tune `memoryMaxGiB`                                                                                                                                         | Medium   | S      | Quality       |
+| 16 | Negative-test legs in `scripts/negative-test-lints.sh` if the module gains an eval-time assertion                                                                                                                        | Medium   | S      | Quality       |
+| 17 | Close-out: tick the queue row on both surfaces, re-pin the live state after any pause, final report                                                                                                                      | High     | S      | Cleanup       |
+| 18 | Harvest or retire the 33 follow-ups of the 2026-12-11 16:43 report (inside the queue's "Run a dedicated unharvested-§f-report sweep")                                                                                    | High     | M      | Cleanup       |
+| 19 | Read the three `code=3` deploy exits since the removal and classify them                                                                                                                                                 | Low      | S      | Bug           |
+| 20 | Confirm the pre-commit hook's own walk still completes on this box; it is the only automatic whole-flake gate until task 13                                                                                              | Medium   | S      | Bug           |
+| 21 | Owner: the `env jq` sentence in the global `AGENTS.md` (crush-config repo, read-only from here)                                                                                                                          | Medium   | S      | Documentation |
+| 22 | A patient runner for storm-blocked proofs (`psi-wait-gate` in a transient user unit)                                                                                                                                     | Medium   | M      | Quality       |
+| 23 | After the first live verdict: a pre-deploy advisory that reads `flake_walk_due_since_unix`, never a gate                                                                                                                 | Low      | S      | Feature       |
+| 24 | Archive pass on `docs/status/` (1,751 top-level report files at 07:26 by `ls docs/status/*.md`)                                                                                                                          | Low      | M      | Cleanup       |
 
 ## g) Questions I cannot answer myself
 

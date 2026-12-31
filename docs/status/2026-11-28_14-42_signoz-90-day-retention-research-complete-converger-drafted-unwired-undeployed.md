@@ -30,11 +30,11 @@
 
 ## The answer to the request, as it stands
 
-| Signal | Live retention (14:4x) | Target | In the repo today |
-| --- | --- | --- | --- |
-| Metrics | 60 d raw + rollups, 30 d reduced rollups and attribute catalog | 90 d | nothing (SigNoz default plus one earlier manual/API change to 60 d) |
-| Traces | 15 d | 90 d | nothing |
-| Logs | 15 d (`_retention_days` DEFAULT 15) | 90 d | nothing |
+| Signal  | Live retention (14:4x)                                         | Target | In the repo today                                                   |
+| ------- | -------------------------------------------------------------- | ------ | ------------------------------------------------------------------- |
+| Metrics | 60 d raw + rollups, 30 d reduced rollups and attribute catalog | 90 d   | nothing (SigNoz default plus one earlier manual/API change to 60 d) |
+| Traces  | 15 d                                                           | 90 d   | nothing                                                             |
+| Logs    | 15 d (`_retention_days` DEFAULT 15)                            | 90 d   | nothing                                                             |
 
 The repo only owns the ClickHouse **internal** log TTLs (14 d, `signoz-clickhouse-log-ttl`). Signal retention was never declared.
 
@@ -58,36 +58,36 @@ The repo only owns the ClickHouse **internal** log TTLs (14 d, `signoz-clickhous
 
 ## a) FULLY DONE
 
-| Item | Evidence | Scope |
-| --- | --- | --- |
-| Retention mechanism read at the pinned rev, with line references | scope line | research only |
-| Live TTL inventory of `signoz_logs`, `signoz_traces`, `signoz_metrics` (128 lines) | `~/.cache/signoz-retention/live-ttls.txt` (cache) | research only |
-| Two probes answering "do old parts survive an extension" | probe logs in `~/.cache/signoz-retention/`; scratch databases gone | research only |
-| Disk and backup projection at 90 days | query in scope line | research only |
+| Item                                                                                                                                                                                                                                                              | Evidence                                                                              | Scope                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Retention mechanism read at the pinned rev, with line references                                                                                                                                                                                                  | scope line                                                                            | research only                                   |
+| Live TTL inventory of `signoz_logs`, `signoz_traces`, `signoz_metrics` (128 lines)                                                                                                                                                                                | `~/.cache/signoz-retention/live-ttls.txt` (cache)                                     | research only                                   |
+| Two probes answering "do old parts survive an extension"                                                                                                                                                                                                          | probe logs in `~/.cache/signoz-retention/`; scratch databases gone                    | research only                                   |
+| Disk and backup projection at 90 days                                                                                                                                                                                                                             | query in scope line                                                                   | research only                                   |
 | `scripts/signoz-retention.sh` (368 lines): API convergence for the three signals, ALTERs for the 12 API-unknown tables (time expression kept), fail-closed verification of every table, repair pass for half-applied changes, 409 wait-out, absent tables skipped | `bash -n` ok; shellcheck rc 0 at style and warning severity; committed in `68b2cdd7b` | **not wired into anything, never run for real** |
-| Session-start probe | `scripts/session-start-probe.sh` at 09:48 | 3 of 9 workflows green; 14 failed units listed |
+| Session-start probe                                                                                                                                                                                                                                               | `scripts/session-start-probe.sh` at 09:48                                             | 3 of 9 workflows green; 14 failed units listed  |
 
 ## b) PARTIALLY DONE
 
-| Item | Works now | Open | Blocker | Effort |
-| --- | --- | --- | --- | --- |
-| `scripts/test-signoz-retention.sh` (408 lines): stubbed `curl` and `clickhouse-client`, 6 legs | 36 assertions pass: drift run issues the three API calls and exactly 12 ALTERs; second run is a pure verification; stale table heals through the repair pass; stale-after-repair, lost-TTL-clause and bad-day-count all exit non-zero; absent table skipped | 3 assertions fail, all fixture-side: (1) the third `grep` of "leg1 ALTER time expressions" has no file argument and reads stdin; (2) the leg4a pattern omits `?type=metrics`, the script's die line is right (`FAIL: metrics: POST /api/v1/settings/ttl?type=metrics failed (HTTP 500)`); (3) the curl stub's 409 branch applies the ALTERs but never writes the reported hours, so leg5 dies after the 0 s wait | none technical; owner stop | S |
-| Harness credibility | exit code now captured in the caller's shell (`RUN_RC` + `OUT_FILE`) | no mutation leg yet: nobody has broken the script and shown the harness going red | owner stop | S |
+| Item                                                                                           | Works now                                                                                                                                                                                                                                                   | Open                                                                                                                                                                                                                                                                                                                                                                                                             | Blocker                    | Effort |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------ |
+| `scripts/test-signoz-retention.sh` (408 lines): stubbed `curl` and `clickhouse-client`, 6 legs | 36 assertions pass: drift run issues the three API calls and exactly 12 ALTERs; second run is a pure verification; stale table heals through the repair pass; stale-after-repair, lost-TTL-clause and bad-day-count all exit non-zero; absent table skipped | 3 assertions fail, all fixture-side: (1) the third `grep` of "leg1 ALTER time expressions" has no file argument and reads stdin; (2) the leg4a pattern omits `?type=metrics`, the script's die line is right (`FAIL: metrics: POST /api/v1/settings/ttl?type=metrics failed (HTTP 500)`); (3) the curl stub's 409 branch applies the ALTERs but never writes the reported hours, so leg5 dies after the 0 s wait | none technical; owner stop | S      |
+| Harness credibility                                                                            | exit code now captured in the caller's shell (`RUN_RC` + `OUT_FILE`)                                                                                                                                                                                        | no mutation leg yet: nobody has broken the script and shown the harness going red                                                                                                                                                                                                                                                                                                                                | owner stop                 | S      |
 
 ## c) NOT STARTED
 
-| Item | Why not | Priority |
-| --- | --- | --- |
-| `services.signoz.retentionDays` option (logs / traces / metrics, default 90) in `signoz.nix` | research and script came first | critical |
-| Script wrapper (`writeShellApplication` over the repo file, `runtimeInputs` curl, jq, clickhouse) | same | critical |
-| `signoz-retention.service` (after/wants/partOf `signoz.service`, after `signoz-collector.service`, `serviceOneshotDefaults`, `ioTier.background`, `preStart` = `waitReadyScript`, `restartTriggers`) | same | critical |
-| `signoz-retention.timer` (daily 04:35) | same | high |
-| `scripts/deploy.sh`: add `signoz-retention` to the provisioner loop (the deploy-restart audit requires the name; oneshot units are never restarted by a switch) | same | critical |
-| Flake checks: `signoz-retention-selftest` (repo file) and a rendered leg (store wrapper, numeric constants, `runtimeInputs`) | same | high |
-| Docs: runbook bullet (`docs/services/signoz.md`), gotcha bullet (`docs/agents/monitoring.md`), FEATURES.md row, Gatus alert text at `signoz.nix:1730` | same | high |
-| `[decision]` row for the MATERIALIZE question in `docs/todo/monitoring.md` | same | medium |
-| First real run, deploy, live verification on every table, anchor checks | same | critical |
-| Daemon-commit hygiene: four heuristic commits carry my work-in-progress harness | amend-forward only; one commit is mixed with another session's files | medium |
+| Item                                                                                                                                                                                                 | Why not                                                              | Priority |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------- |
+| `services.signoz.retentionDays` option (logs / traces / metrics, default 90) in `signoz.nix`                                                                                                         | research and script came first                                       | critical |
+| Script wrapper (`writeShellApplication` over the repo file, `runtimeInputs` curl, jq, clickhouse)                                                                                                    | same                                                                 | critical |
+| `signoz-retention.service` (after/wants/partOf `signoz.service`, after `signoz-collector.service`, `serviceOneshotDefaults`, `ioTier.background`, `preStart` = `waitReadyScript`, `restartTriggers`) | same                                                                 | critical |
+| `signoz-retention.timer` (daily 04:35)                                                                                                                                                               | same                                                                 | high     |
+| `scripts/deploy.sh`: add `signoz-retention` to the provisioner loop (the deploy-restart audit requires the name; oneshot units are never restarted by a switch)                                      | same                                                                 | critical |
+| Flake checks: `signoz-retention-selftest` (repo file) and a rendered leg (store wrapper, numeric constants, `runtimeInputs`)                                                                         | same                                                                 | high     |
+| Docs: runbook bullet (`docs/services/signoz.md`), gotcha bullet (`docs/agents/monitoring.md`), FEATURES.md row, Gatus alert text at `signoz.nix:1730`                                                | same                                                                 | high     |
+| `[decision]` row for the MATERIALIZE question in `docs/todo/monitoring.md`                                                                                                                           | same                                                                 | medium   |
+| First real run, deploy, live verification on every table, anchor checks                                                                                                                              | same                                                                 | critical |
+| Daemon-commit hygiene: four heuristic commits carry my work-in-progress harness                                                                                                                      | amend-forward only; one commit is mixed with another session's files | medium   |
 
 ## d) TOTALLY FUCKED UP
 
@@ -117,51 +117,51 @@ Self-review questions, in order:
 
 ## e) WHAT WE SHOULD IMPROVE
 
-| Problem | Impact | Fix |
-| --- | --- | --- |
-| Probe last, read source first | hours lost | for "what does X do" questions on this box, build the seconds-scale throwaway experiment first |
-| Harness exit codes in command substitutions | silently green tests | always capture output in a file and the code in the caller's shell; make it a standing pattern in `docs/CONTRIBUTING.md` |
-| No mutation control in script fixtures | a harness that cannot fail ships green | add one permanent leg to every script fixture: break the script, assert the harness goes red |
-| A glibc regex trap: in POSIX ERE on this box `[+]` followed directly by a letter does not match, in bash `[[ =~ ]]` and in `sed -E` alike (bisected: `^(.+) [+]x` no match, `^(.+) [+] x` match, both against `time + x`) | a parser that refuses every input | write `\+`, a bracket followed by a space, or parameter expansion; record it in `docs/agents/shell-devtools.md` |
-| Work-in-progress files swept into heuristic daemon commits | red code in HEAD | develop a harness in a scratch copy and copy it into the tree when green |
-| The converger has no read-only mode | the first real run is also the first real change | add a `--check` mode that only verifies and reports, usable by pre-deploy and by hand |
+| Problem                                                                                                                                                                                                                   | Impact                                           | Fix                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Probe last, read source first                                                                                                                                                                                             | hours lost                                       | for "what does X do" questions on this box, build the seconds-scale throwaway experiment first                           |
+| Harness exit codes in command substitutions                                                                                                                                                                               | silently green tests                             | always capture output in a file and the code in the caller's shell; make it a standing pattern in `docs/CONTRIBUTING.md` |
+| No mutation control in script fixtures                                                                                                                                                                                    | a harness that cannot fail ships green           | add one permanent leg to every script fixture: break the script, assert the harness goes red                             |
+| A glibc regex trap: in POSIX ERE on this box `[+]` followed directly by a letter does not match, in bash `[[ =~ ]]` and in `sed -E` alike (bisected: `^(.+) [+]x` no match, `^(.+) [+] x` match, both against `time + x`) | a parser that refuses every input                | write `\+`, a bracket followed by a space, or parameter expansion; record it in `docs/agents/shell-devtools.md`          |
+| Work-in-progress files swept into heuristic daemon commits                                                                                                                                                                | red code in HEAD                                 | develop a harness in a scratch copy and copy it into the tree when green                                                 |
+| The converger has no read-only mode                                                                                                                                                                                       | the first real run is also the first real change | add a `--check` mode that only verifies and reports, usable by pre-deploy and by hand                                    |
 
 ## f) Next things, ranked
 
 Deliberately **not harvested** into `TODO_LIST.md` at authoring time: the owner ordered a stop after this report. Harvest on resume under the queue rules (at most 3 new rows a session, each paired with `docs/todo/monitoring.md`); the rest is ROADMAP fuel or stays here.
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Fix the three fixture bugs: file argument on the third leg1 `grep`; leg4a pattern with `?type=metrics`; stub 409 branch writes the hours | Critical | S | Bug |
-| 2 | Mutation leg: break the script three ways (skip the final verification, ALTER an API-managed table, drop the repair pass) and assert the harness goes red | Critical | S | Quality |
-| 3 | Add `services.signoz.retentionDays` (logs / traces / metrics, default 90) to `signoz.nix` | Critical | S | Feature |
-| 4 | Wrap the repo script (`writeShellApplication`, `runtimeInputs` curl, jq, clickhouse) | Critical | S | Feature |
-| 5 | Add `signoz-retention.service` and its timer | Critical | M | Feature |
-| 6 | Add `signoz-retention` to the provisioner loop in `scripts/deploy.sh` | Critical | S | Feature |
-| 7 | Parse-check in the same tool batch as each edit, then eval the evo-x2 toplevel in a throwaway worktree | Critical | M | Quality |
-| 8 | Wire `signoz-retention-selftest` and a rendered-artifact leg into `flake/parts/checks/selftests.nix` | High | M | Quality |
-| 9 | Read `docs/status/` for the session that set metrics to 60 days and its reason | High | S | Documentation |
-| 10 | Decide and execute the first real run: by hand first (the unit's first activation is then a no-op and cannot fail the switch with exit 4) or deploy only | Critical | M | Decision |
-| 11 | Deploy through `scripts/deploy-when-quiescent.sh --fire` after the flock, quiescence and PSI pre-checks | Critical | L | Feature |
-| 12 | Post-deploy anchor discipline: profile equals `/run/current-system`, boot entry anchored | Critical | S | Quality |
-| 13 | Live verification: API reports 2160 / 2160 / 90 and every table in the inventory reads 90 days | Critical | S | Quality |
-| 14 | Day-2 check: `signoz-retention` green in the journal, no parts dropped early | High | S | Quality |
-| 15 | Owner decision: one-off `MATERIALIZE TTL` so stored traces and metrics adopt 90 days now (rewrites ≈ 7.5 GiB of parts in the background on a box with a freeze history) or accept the ramp | High | M | Decision |
-| 16 | Runbook bullet in `docs/services/signoz.md` | High | S | Documentation |
-| 17 | Gotcha bullet in `docs/agents/monitoring.md` (API not raw ALTER, logs v2-only, old parts keep the old TTL, the 12 extra tables) | High | S | Documentation |
-| 18 | Point the Gatus "ClickHouse Data Usage" alert text at `services.signoz.retentionDays` | Medium | S | Documentation |
-| 19 | FEATURES.md SigNoz row: retention line | Medium | S | Documentation |
-| 20 | `docs/agents/shell-devtools.md`: the `[+]` ERE trap | Medium | S | Documentation |
-| 21 | Proper message for the four heuristic commits (amend-forward on the next commit; never rewrite the mixed one) | Medium | S | Cleanup |
-| 22 | Emit a textfile metric from the converger (`signoz_retention_days{signal}`) and a Gatus canary, so drift pages instead of waiting for a deploy | Medium | M | Feature |
-| 23 | `--check` mode for the script, used by pre-deploy | Medium | S | Feature |
-| 24 | Before the first POST, read `ttl_setting` in `signoz.db` for a stale `pending` row (needs sudo as `signoz`); a pending row turns every POST into 409 | Medium | S | Quality |
-| 25 | `clickhouse-db-backup.service` is in the failed-unit list; four run directories exist where the unit keeps three and `.last_success` is dated 2026-11-27 03:07 while a 2026-11-28 03:01 run directory exists. Investigate (not mine, noticed only) | High | M | Bug |
-| 26 | Once retention has ramped, time the nightly backup (≈ 37 GiB per run) against its 30 min `TimeoutStartSec` | Medium | M | Quality |
-| 27 | Headless render of the SigNoz settings page after the deploy: 90 days shown for all three signals | Medium | S | Quality |
-| 28 | Optional, only if item 15 needs it: a ten-minute probe with a 300 s row span to learn whether TTL merges rescue wide parts | Low | M | Research |
-| 29 | Delete `~/.cache/signoz-retention/ch-src` and the diag files | Low | S | Cleanup |
-| 30 | Harvest this section on resume and add the `[decision]` row for item 15 to `docs/todo/monitoring.md` | High | S | Documentation |
+| #  | Task                                                                                                                                                                                                                                               | Impact   | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Fix the three fixture bugs: file argument on the third leg1 `grep`; leg4a pattern with `?type=metrics`; stub 409 branch writes the hours                                                                                                           | Critical | S      | Bug           |
+| 2  | Mutation leg: break the script three ways (skip the final verification, ALTER an API-managed table, drop the repair pass) and assert the harness goes red                                                                                          | Critical | S      | Quality       |
+| 3  | Add `services.signoz.retentionDays` (logs / traces / metrics, default 90) to `signoz.nix`                                                                                                                                                          | Critical | S      | Feature       |
+| 4  | Wrap the repo script (`writeShellApplication`, `runtimeInputs` curl, jq, clickhouse)                                                                                                                                                               | Critical | S      | Feature       |
+| 5  | Add `signoz-retention.service` and its timer                                                                                                                                                                                                       | Critical | M      | Feature       |
+| 6  | Add `signoz-retention` to the provisioner loop in `scripts/deploy.sh`                                                                                                                                                                              | Critical | S      | Feature       |
+| 7  | Parse-check in the same tool batch as each edit, then eval the evo-x2 toplevel in a throwaway worktree                                                                                                                                             | Critical | M      | Quality       |
+| 8  | Wire `signoz-retention-selftest` and a rendered-artifact leg into `flake/parts/checks/selftests.nix`                                                                                                                                               | High     | M      | Quality       |
+| 9  | Read `docs/status/` for the session that set metrics to 60 days and its reason                                                                                                                                                                     | High     | S      | Documentation |
+| 10 | Decide and execute the first real run: by hand first (the unit's first activation is then a no-op and cannot fail the switch with exit 4) or deploy only                                                                                           | Critical | M      | Decision      |
+| 11 | Deploy through `scripts/deploy-when-quiescent.sh --fire` after the flock, quiescence and PSI pre-checks                                                                                                                                            | Critical | L      | Feature       |
+| 12 | Post-deploy anchor discipline: profile equals `/run/current-system`, boot entry anchored                                                                                                                                                           | Critical | S      | Quality       |
+| 13 | Live verification: API reports 2160 / 2160 / 90 and every table in the inventory reads 90 days                                                                                                                                                     | Critical | S      | Quality       |
+| 14 | Day-2 check: `signoz-retention` green in the journal, no parts dropped early                                                                                                                                                                       | High     | S      | Quality       |
+| 15 | Owner decision: one-off `MATERIALIZE TTL` so stored traces and metrics adopt 90 days now (rewrites ≈ 7.5 GiB of parts in the background on a box with a freeze history) or accept the ramp                                                         | High     | M      | Decision      |
+| 16 | Runbook bullet in `docs/services/signoz.md`                                                                                                                                                                                                        | High     | S      | Documentation |
+| 17 | Gotcha bullet in `docs/agents/monitoring.md` (API not raw ALTER, logs v2-only, old parts keep the old TTL, the 12 extra tables)                                                                                                                    | High     | S      | Documentation |
+| 18 | Point the Gatus "ClickHouse Data Usage" alert text at `services.signoz.retentionDays`                                                                                                                                                              | Medium   | S      | Documentation |
+| 19 | FEATURES.md SigNoz row: retention line                                                                                                                                                                                                             | Medium   | S      | Documentation |
+| 20 | `docs/agents/shell-devtools.md`: the `[+]` ERE trap                                                                                                                                                                                                | Medium   | S      | Documentation |
+| 21 | Proper message for the four heuristic commits (amend-forward on the next commit; never rewrite the mixed one)                                                                                                                                      | Medium   | S      | Cleanup       |
+| 22 | Emit a textfile metric from the converger (`signoz_retention_days{signal}`) and a Gatus canary, so drift pages instead of waiting for a deploy                                                                                                     | Medium   | M      | Feature       |
+| 23 | `--check` mode for the script, used by pre-deploy                                                                                                                                                                                                  | Medium   | S      | Feature       |
+| 24 | Before the first POST, read `ttl_setting` in `signoz.db` for a stale `pending` row (needs sudo as `signoz`); a pending row turns every POST into 409                                                                                               | Medium   | S      | Quality       |
+| 25 | `clickhouse-db-backup.service` is in the failed-unit list; four run directories exist where the unit keeps three and `.last_success` is dated 2026-11-27 03:07 while a 2026-11-28 03:01 run directory exists. Investigate (not mine, noticed only) | High     | M      | Bug           |
+| 26 | Once retention has ramped, time the nightly backup (≈ 37 GiB per run) against its 30 min `TimeoutStartSec`                                                                                                                                         | Medium   | M      | Quality       |
+| 27 | Headless render of the SigNoz settings page after the deploy: 90 days shown for all three signals                                                                                                                                                  | Medium   | S      | Quality       |
+| 28 | Optional, only if item 15 needs it: a ten-minute probe with a 300 s row span to learn whether TTL merges rescue wide parts                                                                                                                         | Low      | M      | Research      |
+| 29 | Delete `~/.cache/signoz-retention/ch-src` and the diag files                                                                                                                                                                                       | Low      | S      | Cleanup       |
+| 30 | Harvest this section on resume and add the `[decision]` row for item 15 to `docs/todo/monitoring.md`                                                                                                                                               | High     | S      | Documentation |
 
 ## g) Questions I can not answer myself
 
@@ -171,21 +171,21 @@ Deliberately **not harvested** into `TODO_LIST.md` at authoring time: the owner 
 
 ## Appendix: live TTL inventory (2026-11-28 09:53, `system.tables.engine_full`)
 
-| Database | Table | TTL |
-| --- | --- | --- |
-| signoz_metrics | samples_v4, samples_v4_agg_5m, samples_v4_agg_30m, exp_hist, time_series_v4, time_series_v4_6hrs, time_series_v4_1day, time_series_v4_1week | `toIntervalSecond(5184000)` (60 d) |
-| signoz_metrics | samples_v4_reduced_last_60s/5m/30m, samples_v4_reduced_sum_60s/5m/30m, time_series_v4_reduced, time_series_v4_reduced_1day | `toIntervalSecond(2592000)` (30 d) |
-| signoz_metrics | metadata | `toDateTime(last_reported_unix_milli / 1000) + toIntervalSecond(2592000)` (30 d) |
-| signoz_metrics | samples_v4_buffer, time_series_v4_buffer | 90000 s (ingest buffer) |
-| signoz_metrics | samples_v2, time_series_v2 | legacy, 0 rows |
-| signoz_traces | signoz_index_v3, signoz_error_index_v2, usage_explorer, dependency_graph_minutes_v2, trace_summary, durationSort, signoz_spans, signoz_index_v2, tag_attributes_v2, traces_v3_resource | `toIntervalSecond(1296000)` (15 d) |
-| signoz_traces | span_attributes_keys | `toIntervalDay(15)` |
-| signoz_traces | top_level_operations | `time + toIntervalMonth(1)` |
-| signoz_traces | span_attributes | 172800 s (2 d), 0 rows |
-| signoz_logs | logs_v2 | `toDateTime(timestamp / 1000000000) + toIntervalDay(_retention_days)`, column DEFAULT 15, partition key `(toDate(timestamp / 1000000000), _retention_days, _retention_days_cold)` |
-| signoz_logs | logs_v2_resource | `(toDateTime(seen_at_ts_bucket_start) + toIntervalDay(_retention_days)) + toIntervalSecond(1800)` |
-| signoz_logs | logs_attribute_keys, logs_resource_keys | `toIntervalDay(15)` |
-| signoz_logs | tag_attributes_v2 | `toIntervalSecond(1296000)` (15 d) |
-| all three | usage | `toIntervalDay(3)` (SigNoz bookkeeping) |
+| Database       | Table                                                                                                                                                                                  | TTL                                                                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| signoz_metrics | samples_v4, samples_v4_agg_5m, samples_v4_agg_30m, exp_hist, time_series_v4, time_series_v4_6hrs, time_series_v4_1day, time_series_v4_1week                                            | `toIntervalSecond(5184000)` (60 d)                                                                                                                                                |
+| signoz_metrics | samples_v4_reduced_last_60s/5m/30m, samples_v4_reduced_sum_60s/5m/30m, time_series_v4_reduced, time_series_v4_reduced_1day                                                             | `toIntervalSecond(2592000)` (30 d)                                                                                                                                                |
+| signoz_metrics | metadata                                                                                                                                                                               | `toDateTime(last_reported_unix_milli / 1000) + toIntervalSecond(2592000)` (30 d)                                                                                                  |
+| signoz_metrics | samples_v4_buffer, time_series_v4_buffer                                                                                                                                               | 90000 s (ingest buffer)                                                                                                                                                           |
+| signoz_metrics | samples_v2, time_series_v2                                                                                                                                                             | legacy, 0 rows                                                                                                                                                                    |
+| signoz_traces  | signoz_index_v3, signoz_error_index_v2, usage_explorer, dependency_graph_minutes_v2, trace_summary, durationSort, signoz_spans, signoz_index_v2, tag_attributes_v2, traces_v3_resource | `toIntervalSecond(1296000)` (15 d)                                                                                                                                                |
+| signoz_traces  | span_attributes_keys                                                                                                                                                                   | `toIntervalDay(15)`                                                                                                                                                               |
+| signoz_traces  | top_level_operations                                                                                                                                                                   | `time + toIntervalMonth(1)`                                                                                                                                                       |
+| signoz_traces  | span_attributes                                                                                                                                                                        | 172800 s (2 d), 0 rows                                                                                                                                                            |
+| signoz_logs    | logs_v2                                                                                                                                                                                | `toDateTime(timestamp / 1000000000) + toIntervalDay(_retention_days)`, column DEFAULT 15, partition key `(toDate(timestamp / 1000000000), _retention_days, _retention_days_cold)` |
+| signoz_logs    | logs_v2_resource                                                                                                                                                                       | `(toDateTime(seen_at_ts_bucket_start) + toIntervalDay(_retention_days)) + toIntervalSecond(1800)`                                                                                 |
+| signoz_logs    | logs_attribute_keys, logs_resource_keys                                                                                                                                                | `toIntervalDay(15)`                                                                                                                                                               |
+| signoz_logs    | tag_attributes_v2                                                                                                                                                                      | `toIntervalSecond(1296000)` (15 d)                                                                                                                                                |
+| all three      | usage                                                                                                                                                                                  | `toIntervalDay(3)` (SigNoz bookkeeping)                                                                                                                                           |
 
 Sizes at 09:5x: metrics 4.89 GiB, traces 2.31 GiB, logs 1.54 GiB. Zero-row legacy tables read live: `signoz_index_v2`, `signoz_spans`, `span_attributes`, `durationSort`, `samples_v2`, `time_series_v2`.

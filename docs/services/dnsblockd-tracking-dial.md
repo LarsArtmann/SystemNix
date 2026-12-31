@@ -7,21 +7,21 @@
 
 ## Decision history
 
-| Date          | evo-x2 rung     | Why                                                                                                                      |
-| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Date          | evo-x2 rung     | Why                                                                                                                          |
+| ------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | to 2026-11-28 | `METADATA_ONLY` | wrapper pin since the 2026-09-30 max-adoption wave (M09): a privacy stance that kept every per-domain dashboard surface dark |
-| 2026-11-29    | `FULL`          | owner decision, taken from the client-page notice "Domains are not recorded in this tracking mode"                        |
+| 2026-11-29    | `FULL`          | owner decision, taken from the client-page notice "Domains are not recorded in this tracking mode"                           |
 
 rpi3-dns keeps the module default: the failover peer was not part of the decision (an SD-card host with its own write budget — raise it only on its own owner decision).
 
 ## What each mode stores (source: `internal/tracking/mode.go`, lock rev `1bdb26e9`)
 
-| Mode                           | Metadata (method, path, IP, user agent) | DNS domain + category | HTTP headers | Payloads |
-| ------------------------------ | --------------------------------------- | --------------------- | ------------ | -------- |
+| Mode                            | Metadata (method, path, IP, user agent) | DNS domain + category | HTTP headers | Payloads |
+| ------------------------------- | --------------------------------------- | --------------------- | ------------ | -------- |
 | `METADATA_ONLY` (to 2026-11-28) | ✅                                      | ❌                    | ❌           | ❌       |
-| `METADATA_AND_DNS`             | ✅                                      | ✅                    | ❌           | ❌       |
-| `METADATA_AND_DNS_AND_HEADERS` | ✅                                      | ✅                    | ✅           | ❌       |
-| `FULL` (since 2026-11-29)      | ✅                                      | ✅                    | ✅           | ✅       |
+| `METADATA_AND_DNS`              | ✅                                      | ✅                    | ❌           | ❌       |
+| `METADATA_AND_DNS_AND_HEADERS`  | ✅                                      | ✅                    | ✅           | ❌       |
+| `FULL` (since 2026-11-29)       | ✅                                      | ✅                    | ✅           | ✅       |
 
 Each rung adds to the one above it; `BLOCKS_ONLY` (blocked events only) sits beside the ladder. `NO_TRACK` is not selectable in this wrapper: the journal WAL is pinned on and upstream rejects that pair at startup (`journal_needs_tracking`).
 
@@ -34,13 +34,13 @@ Each rung adds to the one above it; `BLOCKS_ONLY` (blocked events only) sits bes
 
 HTTP row profile of the same 200,000-row window (15.3 h, 2026-11-29 01:31 → 16:52), bodies from `response_size_bytes`:
 
-| Path             | Rows  | Avg body | Payload per day |
-| ---------------- | ----- | -------- | --------------- |
-| `/readyz`        | 58,641 | 450 B   | ~40 MB          |
-| `/metrics`       | 3,168 | 37 KB    | ~190 MB         |
-| `/dashboard`     | 1,817 | 87 KB    | ~250 MB         |
-| `/health`        | 1,798 | 9 KB     | ~25 MB          |
-| everything else  | 3,907 | —        | ~20 MB          |
+| Path            | Rows   | Avg body | Payload per day |
+| --------------- | ------ | -------- | --------------- |
+| `/readyz`       | 58,641 | 450 B    | ~40 MB          |
+| `/metrics`      | 3,168  | 37 KB    | ~190 MB         |
+| `/dashboard`    | 1,817  | 87 KB    | ~250 MB         |
+| `/health`       | 1,798  | 9 KB     | ~25 MB          |
+| everything else | 3,907  | —        | ~20 MB          |
 
 About 0.5 GB of bodies per day, dominated by the dashboard's own page and by Prometheus scrape bodies. Projection, not a measurement: the journal sidecar mirrors every committed batch, so budget ~1 GB/day raw and ~30 GB at 30-day steady state across both DBs, before zstd (the subvol is `compress=zstd:3`; 332 GB free on 2026-11-29). Re-measure with `df -h /var/lib/dnsblockd` a day after the deploy.
 

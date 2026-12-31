@@ -24,19 +24,19 @@ SystemNix HEAD at report time: `c3a016aaa`. pim-sync HEAD: `9fa6cc5`, `origin/ma
 
 ## a) Fully done
 
-| # | Item | Evidence (command, time) |
-| - | ---- | ------------------------ |
-| 1 | Upstream `erraudit` gate | `erraudit lint ./... --type-aware`, rc 0, 06:53 |
-| 2 | Upstream clone gate | `art-dupl check`, rc 0, "No new clones detected (baseline: 1 groups)", 231 files, 06:53 |
-| 3 | Upstream docs gates red to green | `bash scripts/docs-gates.sh`: FAIL audit-all + annotate before, "PASS: all doc gates green" after, about 07:20 |
-| 4 | The two docs findings were not mine | Identical text in `~/.cache/pim-sync-fix/docsgates-base.log`; `git diff --stat a686001 429367a -- docs` touches only `ERROR_MODEL.md` and `oauth-setup.md` |
-| 5 | Docs fix committed | Daemon commit `84d6197`, amended to `71734f4` (07:29) after `git show --stat HEAD` showed exactly my two files; still in history at 11:1x |
-| 6 | Lock floated | `nix flake update pim-sync`: `a686001` to `429367adbb9d`; re-read at 11:1x, unchanged; committed by the daemon |
-| 7 | `429367a` is on `origin/master` | Found in sync after `git fetch` at 06:45. I did not push it |
-| 8 | Wrapper: config-check hints | `modules/nixos/services/pim-sync.nix`: client JSON only via `scripts/pim-sync-consent.sh --client-json` (flag exists, line 35 of the launcher); DAV host `mail.artmann.tech` |
-| 9 | Wrapper: metrics publisher | `pim-sync-metrics-publish` (mktemp, chmod 644, cat, `mv -f` into the textfile dir), `ExecStopPost` and `ReadWritePaths` on the sync unit, both `mkIf (metricsFile != "")`; file parses |
-| 10 | Selftest pins | `checks.pim-sync-secret-gate-selftest`: DAV URL, metrics on both units, publisher as the only `ExecStopPost`, collector dir writable; file parses now |
-| 11 | Two comment lies of mine corrected | 11:1x: hint 4 no longer claims a re-seed; the header no longer claims the DAV URL is "pinned HERE" |
+| #  | Item                                | Evidence (command, time)                                                                                                                                                               |
+| -- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Upstream `erraudit` gate            | `erraudit lint ./... --type-aware`, rc 0, 06:53                                                                                                                                        |
+| 2  | Upstream clone gate                 | `art-dupl check`, rc 0, "No new clones detected (baseline: 1 groups)", 231 files, 06:53                                                                                                |
+| 3  | Upstream docs gates red to green    | `bash scripts/docs-gates.sh`: FAIL audit-all + annotate before, "PASS: all doc gates green" after, about 07:20                                                                         |
+| 4  | The two docs findings were not mine | Identical text in `~/.cache/pim-sync-fix/docsgates-base.log`; `git diff --stat a686001 429367a -- docs` touches only `ERROR_MODEL.md` and `oauth-setup.md`                             |
+| 5  | Docs fix committed                  | Daemon commit `84d6197`, amended to `71734f4` (07:29) after `git show --stat HEAD` showed exactly my two files; still in history at 11:1x                                              |
+| 6  | Lock floated                        | `nix flake update pim-sync`: `a686001` to `429367adbb9d`; re-read at 11:1x, unchanged; committed by the daemon                                                                         |
+| 7  | `429367a` is on `origin/master`     | Found in sync after `git fetch` at 06:45. I did not push it                                                                                                                            |
+| 8  | Wrapper: config-check hints         | `modules/nixos/services/pim-sync.nix`: client JSON only via `scripts/pim-sync-consent.sh --client-json` (flag exists, line 35 of the launcher); DAV host `mail.artmann.tech`           |
+| 9  | Wrapper: metrics publisher          | `pim-sync-metrics-publish` (mktemp, chmod 644, cat, `mv -f` into the textfile dir), `ExecStopPost` and `ReadWritePaths` on the sync unit, both `mkIf (metricsFile != "")`; file parses |
+| 10 | Selftest pins                       | `checks.pim-sync-secret-gate-selftest`: DAV URL, metrics on both units, publisher as the only `ExecStopPost`, collector dir writable; file parses now                                  |
+| 11 | Two comment lies of mine corrected  | 11:1x: hint 4 no longer claims a re-seed; the header no longer claims the DAV URL is "pinned HERE"                                                                                     |
 
 The docs fixes: an inline keep verdict on item 47 of the archived 2026-11-13 12:00 report (several
 reports a day remain the practice: 2026-11-29 has three, 2026-12-03 has two), and one missing space
@@ -45,15 +45,15 @@ the owner's; overrule it if you want one report per session.
 
 ## b) Partially done
 
-| # | Item | What is missing |
-| - | ---- | --------------- |
-| 1 | SystemNix metrics wiring | `pim-sync.metricsFile` and an explicit `pim-sync.davUrl` are NOT set in `platforms/nixos/system/configuration.nix` (lines 1104 to 1105: `enable`, `live`, nothing after). The publisher is inert, the selftest pins are vacuous by design (`metricsOff \|\|`), the dashboard is unchanged |
-| 2 | Verification of my Nix edits | Zero evals, zero builds, no `nix fmt`. The publisher's `writeShellApplication` (shellcheck with optional checks) has never been built |
-| 3 | Upstream gates | `buildflow format --check` last ran at 06:59 (rc 69, docs-gates only) and was not re-run after the fix; `nix build .#default`, `nix flake check`, templ and ui-css freshness not run for `429367a`. go.mod is untouched by that commit, so the vendorHash should hold (inference) |
-| 4 | Upstream push state | `master` is 9 ahead of origin: my `71734f4` plus eight daemon commits 06:50 to 08:18, five of them on `scripts/review-citations.py` (another session, unreviewed). Nothing pushed |
-| 5 | Re-seed after a re-consent | Not implemented. The hint now tells the truth (seeds reach sops, a redeploy materialises them); the runbook gap stands |
-| 6 | Commit hygiene | My SystemNix edits ride heuristic daemon commits (`c75d115e4` at 08:16). Not amended: HEAD has long moved and the instruction is to wait |
-| 7 | Report index | `grep -c 2026-12-07_05-08 docs/status/README.md` is 0. This report has no row either |
+| # | Item                         | What is missing                                                                                                                                                                                                                                                                           |
+| - | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 | SystemNix metrics wiring     | `pim-sync.metricsFile` and an explicit `pim-sync.davUrl` are NOT set in `platforms/nixos/system/configuration.nix` (lines 1104 to 1105: `enable`, `live`, nothing after). The publisher is inert, the selftest pins are vacuous by design (`metricsOff \|\|`), the dashboard is unchanged |
+| 2 | Verification of my Nix edits | Zero evals, zero builds, no `nix fmt`. The publisher's `writeShellApplication` (shellcheck with optional checks) has never been built                                                                                                                                                     |
+| 3 | Upstream gates               | `buildflow format --check` last ran at 06:59 (rc 69, docs-gates only) and was not re-run after the fix; `nix build .#default`, `nix flake check`, templ and ui-css freshness not run for `429367a`. go.mod is untouched by that commit, so the vendorHash should hold (inference)         |
+| 4 | Upstream push state          | `master` is 9 ahead of origin: my `71734f4` plus eight daemon commits 06:50 to 08:18, five of them on `scripts/review-citations.py` (another session, unreviewed). Nothing pushed                                                                                                         |
+| 5 | Re-seed after a re-consent   | Not implemented. The hint now tells the truth (seeds reach sops, a redeploy materialises them); the runbook gap stands                                                                                                                                                                    |
+| 6 | Commit hygiene               | My SystemNix edits ride heuristic daemon commits (`c75d115e4` at 08:16). Not amended: HEAD has long moved and the instruction is to wait                                                                                                                                                  |
+| 7 | Report index                 | `grep -c 2026-12-07_05-08 docs/status/README.md` is 0. This report has no row either                                                                                                                                                                                                      |
 
 ## c) Not started
 

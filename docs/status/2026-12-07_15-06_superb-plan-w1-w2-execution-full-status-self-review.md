@@ -4,43 +4,43 @@
 - **Session:** executing `docs/planning/2026-12-07_09-41_SUPERB-nix-native-domain-layout-one-gate-set.md`
 - **Scope worked:** W1 (split brains) and W2 (one gate binary). W0/W3-W8 not started.
 - **Pushed:** yes — `a1bee3bc0..79ff3ad6c`, then a further 5 foreign daemon commits sit unpushed on master.
-- **Headline:** two of the plan's three "delete the duplicate" tasks had a false premise; the one that held was executed; W2 produced a working gate binary with three rules proven against their shell originals; and the repository now actually *builds* the check that runs them.
+- **Headline:** two of the plan's three "delete the duplicate" tasks had a false premise; the one that held was executed; W2 produced a working gate binary with three rules proven against their shell originals; and the repository now actually _builds_ the check that runs them.
 
 ---
 
 ## a. FULLY DONE (done, verified, and named)
 
-| # | Item | Verification |
-| --- | --- | --- |
-| 1 | Plan-execution tombstone written into the plan header | marker line present at `:5`, `HEAD 048606129` |
-| 2 | **`scripts/plan-marker.sh` bug fixed** — it printed "marker written" while writing nothing for every bullet-form header (`- **Created:** …`), i.e. every plan since December | regexes now tolerate the list marker; tombstone landed on the real plan |
-| 3 | **T01**: `scripts/doc-freshness-check.sh` trashed | `rg -n doc-freshness-check` → docs/history only; `doc-counts.nix` still wired at `flake.nix:1903` |
-| 4 | **T03 disproved** (not executed): `audit-textfile-tmp.sh` and `audit-shell-nullglob.sh` are the *only* implementations of their rule sets, both blocking pre-commit legs + CI steps | two independent subagent reads + my own file review; classes A/A2/B/C and A/B/C/D enumerated |
-| 5 | **T02 disproved as written**: `buildcacheDirs` (12 mount-side dirs) vs the reap list (home-path inventory) differ on 11 of 16 names | measured 5 shared / 7 mount-only / 4 reap-only; no import direction exists |
-| 6 | **T04**: `pkgs/systemnix-lint/README.md`, 10-row inventory with verified `file:line` callers, severity model, exit contract, and the negative fixture each rule needs | 175 lines; reachability census (2 of 10 reachable, 0 of those ever built) |
-| 7 | **T05**: module, exit contract 0/1/2, rule registry with sorted binary search, staged scoping, `-selftest` harness, `-version/-root/-staged/-rules` | `nix build .#systemnix-lint` → `l7zfiaibi50vj7dr89gdvq1man2jmzjd` |
-| 8 | **T07**: rule `todo-bulk` + 13 test legs | 7-case first-hand parity vs `check-todo-bulk.sh` (0/50/51/override/two×30/ticked/no-git); staged scope discriminated correctly |
-| 9 | **T08**: rule `doc-links` + 21 subtests + opt-in shell-parity test | 132 docs / 4,124 links, identical verdict; 3 injected breaks → same 3 file-target pairs, both exit 1 |
-| 10 | **T10 (part)**: rule `pin-row-replacement`, WARN-only, 4 shape legs incl. the 24 h window | `go test ./internal/rules/pinrow` green |
-| 11 | **T11 (part)**: `checks.systemnix-lint` created **and realized** — hook builds it on eval-relevant commits, CI's build list names it | check log shows the binary's own verdict: `OK: 3 rule(s), 0 finding(s)` |
-| 12 | **T22 sharpened by measurement**: the DNS "three sources" are already one file (all four consumers import `platforms/common/dns-local.nix`); the real gap is the hand-kept 52-name list | plan row corrected; a parallel session is executing it |
-| 13 | **Tree unblocked #1**: gatus alert description carried a systemd-escaped unit name (`…evo\x2dx2…`) → backslash → the 2026-10-12 crash-loop class | rendered the description: 0 backslashes, 0 quotes |
-| 14 | **Tree unblocked #2**: `doc-counts` re-stamped (gatus endpoints, packages 61→62) | `nix build .#checks.x86_64-linux.doc-counts` green |
-| 15 | Stray 1.8 MB compiled binary removed from the Go source dir and `.gitignore`d | `git ls-files` no longer lists it; dir clean |
-| 16 | Plan status line + Table A rows updated to the executed state; this status report + `docs/status/README.md` addendum | committed and pushed |
+| #  | Item                                                                                                                                                                                    | Verification                                                                                                                   |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 1  | Plan-execution tombstone written into the plan header                                                                                                                                   | marker line present at `:5`, `HEAD 048606129`                                                                                  |
+| 2  | **`scripts/plan-marker.sh` bug fixed** — it printed "marker written" while writing nothing for every bullet-form header (`- **Created:** …`), i.e. every plan since December            | regexes now tolerate the list marker; tombstone landed on the real plan                                                        |
+| 3  | **T01**: `scripts/doc-freshness-check.sh` trashed                                                                                                                                       | `rg -n doc-freshness-check` → docs/history only; `doc-counts.nix` still wired at `flake.nix:1903`                              |
+| 4  | **T03 disproved** (not executed): `audit-textfile-tmp.sh` and `audit-shell-nullglob.sh` are the _only_ implementations of their rule sets, both blocking pre-commit legs + CI steps     | two independent subagent reads + my own file review; classes A/A2/B/C and A/B/C/D enumerated                                   |
+| 5  | **T02 disproved as written**: `buildcacheDirs` (12 mount-side dirs) vs the reap list (home-path inventory) differ on 11 of 16 names                                                     | measured 5 shared / 7 mount-only / 4 reap-only; no import direction exists                                                     |
+| 6  | **T04**: `pkgs/systemnix-lint/README.md`, 10-row inventory with verified `file:line` callers, severity model, exit contract, and the negative fixture each rule needs                   | 175 lines; reachability census (2 of 10 reachable, 0 of those ever built)                                                      |
+| 7  | **T05**: module, exit contract 0/1/2, rule registry with sorted binary search, staged scoping, `-selftest` harness, `-version/-root/-staged/-rules`                                     | `nix build .#systemnix-lint` → `l7zfiaibi50vj7dr89gdvq1man2jmzjd`                                                              |
+| 8  | **T07**: rule `todo-bulk` + 13 test legs                                                                                                                                                | 7-case first-hand parity vs `check-todo-bulk.sh` (0/50/51/override/two×30/ticked/no-git); staged scope discriminated correctly |
+| 9  | **T08**: rule `doc-links` + 21 subtests + opt-in shell-parity test                                                                                                                      | 132 docs / 4,124 links, identical verdict; 3 injected breaks → same 3 file-target pairs, both exit 1                           |
+| 10 | **T10 (part)**: rule `pin-row-replacement`, WARN-only, 4 shape legs incl. the 24 h window                                                                                               | `go test ./internal/rules/pinrow` green                                                                                        |
+| 11 | **T11 (part)**: `checks.systemnix-lint` created **and realized** — hook builds it on eval-relevant commits, CI's build list names it                                                    | check log shows the binary's own verdict: `OK: 3 rule(s), 0 finding(s)`                                                        |
+| 12 | **T22 sharpened by measurement**: the DNS "three sources" are already one file (all four consumers import `platforms/common/dns-local.nix`); the real gap is the hand-kept 52-name list | plan row corrected; a parallel session is executing it                                                                         |
+| 13 | **Tree unblocked #1**: gatus alert description carried a systemd-escaped unit name (`…evo\x2dx2…`) → backslash → the 2026-10-12 crash-loop class                                        | rendered the description: 0 backslashes, 0 quotes                                                                              |
+| 14 | **Tree unblocked #2**: `doc-counts` re-stamped (gatus endpoints, packages 61→62)                                                                                                        | `nix build .#checks.x86_64-linux.doc-counts` green                                                                             |
+| 15 | Stray 1.8 MB compiled binary removed from the Go source dir and `.gitignore`d                                                                                                           | `git ls-files` no longer lists it; dir clean                                                                                   |
+| 16 | Plan status line + Table A rows updated to the executed state; this status report + `docs/status/README.md` addendum                                                                    | committed and pushed                                                                                                           |
 
 ---
 
 ## b. PARTIALLY DONE
 
-| Item | What exists | What is missing |
-| --- | --- | --- |
-| **T11 — one gate set, three entry points** | flake check exists and is realized; hook builds it; CI names it | **no `-staged` hook replacement yet**, so nothing new refuses a real commit; **no shell leg deleted**; no negative leg proving the check refuses a violation |
-| **T10 — four small source rules** | `pin-row-replacement` only | `shell-nullglob`, `textfile-tmp`, push-protection literals, history scan |
-| **W2 overall (T04-T12)** | 3 of 10 rules ported, wiring half done | `todo-system` (569 L, 8 legs), `serviceconfig-merge`, `doc-counts` half of T08 (already a Nix check), `go-deps`, `history-secrets`, `negative-test-lints` group |
-| **Parity proof for the check itself** | the check runs the rules and its log proves the registry size | never proven to *fail* on a known-bad tree (guardrail 4/10 of the plan says that is the standard) |
-| **Plan bookkeeping** | status line, T01/T02/T03/T04/T05/T07/T08/T10/T11/T22 rows updated | Table B step rows (S17-S38) still show the pre-execution wording; §3 ladder percentages are the plan's estimates, not measurements |
-| **T05 wiring shape** | flat `pkgs/systemnix-lint.nix` (house pattern, same as `nix-import-lint.nix`) | the plan row says `pkgs/default.nix`; divergence noted, plan text not rewritten |
+| Item                                       | What exists                                                                   | What is missing                                                                                                                                                 |
+| ------------------------------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **T11 — one gate set, three entry points** | flake check exists and is realized; hook builds it; CI names it               | **no `-staged` hook replacement yet**, so nothing new refuses a real commit; **no shell leg deleted**; no negative leg proving the check refuses a violation    |
+| **T10 — four small source rules**          | `pin-row-replacement` only                                                    | `shell-nullglob`, `textfile-tmp`, push-protection literals, history scan                                                                                        |
+| **W2 overall (T04-T12)**                   | 3 of 10 rules ported, wiring half done                                        | `todo-system` (569 L, 8 legs), `serviceconfig-merge`, `doc-counts` half of T08 (already a Nix check), `go-deps`, `history-secrets`, `negative-test-lints` group |
+| **Parity proof for the check itself**      | the check runs the rules and its log proves the registry size                 | never proven to _fail_ on a known-bad tree (guardrail 4/10 of the plan says that is the standard)                                                               |
+| **Plan bookkeeping**                       | status line, T01/T02/T03/T04/T05/T07/T08/T10/T11/T22 rows updated             | Table B step rows (S17-S38) still show the pre-execution wording; §3 ladder percentages are the plan's estimates, not measurements                              |
+| **T05 wiring shape**                       | flat `pkgs/systemnix-lint.nix` (house pattern, same as `nix-import-lint.nix`) | the plan row says `pkgs/default.nix`; divergence noted, plan text not rewritten                                                                                 |
 
 ---
 
@@ -62,11 +62,11 @@
 
 ## d. TOTALLY FUCKED UP (mine, in order of severity)
 
-1. **I broke the eval window myself.** I wrote `pkgs/systemnix-lint.nix` and wired it into `flake/parts/packages.nix` *before* `pkgs/systemnix-lint/` existed. `lib.sources.cleanSource` on a missing path throws, so every evaluation touching `packages` was broken until I created the directory minutes later. `nix build` told me with "Path 'pkgs/systemnix-lint' is not tracked by Git"; I should have written the derivation and its source in one batch. This is the exact trap the repo documents for the inverse case (an untracked module file).
+1. **I broke the eval window myself.** I wrote `pkgs/systemnix-lint.nix` and wired it into `flake/parts/packages.nix` _before_ `pkgs/systemnix-lint/` existed. `lib.sources.cleanSource` on a missing path throws, so every evaluation touching `packages` was broken until I created the directory minutes later. `nix build` told me with "Path 'pkgs/systemnix-lint' is not tracked by Git"; I should have written the derivation and its source in one batch. This is the exact trap the repo documents for the inverse case (an untracked module file).
 2. **A 1.8 MB compiled binary was committed into the source tree.** The first subagent ran a build that dropped `pkgs/systemnix-lint/systemnix-lint`; the daemon swept it into `cffa99a5b`. My first prompt did not forbid it — my second one did. Removed and `.gitignore`d, but it is in history.
 3. **Four of six commit messages were destroyed by the auto-commit daemon.** I staged and committed in two steps twice, and the daemon won each race (`chore: auto-commit N changed file(s)`), so the most substantive commit — three rules + registry wiring — sits in history under a heuristic message. I amended only where the batch was exclusively mine (correctly), but I should have committed with `git add … && git commit …` in a single invocation every time.
 4. **My own parity harness produced garbage on the first run and I read it as a code defect.** `printf -- '<format>'` in the agent shell prints `--` and drops arguments (a documented trap), so my scratch repo had one line instead of 51 and every case reported "shell 0, go 0". A sanity check on the staged-diff count exposed it; the first verdict table was worthless.
-5. **I never proved the new check can fail.** Its green log shows three rules ran; nothing shows it *refuses* a violation. By this repo's own doctrine (plan guardrails 4 and 10) that is an unproven gate, not a working one.
+5. **I never proved the new check can fail.** Its green log shows three rules ran; nothing shows it _refuses_ a violation. By this repo's own doctrine (plan guardrails 4 and 10) that is an unproven gate, not a working one.
 6. **I chased a moving doc count three times.** The gatus endpoint number crossed 333 → 332 → 333 inside an hour while a parallel session worked the infra-health wave. Each re-stamp cost an 8-minute flake check. I should have read `git log` on the file, seen the wave was active, and re-stamped once at the end.
 7. **I claimed value I did not deliver.** The plan says W1 is "the 1% that delivers 51%"; what W1 actually produced is one 75-line deletion plus two disproofs. The plan's percentages were estimates and I did not correct them where the measurement contradicted them.
 8. **No full `nix flake check` after the final registry wiring.** The daemon committed `all.go` with `--no-verify`; I verified the single check derivation and the Go tests instead. The whole-tree walk is unverified since the third rule landed.
@@ -93,8 +93,9 @@
 ## f. NEXT — 50 concrete items, in the order I would take them
 
 **Deadline-critical (this wave's integrity)**
+
 1. Run `nix flake check --no-build --all-systems` on current master and record the verdict (unverified since the third rule landed).
-2. Add a negative leg to `checks.systemnix-lint`: a fixture tree with a broken link and a staged bulk row, asserting the check *fails* (guardrail 4).
+2. Add a negative leg to `checks.systemnix-lint`: a fixture tree with a broken link and a staged bulk row, asserting the check _fails_ (guardrail 4).
 3. Add the `systemnixlint` group to `scripts/negative-test-lints.sh`, one neutered-rule case per ported rule (T12).
 4. Switch the pre-commit leg for the three ported rules to `systemnix-lint -staged`, keeping the shell invocation as a second opinion for one commit.
 5. After that commit proves both agree, delete `scripts/check-todo-bulk.sh` and `scripts/check-doc-links.sh` plus their hook and CI legs — the same commit as the switch, never before.

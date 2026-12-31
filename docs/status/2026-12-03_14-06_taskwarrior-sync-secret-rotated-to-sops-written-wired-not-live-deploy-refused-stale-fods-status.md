@@ -16,23 +16,23 @@ Owner (after `task show sync.encryption_secret` printed the derived value): make
 
 ## 3. What was done, with evidence
 
-| # | Step | State | Evidence |
-|---|------|-------|----------|
-| 1 | Read module + client config | done | `modules/nixos/services/taskchampion.nix` sets no key (server holds none); the secret lived only in `platforms/common/programs/taskwarrior.nix:42` |
-| 2 | Checked the blast radius of rotating | done | `sudo sqlite3` on `/var/lib/taskchampion-sync-server/taskchampion-sync-server.sqlite3`: 0 rows in `clients`, 0 in `versions`; `task count` = 0 locally. Nothing is encrypted with the old value on the server |
-| 3 | Generated + encrypted the new value | done | `openssl rand -hex 32` piped straight into `sops -e --filename-override` (public-key path, no sudo, value never on a command line). `platforms/nixos/secrets/taskwarrior.yaml`, mode 0600, `git add -f` (the `secrets*` ignore rule) |
-| 4 | Decrypt check | done | `sops -d --extract` with the host age key: 64 chars, all hex, not the old value |
-| 5 | Declared secret + template | done | `modules/nixos/services/sops.nix`: `mkSecrets "taskwarrior.yaml"` guarded by `svcEnabled "taskchampion-config"`; template `taskwarrior-sync-config` (`lars:users`, 0400) with content `sync.encryption_secret=<placeholder>` |
-| 6 | Client include | done | `platforms/common/programs/taskwarrior.nix`: `syncEncryptionSecret` binding and `sync.encryption_secret` key removed; `extraConfig` starts with `include /run/secrets/taskwarrior-sync-config` on Linux only |
-| 7 | evo-x2 toplevel eval | done | green at `a733d913f` (`…evo-x2-27.05.20261201.c555305.drv`) and again at `43edc65ba` after the hash repairs; `nix eval` of the config shows the template (34 chars), the secret (owner `lars`, key name, sopsFile) and the `include` line at the head of `extraConfig` |
-| 8 | Value types | done | `scripts/sops-value-types.sh`: 88 declared keyed secrets in 39 files, 0 not a string (was 87 before this key) |
-| 9 | Leak scan | done | `git grep -F` of the new value: 0 files; `git log --all -S`: 0 commits; `~/.config/task`, `~/.taskrc`, `fish_history`: 0 |
-| 10 | Formatting | done | `nix fmt -- --fail-on-change` on the two touched `.nix` files: canonical (it reindented the `extraConfig` concatenation) |
-| 11 | Docs | done | runbook `docs/services/taskchampion.md` (new "Encryption secret" bullet under Ops, client-usage bullet rewritten from module truth), `CHANGELOG.md` entry, sops skill file table row. The skill file sits behind the `.crush` symlink and is not tracked from this repo |
-| 12 | Deploy attempt 1 (10:28) | refused | exit 12: memory-emergency-guard tripped 2058 s earlier, gate needs 60 min |
-| 13 | Deploy attempt 2 (11:54) | refused | exit 1 after 2790 s: stale `vendorHash` set (below). sops gate green (44 files decrypt, manifest check-mode green); flake check + evo-x2 eval green by then |
-| 14 | In-repo hash repair | done | `scripts/fod-hash-diff.sh <log> --apply`: `buildflow` + `erraudit` in `lib/lars-packages.nix`, `signoz-otel-collector` in `modules/nixos/services/_signoz-packages.nix`. Daemon commit `90bbfd471` |
-| 15 | Deploy attempt 3 (14:04) | not mine | a deploy started at 14:04:34 from another session; outcome unknown at report time |
+| #  | Step                                 | State    | Evidence                                                                                                                                                                                                                                                                |
+| -- | ------------------------------------ | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Read module + client config          | done     | `modules/nixos/services/taskchampion.nix` sets no key (server holds none); the secret lived only in `platforms/common/programs/taskwarrior.nix:42`                                                                                                                      |
+| 2  | Checked the blast radius of rotating | done     | `sudo sqlite3` on `/var/lib/taskchampion-sync-server/taskchampion-sync-server.sqlite3`: 0 rows in `clients`, 0 in `versions`; `task count` = 0 locally. Nothing is encrypted with the old value on the server                                                           |
+| 3  | Generated + encrypted the new value  | done     | `openssl rand -hex 32` piped straight into `sops -e --filename-override` (public-key path, no sudo, value never on a command line). `platforms/nixos/secrets/taskwarrior.yaml`, mode 0600, `git add -f` (the `secrets*` ignore rule)                                    |
+| 4  | Decrypt check                        | done     | `sops -d --extract` with the host age key: 64 chars, all hex, not the old value                                                                                                                                                                                         |
+| 5  | Declared secret + template           | done     | `modules/nixos/services/sops.nix`: `mkSecrets "taskwarrior.yaml"` guarded by `svcEnabled "taskchampion-config"`; template `taskwarrior-sync-config` (`lars:users`, 0400) with content `sync.encryption_secret=<placeholder>`                                            |
+| 6  | Client include                       | done     | `platforms/common/programs/taskwarrior.nix`: `syncEncryptionSecret` binding and `sync.encryption_secret` key removed; `extraConfig` starts with `include /run/secrets/taskwarrior-sync-config` on Linux only                                                            |
+| 7  | evo-x2 toplevel eval                 | done     | green at `a733d913f` (`…evo-x2-27.05.20261201.c555305.drv`) and again at `43edc65ba` after the hash repairs; `nix eval` of the config shows the template (34 chars), the secret (owner `lars`, key name, sopsFile) and the `include` line at the head of `extraConfig`  |
+| 8  | Value types                          | done     | `scripts/sops-value-types.sh`: 88 declared keyed secrets in 39 files, 0 not a string (was 87 before this key)                                                                                                                                                           |
+| 9  | Leak scan                            | done     | `git grep -F` of the new value: 0 files; `git log --all -S`: 0 commits; `~/.config/task`, `~/.taskrc`, `fish_history`: 0                                                                                                                                                |
+| 10 | Formatting                           | done     | `nix fmt -- --fail-on-change` on the two touched `.nix` files: canonical (it reindented the `extraConfig` concatenation)                                                                                                                                                |
+| 11 | Docs                                 | done     | runbook `docs/services/taskchampion.md` (new "Encryption secret" bullet under Ops, client-usage bullet rewritten from module truth), `CHANGELOG.md` entry, sops skill file table row. The skill file sits behind the `.crush` symlink and is not tracked from this repo |
+| 12 | Deploy attempt 1 (10:28)             | refused  | exit 12: memory-emergency-guard tripped 2058 s earlier, gate needs 60 min                                                                                                                                                                                               |
+| 13 | Deploy attempt 2 (11:54)             | refused  | exit 1 after 2790 s: stale `vendorHash` set (below). sops gate green (44 files decrypt, manifest check-mode green); flake check + evo-x2 eval green by then                                                                                                             |
+| 14 | In-repo hash repair                  | done     | `scripts/fod-hash-diff.sh <log> --apply`: `buildflow` + `erraudit` in `lib/lars-packages.nix`, `signoz-otel-collector` in `modules/nixos/services/_signoz-packages.nix`. Daemon commit `90bbfd471`                                                                      |
+| 15 | Deploy attempt 3 (14:04)             | not mine | a deploy started at 14:04:34 from another session; outcome unknown at report time                                                                                                                                                                                       |
 
 ## 4. The deploy blocker (pre-existing, not caused by this change)
 
@@ -49,6 +49,7 @@ Earlier in the session, between 10:28 and 11:54, another session's `flake.lock` 
 ## 5. Work classification
 
 ### a) Fully done
+
 - Random secret generated, sops-encrypted, decrypt-proven, committed.
 - Secret + template declared, guarded on the owning service.
 - Client config: old derivation removed, `include` wired, Linux-only.
@@ -57,6 +58,7 @@ Earlier in the session, between 10:28 and 11:54, another session's `flake.lock` 
 - Three in-repo stale `vendorHash`es repaired (side finding, needed for any deploy).
 
 ### b) Partially done
+
 - **Delivery.** The change exists only in the repo. Steps that need a deploy and are still open:
   1. `/run/secrets/taskwarrior-sync-config` exists, `lars:users 0400`, content is `sync.encryption_secret=` + the new value.
   2. `~/.config/task/home-manager-taskrc` contains the `include` line and neither the old nor the new value.
@@ -65,11 +67,13 @@ Earlier in the session, between 10:28 and 11:54, another session's `flake.lock` 
 - **macOS client.** Gets the same taskrc WITHOUT the secret include (no sops on darwin), so `task sync` there has no encryption secret until the owner sets it by hand. Not documented outside the runbook bullet.
 
 ### c) Not started
+
 - Upstream `vendorHash` fixes for the 4 flakes + `cv` NOT REALISED diagnosis.
 - TODO queue rows for the follow-ups (see §7).
 - Non-NixOS clients (macOS, any phone) given the new value.
 
 ### d) Totally fucked up
+
 - **A 58-minute blind wait.** My first background job was a plain `sleep`-until-window loop with no output; I blocked on it with `wait=true` and reported nothing for an hour. The owner had to ask twice whether the wait was expected.
 - **A retry loop that would have cost 46 minutes per failure.** After the 11:54 refusal I armed a poller that re-fired a full deploy every 10 minutes on a green eval, although the eval was green and the blocker was the FOD gate. Killed before the second iteration. Each refused attempt also runs `systemctl reset-failed` (clears the health checker's strike ledgers) and takes 2790 s.
 - **CHANGELOG near-miss.** My edit's `old_string` swallowed the head of the next bullet (`- **The pre-commit hook's flake-check skip predicate knows`). Caught in the same step by reading the diff and repaired; the daemon then committed the broken AND fixed states as two commits (`4386ab160`, `a733d913f`), so the intermediate commit has a mangled line.
@@ -78,6 +82,7 @@ Earlier in the session, between 10:28 and 11:54, another session's `flake.lock` 
 - **First deploy attempt was doomed on entry.** I checked PSI, `MemAvailable` and flock holders but not `/var/lib/memory-emergency-guard/last-trip`. The entry gate refused in seconds.
 
 ### e) What I should have done better
+
 - Read the status-report pre-read BEFORE promising a deploy; state the blocker in the first answer.
 - Background waits: print progress to the log file every cycle and poll it with short `job_output` calls instead of one blocking wait.
 - Never loop a deploy: gate on the specific failing check (`scripts/pre-deploy-check.sh --section-11-only`) before firing.

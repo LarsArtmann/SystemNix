@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 d9dee340 —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Dec 01 03:54:16 evo-x2 kernel: Linux version 7.3.6 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1795419864
 Dec 01 03:54:16 evo-x2 kernel: Command line: initrd=\EFI\nixos\qf7inwllv5hwcph3gf3kbfx34qza0bmg-initrd-linux-7.3.6-initrd.efi init=/nix/store/q0g8bhvcj9jfzx8di472p66kbxgajwym-nixos-system-evo-x2-26.11.20261124.58d0d3e/init iommu.passthrough=0 crash_kexec_post_notifiers tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Dec 01 03:54:16 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Dec 02 14:28:52 evo-x2 systemd[1]: discordsync-io-metrics.service: Deactivated successfully.
 Dec 02 14:28:52 evo-x2 systemd[1]: Finished DiscordSync unit disk-I/O textfile collector for node_exporter.
@@ -30,6 +32,7 @@ Dec 02 14:28:53 evo-x2 cv[4188086]: INFO  Health check completed overall_status=
 ```
 
 ## Census
+
 - oom-lines: 0
 - oom kill-pass join: 0 killed process(es) — 0 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 4883
@@ -37,14 +40,17 @@ Dec 02 14:28:53 evo-x2 cv[4188086]: INFO  Health check completed overall_status=
 - kernel panic/BUG/oops lines: 0 (real kernel crash signatures only: Oops:, Kernel panic, kernel BUG, BUG:, general protection fault, unable to handle kernel paging request; command-line echoes and [drm] lines are not counted)
 
 ## Kernel OOM lines (all)
+
 ```
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 Dec 01 03:54:24 evo-x2 post-crash-calm-gate[1469]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 5 min ago (window 60 min).
 Dec 01 03:55:54 evo-x2 post-crash-calm-gate[32865]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 7 min ago (window 60 min).
@@ -4932,6 +4938,7 @@ Dec 02 14:28:52 evo-x2 systemd[1]: memory-emergency-guard.service: Deactivated s
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 Dec 01 03:59:56 evo-x2 thermal-pstate-guard-check[112864]: thermal-pstate-guard: THERMAL THROTTLE ENTER: amd_pstate -> guided after 2x hot ticks: k10temp=96C(hi:95/lo:80)
 Dec 01 04:05:59 evo-x2 thermal-pstate-guard-check[309141]: thermal-pstate-guard: THERMAL THROTTLE EXIT: amd_pstate restored to active + performance after 30x cool ticks: k10temp=62C(hi:95/lo:80)
@@ -5247,6 +5254,7 @@ Dec 02 14:01:16 evo-x2 thermal-pstate-guard-check[3043093]: thermal-pstate-guard
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 ```
 
@@ -5278,6 +5286,7 @@ archive_hits=0
 fetch=ok
 
 Records (17; dump order, highest part first: Part1 holds the newest lines):
+
 ```
 - record=Panic#1 Part17 archive=1796218135/001/dmesg-efi_pstore-179621813517001 bytes=1672 first-line: <30>[    6.093147] systemd[1]: Platform Persistent Storage Archival skipped, unmet condition check ConditionDirectoryNotEmpty=/sys/fs/pstore
 - record=Panic#1 Part16 archive=1796218135/001/dmesg-efi_pstore-179621813516001 bytes=1689 first-line: <30>[    6.137748] systemd[1]: Finished Load/Save OS Random Seed.
@@ -5307,5 +5316,6 @@ Death window per M22: [journal cut -> next boot], epoch-ns UTC. At a watchdog de
 Window: 1796218133000000000 -> 1796218135000000000 epoch-ns UTC (2026-12-02 13:28:53 -> 2026-12-02 13:28:55 UTC)
 Control window (positive control, 2026-11-26): 1796217533000000000 -> 1796218133000000000 epoch-ns UTC (2026-12-02 13:18:53 -> 2026-12-02 13:28:53 UTC), the 600 s before the cut; the verdict below rests on BOTH windows, so 0 rows after the cut alone are never read as a dead pipeline.
 Verdict: alive-behind. The pipeline was alive BEFORE the journal cut: the control window (the 600 s before the cut) holds 16698 row(s), newest 1796218127129802000 = 2026-12-02 13:28:47 UTC, 5 s before the cut. The death window holds 0 rows because the remote tail is BEHIND the journal cut, so the empty window is NOT evidence of a dead pipeline (until 2026-11-26 this state was reported as a dark pipeline). ClickHouse holds nothing newer than the cut: the final flush gap of the journal is NOT covered by the remote tail for this boot.
+
 ```
 ```

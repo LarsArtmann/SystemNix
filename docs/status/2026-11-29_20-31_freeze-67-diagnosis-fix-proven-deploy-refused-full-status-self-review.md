@@ -43,8 +43,8 @@ gen-1035. Actions of the resumed session, in order:
    `crm-alarm-projection-lag`, `pim-sync` and `service-health-check` are timer runs that failed at
    21:27–21:39, not crash leftovers; `inboxclean-sync` and `browser-history-agent` recovered on their
    own. A switch starts `post-crash-calm-gate` and `journal-serve` again (both wanted by
-`multi-user.target`); `signoz-provision` is wanted by `signoz.service`, so it only runs when that
-unit restarts or somebody starts it.
+   `multi-user.target`); `signoz-provision` is wanted by `signoz.service`, so it only runs when that
+   unit restarts or somebody starts it.
 
 The outcome of the deploy and its live verification follows in the next update block.
 
@@ -83,36 +83,36 @@ Ledger row #67: `docs/agents/stability.md`.
 
 ## a) FULLY DONE (verified)
 
-| # | What | Proof |
-| - | ---- | ----- |
-| 1 | Cause chain end to end: regression commit → timer restart → four scrubs → six no-match zone-6 trips → hung-task panic | journal, kernel dump, `git diff`, unit diff gen-1034/1035 |
-| 2 | The 23 s boot explained (kdump capture boot, `elfcorehdr=` on its cmdline) | `journalctl -b 40396d10`, capture-boot journal lines |
-| 3 | Evidence pulls for both crashed boots, committed | `docs/status/tasks/2026-11-29_14-44_boot-56ba232e-evidence-pull.md`, `…_14-43_boot-40396d10-evidence-pull.md` |
-| 4 | Ledger row #67 + autopsy rule "read `vmcore-dmesg.txt` before proposing a family" | `docs/agents/stability.md` (HEAD) |
-| 5 | Fix: the `// { timers = …; }` tail replaced by `imports`, so the module system merges the catch-up timers | `platforms/nixos/system/snapshots.nix` |
-| 6 | Two eval-time assertions: every hand-declared timer exists; scrub timer `Persistent == false` | same; fire in every evo-x2 toplevel eval |
-| 7 | Negative-test legs for both assertions (`eval_case scrub …`) | `scripts/negative-test-lints.sh` |
-| 8 | Scrub guard takes `flock` before its checks and holds it through the btrfs waiter: one scrub at a time | same; `/mnt/hot` added to the `After=` start order |
-| 9 | `btrfs-scrub@mnt-hot.service` added to both churn lists | `memory-emergency-guard.nix`, `agent-unit-control.nix` |
-| 10 | `tests/test-scrub-guard.nix` made buildable (declared input, stubs without heredoc) + scenarios 4 and 5 | VM test `scrub-guard`: all 5 scenarios passed |
-| 11 | Verification battery | toplevel eval rc=0; toplevel build rc=0 on `802f1adc6`+fix (1 m 33 s) and `cc8f1f1db`+fix (2 m 07 s); negative harness scrub group 4/4; guard-sim host 14/14 and units 4/4; pinned formatter 0 changed |
-| 12 | Fix ported to the shared tree; HEAD's five files are byte-identical to the verified worktree | `diff` SAME ×5 at HEAD `cfba2cd3c` |
-| 13 | TODO: "Make kdump capture one cut" closed in both surfaces, NOW bullet removed; `hung_task_panic` decision row updated; two new `[decision]` rows | `TODO_LIST.md`, `docs/todo/stability.md` |
-| 14 | Runbooks: guard ("four scrubs" + known gap), kdump ("proven by a real panic"), AGENTS.md lesson bullet | HEAD |
-| 15 | Diagnosis report written; its deploy placeholder replaced with the real outcome | the 17-20 report, §e |
-| 16 | Post-deploy verification probe written and baselined against the live system | `~/.cache/crash-20261129/post-deploy-verify.sh` |
+| #  | What                                                                                                                                              | Proof                                                                                                                                                                                                  |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1  | Cause chain end to end: regression commit → timer restart → four scrubs → six no-match zone-6 trips → hung-task panic                             | journal, kernel dump, `git diff`, unit diff gen-1034/1035                                                                                                                                              |
+| 2  | The 23 s boot explained (kdump capture boot, `elfcorehdr=` on its cmdline)                                                                        | `journalctl -b 40396d10`, capture-boot journal lines                                                                                                                                                   |
+| 3  | Evidence pulls for both crashed boots, committed                                                                                                  | `docs/status/tasks/2026-11-29_14-44_boot-56ba232e-evidence-pull.md`, `…_14-43_boot-40396d10-evidence-pull.md`                                                                                          |
+| 4  | Ledger row #67 + autopsy rule "read `vmcore-dmesg.txt` before proposing a family"                                                                 | `docs/agents/stability.md` (HEAD)                                                                                                                                                                      |
+| 5  | Fix: the `// { timers = …; }` tail replaced by `imports`, so the module system merges the catch-up timers                                         | `platforms/nixos/system/snapshots.nix`                                                                                                                                                                 |
+| 6  | Two eval-time assertions: every hand-declared timer exists; scrub timer `Persistent == false`                                                     | same; fire in every evo-x2 toplevel eval                                                                                                                                                               |
+| 7  | Negative-test legs for both assertions (`eval_case scrub …`)                                                                                      | `scripts/negative-test-lints.sh`                                                                                                                                                                       |
+| 8  | Scrub guard takes `flock` before its checks and holds it through the btrfs waiter: one scrub at a time                                            | same; `/mnt/hot` added to the `After=` start order                                                                                                                                                     |
+| 9  | `btrfs-scrub@mnt-hot.service` added to both churn lists                                                                                           | `memory-emergency-guard.nix`, `agent-unit-control.nix`                                                                                                                                                 |
+| 10 | `tests/test-scrub-guard.nix` made buildable (declared input, stubs without heredoc) + scenarios 4 and 5                                           | VM test `scrub-guard`: all 5 scenarios passed                                                                                                                                                          |
+| 11 | Verification battery                                                                                                                              | toplevel eval rc=0; toplevel build rc=0 on `802f1adc6`+fix (1 m 33 s) and `cc8f1f1db`+fix (2 m 07 s); negative harness scrub group 4/4; guard-sim host 14/14 and units 4/4; pinned formatter 0 changed |
+| 12 | Fix ported to the shared tree; HEAD's five files are byte-identical to the verified worktree                                                      | `diff` SAME ×5 at HEAD `cfba2cd3c`                                                                                                                                                                     |
+| 13 | TODO: "Make kdump capture one cut" closed in both surfaces, NOW bullet removed; `hung_task_panic` decision row updated; two new `[decision]` rows | `TODO_LIST.md`, `docs/todo/stability.md`                                                                                                                                                               |
+| 14 | Runbooks: guard ("four scrubs" + known gap), kdump ("proven by a real panic"), AGENTS.md lesson bullet                                            | HEAD                                                                                                                                                                                                   |
+| 15 | Diagnosis report written; its deploy placeholder replaced with the real outcome                                                                   | the 17-20 report, §e                                                                                                                                                                                   |
+| 16 | Post-deploy verification probe written and baselined against the live system                                                                      | `~/.cache/crash-20261129/post-deploy-verify.sh`                                                                                                                                                        |
 
 ## b) PARTIALLY DONE
 
-| # | What | What is missing |
-| - | ---- | --------------- |
+| # | What                                                                          | What is missing                                                                                                                                                                                       |
+| - | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 | **Deploy.** Toplevel proven on `cc8f1f1db`+fix; one gated attempt at 17:17:53 | Refused rc=12: "I/O PSI some avg10 = 21.45% (>= 20%) WITH disk busy = 101.1%"; not retried. At 20:31: io PSI avg10 10.4 %, last guard trip 19:05:32 (86 min), so both entry gates read permissive now |
-| 2 | Negative harness on the final deploy base | Ran on `802f1adc6`+fix only; `cc8f1f1db` differs by `cv.nix` alone, patch identical |
-| 3 | `kernel.hung_task_panic` | Evidence gathered and the decision row updated; value unchanged (1) |
-| 4 | Guard zone-6 "no first rung" | Documented in the runbook + decision row; code unchanged (ratified action table) |
-| 5 | kdump capture boot starts the whole fleet | Decision row written; nothing changed |
-| 6 | TODO gate | My TODO edits were committed by the daemon; I did not run `scripts/check-todo-system.sh` on them |
-| 7 | Shared-tree deployability | I found the 16:4x blocker (`sane-backends` passthru under the 15:00 lock float); by 17:21 other sessions' deploys reached check §11, so someone resolved it. Not re-verified by me |
+| 2 | Negative harness on the final deploy base                                     | Ran on `802f1adc6`+fix only; `cc8f1f1db` differs by `cv.nix` alone, patch identical                                                                                                                   |
+| 3 | `kernel.hung_task_panic`                                                      | Evidence gathered and the decision row updated; value unchanged (1)                                                                                                                                   |
+| 4 | Guard zone-6 "no first rung"                                                  | Documented in the runbook + decision row; code unchanged (ratified action table)                                                                                                                      |
+| 5 | kdump capture boot starts the whole fleet                                     | Decision row written; nothing changed                                                                                                                                                                 |
+| 6 | TODO gate                                                                     | My TODO edits were committed by the daemon; I did not run `scripts/check-todo-system.sh` on them                                                                                                      |
+| 7 | Shared-tree deployability                                                     | I found the 16:4x blocker (`sane-backends` passthru under the 15:00 lock float); by 17:21 other sessions' deploys reached check §11, so someone resolved it. Not re-verified by me                    |
 
 ## c) NOT STARTED
 
@@ -242,13 +242,13 @@ Ledger row #67: `docs/agents/stability.md`.
 **HARVESTED**, new rows on both surfaces (queue one-liner + library entry; five new queue rows,
 over the intake cap of three under its incident exception):
 
-| §f item | Row (library) |
-| ------- | ------------- |
-| 17 | `docs/todo/pipeline.md` → "Pre-commit lint: reject a shallow `// { … }` merge on a `systemd`/`services`/`timers` key inside one module's config literal" |
+| §f item    | Row (library)                                                                                                                                                                                                |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 17         | `docs/todo/pipeline.md` → "Pre-commit lint: reject a shallow `// { … }` merge on a `systemd`/`services`/`timers` key inside one module's config literal"                                                     |
 | 11, 12, 30 | `docs/todo/stability.md` → "Autopsy tooling reads the kernel dump: `crash-triage.sh` takes its verdict from `vmcore-dmesg.txt` and labels the capture boot; `boot-evidence-pull.sh` renders the dump's tail" |
-| 14, 18 | `docs/todo/pipeline.md` → "Mirror every freeze-class `throwIfNot` in `flake/parts/checks/selftests.nix` into `config.assertions` of the module it guards (scrub lock first)" |
-| 15 | `docs/todo/stability.md` → "Scrub guard: add a guard-trip-recency check before a scrub starts (`maintenance-entry-gate`, the btrbk admission precedent)" |
-| 22 | `docs/todo/stability.md` → "Eval-pin scrub coverage of the guard lists: every `btrfs-scrub@<mount>.service` instance must be in `ioChurnUnits` and in `agent-unit-control.units`" |
+| 14, 18     | `docs/todo/pipeline.md` → "Mirror every freeze-class `throwIfNot` in `flake/parts/checks/selftests.nix` into `config.assertions` of the module it guards (scrub lock first)"                                 |
+| 15         | `docs/todo/stability.md` → "Scrub guard: add a guard-trip-recency check before a scrub starts (`maintenance-entry-gate`, the btrbk admission precedent)"                                                     |
+| 22         | `docs/todo/stability.md` → "Eval-pin scrub coverage of the guard lists: every `btrfs-scrub@<mount>.service` instance must be in `ioChurnUnits` and in `agent-unit-control.units`"                            |
 
 **HARVESTED**, `UPDATE` clauses on existing library rows (their queue one-liners are pointers and
 stay as they are): 10 → "`kernel.hung_task_panic`: keep 1 or relax" (the seven earlier

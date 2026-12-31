@@ -36,18 +36,18 @@
 
 ## §0. Live state at 16:08 CET (read back, not remembered)
 
-| What | State |
-| --- | --- |
-| SystemNix HEAD | `9b7110c7a` (daemon commits every few minutes); tree clean at 16:07 |
-| Lock (HEAD) | media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06`, branching-flow `f133030fd` |
-| Profile / running | `system-1041-link` / `nixos-system-evo-x2-27.05.20261201.c555305` (unchanged since 12-06 19:23) |
-| Hub binary | `atlas-36dadcb`, no `--auth-oidc-*` flags, passkey-only, registration open |
-| Door (16:07) | login page 200 with the Pocket ID button, begin 500, 2 nil-pointer panics in the journal since 11:00 |
-| Hub identity DB | `/var/lib/media-atlas/identity.db`: `users_view` 0, `events` 0, `user_sessions` 0 (read-only, 11:47): the single account slot is free, no junk account exists |
-| Pocket ID clients | 13 secret files under `/var/lib/pocket-id/client-secrets/`, none for `media-atlas` (11:45) |
-| Deploy holders (16:08) | one foreign deploy + its pre-deploy-check, started 16:06:15 from the shared tree; no watcher of mine armed |
-| Pressure (16:07) | io PSI some avg10 14.72 %, avg300 19.96 %, load 51; last guard trip 16:07:54 |
-| Upstream media-atlas | HEAD `268045e`, lock rev `cec668d` is 2 commits behind it; CSRF deadlock present at both |
+| What                   | State                                                                                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| SystemNix HEAD         | `9b7110c7a` (daemon commits every few minutes); tree clean at 16:07                                                                                           |
+| Lock (HEAD)            | media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06`, branching-flow `f133030fd`                                                              |
+| Profile / running      | `system-1041-link` / `nixos-system-evo-x2-27.05.20261201.c555305` (unchanged since 12-06 19:23)                                                               |
+| Hub binary             | `atlas-36dadcb`, no `--auth-oidc-*` flags, passkey-only, registration open                                                                                    |
+| Door (16:07)           | login page 200 with the Pocket ID button, begin 500, 2 nil-pointer panics in the journal since 11:00                                                          |
+| Hub identity DB        | `/var/lib/media-atlas/identity.db`: `users_view` 0, `events` 0, `user_sessions` 0 (read-only, 11:47): the single account slot is free, no junk account exists |
+| Pocket ID clients      | 13 secret files under `/var/lib/pocket-id/client-secrets/`, none for `media-atlas` (11:45)                                                                    |
+| Deploy holders (16:08) | one foreign deploy + its pre-deploy-check, started 16:06:15 from the shared tree; no watcher of mine armed                                                    |
+| Pressure (16:07)       | io PSI some avg10 14.72 %, avg300 19.96 %, load 51; last guard trip 16:07:54                                                                                  |
+| Upstream media-atlas   | HEAD `268045e`, lock rev `cec668d` is 2 commits behind it; CSRF deadlock present at both                                                                      |
 
 ## §a. FULLY DONE (verified this run)
 
@@ -252,16 +252,16 @@ Carried from the 11:13 report, not re-asked: containment of `media-atlas.service
 
 ## Evidence index
 
-| What | Where |
-| --- | --- |
-| Deploy attempt 1 | `/var/log/systemnix-deploys/2026-12-07_13-02-55.log`, copy `~/.cache/media-atlas-oidc/deploy-fire-1.log` |
-| cv FOD build log | `~/.cache/media-atlas-oidc/cv-fod.log` (`nix log /nix/store/507izdmqwpzllp339rwc61f10474zr9q-cv-9dbdad6-go-modules.drv`) |
-| Upstream test runs at `cec668d` | `~/.cache/media-atlas-oidc/upstream-go-test-2.log` (verbose, names the hanging tests) |
-| Production-posture proof | `~/.cache/media-atlas-oidc/https-posture-proof.log`; test file `…/upstream-wt/internal/identity/zz_https_posture_proof_test.go` (throwaway) |
-| Running binary's checkPhase | `~/.cache/media-atlas-oidc/atlas-36dadcb-build.log` |
-| Keep-going builds | `~/.cache/media-atlas-oidc/toplevel-keepgoing.log` (rc=1, browser-history), `…/toplevel-keepgoing-2.log` (rc=0) |
+| What                                | Where                                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Deploy attempt 1                    | `/var/log/systemnix-deploys/2026-12-07_13-02-55.log`, copy `~/.cache/media-atlas-oidc/deploy-fire-1.log`                                                           |
+| cv FOD build log                    | `~/.cache/media-atlas-oidc/cv-fod.log` (`nix log /nix/store/507izdmqwpzllp339rwc61f10474zr9q-cv-9dbdad6-go-modules.drv`)                                           |
+| Upstream test runs at `cec668d`     | `~/.cache/media-atlas-oidc/upstream-go-test-2.log` (verbose, names the hanging tests)                                                                              |
+| Production-posture proof            | `~/.cache/media-atlas-oidc/https-posture-proof.log`; test file `…/upstream-wt/internal/identity/zz_https_posture_proof_test.go` (throwaway)                        |
+| Running binary's checkPhase         | `~/.cache/media-atlas-oidc/atlas-36dadcb-build.log`                                                                                                                |
+| Keep-going builds                   | `~/.cache/media-atlas-oidc/toplevel-keepgoing.log` (rc=1, browser-history), `…/toplevel-keepgoing-2.log` (rc=0)                                                    |
 | Rollback scripts and lock snapshots | `~/.cache/media-atlas-oidc/rollback/` (`lock-rollback.sh`, `lock-rollback-n.sh`, `lock-097c1b61a.json`, `lock-e5fceca54.json`, `lock-head.json`, `metadata*.json`) |
-| Patient fire script | `~/.cache/media-atlas-oidc/deploy-fire-when-calm.sh` (`--probe` prints one verdict) |
-| Live door probe | `bash ~/.cache/media-atlas-oidc/probe/live-door.sh` |
-| DB inventory (read-only) | `bash ~/.cache/media-atlas-oidc/probe/db-inventory.sh /var/lib/media-atlas/identity.db` |
-| Sibling report | `docs/status/2026-12-07_11-58_llama-fix-continuation-fleet-lockwave-repair-deploy-blocked-three-upstream-red-tips-full-status-self-review.md` |
+| Patient fire script                 | `~/.cache/media-atlas-oidc/deploy-fire-when-calm.sh` (`--probe` prints one verdict)                                                                                |
+| Live door probe                     | `bash ~/.cache/media-atlas-oidc/probe/live-door.sh`                                                                                                                |
+| DB inventory (read-only)            | `bash ~/.cache/media-atlas-oidc/probe/db-inventory.sh /var/lib/media-atlas/identity.db`                                                                            |
+| Sibling report                      | `docs/status/2026-12-07_11-58_llama-fix-continuation-fleet-lockwave-repair-deploy-blocked-three-upstream-red-tips-full-status-self-review.md`                      |

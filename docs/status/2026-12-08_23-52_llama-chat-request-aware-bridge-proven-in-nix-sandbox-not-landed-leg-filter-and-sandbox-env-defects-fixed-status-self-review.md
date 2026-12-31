@@ -6,15 +6,15 @@
 
 **Pins (re-read them before relying on any of them).**
 
-| Fact | Value | Read at |
-| ----- | ----- | ------- |
-| Worktree | `~/.cache/llama-fix/wt`, detached at `8e8b1f816`, 8 files changed (2700 insertions, 122 deletions), all staged | 23:38 |
-| Shared tree | HEAD `fcf77d0c8`, 74 commits ahead of the worktree base, clean on my 8 paths | 23:48 |
-| Drift on my paths | none since `795189644`; two auto-commits before it (`e61d8c6ef` llama-chat.nix `ctxSize` default, `f574cee05` llama-chat.md context paragraph), hunks that do not overlap mine (a 3-way apply has not been tried yet) | 23:48 |
-| Live system | generation 1043 (`67h6lzd4…`), deployed 2026-12-08 19:21:04 by another session (deploy log `2026-12-08_17-08-36`, 7948 s) | 23:48 |
-| Live bridge | `llama-chat@.service` of generation 1043 still runs `55knf4yq…-llama-chat-proxy-conn`, the gen-1042 bridge that gates before it reads: the request-aware bridge is NOT live | 23:48 |
-| Box | io PSI some avg10 43.4 / avg60 39.7, load 37 at 23:47; avg10 43 to 71 and load 37 to 156 all segment | 23:47 |
-| Listeners | `127.0.0.1:8850`, `127.0.0.1:8851` (router up), `127.0.0.1:8107` | 23:47 |
+| Fact              | Value                                                                                                                                                                                                                 | Read at |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Worktree          | `~/.cache/llama-fix/wt`, detached at `8e8b1f816`, 8 files changed (2700 insertions, 122 deletions), all staged                                                                                                        | 23:38   |
+| Shared tree       | HEAD `fcf77d0c8`, 74 commits ahead of the worktree base, clean on my 8 paths                                                                                                                                          | 23:48   |
+| Drift on my paths | none since `795189644`; two auto-commits before it (`e61d8c6ef` llama-chat.nix `ctxSize` default, `f574cee05` llama-chat.md context paragraph), hunks that do not overlap mine (a 3-way apply has not been tried yet) | 23:48   |
+| Live system       | generation 1043 (`67h6lzd4…`), deployed 2026-12-08 19:21:04 by another session (deploy log `2026-12-08_17-08-36`, 7948 s)                                                                                             | 23:48   |
+| Live bridge       | `llama-chat@.service` of generation 1043 still runs `55knf4yq…-llama-chat-proxy-conn`, the gen-1042 bridge that gates before it reads: the request-aware bridge is NOT live                                           | 23:48   |
+| Box               | io PSI some avg10 43.4 / avg60 39.7, load 37 at 23:47; avg10 43 to 71 and load 37 to 156 all segment                                                                                                                  | 23:47   |
+| Listeners         | `127.0.0.1:8850`, `127.0.0.1:8851` (router up), `127.0.0.1:8107`                                                                                                                                                      | 23:47   |
 
 ## a) FULLY DONE (each line ran for real this segment)
 

@@ -2,15 +2,15 @@
 
 **Written:** 2026-12-23 07:25 CET. **Session:** the follow-ups of the triage of the `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` of 2026-12-19 23:35 to 23:49, from 2026-12-21 about 04:00 to 2026-12-23 07:25, cut eight times for length. **Describes `d947f1fc1`** (`git rev-parse --short HEAD` at 07:23). Earlier reports of the same session: 2026-12-21 04:01, 2026-12-21 06:34, 2026-12-22 21:55 (with its addendum and correction).
 
-| Section | Count |
-| ------- | ----- |
-| a) fully done | 12 |
-| b) partially done | 4 |
-| c) not started | 5 |
-| d) totally fucked up | 12 |
-| e) what we should improve | 10 |
-| f) next | 32 |
-| g) questions | 3 |
+| Section                   | Count |
+| ------------------------- | ----- |
+| a) fully done             | 12    |
+| b) partially done         | 4     |
+| c) not started            | 5     |
+| d) totally fucked up      | 12    |
+| e) what we should improve | 10    |
+| f) next                   | 32    |
+| g) questions              | 3     |
 
 ## Scope line
 
@@ -60,14 +60,14 @@
 
 ## 1. Live state at 07:25
 
-| What | State |
-| ---- | ----- |
-| Generation | 1082, switched by the deploy of 01:03:49 (exit 0 at 01:38:49, profile written 01:29:50); it carries §31 with the wording of 2026-12-22 and `BORG_HOST_ID`; the corrected warning of `d947f1fc1` reaches the battery with the next deploy |
-| Offsite Borg | The timer's run of 06:30:00 is in progress: past the lock where every run from 2026-12-13 to 12-22 died at 06:30:05, creating an archive against the StorageBox |
-| Timers the generation wants | 187 active, 1 inactive by design (`boot-metrics-emit.timer`, stopped by its own service) |
-| Television hook watch | Active and passing under the reshaped unit (generation 1081 and later): the last runs end `television-apply: 192.168.1.10 carries what the tree carries (check)`; the television session's work |
-| Hydra | `flakes:systemnix-evaluates` red on a `github:` tarball of a private repository (last read 2026-12-21) |
-| Tree | Clean; no lease; no worktree of this session |
+| What                        | State                                                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generation                  | 1082, switched by the deploy of 01:03:49 (exit 0 at 01:38:49, profile written 01:29:50); it carries §31 with the wording of 2026-12-22 and `BORG_HOST_ID`; the corrected warning of `d947f1fc1` reaches the battery with the next deploy |
+| Offsite Borg                | The timer's run of 06:30:00 is in progress: past the lock where every run from 2026-12-13 to 12-22 died at 06:30:05, creating an archive against the StorageBox                                                                          |
+| Timers the generation wants | 187 active, 1 inactive by design (`boot-metrics-emit.timer`, stopped by its own service)                                                                                                                                                 |
+| Television hook watch       | Active and passing under the reshaped unit (generation 1081 and later): the last runs end `television-apply: 192.168.1.10 carries what the tree carries (check)`; the television session's work                                          |
+| Hydra                       | `flakes:systemnix-evaluates` red on a `github:` tarball of a private repository (last read 2026-12-21)                                                                                                                                   |
+| Tree                        | Clean; no lease; no worktree of this session                                                                                                                                                                                             |
 
 ## a) FULLY DONE
 
@@ -131,40 +131,40 @@
 
 Ranked by impact. "Who": agent, owner, or the session that owns the module. "State": in the queue or a library (read), or new.
 
-| # | Task | Impact | Effort | Category | Who, state |
-| - | ---- | ------ | ------ | -------- | ---------- |
-| 1 | Read the end of the Borg run of 06:30 (`journalctl -u borgbackup-job-hetzner.service --since 06:29`), the archive list and its size; record name, duration and size in `docs/services/offsite-borg.md` and the changelog | Critical | S | Documentation | agent, new |
-| 2 | Read the Gatus history of "Offsite Borg Job Service" and "Backup Freshness: offsite-borg" for 2026-12-13 to 12-22; if green, fix the freshness check so a failed seed alerts | Critical | S, then M | Monitoring | agent, new |
-| 3 | Establish why the switch of 17:37:46 started a stopped timer whose unit text was unchanged (read `switch-to-configuration`, or a scratch timer under `systemd-run`); replace "mechanism not established" in the report of 21:55 and the runbook | High | M | Quality | agent, new |
-| 4 | At the next deploy, read §31's line for the corrected warning and confirm it still passes (187 active) | High | S | Verification | agent, new |
-| 5 | Hydra evaluator: a read-only GitHub token, or spell the private input `git+` upstream; then read `hydra_jobset_error` (runbook `docs/services/hydra.md`) | High | S | Bug | owner |
-| 6 | Decide `forgejo-runner-broadwell.yaml`: restore the file, or drop the default path in `platforms/nixos/broadwell/forgejo-runner.nix` (line 70) so the tree check is green | High | S | Bug | owner, broadwell session; new |
-| 7 | `netbird-rpi3.yaml`: create it with sops and `git add -f`, or declare the reference intentional until the Pi's NetBird is armed (`platforms/nixos/rpi3/default.nix` 363, 368) | Medium | S | Bug | Pi session; new |
-| 8 | Build `checks.x86_64-linux.nix-import-lint` again after 6 and 7 and read rc 0 | Medium | S | Quality | agent, new |
-| 9 | `cvagent.home.lan`: why `/` answers 500 (read 2026-12-22 18:27); fix or document | High | M | Bug | agent; library state not re-read |
-| 10 | `inbox.home.lan`: why `/` does not answer within 12 s; fix or document | High | M | Bug | agent; library state not re-read |
-| 11 | `inboxclean.home.lan`: confirm that 404 on `/` is the intended answer of an API host and write it in its runbook, else fix | Medium | S | Bug | agent; library state not re-read |
-| 12 | Delete `/mnt/hot/borg/stale-locks/2026-12-22-run-of-12-12/` once the first archive exists | Low | S | Cleanup | owner, new |
-| 13 | Exercise the stale-lock takeover under `BORG_HOST_ID` on a scratch repository and replace "read, not exercised" in the runbook | Medium | M | Quality | agent, new |
-| 14 | Read the next run of `borg-restore-drill` under `BORG_HOST_ID` and confirm it passes | Medium | S | Verification | agent, new |
-| 15 | Triage the new failures of the two deploys that exited 3 on 2026-12-22 (logs 17-24-52 and 21-56-43) | High | M | Bug | agent, new |
-| 16 | §31: a textfile metric per stopped wanted timer with the stop command, and a Gatus check on "stopped by hand for more than N days" | Medium | M | Feature | agent after question 3; new |
-| 17 | `scripts/commit-preflight.sh` (e 2) | Medium | S | Quality | agent, new |
-| 18 | The hook finds `nix-import-lint` itself (e 3) | Medium | S | Quality | agent, new |
-| 19 | `scripts/tq-commit.sh`: worktree, hook, compare-and-swap, merge of pending lines (e 4) | Medium | M | Quality | agent, new |
-| 20 | The fixture test of §31 asserts the whole warning text (e 5) | Low | S | Quality | agent, new |
-| 21 | Move deploy.sh's blanket `reset-failed` behind the health checker's sweep, or give failed oneshots a ledger (e 8) | High | M | Bug | agent; check `docs/todo/pipeline.md` first |
-| 22 | Close out the hook watch in the television session's report (deployed, first passing run) | Low | S | Documentation | television session |
-| 23 | Append the changelog entry "first complete offsite archive" when item 1 is read | Medium | S | Documentation | agent, new |
-| 24 | Annotate the report of 21:55 again if item 3 finds the mechanism | Low | S | Documentation | agent, new |
-| 25 | `docs/DOMAIN_LANGUAGE.md`: the terms "wanted timer" and "stopped by hand" of §31 | Low | S | Documentation | agent, new |
-| 26 | A `restamp` helper that runs the README's embedded count commands and rewrites the stamps (the class returns every week) | Medium | M | Feature | agent, ROADMAP fuel |
-| 27 | Read the 01:03 deploy's battery for anything beyond its exit line | Low | S | Verification | agent, new |
-| 28 | From the earlier reports, still open: the power cut of the enclosure and the pool's mount source | Medium | S | Decision | owner |
-| 29 | From the earlier reports, still open: `chmod 644` on the six dnsblockd files | Low | S | Cleanup | owner |
-| 30 | The DEPLOY_FORCE_PRESSURE ladder split (five of seven attempts of 2026-12-22 refused or failed) | Medium | M | Pipeline | owner decision; row in `docs/todo/pipeline.md`, not re-read |
-| 31 | Keep the evidence of this session under `~/.cache/wanted-timers/` (`lockprobe-before.txt`, `lockprobe-after.txt`, `derive.log`, `walk.log`) until the first archive is recorded, then trash it | Low | S | Cleanup | agent, new |
-| 32 | Re-run `doc-counts` and `nix-import-lint` on the current master after the next wave of modules | Low | S | Quality | agent, new |
+| #  | Task                                                                                                                                                                                                                                            | Impact   | Effort    | Category      | Who, state                                                  |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------- | ------------- | ----------------------------------------------------------- |
+| 1  | Read the end of the Borg run of 06:30 (`journalctl -u borgbackup-job-hetzner.service --since 06:29`), the archive list and its size; record name, duration and size in `docs/services/offsite-borg.md` and the changelog                        | Critical | S         | Documentation | agent, new                                                  |
+| 2  | Read the Gatus history of "Offsite Borg Job Service" and "Backup Freshness: offsite-borg" for 2026-12-13 to 12-22; if green, fix the freshness check so a failed seed alerts                                                                    | Critical | S, then M | Monitoring    | agent, new                                                  |
+| 3  | Establish why the switch of 17:37:46 started a stopped timer whose unit text was unchanged (read `switch-to-configuration`, or a scratch timer under `systemd-run`); replace "mechanism not established" in the report of 21:55 and the runbook | High     | M         | Quality       | agent, new                                                  |
+| 4  | At the next deploy, read §31's line for the corrected warning and confirm it still passes (187 active)                                                                                                                                          | High     | S         | Verification  | agent, new                                                  |
+| 5  | Hydra evaluator: a read-only GitHub token, or spell the private input `git+` upstream; then read `hydra_jobset_error` (runbook `docs/services/hydra.md`)                                                                                        | High     | S         | Bug           | owner                                                       |
+| 6  | Decide `forgejo-runner-broadwell.yaml`: restore the file, or drop the default path in `platforms/nixos/broadwell/forgejo-runner.nix` (line 70) so the tree check is green                                                                       | High     | S         | Bug           | owner, broadwell session; new                               |
+| 7  | `netbird-rpi3.yaml`: create it with sops and `git add -f`, or declare the reference intentional until the Pi's NetBird is armed (`platforms/nixos/rpi3/default.nix` 363, 368)                                                                   | Medium   | S         | Bug           | Pi session; new                                             |
+| 8  | Build `checks.x86_64-linux.nix-import-lint` again after 6 and 7 and read rc 0                                                                                                                                                                   | Medium   | S         | Quality       | agent, new                                                  |
+| 9  | `cvagent.home.lan`: why `/` answers 500 (read 2026-12-22 18:27); fix or document                                                                                                                                                                | High     | M         | Bug           | agent; library state not re-read                            |
+| 10 | `inbox.home.lan`: why `/` does not answer within 12 s; fix or document                                                                                                                                                                          | High     | M         | Bug           | agent; library state not re-read                            |
+| 11 | `inboxclean.home.lan`: confirm that 404 on `/` is the intended answer of an API host and write it in its runbook, else fix                                                                                                                      | Medium   | S         | Bug           | agent; library state not re-read                            |
+| 12 | Delete `/mnt/hot/borg/stale-locks/2026-12-22-run-of-12-12/` once the first archive exists                                                                                                                                                       | Low      | S         | Cleanup       | owner, new                                                  |
+| 13 | Exercise the stale-lock takeover under `BORG_HOST_ID` on a scratch repository and replace "read, not exercised" in the runbook                                                                                                                  | Medium   | M         | Quality       | agent, new                                                  |
+| 14 | Read the next run of `borg-restore-drill` under `BORG_HOST_ID` and confirm it passes                                                                                                                                                            | Medium   | S         | Verification  | agent, new                                                  |
+| 15 | Triage the new failures of the two deploys that exited 3 on 2026-12-22 (logs 17-24-52 and 21-56-43)                                                                                                                                             | High     | M         | Bug           | agent, new                                                  |
+| 16 | §31: a textfile metric per stopped wanted timer with the stop command, and a Gatus check on "stopped by hand for more than N days"                                                                                                              | Medium   | M         | Feature       | agent after question 3; new                                 |
+| 17 | `scripts/commit-preflight.sh` (e 2)                                                                                                                                                                                                             | Medium   | S         | Quality       | agent, new                                                  |
+| 18 | The hook finds `nix-import-lint` itself (e 3)                                                                                                                                                                                                   | Medium   | S         | Quality       | agent, new                                                  |
+| 19 | `scripts/tq-commit.sh`: worktree, hook, compare-and-swap, merge of pending lines (e 4)                                                                                                                                                          | Medium   | M         | Quality       | agent, new                                                  |
+| 20 | The fixture test of §31 asserts the whole warning text (e 5)                                                                                                                                                                                    | Low      | S         | Quality       | agent, new                                                  |
+| 21 | Move deploy.sh's blanket `reset-failed` behind the health checker's sweep, or give failed oneshots a ledger (e 8)                                                                                                                               | High     | M         | Bug           | agent; check `docs/todo/pipeline.md` first                  |
+| 22 | Close out the hook watch in the television session's report (deployed, first passing run)                                                                                                                                                       | Low      | S         | Documentation | television session                                          |
+| 23 | Append the changelog entry "first complete offsite archive" when item 1 is read                                                                                                                                                                 | Medium   | S         | Documentation | agent, new                                                  |
+| 24 | Annotate the report of 21:55 again if item 3 finds the mechanism                                                                                                                                                                                | Low      | S         | Documentation | agent, new                                                  |
+| 25 | `docs/DOMAIN_LANGUAGE.md`: the terms "wanted timer" and "stopped by hand" of §31                                                                                                                                                                | Low      | S         | Documentation | agent, new                                                  |
+| 26 | A `restamp` helper that runs the README's embedded count commands and rewrites the stamps (the class returns every week)                                                                                                                        | Medium   | M         | Feature       | agent, ROADMAP fuel                                         |
+| 27 | Read the 01:03 deploy's battery for anything beyond its exit line                                                                                                                                                                               | Low      | S         | Verification  | agent, new                                                  |
+| 28 | From the earlier reports, still open: the power cut of the enclosure and the pool's mount source                                                                                                                                                | Medium   | S         | Decision      | owner                                                       |
+| 29 | From the earlier reports, still open: `chmod 644` on the six dnsblockd files                                                                                                                                                                    | Low      | S         | Cleanup       | owner                                                       |
+| 30 | The DEPLOY_FORCE_PRESSURE ladder split (five of seven attempts of 2026-12-22 refused or failed)                                                                                                                                                 | Medium   | M         | Pipeline      | owner decision; row in `docs/todo/pipeline.md`, not re-read |
+| 31 | Keep the evidence of this session under `~/.cache/wanted-timers/` (`lockprobe-before.txt`, `lockprobe-after.txt`, `derive.log`, `walk.log`) until the first archive is recorded, then trash it                                                  | Low      | S         | Cleanup       | agent, new                                                  |
+| 32 | Re-run `doc-counts` and `nix-import-lint` on the current master after the next wave of modules                                                                                                                                                  | Low      | S         | Quality       | agent, new                                                  |
 
 **Harvest:** the session's cap of three new queue rows is spent (three minted on 2026-12-21; rows 824, 825 and the Borg row closed since), so the items marked new are deliberately not harvested into `TODO_LIST.md` now; they are the input for the next harvest or for the owner's pick. The Borg row is closed in both surfaces.
 

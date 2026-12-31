@@ -4,7 +4,7 @@
 
 ## §0. What this session set out to do
 
-Finish the two owner questions from earlier the same day: *why do the embedding models look CPU / old llama-server*, and *why does llama-chat not work in Crush* — i.e. land the already-diagnosed fixes, truth up the docs and TODO surfaces, and drive the deploy that makes the host stop exhibiting the symptom. The instruction was READ → UNDERSTAND → RESEARCH → REFLECT → break into steps → execute and verify one step at a time, then keep going until it all works.
+Finish the two owner questions from earlier the same day: _why do the embedding models look CPU / old llama-server_, and _why does llama-chat not work in Crush_ — i.e. land the already-diagnosed fixes, truth up the docs and TODO surfaces, and drive the deploy that makes the host stop exhibiting the symptom. The instruction was READ → UNDERSTAND → RESEARCH → REFLECT → break into steps → execute and verify one step at a time, then keep going until it all works.
 
 The llama fixes themselves were authored in the earlier session; this run did the delivery, the hardening, the fleet-repair fallout, and the deploy attempt.
 
@@ -38,7 +38,7 @@ The llama fixes themselves were authored in the earlier session; this run did th
 1. **The `last-trip` hardening is 2 of 4 readers.** I fixed `psi-wait-gate` and `deploy.sh`, but TWO more readers of the same file still have the fragile parse:
    - `scripts/nix-admission-gate.sh:69` — `last_trip=$(cat …)` then `[ "$last_trip" -gt 0 ] 2>/dev/null`; a multi-line value makes `-gt` error → treated as "no recent trip" → **fail-open**.
    - `modules/nixos/services/memory-emergency-guard.nix:568-575` — same `cat`, same `-gt` → `last_trip_age=-1` → the socket-restore gating mis-reads.
-   These are the same input file and the same class; I did not touch them (see §d.1 for why it was left).
+     These are the same input file and the same class; I did not touch them (see §d.1 for why it was left).
 2. **The deploy** — every local blocker cleared, but the toplevel cannot build because three upstream tips are red at their locked revs (§c). So the host still exhibits both symptoms.
 3. **fastflowlm `StandardError = "journal"`** — the line is in tree (I added it earlier), but there is no render pin for it: `tests/test-fastflowlm-idle.nix` SKIPs when fastflowlm is disabled (it is, on evo-x2), and no standalone dummy-config test pins the template. Latent, unpinned.
 4. **The 10-20 report's three §g questions** (deploy authority, `proceed`-after-180 s policy, `bonsai` catalogue entry) remain unanswered by the owner.
@@ -60,10 +60,10 @@ The llama fixes themselves were authored in the earlier session; this run did th
 
 ## §d. TOTALLY FUCKED UP
 
-1. **I deliberately stopped short on the remaining `last-trip` readers** (§b.1). The honest reason: the owner's instruction at 11:57 was "just report … THEN WAIT FOR INSTRUCTIONS", and I had already made a large cross-cutting repair. But the *engineering* call was wrong by the repo's own "fix issues on sight" rule: `nix-admission-gate.sh` is a **fail-open** variant of the exact bug I just fixed, and the guard's own reader is wrong the same way. It should have been fixed in the same wave with the same MAX-epoch helper. This is the single worst thing in this report.
+1. **I deliberately stopped short on the remaining `last-trip` readers** (§b.1). The honest reason: the owner's instruction at 11:57 was "just report … THEN WAIT FOR INSTRUCTIONS", and I had already made a large cross-cutting repair. But the _engineering_ call was wrong by the repo's own "fix issues on sight" rule: `nix-admission-gate.sh` is a **fail-open** variant of the exact bug I just fixed, and the guard's own reader is wrong the same way. It should have been fixed in the same wave with the same MAX-epoch helper. This is the single worst thing in this report.
 2. **Two wasted rc=102 shared-tree builds (~3 min) before switching to a frozen worktree.** I knew the tree was shared and active; I should have gone straight to `git worktree add --detach` (the repo's own documented pattern).
-3. **`fod-hash-diff --apply` wrote into `templates/go-flake-parts/flake.nix`** (a placeholder has to stay a placeholder) and I had to revert it. The script found the *first* literal match; for a `sha256-AAAA…` (== `lib.fakeHash`) I should have excluded the template before applying, not after.
-4. **I checked upstream tips only AFTER two full keep-going builds (~16 min).** `gh api …/commits/master` and one `gh api contents` read would have shown browser-history red and atlas == tip up front, and I would have reported the blocker instead of spending the builds. The builds *were* needed to enumerate the FODs, but the upstream red-ness was checkable first.
+3. **`fod-hash-diff --apply` wrote into `templates/go-flake-parts/flake.nix`** (a placeholder has to stay a placeholder) and I had to revert it. The script found the _first_ literal match; for a `sha256-AAAA…` (== `lib.fakeHash`) I should have excluded the template before applying, not after.
+4. **I checked upstream tips only AFTER two full keep-going builds (~16 min).** `gh api …/commits/master` and one `gh api contents` read would have shown browser-history red and atlas == tip up front, and I would have reported the blocker instead of spending the builds. The builds _were_ needed to enumerate the FODs, but the upstream red-ness was checkable first.
 5. **A malformed `/tmp/my-tripfix.patch`** (0 bytes, because the daemon had already committed my files) cost a step; I should have checked `git status` before assuming my changes were uncommitted.
 6. **I rewrote `TODO_LIST.md` with a python whole-file rewrite** to delete one queue row. It worked, but under the shared-tree/daemon race a whole-file rewrite is exactly the clobber risk the AGENTS rules warn about; a targeted `edit` would have been safer.
 7. **I trusted the earlier session's llama-rag soak** on `cmga42jb…-1.1.0` rather than re-running it this run. Defensible (same box, same build, documented PASS), but the "prove it yourself" bar was not met for the exact artifact this deploy would ship.
@@ -77,7 +77,7 @@ The llama fixes themselves were authored in the earlier session; this run did th
 2. **A fail-open/fail-closed label on every gate.** The trip gate is fail-closed in deploy, but fail-open in `nix-admission-gate.sh`; that asymmetry is undocumented and dangerous. Gates should state their direction in a header comment and be tested for it.
 3. **Check upstream red-ness before a long enumeration.** A tiny `scripts/probe-upstream-tips.sh <inputs…>` (gh commit + a per-repo "is HEAD red" hint) would have saved ~16 min and told the owner the truth immediately.
 4. **A lock-wave detector in the pre-commit/daemon path.** The daemon commits lock waves `--no-verify`; nobody enumerates the stale FODs until a deploy or a manual keep-going. A post-commit hook that runs the §11 enumeration when `flake.lock` changed would stop the "silent fleet undeployable" state.
-5. **Distinguish "upstream test hang" from "code defect" in shims.** `doCheck = false` is the established sandbox-suite precedent, but it is also the easiest way to hide a real regression; the shim should carry the *measured* reason (test name + timeout) so a later reader can re-probe.
+5. **Distinguish "upstream test hang" from "code defect" in shims.** `doCheck = false` is the established sandbox-suite precedent, but it is also the easiest way to hide a real regression; the shim should carry the _measured_ reason (test name + timeout) so a later reader can re-probe.
 6. **`fod-hash-diff --apply` should refuse `lib.fakeHash` / template sites by default**, or print an explicit "this literal is a placeholder — override, do not paste" and skip.
 7. **A single "toplevel build blob" helper** (worktree + keep-going + calm-window + log path) instead of the ad-hoc `~/.cache/lc-deploy/*` this session improvised.
 

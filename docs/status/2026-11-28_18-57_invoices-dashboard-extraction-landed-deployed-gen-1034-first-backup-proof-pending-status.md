@@ -10,11 +10,11 @@
 
 **Repos and pins at report time**
 
-| Repo                   | HEAD (short) | Tree                | Note                                                                                           |
-| ---------------------- | ------------ | ------------------- | ---------------------------------------------------------------------------------------------- |
-| `~/projects/SystemNix` | `cbeb37625`  | one STAGED file (`modules/nixos/services/signoz.nix`, +80, NOT mine) | live system: generation `system-1034-link`, `current-system` = profile        |
-| `~/projects/invoices`  | `ed184f70`+  | clean when read     | SystemNix locks `35b25c66` (pushed, on `origin/master`); upstream tip moved on afterwards     |
-| worktree of mine       | `~/.cache/invoices-extraction/wt` | holds the pre-port copies | still registered; safe to remove                                               |
+| Repo                   | HEAD (short)                      | Tree                                                                 | Note                                                                                      |
+| ---------------------- | --------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `~/projects/SystemNix` | `cbeb37625`                       | one STAGED file (`modules/nixos/services/signoz.nix`, +80, NOT mine) | live system: generation `system-1034-link`, `current-system` = profile                    |
+| `~/projects/invoices`  | `ed184f70`+                       | clean when read                                                      | SystemNix locks `35b25c66` (pushed, on `origin/master`); upstream tip moved on afterwards |
+| worktree of mine       | `~/.cache/invoices-extraction/wt` | holds the pre-port copies                                            | still registered; safe to remove                                                          |
 
 **Verified this session, by command**
 
@@ -56,16 +56,16 @@
 
 ## a) FULLY DONE
 
-| # | What landed                                                                                                            | Where                                                              | Proof                                                              |
-| - | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| 1 | Gatus page check asserts the new title "Invoice Ledger" (comment + alert text follow)                                   | `modules/nixos/services/invoices-dashboard.nix`                   | live `/` title matches; parse OK                                   |
-| 2 | Module rewritten as a thin layer (312 → 215 lines) over `inputs.invoices.nixosModules.default`                         | same file                                                          | parity eval; toplevel eval                                         |
-| 3 | vendorHash shim dropped (`flakePkg inputs.invoices`), misattributing comments corrected in `lib/lars-packages.nix` and `flake.nix` | both files                                            | FOD realise + deriver identity; package build rc=0                 |
-| 4 | Lock float `invoices 8706f1fc → 35b25c66`                                                                             | `flake.lock`                                                       | lock diff invoices-only                                            |
-| 5 | Deployed: generation 1034, profile == current-system, boot entry anchored                                              | live host                                                          | deploy log lines 272, 1011, 1438                                   |
-| 6 | Docs: runbook (owning module, unit rows, title, vendorHash protocol, retired float-register sentence), `CHANGELOG.md` entry, `integration-registry.md` reference list, `nix-flakes.md` lesson, 06:10 report annotated CLOSED | `docs/`                                              | `check-todo-system.sh` OK                                          |
-| 7 | TODO harvest: 1 queue row (timesheets extraction) + 2 library rows                                                      | `TODO_LIST.md`, `docs/todo/upstream.md`                            | gate OK                                                            |
-| 8 | Upstream: module-vm green at final tree; doc edits dprint-formatted                                                   | `~/projects/invoices`                                              | rc=0                                                               |
+| # | What landed                                                                                                                                                                                                                  | Where                                           | Proof                                              |
+| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------- |
+| 1 | Gatus page check asserts the new title "Invoice Ledger" (comment + alert text follow)                                                                                                                                        | `modules/nixos/services/invoices-dashboard.nix` | live `/` title matches; parse OK                   |
+| 2 | Module rewritten as a thin layer (312 → 215 lines) over `inputs.invoices.nixosModules.default`                                                                                                                               | same file                                       | parity eval; toplevel eval                         |
+| 3 | vendorHash shim dropped (`flakePkg inputs.invoices`), misattributing comments corrected in `lib/lars-packages.nix` and `flake.nix`                                                                                           | both files                                      | FOD realise + deriver identity; package build rc=0 |
+| 4 | Lock float `invoices 8706f1fc → 35b25c66`                                                                                                                                                                                    | `flake.lock`                                    | lock diff invoices-only                            |
+| 5 | Deployed: generation 1034, profile == current-system, boot entry anchored                                                                                                                                                    | live host                                       | deploy log lines 272, 1011, 1438                   |
+| 6 | Docs: runbook (owning module, unit rows, title, vendorHash protocol, retired float-register sentence), `CHANGELOG.md` entry, `integration-registry.md` reference list, `nix-flakes.md` lesson, 06:10 report annotated CLOSED | `docs/`                                         | `check-todo-system.sh` OK                          |
+| 7 | TODO harvest: 1 queue row (timesheets extraction) + 2 library rows                                                                                                                                                           | `TODO_LIST.md`, `docs/todo/upstream.md`         | gate OK                                            |
+| 8 | Upstream: module-vm green at final tree; doc edits dprint-formatted                                                                                                                                                          | `~/projects/invoices`                           | rc=0                                               |
 
 ## b) PARTIALLY DONE
 

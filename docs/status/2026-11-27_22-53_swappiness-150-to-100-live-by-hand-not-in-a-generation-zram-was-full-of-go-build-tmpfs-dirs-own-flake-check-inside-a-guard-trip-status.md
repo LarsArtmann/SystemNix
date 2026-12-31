@@ -8,21 +8,21 @@
 
 **Verified here** (commands run in this session; logs under `~/.cache/swap-tuning/`):
 
-| Claim | Evidence |
-| ----- | -------- |
-| The declared value is 100 | `nix eval '.#nixosConfigurations.evo-x2.config.boot.kernel.sysctl."vm.swappiness"'` printed `100` (17:53); the line is `platforms/nixos/system/boot.nix:471` |
-| The running kernel is 100 | `sudo -n sysctl -w vm.swappiness=100` rc 0 at 17:54:32; `cat /proc/sys/vm/swappiness` read 100 at 17:54, 18:26 and 22:49 |
-| The live generation still says 150 | `grep -Rn vm.swappiness /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d` (22:52): one line, `/etc/sysctl.d/60-nixos.conf:48:vm.swappiness=150` |
-| What the number does | `mm/vmscan.c` `calculate_pressure_balance` and `Documentation/admin-guide/sysctl/vm.rst`, read from `/nix/store/c6pm40ggi8yfbs2rgd371m3fnqzbia35-linux-7.3.tar.xz` (running kernel is 7.3.5) |
-| zram was full of one tenant | 17:35 to 17:54: 60.0 GiB of originals in 23.9 GiB of RAM, `SwapFree` 0.8 to 60 MiB; `session-5074.scope` 35.2 GiB swapped and 2.9 GiB shmem; `ls -A` counted 1,903 + 1,906 + 1,907 = 5,716 `go-build*` dirs, all under `/tmp/nix-shell.{6Z29ay,kcBxuQ,nSQXSa}` (`du -sh` 13G each) |
-| The tenant was those dirs | `journalctl -u tmp-cleanup.service`: 19:44:39 "removed 4475 stale entries, freed 40GB from /tmp"; at 22:49 zram held 19.2 GiB of originals in 6.5 GiB, `SwapFree` 42.1 GiB, `session-5074.scope` 0.05 GiB, `user-1000.slice` 11.28 GiB (was 48.0, at its `MemorySwapMax=48G`) |
-| One memory-zone guard trip all evening | `journalctl -u memory-emergency-guard.service` since 17:30, pattern `trip #N, zone N`: 1 line with zone 2, 93 with zone 6; the zone-2 line is stamped 18:14:36, the guard's own cooldown arithmetic puts the trip at 18:14:32 |
-| The trip fell inside my eval | `fc2.log`: `start 18:06:52`, `end 18:16:40`; the sibling's 20 GiB `nix` (pid 1063999, `session-5106.scope`) started 18:15:19 and its VM test (pid 1117845, `session-5180.scope`) 18:15:56 (`/proc/<pid>/stat` field 22) |
-| What the full eval showed | `fc2.log` (`--keep-going`): 264 `checking derivation` lines, one error, `doc-counts: FEATURES packages asserts 55, eval truth is 54`; the first pass (`fc.log`, 18:02:53 to 18:04:27, no `--keep-going`) stopped at the same assertion after 126 |
-| Lints on the files I changed | `shellcheck --severity=warning scripts/deploy.sh` rc 0; `deadnix` rc 0; `statix check -o errfmt` rc 0 on both nix files; `gitleaks detect --log-opts="92a251542..HEAD"` at 18:03: "5 commits scanned ... no leaks found"; `nix fmt -- --fail-on-change` 0 changed (18:28); `nix-instantiate --parse` rc 0 on `boot.nix` and `sev1-escalation.nix` |
-| TODO gate before this report | `bash scripts/check-todo-system.sh` rc 0 at 18:00: "OK: TODO queue/library structure clean", WARN 93 unharvested reports, none naming my row |
-| No deploy since the change | `/var/log/systemnix-deploys/`: newest `2026-11-27_16-49-05.log`, "deploy exited code=13"; profile `system-1033-link` at 22:49 |
-| Queue size | `grep -c '^- \[ \]' TODO_LIST.md` gave 3557 at 22:52; cap 3555 (`BACKLOG_MAX_OPEN` in `scripts/check-todo-system.sh:77`) |
+| Claim                                  | Evidence                                                                                                                                                                                                                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The declared value is 100              | `nix eval '.#nixosConfigurations.evo-x2.config.boot.kernel.sysctl."vm.swappiness"'` printed `100` (17:53); the line is `platforms/nixos/system/boot.nix:471`                                                                                                                                                                                      |
+| The running kernel is 100              | `sudo -n sysctl -w vm.swappiness=100` rc 0 at 17:54:32; `cat /proc/sys/vm/swappiness` read 100 at 17:54, 18:26 and 22:49                                                                                                                                                                                                                          |
+| The live generation still says 150     | `grep -Rn vm.swappiness /etc/sysctl.d /run/sysctl.d /usr/lib/sysctl.d` (22:52): one line, `/etc/sysctl.d/60-nixos.conf:48:vm.swappiness=150`                                                                                                                                                                                                      |
+| What the number does                   | `mm/vmscan.c` `calculate_pressure_balance` and `Documentation/admin-guide/sysctl/vm.rst`, read from `/nix/store/c6pm40ggi8yfbs2rgd371m3fnqzbia35-linux-7.3.tar.xz` (running kernel is 7.3.5)                                                                                                                                                      |
+| zram was full of one tenant            | 17:35 to 17:54: 60.0 GiB of originals in 23.9 GiB of RAM, `SwapFree` 0.8 to 60 MiB; `session-5074.scope` 35.2 GiB swapped and 2.9 GiB shmem; `ls -A` counted 1,903 + 1,906 + 1,907 = 5,716 `go-build*` dirs, all under `/tmp/nix-shell.{6Z29ay,kcBxuQ,nSQXSa}` (`du -sh` 13G each)                                                                |
+| The tenant was those dirs              | `journalctl -u tmp-cleanup.service`: 19:44:39 "removed 4475 stale entries, freed 40GB from /tmp"; at 22:49 zram held 19.2 GiB of originals in 6.5 GiB, `SwapFree` 42.1 GiB, `session-5074.scope` 0.05 GiB, `user-1000.slice` 11.28 GiB (was 48.0, at its `MemorySwapMax=48G`)                                                                     |
+| One memory-zone guard trip all evening | `journalctl -u memory-emergency-guard.service` since 17:30, pattern `trip #N, zone N`: 1 line with zone 2, 93 with zone 6; the zone-2 line is stamped 18:14:36, the guard's own cooldown arithmetic puts the trip at 18:14:32                                                                                                                     |
+| The trip fell inside my eval           | `fc2.log`: `start 18:06:52`, `end 18:16:40`; the sibling's 20 GiB `nix` (pid 1063999, `session-5106.scope`) started 18:15:19 and its VM test (pid 1117845, `session-5180.scope`) 18:15:56 (`/proc/<pid>/stat` field 22)                                                                                                                           |
+| What the full eval showed              | `fc2.log` (`--keep-going`): 264 `checking derivation` lines, one error, `doc-counts: FEATURES packages asserts 55, eval truth is 54`; the first pass (`fc.log`, 18:02:53 to 18:04:27, no `--keep-going`) stopped at the same assertion after 126                                                                                                  |
+| Lints on the files I changed           | `shellcheck --severity=warning scripts/deploy.sh` rc 0; `deadnix` rc 0; `statix check -o errfmt` rc 0 on both nix files; `gitleaks detect --log-opts="92a251542..HEAD"` at 18:03: "5 commits scanned ... no leaks found"; `nix fmt -- --fail-on-change` 0 changed (18:28); `nix-instantiate --parse` rc 0 on `boot.nix` and `sev1-escalation.nix` |
+| TODO gate before this report           | `bash scripts/check-todo-system.sh` rc 0 at 18:00: "OK: TODO queue/library structure clean", WARN 93 unharvested reports, none naming my row                                                                                                                                                                                                      |
+| No deploy since the change             | `/var/log/systemnix-deploys/`: newest `2026-11-27_16-49-05.log`, "deploy exited code=13"; profile `system-1033-link` at 22:49                                                                                                                                                                                                                     |
+| Queue size                             | `grep -c '^- \[ \]' TODO_LIST.md` gave 3557 at 22:52; cap 3555 (`BACKLOG_MAX_OPEN` in `scripts/check-todo-system.sh:77`)                                                                                                                                                                                                                          |
 
 **NOT verified here:**
 
@@ -55,23 +55,23 @@
 
 ### 1.1 Memory and swap, three readings
 
-| Reading | 17:35 to 17:54 (at 150) | 18:23 (at 100, zram still full, three sessions evaluating) | 22:49 (at 100, after tmp-cleanup) |
-| --- | --- | --- | --- |
-| zram originals / RAM held | 60.0 GiB / 23.9 GiB | not read | 19.2 GiB / 6.5 GiB |
-| `SwapFree` | 0.8 to 60 MiB | 0.0 GiB | 42.1 GiB |
-| `MemAvailable` | 32 to 39 GiB | 10.3 GiB | 65.2 GiB |
-| file cache (`Cached`) | 29 to 43 GiB | 16.0 GiB | 58.4 GiB |
-| `AnonPages` | 33.5 GiB | 61.5 GiB | 28.5 GiB |
-| memory PSI some avg10 | 0.00 to 0.14 | 7.10 | 0.50 |
-| io PSI some avg10 | 36.5 | 32.1 | 27.0 |
+| Reading                   | 17:35 to 17:54 (at 150) | 18:23 (at 100, zram still full, three sessions evaluating) | 22:49 (at 100, after tmp-cleanup) |
+| ------------------------- | ----------------------- | ---------------------------------------------------------- | --------------------------------- |
+| zram originals / RAM held | 60.0 GiB / 23.9 GiB     | not read                                                   | 19.2 GiB / 6.5 GiB                |
+| `SwapFree`                | 0.8 to 60 MiB           | 0.0 GiB                                                    | 42.1 GiB                          |
+| `MemAvailable`            | 32 to 39 GiB            | 10.3 GiB                                                   | 65.2 GiB                          |
+| file cache (`Cached`)     | 29 to 43 GiB            | 16.0 GiB                                                   | 58.4 GiB                          |
+| `AnonPages`               | 33.5 GiB                | 61.5 GiB                                                   | 28.5 GiB                          |
+| memory PSI some avg10     | 0.00 to 0.14            | 7.10                                                       | 0.50                              |
+| io PSI some avg10         | 36.5                    | 32.1                                                       | 27.0                              |
 
 ### 1.2 Where the swapped pages sat
 
-| Scope | 17:3x | 22:49 |
-| --- | --- | --- |
-| `user-1000.slice` | 48.0 GiB (pinned at its `MemorySwapMax=48G`; `swap.events max` 5,927,400, `fail` 15,880,257) | 11.28 GiB |
-| `session-5074.scope` (an SSH login running `crush`, 5 processes, 177 MiB RSS in the largest) | 35.2 GiB swapped and 2.9 GiB shmem | 0.05 GiB |
-| `system.slice` | 13.6 GiB | 8.33 GiB |
+| Scope                                                                                        | 17:3x                                                                                        | 22:49     |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | --------- |
+| `user-1000.slice`                                                                            | 48.0 GiB (pinned at its `MemorySwapMax=48G`; `swap.events max` 5,927,400, `fail` 15,880,257) | 11.28 GiB |
+| `session-5074.scope` (an SSH login running `crush`, 5 processes, 177 MiB RSS in the largest) | 35.2 GiB swapped and 2.9 GiB shmem                                                           | 0.05 GiB  |
+| `system.slice`                                                                               | 13.6 GiB                                                                                     | 8.33 GiB  |
 
 The three `nix-shell.*` dirs were lars-owned, written between 12:27 and 15:25, and no process of this user held a cwd or an fd inside them (unprivileged `/proc` scan). Their sizes matched the scope's charge. The removal at 19:44:39 settled it: the charge went to 0.05 GiB.
 
@@ -79,41 +79,41 @@ The three `nix-shell.*` dirs were lars-owned, written between 12:27 and 15:25, a
 
 Read at 17:36 and at 22:50 from `/proc/vmstat`.
 
-| Counter | 54.5 h before, at 150 | 5.2 h after, 18 minutes of it at 150 |
-| --- | --- | --- |
-| anon pages reclaimed (`pgsteal_anon`) | 19.46 TiB, 366 GiB/h | 24.2 GiB, 5 GiB/h |
-| file pages reclaimed (`pgsteal_file`) | 14.85 TiB, 279 GiB/h | 1,564 GiB, 300 GiB/h |
-| swapped out (`pswpout`) | 7.84 TiB, 147 GiB/h | 19.6 GiB, 4 GiB/h |
-| swapped in (`pswpin`) | 7.27 TiB, 137 GiB/h | 15.8 GiB, 3 GiB/h |
-| anon refaults | 18.86 TiB, 354 GiB/h | 18.0 GiB, 3.5 GiB/h |
-| file refaults | 7.94 TiB, 149 GiB/h | 970 GiB, 185 GiB/h |
+| Counter                               | 54.5 h before, at 150 | 5.2 h after, 18 minutes of it at 150 |
+| ------------------------------------- | --------------------- | ------------------------------------ |
+| anon pages reclaimed (`pgsteal_anon`) | 19.46 TiB, 366 GiB/h  | 24.2 GiB, 5 GiB/h                    |
+| file pages reclaimed (`pgsteal_file`) | 14.85 TiB, 279 GiB/h  | 1,564 GiB, 300 GiB/h                 |
+| swapped out (`pswpout`)               | 7.84 TiB, 147 GiB/h   | 19.6 GiB, 4 GiB/h                    |
+| swapped in (`pswpin`)                 | 7.27 TiB, 137 GiB/h   | 15.8 GiB, 3 GiB/h                    |
+| anon refaults                         | 18.86 TiB, 354 GiB/h  | 18.0 GiB, 3.5 GiB/h                  |
+| file refaults                         | 7.94 TiB, 149 GiB/h   | 970 GiB, 185 GiB/h                   |
 
 This is an observation, not a measurement of the knob. Four things changed inside the window besides the sysctl: zram was full until 19:44 (swap-out was capped by swap-in), tmp-cleanup then freed 40 GB, the heavy evening jobs ended, and the long baseline contains whole days of other regimes. A clean reading needs two comparable load windows.
 
 ### 1.4 The guard, 17:30 to 22:47
 
-| Window or instant | What the journal shows |
-| --- | --- |
-| 17:30 to 18:09 | no trip |
+| Window or instant                | What the journal shows                                                                                                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 17:30 to 18:09                   | no trip                                                                                                                                                                                     |
 | 18:14:32 (line stamped 18:14:36) | zone 2, trip #13746: "action taken: I/O churn units only (no socket or sacrifice unit is configured: observe-only mode)"; the 18:15:33 status line reads "MemAvailable=9.6% AND zram=96.8%" |
-| 18:10 to 22:47 | zone 6 only, 93 trips: IO PSI some avg60 43 to 57 % at 22:25 and 22:47 |
-| 18:22:39 | zone 6 IO-PAUSE, trip #13748: 8 headless process groups SIGSTOPped; all eight pids are gone at 22:5x |
-| 18:55:21 | zone 6 IO-PAUSE, trip #13755: 1 group (pgid 3003002, `system-health-metrics.service`); gone at 22:52 |
-| 19:23:04 | IO-RESUME: "SIGCONTinued 0 ... hard cap 3600s reached" |
+| 18:10 to 22:47                   | zone 6 only, 93 trips: IO PSI some avg60 43 to 57 % at 22:25 and 22:47                                                                                                                      |
+| 18:22:39                         | zone 6 IO-PAUSE, trip #13748: 8 headless process groups SIGSTOPped; all eight pids are gone at 22:5x                                                                                        |
+| 18:55:21                         | zone 6 IO-PAUSE, trip #13755: 1 group (pgid 3003002, `system-health-metrics.service`); gone at 22:52                                                                                        |
+| 19:23:04                         | IO-RESUME: "SIGCONTinued 0 ... hard cap 3600s reached"                                                                                                                                      |
 
 Zone 6 is the day's IO storm: 16:00 to 17:29 had 2 to 8 trips per ten minutes, before the change. No memory-zone trip happened after 19:44, when zram was down to 31 %.
 
 ### 1.5 Commits carrying this session's files
 
-| Commit | Time | Files |
-| --- | --- | --- |
-| `1465695de` | 17:51 | `platforms/nixos/system/boot.nix`, and one line of another session's status report |
+| Commit      | Time  | Files                                                                                                        |
+| ----------- | ----- | ------------------------------------------------------------------------------------------------------------ |
+| `1465695de` | 17:51 | `platforms/nixos/system/boot.nix`, and one line of another session's status report                           |
 | `a618349e1` | 17:53 | `FEATURES.md`, `docs/agents/stability.md`, `modules/nixos/services/sev1-escalation.nix`, `scripts/deploy.sh` |
-| `b404f1ac2` | 17:58 | `docs/adr/009-zram-only-swap.md` |
-| `f433f7a0f` | 18:00 | `CHANGELOG.md`, `docs/todo/stability.md` |
-| `dd474be4a` | 18:03 | `scripts/deploy.sh` (the formatter's whitespace in two `case` blocks) |
-| `56e15c1dd` | 18:09 | my ADR sentence, and a sibling's FEATURES.md re-stamp 55 to 54 |
-| `2bb983592` | 18:28 | `docs/agents/stability.md`, and another session's `docs/services/monitor365.md` |
+| `b404f1ac2` | 17:58 | `docs/adr/009-zram-only-swap.md`                                                                             |
+| `f433f7a0f` | 18:00 | `CHANGELOG.md`, `docs/todo/stability.md`                                                                     |
+| `dd474be4a` | 18:03 | `scripts/deploy.sh` (the formatter's whitespace in two `case` blocks)                                        |
+| `56e15c1dd` | 18:09 | my ADR sentence, and a sibling's FEATURES.md re-stamp 55 to 54                                               |
+| `2bb983592` | 18:28 | `docs/agents/stability.md`, and another session's `docs/services/monitor365.md`                              |
 
 ## a) Fully done (each verified by the command named)
 
@@ -179,20 +179,20 @@ Planned in f), no code written. All are still wanted; only f/1 is Critical.
 
 ### Self-review, the twelve questions of the brutal-self-review
 
-| Question | Answer for this session |
-| --- | --- |
-| 1. What did you forget? | The nix-flakes memory section; swap headroom for my own eval; `--keep-going` on the first pass; the session-start probe; to look up my own probe times; to re-read my commit range before sending. |
-| 2. What is stupid that we do anyway? | Build scratch on tmpfs by default; trash on a tmpfs; a 4-hour cleaner for a 48 GiB RAM disk; a kernel-doc paraphrase copied into four surfaces; 93 unharvested reports; a queue two rows over its cap. |
-| 3. What could you have done better? | One targeted eval. Check `SwapFree` before anything heavy. State my own part in the trip in the first message, not the second. |
-| 4. What could you still improve? | e/1 to e/10. |
-| 5. Did you lie? | Not on purpose. Four inaccuracies, all mine: the probe window on three surfaces, the commit range, the soft framing of the trip, and "io PSI 36-43 % all session" in the CHANGELOG, which is true for 17:35 to 17:55 and 32 to 45 % for the whole session. The first is corrected; the other three stand as written and are corrected here. |
-| 6. How can we be less stupid? | e/1, e/2, e/3: make the cheap check the default and the floor mechanical. |
-| 7. Ghost systems? | None built. One noticed: the guard's memory zones act on a sacrifice unit that no longer exists (d/10). |
-| 8. Scope creep? | Small and declared: the VRAM-carveout line and the watermark default in boot.nix (two stale claims beside my edit), the formatter's whitespace in `deploy.sh`. The `/tmp` walk was in scope: it explained the full zram. |
-| 9. Did we remove something useful? | No. The old range sentence was replaced by the kernel's own wording. |
-| 10. Split brains? | Five: kernel 100 against generation 150 (until the deploy); two dated documents against the ADR; "3.2x" in four surfaces against 2.5 to 2.6x measured; device size "47 GiB on 94 GiB" against 62 GiB on 124 GiB; and for four hours "default 10" in boot.nix beside "(the default) 100" in the stability doc (closed this pass). |
-| 11. Tests? | None pins the floor. The literal is checked by eval only. f/10 is the test. |
-| 12. Did I re-verify inherited claims? | Three at the source: the kernel-doc quote (a paraphrase), the `watermark_scale_factor` default (10, not 100), the VRAM carveout line (1 GiB, not 512 MiB). Not re-verified and kept as historical citations: "~3.2x live ratio", "~370 MiB/s", "~253 ms/write", the 2026-08-22 and 2026-09-02 steady-state numbers. |
+| Question                              | Answer for this session                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. What did you forget?               | The nix-flakes memory section; swap headroom for my own eval; `--keep-going` on the first pass; the session-start probe; to look up my own probe times; to re-read my commit range before sending.                                                                                                                                          |
+| 2. What is stupid that we do anyway?  | Build scratch on tmpfs by default; trash on a tmpfs; a 4-hour cleaner for a 48 GiB RAM disk; a kernel-doc paraphrase copied into four surfaces; 93 unharvested reports; a queue two rows over its cap.                                                                                                                                      |
+| 3. What could you have done better?   | One targeted eval. Check `SwapFree` before anything heavy. State my own part in the trip in the first message, not the second.                                                                                                                                                                                                              |
+| 4. What could you still improve?      | e/1 to e/10.                                                                                                                                                                                                                                                                                                                                |
+| 5. Did you lie?                       | Not on purpose. Four inaccuracies, all mine: the probe window on three surfaces, the commit range, the soft framing of the trip, and "io PSI 36-43 % all session" in the CHANGELOG, which is true for 17:35 to 17:55 and 32 to 45 % for the whole session. The first is corrected; the other three stand as written and are corrected here. |
+| 6. How can we be less stupid?         | e/1, e/2, e/3: make the cheap check the default and the floor mechanical.                                                                                                                                                                                                                                                                   |
+| 7. Ghost systems?                     | None built. One noticed: the guard's memory zones act on a sacrifice unit that no longer exists (d/10).                                                                                                                                                                                                                                     |
+| 8. Scope creep?                       | Small and declared: the VRAM-carveout line and the watermark default in boot.nix (two stale claims beside my edit), the formatter's whitespace in `deploy.sh`. The `/tmp` walk was in scope: it explained the full zram.                                                                                                                    |
+| 9. Did we remove something useful?    | No. The old range sentence was replaced by the kernel's own wording.                                                                                                                                                                                                                                                                        |
+| 10. Split brains?                     | Five: kernel 100 against generation 150 (until the deploy); two dated documents against the ADR; "3.2x" in four surfaces against 2.5 to 2.6x measured; device size "47 GiB on 94 GiB" against 62 GiB on 124 GiB; and for four hours "default 10" in boot.nix beside "(the default) 100" in the stability doc (closed this pass).            |
+| 11. Tests?                            | None pins the floor. The literal is checked by eval only. f/10 is the test.                                                                                                                                                                                                                                                                 |
+| 12. Did I re-verify inherited claims? | Three at the source: the kernel-doc quote (a paraphrase), the `watermark_scale_factor` default (10, not 100), the VRAM carveout line (1 GiB, not 512 MiB). Not re-verified and kept as historical citations: "~3.2x live ratio", "~370 MiB/s", "~253 ms/write", the 2026-08-22 and 2026-09-02 steady-state numbers.                         |
 
 ## f) Next (ranked; "owner" marks what only the owner can do)
 
@@ -200,28 +200,28 @@ Planned in f), no code written. All are still wanted; only f/1 is Critical.
 
 A sibling session wrote `docs/status/2026-11-27_22-53_deploy-unblock-wave-sonic-patch-regenerated-eight-fod-restamps-monitor365-upstream-fix-deploy-not-landed-status.md` in the same minute (daemon commit `4ebcbe5f0`). Its title says that its deploy did not land. I did not read it. f/1 may be in its hands.
 
-| # | Task | Impact | Effort | Category | Who | Harvest |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 | Deploy, so that a generation after 1033 declares 100. After the switch: `grep -Rn vm.swappiness /etc/sysctl.d` prints 100 and `/proc/sys/vm/swappiness` is 100; then annotate the CHANGELOG entry and the ADR-009 "Rollout" paragraph. | Critical | M | Deploy | gated (io PSI, deploy authority) | mapped: stability.md "Re-run the pending deploy when io PSI some avg10 < 20 sustained (tier-2 veto now in the tree)", annotated |
-| 2 | Until f/1: after any reset or `systemd-sysctl` restart the box is back at 150. Check `/proc/sys/vm/swappiness` after every boot and treat f/1 as first in line. | High | S | Bug | agent | same row |
-| 3 | Is 100 the level you wanted, or 60? Each way is one `sysctl -w`, one literal in boot.nix and one ADR-009 amendment. | High | S | Decision | owner | question g/1 |
-| 4 | After 2 to 3 days at 100 under load: re-read zram fill, `pswpout`/`pswpin`, `workingset_refault_file`, MemAvailable, and re-base the two zram-full comments that cite 150-era numbers. | High | M | Documentation | agent | mapped: stability.md "Post-BIOS memory re-baseline (rides the kernel-7.2.2/flm-v1.0.3 reboot, P0)", annotated |
-| 5 | The memory guard's memory zones run without a sacrifice unit ("observe-only mode"). Decide the new sacrifice unit or confirm observe-only, and write it into the runbook. | High | M | Bug | owner, then agent | not harvested |
-| 6 | `go-build` work dirs: choose disk-backed `GOTMPDIR`, tmpfs as now, or find the killer first; then implement with the blessed-cache name list. | High | M | Bug | owner, then agent | harvested: stability.md "Where should `go-build*` work dirs live: a disk-backed `GOTMPDIR` for agent shells, or tmpfs `/tmp` as now?" |
-| 7 | Find why `go` leaves its work dirs behind on this box (LSP cancellation is the guess): catch one instance before f/6 option (c). | Medium | M | Bug | agent | not harvested |
-| 8 | Trash on tmpfs: age-prune `/tmp/.Trash-*` from tmp-cleanup, make trash refuse tmpfs sources, or accept. | Medium | S | Decision | owner | mapped: storage.md "Trash-purge policy for `/data/.Trash-1000`", annotated |
-| 9 | `tmp-cleanup`: a size trigger (run when `/tmp` exceeds a limit), so a 40 GB dead dir does not wait up to eight hours. Today it waited from 15:25 to 19:44. | Medium | S | Feature | agent | not harvested |
-| 10 | Eval-time assertion: a zram-only host keeps `vm.swappiness >= 100`; negative-test leg. The 2026-10-21 task report asked for it (item 16). | Medium | S | Quality | agent | not harvested |
-| 11 | `system-health`: emit `memory.swap.current` for `user-1000.slice` and `system.slice` and the `pswpin`/`pswpout` rates; one panel "zram tenants". | Medium | M | Monitoring | agent | not harvested |
-| 12 | Zram documentation pass: device-size lines in boot.nix and the stability doc, the 3.2x ratio claims in four surfaces, a "superseded" note in the two dated documents. | Low | S | Documentation | agent | not harvested |
-| 13 | Identify this boot's one OOM kill in `system.slice`: which unit, when, under which limit. | Medium | S | Bug | agent | not harvested |
-| 14 | monitor365-server and geometrikks: is each `memory.high` below its working set? Re-read both after a quiet hour. | Medium | S | Bug | agent | mapped for geometrikks: services.md "Check geometrikks.service MemoryHigh throttle counter trend"; monitor365-server not harvested |
-| 15 | Re-run `nix flake check --no-build` once in a calm window and confirm green after `56e15c1dd`. | Medium | M | Quality | agent | not harvested |
-| 16 | A box-wide lock for whole-flake evals, one at a time, like deploy's flock. | Medium | M | Feature | agent | not harvested |
-| 17 | Gatus "ZRAM Fill": read its state for a day and decide whether its text names the tenant. | Low | S | Monitoring | agent | not harvested |
-| 18 | In a few days re-read `user-1000.slice` `memory.swap.current` and `swap.events max`. If it sits at 48 GiB again with no tmpfs tenant, a live process owns the swap. | Low | S | Watch | agent | mapped: stability.md "Freeze-54 memory hardening: deploy + three-point verification" |
-| 19 | ADR-009's reopen rule needs a reading: one panel with `workingset_refault_file` rate and swap rate next to io PSI. | Low | M | Monitoring | agent | not harvested |
-| 20 | A written rule for a hand-written sysctl that waits for a deploy (e/7). | Medium | S | Documentation | owner, then agent | question g/3 |
+| #  | Task                                                                                                                                                                                                                                   | Impact   | Effort | Category      | Who                              | Harvest                                                                                                                               |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Deploy, so that a generation after 1033 declares 100. After the switch: `grep -Rn vm.swappiness /etc/sysctl.d` prints 100 and `/proc/sys/vm/swappiness` is 100; then annotate the CHANGELOG entry and the ADR-009 "Rollout" paragraph. | Critical | M      | Deploy        | gated (io PSI, deploy authority) | mapped: stability.md "Re-run the pending deploy when io PSI some avg10 < 20 sustained (tier-2 veto now in the tree)", annotated       |
+| 2  | Until f/1: after any reset or `systemd-sysctl` restart the box is back at 150. Check `/proc/sys/vm/swappiness` after every boot and treat f/1 as first in line.                                                                        | High     | S      | Bug           | agent                            | same row                                                                                                                              |
+| 3  | Is 100 the level you wanted, or 60? Each way is one `sysctl -w`, one literal in boot.nix and one ADR-009 amendment.                                                                                                                    | High     | S      | Decision      | owner                            | question g/1                                                                                                                          |
+| 4  | After 2 to 3 days at 100 under load: re-read zram fill, `pswpout`/`pswpin`, `workingset_refault_file`, MemAvailable, and re-base the two zram-full comments that cite 150-era numbers.                                                 | High     | M      | Documentation | agent                            | mapped: stability.md "Post-BIOS memory re-baseline (rides the kernel-7.2.2/flm-v1.0.3 reboot, P0)", annotated                         |
+| 5  | The memory guard's memory zones run without a sacrifice unit ("observe-only mode"). Decide the new sacrifice unit or confirm observe-only, and write it into the runbook.                                                              | High     | M      | Bug           | owner, then agent                | not harvested                                                                                                                         |
+| 6  | `go-build` work dirs: choose disk-backed `GOTMPDIR`, tmpfs as now, or find the killer first; then implement with the blessed-cache name list.                                                                                          | High     | M      | Bug           | owner, then agent                | harvested: stability.md "Where should `go-build*` work dirs live: a disk-backed `GOTMPDIR` for agent shells, or tmpfs `/tmp` as now?" |
+| 7  | Find why `go` leaves its work dirs behind on this box (LSP cancellation is the guess): catch one instance before f/6 option (c).                                                                                                       | Medium   | M      | Bug           | agent                            | not harvested                                                                                                                         |
+| 8  | Trash on tmpfs: age-prune `/tmp/.Trash-*` from tmp-cleanup, make trash refuse tmpfs sources, or accept.                                                                                                                                | Medium   | S      | Decision      | owner                            | mapped: storage.md "Trash-purge policy for `/data/.Trash-1000`", annotated                                                            |
+| 9  | `tmp-cleanup`: a size trigger (run when `/tmp` exceeds a limit), so a 40 GB dead dir does not wait up to eight hours. Today it waited from 15:25 to 19:44.                                                                             | Medium   | S      | Feature       | agent                            | not harvested                                                                                                                         |
+| 10 | Eval-time assertion: a zram-only host keeps `vm.swappiness >= 100`; negative-test leg. The 2026-10-21 task report asked for it (item 16).                                                                                              | Medium   | S      | Quality       | agent                            | not harvested                                                                                                                         |
+| 11 | `system-health`: emit `memory.swap.current` for `user-1000.slice` and `system.slice` and the `pswpin`/`pswpout` rates; one panel "zram tenants".                                                                                       | Medium   | M      | Monitoring    | agent                            | not harvested                                                                                                                         |
+| 12 | Zram documentation pass: device-size lines in boot.nix and the stability doc, the 3.2x ratio claims in four surfaces, a "superseded" note in the two dated documents.                                                                  | Low      | S      | Documentation | agent                            | not harvested                                                                                                                         |
+| 13 | Identify this boot's one OOM kill in `system.slice`: which unit, when, under which limit.                                                                                                                                              | Medium   | S      | Bug           | agent                            | not harvested                                                                                                                         |
+| 14 | monitor365-server and geometrikks: is each `memory.high` below its working set? Re-read both after a quiet hour.                                                                                                                       | Medium   | S      | Bug           | agent                            | mapped for geometrikks: services.md "Check geometrikks.service MemoryHigh throttle counter trend"; monitor365-server not harvested    |
+| 15 | Re-run `nix flake check --no-build` once in a calm window and confirm green after `56e15c1dd`.                                                                                                                                         | Medium   | M      | Quality       | agent                            | not harvested                                                                                                                         |
+| 16 | A box-wide lock for whole-flake evals, one at a time, like deploy's flock.                                                                                                                                                             | Medium   | M      | Feature       | agent                            | not harvested                                                                                                                         |
+| 17 | Gatus "ZRAM Fill": read its state for a day and decide whether its text names the tenant.                                                                                                                                              | Low      | S      | Monitoring    | agent                            | not harvested                                                                                                                         |
+| 18 | In a few days re-read `user-1000.slice` `memory.swap.current` and `swap.events max`. If it sits at 48 GiB again with no tmpfs tenant, a live process owns the swap.                                                                    | Low      | S      | Watch         | agent                            | mapped: stability.md "Freeze-54 memory hardening: deploy + three-point verification"                                                  |
+| 19 | ADR-009's reopen rule needs a reading: one panel with `workingset_refault_file` rate and swap rate next to io PSI.                                                                                                                     | Low      | M      | Monitoring    | agent                            | not harvested                                                                                                                         |
+| 20 | A written rule for a hand-written sysctl that waits for a deploy (e/7).                                                                                                                                                                | Medium   | S      | Documentation | owner, then agent                | question g/3                                                                                                                          |
 
 ## g) Questions I cannot answer myself
 

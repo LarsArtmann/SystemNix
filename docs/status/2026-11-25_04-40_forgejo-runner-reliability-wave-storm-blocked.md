@@ -55,9 +55,10 @@
 
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
-*Grouped; [H] = harvested to queue this session, [NH] = deliberately not harvested with reason.*
+_Grouped; [H] = harvested to queue this session, [NH] = deliberately not harvested with reason._
 
 **Deploy unblock + wave verification**
+
 1. [NH foreign-owned] library-policy 5-commit lineage push (session 1225951) → then `nix flake update library-policy` — THE deploy unblock; already queued [blocked:push].
 2. [H] Deploy the forgejo-runner reliability wave (rides the same switch as supplements-weekly-print).
 3. [H] Post-deploy verification legs ×6 (Restart property; shutdown_timeout render + journal; timer cadence render + tick; same-PID across switch; measured dark window; Restart-vs-MASK).
@@ -109,7 +110,7 @@
 39. [NH: verify] After the wave deploys, confirm `log.level=debug` does NOT add per-tick journal volume from the 1-min ensure (tick itself is silent; runner start lines only on actual convergence).
 40. [NH: idea] Re-evaluate `shutdown_timeout` upward (e.g. 120s) ONLY if post-deploy data shows jobs dying in the 30-60s band — drains trade against switch latency.
 
-*(40 items; 2 harvested this session, 38 deliberately not — each tagged with its gate: foreign-owned, owner-gated, queued-elsewhere, or idea-stage.)*
+_(40 items; 2 harvested this session, 38 deliberately not — each tagged with its gate: foreign-owned, owner-gated, queued-elsewhere, or idea-stage.)_
 
 ## g) THREE QUESTIONS I CANNOT ANSWER MYSELF
 
@@ -124,4 +125,4 @@
 
 ---
 
-*Machine: evo-x2 · Live system: gen-1029 `gwfgxm1vy9` · Wave commit: d38466003 · Watcher: armed, job 05A, expires ~06:03 · Authored 2026-11-25 04:40*
+_Machine: evo-x2 · Live system: gen-1029 `gwfgxm1vy9` · Wave commit: d38466003 · Watcher: armed, job 05A, expires ~06:03 · Authored 2026-11-25 04:40_

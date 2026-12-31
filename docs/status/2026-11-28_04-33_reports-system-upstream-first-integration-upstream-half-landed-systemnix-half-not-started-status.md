@@ -9,10 +9,10 @@
 
 **Repos and pins at report time**
 
-| Repo                      | HEAD (short) | Tree   | Note                                                              |
-| ------------------------- | ------------ | ------ | ----------------------------------------------------------------- |
-| `~/projects/testing`      | `a21597e`    | clean  | 7 commits ahead of `origin/master` (auto-commit daemon, unpushed) |
-| `~/projects/SystemNix`    | `5dde51bb9`  | clean  | **this session wrote nothing here** except this report            |
+| Repo                   | HEAD (short) | Tree  | Note                                                              |
+| ---------------------- | ------------ | ----- | ----------------------------------------------------------------- |
+| `~/projects/testing`   | `a21597e`    | clean | 7 commits ahead of `origin/master` (auto-commit daemon, unpushed) |
+| `~/projects/SystemNix` | `5dde51bb9`  | clean | **this session wrote nothing here** except this report            |
 
 **Verified this session, by command**
 
@@ -36,17 +36,17 @@
 
 ## a) FULLY DONE — all in `~/projects/testing`
 
-| # | What landed | Where | Commit | Message quality |
-| - | ----------- | ----- | ------ | --------------- |
-| 1 | UI assets embedded in the binary; served from any working directory; traversal stays inside the tree | `web/static/static.go`, `internal/server/router.go:53`, `internal/server/static_assets_test.go` (2 tests) | `adf8a91` | heuristic, **already pushed** |
-| 2 | Non-development login and registration work through the journal identity store; the demo store stays development-only | `internal/handlers/auth_handler.go` (`canAuthenticate`) | `b58088e` | heuristic |
-| 3 | Registration policy `security.registration` = `auto` \| `open` \| `bootstrap` \| `closed`; `auto` is open in development and bootstrap elsewhere; bootstrap admits one account as **admin**, then closes; serialized against a concurrent second first-registration | `internal/config/config.go`, `internal/handlers/auth_handler.go` (`registrationDecision`, `refuseRegistration`, `RegisterForm`), `internal/auth/identity_store.go` (`HasUsers`, `FindByID`) | `b58088e`, `100ea08`, `70f7f2e` | heuristic ×2, proper ×1 |
-| 4 | Honest responses: change-password on the demo store answers 503 instead of a fake success; the profile shows the stored name instead of "Demo User" | `internal/handlers/auth_handler.go` | `b58088e` | heuristic |
-| 5 | `server --config <file>`: named file is read outside the search paths, missing file fails startup, environment still wins | `internal/config/config.go` (`LoadFile`), `internal/container/container.go` (`WithConfigFile`), `cmd/server/main.go` | `70f7f2e` | proper |
-| 6 | Default script policy tightened to `script-src 'self'` (was `'unsafe-inline' 'unsafe-eval'` when booting without a config file) | `internal/config/config.go` | `b58088e` | heuristic |
-| 7 | Domain wiring deduplicated: one `domain.Config()` composes report + identity; container and tests share it | `internal/domain/wiring.go`, `internal/container/cqrs.go`, `internal/auth/identity_store_test.go` | `b58088e` | heuristic |
-| 8 | Zero request/user IDs are omitted from the public error body again (regression of a fix the 2026-11-27 23:59 report lists as done; the golden test was red at HEAD) | `internal/errors/types.go` | `8f727c4` | proper |
-| 9 | Portable NixOS module + flake output `nixosModules.reports-system` (package defaulted to the flake's own build) + eval check `checks.module-eval` rendering and asserting the unit contract | `nix/module.nix`, `flake.nix` | `3f65b0a`, `6a30353`, `a21597e` | heuristic ×3 |
+| # | What landed                                                                                                                                                                                                                                                         | Where                                                                                                                                                                                       | Commit                          | Message quality               |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------- |
+| 1 | UI assets embedded in the binary; served from any working directory; traversal stays inside the tree                                                                                                                                                                | `web/static/static.go`, `internal/server/router.go:53`, `internal/server/static_assets_test.go` (2 tests)                                                                                   | `adf8a91`                       | heuristic, **already pushed** |
+| 2 | Non-development login and registration work through the journal identity store; the demo store stays development-only                                                                                                                                               | `internal/handlers/auth_handler.go` (`canAuthenticate`)                                                                                                                                     | `b58088e`                       | heuristic                     |
+| 3 | Registration policy `security.registration` = `auto` \| `open` \| `bootstrap` \| `closed`; `auto` is open in development and bootstrap elsewhere; bootstrap admits one account as **admin**, then closes; serialized against a concurrent second first-registration | `internal/config/config.go`, `internal/handlers/auth_handler.go` (`registrationDecision`, `refuseRegistration`, `RegisterForm`), `internal/auth/identity_store.go` (`HasUsers`, `FindByID`) | `b58088e`, `100ea08`, `70f7f2e` | heuristic ×2, proper ×1       |
+| 4 | Honest responses: change-password on the demo store answers 503 instead of a fake success; the profile shows the stored name instead of "Demo User"                                                                                                                 | `internal/handlers/auth_handler.go`                                                                                                                                                         | `b58088e`                       | heuristic                     |
+| 5 | `server --config <file>`: named file is read outside the search paths, missing file fails startup, environment still wins                                                                                                                                           | `internal/config/config.go` (`LoadFile`), `internal/container/container.go` (`WithConfigFile`), `cmd/server/main.go`                                                                        | `70f7f2e`                       | proper                        |
+| 6 | Default script policy tightened to `script-src 'self'` (was `'unsafe-inline' 'unsafe-eval'` when booting without a config file)                                                                                                                                     | `internal/config/config.go`                                                                                                                                                                 | `b58088e`                       | heuristic                     |
+| 7 | Domain wiring deduplicated: one `domain.Config()` composes report + identity; container and tests share it                                                                                                                                                          | `internal/domain/wiring.go`, `internal/container/cqrs.go`, `internal/auth/identity_store_test.go`                                                                                           | `b58088e`                       | heuristic                     |
+| 8 | Zero request/user IDs are omitted from the public error body again (regression of a fix the 2026-11-27 23:59 report lists as done; the golden test was red at HEAD)                                                                                                 | `internal/errors/types.go`                                                                                                                                                                  | `8f727c4`                       | proper                        |
+| 9 | Portable NixOS module + flake output `nixosModules.reports-system` (package defaulted to the flake's own build) + eval check `checks.module-eval` rendering and asserting the unit contract                                                                         | `nix/module.nix`, `flake.nix`                                                                                                                                                               | `3f65b0a`, `6a30353`, `a21597e` | heuristic ×3                  |
 
 **Tests added:** 12 (2 static, 7 handler identity, 1 store, 2 config; 1 more for `--config` = 13 counting it). Last targeted run before the `--config` step: `./internal/config/ ./internal/auth/ ./internal/handlers/ ./internal/container/` all `ok`.
 
@@ -68,22 +68,22 @@
 
 Zero edits in `~/projects/SystemNix`; HEAD `5dde51bb9` is other sessions' work.
 
-| Surface | Planned content | State |
-| ------- | --------------- | ----- |
-| `flake.nix` inputs | `reports-system` = `git+ssh://git@github.com/LarsArtmann/testing?ref=refs/heads/master`; follows `flake-parts`, `treefmt-nix`, `git-hooks`, `go-nix-helpers`; nixpkgs deliberately not followed | not written |
-| `lib/lock-audit.nix` | deliberate row `"reports-system.nixpkgs"` (timesheets class) | not written |
-| `flake.lock` | `nix flake update reports-system` after probe-before-lock on the pushed rev | not done |
-| `lib/ports.nix` | `reports-system = 8113` (free in the registry today) | not written |
-| `platforms/common/dns-local.nix` | `"reports"` in `localSubdomains` | not written |
-| `modules/nixos/services/reports-system.nix` | `imports = [ inputs.reports-system.nixosModules.reports-system ]` + SystemNix layer: sops template as `environmentFile`, `harden`/`serviceDefaults`/`ioTier`/`onFailure`, registry entry (`subdomain = "reports"`, `vHost.layer = "protected"`, gatus on `/live` `/ready` `/auth/login`, tile, `monitored`, `backup`), nightly `sqlite3 .backup` of `reports.db` + `cqrs.db` to `/mnt/pool/backups/reports` | not written |
-| `modules/nixos/services/sops.nix` | `mkSecrets "reports-system.yaml"` (`session_secret`, `jwt_secret`, owner `reports-system`, guarded by `svcEnabled`) + template `reports-system-env` | not written |
-| `platforms/nixos/secrets/reports-system.yaml` | two random 32+ char values; needs `git add -f` (`.gitignore:144` `secrets*`); recipe known (`SOPS_AGE_KEY=$(sudo -n cat /etc/ssh/ssh_host_ed25519_key \| ssh-to-age -private-key)`; `sudo -n true` returned rc=0 in this session) | not created |
-| `platforms/nixos/system/configuration.nix` | `reports-system = { enable = true; }` | not written |
-| `docs/agents/integration-registry.md` | Service Matrix regeneration (`nix build .#registry-matrix --print-out-paths`) | not done |
-| `docs/services/reports-system.md`, `docs/agents/data-ownership.md`, `CHANGELOG.md`, `docs/todo/services.md` | runbook, ownership row, changelog, queue rows | not written |
-| Deploy | `nix run .#deploy` at a quiescent window, anchor check, post-deploy verification, first-run registration by the owner | not done |
-| CI | deploy key for the new private input (owner step; bundle recipe per `docs/services/invoices-dashboard.md`) | owner |
-| OTLP exporter upstream | `tracing.endpoint` is a dead config key today; SignNoz coverage needs it | not done |
+| Surface                                                                                                     | Planned content                                                                                                                                                                                                                                                                                                                                                                                             | State       |
+| ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `flake.nix` inputs                                                                                          | `reports-system` = `git+ssh://git@github.com/LarsArtmann/testing?ref=refs/heads/master`; follows `flake-parts`, `treefmt-nix`, `git-hooks`, `go-nix-helpers`; nixpkgs deliberately not followed                                                                                                                                                                                                             | not written |
+| `lib/lock-audit.nix`                                                                                        | deliberate row `"reports-system.nixpkgs"` (timesheets class)                                                                                                                                                                                                                                                                                                                                                | not written |
+| `flake.lock`                                                                                                | `nix flake update reports-system` after probe-before-lock on the pushed rev                                                                                                                                                                                                                                                                                                                                 | not done    |
+| `lib/ports.nix`                                                                                             | `reports-system = 8113` (free in the registry today)                                                                                                                                                                                                                                                                                                                                                        | not written |
+| `platforms/common/dns-local.nix`                                                                            | `"reports"` in `localSubdomains`                                                                                                                                                                                                                                                                                                                                                                            | not written |
+| `modules/nixos/services/reports-system.nix`                                                                 | `imports = [ inputs.reports-system.nixosModules.reports-system ]` + SystemNix layer: sops template as `environmentFile`, `harden`/`serviceDefaults`/`ioTier`/`onFailure`, registry entry (`subdomain = "reports"`, `vHost.layer = "protected"`, gatus on `/live` `/ready` `/auth/login`, tile, `monitored`, `backup`), nightly `sqlite3 .backup` of `reports.db` + `cqrs.db` to `/mnt/pool/backups/reports` | not written |
+| `modules/nixos/services/sops.nix`                                                                           | `mkSecrets "reports-system.yaml"` (`session_secret`, `jwt_secret`, owner `reports-system`, guarded by `svcEnabled`) + template `reports-system-env`                                                                                                                                                                                                                                                         | not written |
+| `platforms/nixos/secrets/reports-system.yaml`                                                               | two random 32+ char values; needs `git add -f` (`.gitignore:144` `secrets*`); recipe known (`SOPS_AGE_KEY=$(sudo -n cat /etc/ssh/ssh_host_ed25519_key \| ssh-to-age -private-key)`; `sudo -n true` returned rc=0 in this session)                                                                                                                                                                           | not created |
+| `platforms/nixos/system/configuration.nix`                                                                  | `reports-system = { enable = true; }`                                                                                                                                                                                                                                                                                                                                                                       | not written |
+| `docs/agents/integration-registry.md`                                                                       | Service Matrix regeneration (`nix build .#registry-matrix --print-out-paths`)                                                                                                                                                                                                                                                                                                                               | not done    |
+| `docs/services/reports-system.md`, `docs/agents/data-ownership.md`, `CHANGELOG.md`, `docs/todo/services.md` | runbook, ownership row, changelog, queue rows                                                                                                                                                                                                                                                                                                                                                               | not written |
+| Deploy                                                                                                      | `nix run .#deploy` at a quiescent window, anchor check, post-deploy verification, first-run registration by the owner                                                                                                                                                                                                                                                                                       | not done    |
+| CI                                                                                                          | deploy key for the new private input (owner step; bundle recipe per `docs/services/invoices-dashboard.md`)                                                                                                                                                                                                                                                                                                  | owner       |
+| OTLP exporter upstream                                                                                      | `tracing.endpoint` is a dead config key today; SignNoz coverage needs it                                                                                                                                                                                                                                                                                                                                    | not done    |
 
 ---
 
@@ -101,16 +101,19 @@ Zero edits in `~/projects/SystemNix`; HEAD `5dde51bb9` is other sessions' work.
 ## e) WHAT WE SHOULD IMPROVE! — self-review (brutal, answers the 12 questions)
 
 **1. What did you forget?**
+
 - The SystemNix half (above), the final-tree test run, `nix flake check`, formatting `nix/vm-test.nix`, upstream docs, TODO harvest, the NOW block (never read before minting work), re-checking the parallel deploy, and a final answer to the invoices question (answered below).
 - The app never guards against `environment=production` with `cqrs.driver=memory`: a production boot silently keeps every identity in RAM and loses them on restart. My module passes `REPORTS_CQRS_DRIVER=sqlite`, but the app itself should refuse or warn.
 
 **2. What is something stupid that we do anyway?**
+
 - A pre-commit gate that is red on pre-existing findings for every commit, while the daemon commits with `--no-verify`: the gate protects nothing and everyone learns to bypass it.
 - `tracing.endpoint` documented as "MUST be set via environment variable" while nothing reads it; `migrations/` SQL and `database.migrations_path` unused by the boot path (`RunMigrations` is a stub calling inline `InitializeSchema`).
 - Status reports claiming fixes that were not on HEAD (T30g error body; T28 "paths swap when wired" was blocked by the dev-only gate until this session).
 - `viper` and `pkg/errors` are on the how-to-golang ban list; both are load-bearing here.
 
 **3. What could you have done better?**
+
 - Write the SystemNix module first (it was fully specified after the first answer), then the upstream fixes.
 - Redirect hook and BuildFlow output to a log from the first commit.
 - Read the SystemNix conventions myself the moment the digest subagent failed, instead of picking at `sops.nix`.
@@ -126,6 +129,7 @@ Zero edits in `~/projects/SystemNix`; HEAD `5dde51bb9` is other sessions' work.
 **7. Ghost systems?** Yes, three: `tracing.endpoint` (dead key, documented), `migrations/` + `migrations_path` (dead), and `cqrs.driver=memory` outside development (a silent data-loss mode). Value of wiring: OTLP → SignNoz traces; drop the migrations dir or wire it; refuse memory in production.
 
 **8. Scope creep trap?** Yes. Six changes beyond the agreed four blockers, each defensible, none requested. Decisions I made that need your veto:
+
 - first account becomes **admin**, registration closes afterwards (`bootstrap` default outside development);
 - `script-src 'self'` default without a browser check;
 - `--config` flag only (no environment equivalent);
@@ -136,6 +140,7 @@ Zero edits in `~/projects/SystemNix`; HEAD `5dde51bb9` is other sessions' work.
 **9. Did we remove something useful?** No. One block of duplicated wiring and one fake success response went away.
 
 **10. Split brains created?**
+
 - Registration "auto" resolves in `config.resolveRegistration`; the handler reads `""` as closed for hand-built configs (documented in the test helper only).
 - `validateConfig` does not validate `security.registration`; only `load` does.
 - DeploymentConfig is built in three places (container, `auth_test` sqlite harness, handlers test memory harness).
@@ -153,6 +158,7 @@ Zero edits in `~/projects/SystemNix`; HEAD `5dde51bb9` is other sessions' work.
 ## f) Next things to get done (impact-ordered; the first three fit the queue's 3-rows-per-session cap)
 
 **Unblock the deploy**
+
 1. Read the `module-vm` result (job `0F1`, log `~/.cache/reports-system-integration/module-vm.log`); fix the VM test or the module until green.
 2. Run `nix flake check` in `~/projects/testing` on the final tree (sandbox tests, templ-freshness, vendor-hash, module-eval, module-vm).
 3. `buildflow -s nix-fmt --fix` again so `nix/vm-test.nix` is canonical.

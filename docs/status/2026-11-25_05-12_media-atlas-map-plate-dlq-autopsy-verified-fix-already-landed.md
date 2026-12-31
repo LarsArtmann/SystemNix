@@ -8,15 +8,15 @@ The dead task's error was the gatus page for `Media/MediaAtlas map plate` (2026-
 
 `scripts/deploy.sh` restarted the hub's provisioners one `systemctl restart` per unit. The hub unit `Requires=` two of them (`systemctl show media-atlas.service -p Requires`: `immich-api-key-provision.service media-atlas-key-provision.service`), so each transaction also bounced the hub. Deploy `2026-11-24_21-20-43`, provisioner convergence phase (systemd journal + sudo `COMMAND=` lines, this boot):
 
-| Time (CET)       | Event                                                                                                                                             |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 21:43:31.235     | `sudo systemctl restart immich-api-key-provision.service`; hub `Stopping` 6 ms later, old instance gone 21:43:37.366                       |
-| 21:43:37.506     | hub `Starting` (first start: journal replay)                                                                                                      |
-| 21:43:37.599     | `systemctl restart media-atlas-pg-ro.service` (no bounce: not in the hub's `Requires=`)                                                            |
-| 21:43:37.795     | `systemctl restart media-atlas-key-provision.service`: the hub stop job lands 0.29 s into the first start                                           |
-| 21:45:07.806     | `State 'stop-sigterm' timed out. Killing.` (90 s `TimeoutStopUSec`): SIGKILL, `Failed with result 'timeout'`                                       |
-| 21:45:10.480     | hub `Starting` again from zero                                                                                                                    |
-| 21:54:03.901     | `Started` (8 min 53 s); gatus initial alert 21:46:27.091                                                                                          |
+| Time (CET)   | Event                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- |
+| 21:43:31.235 | `sudo systemctl restart immich-api-key-provision.service`; hub `Stopping` 6 ms later, old instance gone 21:43:37.366 |
+| 21:43:37.506 | hub `Starting` (first start: journal replay)                                                                         |
+| 21:43:37.599 | `systemctl restart media-atlas-pg-ro.service` (no bounce: not in the hub's `Requires=`)                              |
+| 21:43:37.795 | `systemctl restart media-atlas-key-provision.service`: the hub stop job lands 0.29 s into the first start            |
+| 21:45:07.806 | `State 'stop-sigterm' timed out. Killing.` (90 s `TimeoutStopUSec`): SIGKILL, `Failed with result 'timeout'`         |
+| 21:45:10.480 | hub `Starting` again from zero                                                                                       |
+| 21:54:03.901 | `Started` (8 min 53 s); gatus initial alert 21:46:27.091                                                             |
 
 The hub does not observe SIGTERM while blocked in the replay, so the second stop could only end in the 90 s kill. Same shape on 2026-11-20 23:13 and 2026-11-23 05:07 (unit journal since 11-19). Control: the 2026-11-24 23:34 deploy ran the same three transactions in a calm window; the hub came back in 26 s and both bounces were clean.
 

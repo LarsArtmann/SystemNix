@@ -11,17 +11,17 @@
 1. **Diagnosed the red endpoint down to the refusal line.** The metric at 13:20 read `projects_subvol_backup_scrape_errors 0`, `last_age_seconds 1087348` (12.58 d), `top_level_entries 362`, `fresh 0`; threshold is 36 h. Newest received subvol: `/mnt/pool/backups/projects-subvol/projects.20261116T2310` (Nov 16 23:17). Only three receives exist since the Oct 28 cutover: Oct 28 18:03, Nov 1 23:10, Nov 16 23:10.
 2. **Named every refused night available in the journal** (`btrbk-admission`, all at the 23:10 slot):
 
-   | Night | Refusal reason |
-   |---|---|
-   | Nov 22 | IO PSI `some avg10=83.35%` (>= 80% band) |
-   | Nov 23 | guard tripped 0 min before |
-   | Nov 24 | IO PSI `some avg10=95.43%` |
-   | Nov 25 | guard tripped 28 min before |
-   | Nov 26 | guard tripped 10 min before |
-   | Nov 27 | guard tripped 1 min before |
+   | Night  | Refusal reason                                                                        |
+   | ------ | ------------------------------------------------------------------------------------- |
+   | Nov 22 | IO PSI `some avg10=83.35%` (>= 80% band)                                              |
+   | Nov 23 | guard tripped 0 min before                                                            |
+   | Nov 24 | IO PSI `some avg10=95.43%`                                                            |
+   | Nov 25 | guard tripped 28 min before                                                           |
+   | Nov 26 | guard tripped 10 min before                                                           |
+   | Nov 27 | guard tripped 1 min before                                                            |
    | Nov 28 | guard tripped 4 min before (and `btrbk-data` 23:30 / `btrbk-pool` 23:45, 24 / 39 min) |
 
-3. **Proved the collision, not just the storms.** `btrbk-root` runs 23:00:00 → 23:12:37 (12 m 37 s, 24.2 GB read / 18.6 GB written); `btrbk-projects` is offered 23:10 (`platforms/nixos/system/snapshots.nix:820` vs `:640`). The 23:10 refusal on Nov 22/24 is a *raw PSI* reading taken while the root send was still writing. The Nov 28 trip `#13922` at 23:05:36 is zone&#8209;6 IO with disk busy 99.3% and MemAvailable 48.4%, and the sample names `btrbk-root.service` among the movers.
+3. **Proved the collision, not just the storms.** `btrbk-root` runs 23:00:00 → 23:12:37 (12 m 37 s, 24.2 GB read / 18.6 GB written); `btrbk-projects` is offered 23:10 (`platforms/nixos/system/snapshots.nix:820` vs `:640`). The 23:10 refusal on Nov 22/24 is a _raw PSI_ reading taken while the root send was still writing. The Nov 28 trip `#13922` at 23:05:36 is zone&#8209;6 IO with disk busy 99.3% and MemAvailable 48.4%, and the sample names `btrbk-root.service` among the movers.
 4. **Recovered the backup live.** Waited out the 60&#8209;min trip window (last trip 12:27:38), started `btrbk-projects.service` at 13:28:06; the ExecCondition legs passed; snapshot `projects.20261129T1328` at 13:28:09; incremental send parent `projects.20261116T2310`; `btrfs receive` finished 13:44:53 (16 m 47 s). Received subvol: `ro=true`, 368 top-level entries, dir mtime 13:44:46.
 5. **Found the second defect by watching that receive.** At 13:30:00 the deployed collector published `fresh 1`, `last_age_seconds 2`, `top_level_entries 1450` **while `btrfs receive` was still running**: `btrfs receive` writes into the FINAL subvolume name, so mtime + ">= 50 entries" describes an in&#8209;flight stream as a finished backup.
 6. **Established the completion signal.** The in&#8209;flight `projects.20261129T1328` was `ro=false`; the completed `projects.20261116T2310` was `ro=true`. Proved `btrfs property get -ts <dir> ro` works under the unit's `CapabilityBoundingSet=CAP_FOWNER CAP_DAC_READ_SEARCH` in a transient systemd sandbox (rc 0, `ro=true`).
@@ -98,6 +98,7 @@
 ## §f Next work (50)
 
 **Deploy path (1–8)**
+
 1. Run `bash scripts/fod-hash-diff.sh /var/log/systemnix-deploys/2026-11-29_18-23-32.log` (review blast radius) then `--apply`; re-enumerate the toplevel `--keep-going`.
 2. Re-prove the toplevel in a FROZEN worktree at a named rev (shared-tree rc=102 class).
 3. Deploy in a calm window; confirm `✓ New profile generation` AND `✓ Boot-entry anchored`.

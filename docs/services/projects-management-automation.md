@@ -30,4 +30,3 @@ Fix (in tree, UNVERIFIED in production until a deploy carrying it runs): SystemN
 ```
 journalctl -q -u projects-management-automation.service --since -2h | rg 'project=/home/lars/projects/(crm|go-)'
 ```
-

@@ -68,7 +68,7 @@ retractions, open follow-ups, lessons, ledger diff, cross-references, flags). A 
 file. `[R]` reader-extracted from a report. `[S]` script tally over the extraction: a keyword
 or first-token scan of report text, so an indicator, not a measurement.
 
-**Method traps met (worth knowing).** `journalctl -k` means the *current* boot and returns
+**Method traps met (worth knowing).** `journalctl -k` means the _current_ boot and returns
 zero lines for any earlier boot. Wrapping `journalctl` in `timeout` returned nothing in this
 shell. An awk tally used variables named `FS` and `RS`, which silently changed record parsing
 until a known-value check (89 vs 1 host-crash blocks) exposed it.
@@ -104,70 +104,70 @@ unidentified actor; 11 a forced deploy; 8 a lost evidence bundle.
 
 ### 2.3 Numbered freezes (ledger order, local time)
 
-| #   | Cut            | Reset              | Family               | Named trigger                                                       |
-| --- | -------------- | ------------------ | -------------------- | ------------------------------------------------------------------- |
-| 1   | 08-22 00:27:09 | owner power cut    | zram full            | flm 21.6 GB unevictable, nightly btrbk + nix-gc, ~12 agent sessions |
-| 2   | 08-22 05:49:56 | owner power cut    | zram full            | guard stopped the service, not the socket                           |
-| 3   | 08-31 16:34    | hard               | IO livelock          | four stacked full-disk readers                                      |
-| 4   | 09-14 13:32    | hard               | IO livelock          | llama spin, session DBs on QLC, a stray `find`                      |
-| 5   | 09-18 15:27    | hard               | IO livelock          | all-day storm, llama-rag spin, deploy activation                    |
-| 6   | 09-18 19:28:11 | hard               | IO livelock          | recovery migration + db heal + ~27 sessions                         |
-| 7   | 09-29 09:51    | hard               | scrub loop           | weekly scrub restart loop, 432 trips                                |
-| 8   | 10-01 18:27:13 | thermal / hard     | thermal              | D-state wedge, drivers not sourced                                  |
-| 9   | 10-01 18:56    | thermal / hard     | thermal              | never-cooled recovery boot                                          |
-| 11  | 10-02 10:57:54 | thermal / hard     | thermal              | 3 h at 98–99 °C                                                     |
-| 12  | 10-03 14:14    | hard               | thermal              | 27 h clickhouse compile, gopls                                      |
-| 13  | 10-04 03:36:03 | thermal            | combined             | tq-agent-pool +155 GB, nix bursts                                   |
-| 14  | 10-04 05:07:41 | thermal            | combined             | nix burst, launcher unidentified                                    |
-| 15  | 10-04 08:38:22 | thermal            | combined             | soak-unblock session-259, ~120 GB in 21 min                         |
-| 16  | 10-05 19:41:16 | thermal            | thermal              | with the pstate guard live                                          |
-| 17  | 10-06 15:12:57 | thermal            | thermal              | a deploy against a written `[blocked:user]` gate                    |
-| 18  | 10-06 15:41:14 | thermal            | thermal              | 26 m recovery boot                                                  |
-| 19  | 10-06 21:08:23 | hard               | IO collapse          | rust-cache USB→USB rsync, first launch                              |
-| 20  | 10-06 21:50:42 | hard               | IO collapse          | third migration launch into a build battery                         |
-| 21  | 10-07 00:00:59 | hard               | IO livelock          | battery + migration ×4 + midnight nix-gc                            |
-| 22  | 10-07 00:58:02 | hard               | IO livelock          | a deploy's ungated validation battery                               |
-| 23  | 10-07 01:28:03 | hard               | IO livelock          | healthy memory                                                      |
-| 24  | 10-07 02:49:28 | hard               | IO livelock          | healthy memory                                                      |
-| 25  | 10-07 08:32:56 | hard               | IO livelock          | tq-pool ~864 GB reads                                               |
-| 26  | 10-07 11:03:54 | hard               | IO livelock          | the SIGSTOP-sweep session                                           |
-| 27  | 10-11 11:07:59 | hard               | IO livelock          | storm without the memory leg                                        |
-| 28  | 10-12 13:04:01 | hard               | combined             | 46 OOM invocations on a chronic storm                               |
-| 29  | 10-15 02:17:32 | hard               | combined             | vendorHash-fleet storm                                              |
-| 30  | 10-15 03:12:26 | hard               | combined             | owner-manual `btrfs balance` on the critical root                   |
-| 31  | 10-18 03:03:38 | watchdog           | combined             | died in guided throttle                                             |
-| 32  | 10-20 14:40:30 | hard               | combined             | memory leg, 107 OOM lines                                           |
-| 33  | 10-25 04:31:30 | hard               | combined             | 493 trips over 4.5 days                                             |
-| 34  | 10-25 22:22:13 | watchdog           | combined             | 637 throttle enters                                                 |
-| 35  | 10-26 22:53:58 | watchdog           | combined             | 343 throttle enters                                                 |
-| 36  | 10-27 10:03:11 | watchdog           | combined             | +1.3 TB system.slice reads in one window, sdb at 100 %              |
-| 37  | 10-28 00:40:38 | watchdog           | combined             | same pair as #36                                                    |
-| 38  | 10-30 03:32:02 | watchdog           | combined, memory-led | 38 OOM invocations                                                  |
-| 39  | 11-02 11:34:07 | watchdog           | combined             | deploy re-armed the owner-stopped llama-chat                        |
-| 40  | 11-02 14:42:00 | watchdog           | combined             | boot-time re-arm + forced deploy 9 min before                       |
-| 41  | 11-02 15:16:15 | watchdog           | combined             | 32 m recovery boot                                                  |
-| 42  | 11-02 22:07:23 | watchdog           | combined             | clickhouse at 100 % CPU                                             |
-| 43  | 11-03 16:16:27 | watchdog           | combined             | memory-led finish                                                   |
-| 44  | 11-03 17:39:40 | watchdog           | combined             | recovery boot + parallel build battery                              |
-| 45  | 11-03 21:42    | watchdog           | combined             | tq-pool sqlite LIKE scans at 409 MB/s                               |
-| 46  | 11-04 19:04:30 | watchdog           | combined             | btrfs delayed-refs reclaim wedge                                    |
-| 47  | 11-05 03:03    | watchdog           | combined             | cvagent wave + flm-real SIGABRT crash loop                          |
-| 48  | 11-05 03:13    | watchdog           | combined             | six GB-scale cold readers at T+120 s                                |
-| 49  | 11-05 20:36:40 | watchdog           | combined             | lint-fleet storm + two forced deploys                               |
-| 50  | 11-06 05:56:21 | watchdog           | combined             | all-night multi-session agent storm                                 |
-| 51  | 11-07 01:06:21 | owner power cut    | emergency mode       | automount conflict; forced deploy after six refusals                |
-| 52  | 11-14 09:20:19 | software CF9       | combined             | morning agent storm; 8 failed deploy attempts                       |
-| 53  | 11-14 09:27:13 | watchdog           | combined             | 5 m 55 s recovery boot                                              |
-| 54  | 11-14 15:41:18 | owner power button | combined, memory-led | `session-115.scope` 77.9 G, unidentified                            |
-| 55  | 11-15 02:24:48 | software CF9       | combined             | never autopsied                                                     |
-| 56  | 11-17 15:10:56 | software CF9       | combined             | storm + ceiling                                                     |
-| 57  | 11-17 21:01:48 | not pulled         | unknown              | planned reboot versus crash unresolved                              |
-| 58  | 11-19 00:08:48 | software CF9       | combined             | io PSI 99 % from 23:55                                              |
-| 59  | 11-22 19:52:29 | software CF9       | combined             | unattributed                                                        |
-| 60  | 11-22 20:48:35 | watchdog           | combined             | printer-monitor session in-window                                   |
-| 61  | 11-23 05:53:51 | software CF9       | combined             | zero session activity                                               |
-| 62  | 11-23 21:12:17 | software CF9       | combined             | zero session activity                                               |
-| 63  | 11-24 20:44:18 | watchdog           | combined             | `cargo test` into a full rust-cache disk                            |
+| #  | Cut            | Reset              | Family               | Named trigger                                                       |
+| -- | -------------- | ------------------ | -------------------- | ------------------------------------------------------------------- |
+| 1  | 08-22 00:27:09 | owner power cut    | zram full            | flm 21.6 GB unevictable, nightly btrbk + nix-gc, ~12 agent sessions |
+| 2  | 08-22 05:49:56 | owner power cut    | zram full            | guard stopped the service, not the socket                           |
+| 3  | 08-31 16:34    | hard               | IO livelock          | four stacked full-disk readers                                      |
+| 4  | 09-14 13:32    | hard               | IO livelock          | llama spin, session DBs on QLC, a stray `find`                      |
+| 5  | 09-18 15:27    | hard               | IO livelock          | all-day storm, llama-rag spin, deploy activation                    |
+| 6  | 09-18 19:28:11 | hard               | IO livelock          | recovery migration + db heal + ~27 sessions                         |
+| 7  | 09-29 09:51    | hard               | scrub loop           | weekly scrub restart loop, 432 trips                                |
+| 8  | 10-01 18:27:13 | thermal / hard     | thermal              | D-state wedge, drivers not sourced                                  |
+| 9  | 10-01 18:56    | thermal / hard     | thermal              | never-cooled recovery boot                                          |
+| 11 | 10-02 10:57:54 | thermal / hard     | thermal              | 3 h at 98–99 °C                                                     |
+| 12 | 10-03 14:14    | hard               | thermal              | 27 h clickhouse compile, gopls                                      |
+| 13 | 10-04 03:36:03 | thermal            | combined             | tq-agent-pool +155 GB, nix bursts                                   |
+| 14 | 10-04 05:07:41 | thermal            | combined             | nix burst, launcher unidentified                                    |
+| 15 | 10-04 08:38:22 | thermal            | combined             | soak-unblock session-259, ~120 GB in 21 min                         |
+| 16 | 10-05 19:41:16 | thermal            | thermal              | with the pstate guard live                                          |
+| 17 | 10-06 15:12:57 | thermal            | thermal              | a deploy against a written `[blocked:user]` gate                    |
+| 18 | 10-06 15:41:14 | thermal            | thermal              | 26 m recovery boot                                                  |
+| 19 | 10-06 21:08:23 | hard               | IO collapse          | rust-cache USB→USB rsync, first launch                              |
+| 20 | 10-06 21:50:42 | hard               | IO collapse          | third migration launch into a build battery                         |
+| 21 | 10-07 00:00:59 | hard               | IO livelock          | battery + migration ×4 + midnight nix-gc                            |
+| 22 | 10-07 00:58:02 | hard               | IO livelock          | a deploy's ungated validation battery                               |
+| 23 | 10-07 01:28:03 | hard               | IO livelock          | healthy memory                                                      |
+| 24 | 10-07 02:49:28 | hard               | IO livelock          | healthy memory                                                      |
+| 25 | 10-07 08:32:56 | hard               | IO livelock          | tq-pool ~864 GB reads                                               |
+| 26 | 10-07 11:03:54 | hard               | IO livelock          | the SIGSTOP-sweep session                                           |
+| 27 | 10-11 11:07:59 | hard               | IO livelock          | storm without the memory leg                                        |
+| 28 | 10-12 13:04:01 | hard               | combined             | 46 OOM invocations on a chronic storm                               |
+| 29 | 10-15 02:17:32 | hard               | combined             | vendorHash-fleet storm                                              |
+| 30 | 10-15 03:12:26 | hard               | combined             | owner-manual `btrfs balance` on the critical root                   |
+| 31 | 10-18 03:03:38 | watchdog           | combined             | died in guided throttle                                             |
+| 32 | 10-20 14:40:30 | hard               | combined             | memory leg, 107 OOM lines                                           |
+| 33 | 10-25 04:31:30 | hard               | combined             | 493 trips over 4.5 days                                             |
+| 34 | 10-25 22:22:13 | watchdog           | combined             | 637 throttle enters                                                 |
+| 35 | 10-26 22:53:58 | watchdog           | combined             | 343 throttle enters                                                 |
+| 36 | 10-27 10:03:11 | watchdog           | combined             | +1.3 TB system.slice reads in one window, sdb at 100 %              |
+| 37 | 10-28 00:40:38 | watchdog           | combined             | same pair as #36                                                    |
+| 38 | 10-30 03:32:02 | watchdog           | combined, memory-led | 38 OOM invocations                                                  |
+| 39 | 11-02 11:34:07 | watchdog           | combined             | deploy re-armed the owner-stopped llama-chat                        |
+| 40 | 11-02 14:42:00 | watchdog           | combined             | boot-time re-arm + forced deploy 9 min before                       |
+| 41 | 11-02 15:16:15 | watchdog           | combined             | 32 m recovery boot                                                  |
+| 42 | 11-02 22:07:23 | watchdog           | combined             | clickhouse at 100 % CPU                                             |
+| 43 | 11-03 16:16:27 | watchdog           | combined             | memory-led finish                                                   |
+| 44 | 11-03 17:39:40 | watchdog           | combined             | recovery boot + parallel build battery                              |
+| 45 | 11-03 21:42    | watchdog           | combined             | tq-pool sqlite LIKE scans at 409 MB/s                               |
+| 46 | 11-04 19:04:30 | watchdog           | combined             | btrfs delayed-refs reclaim wedge                                    |
+| 47 | 11-05 03:03    | watchdog           | combined             | cvagent wave + flm-real SIGABRT crash loop                          |
+| 48 | 11-05 03:13    | watchdog           | combined             | six GB-scale cold readers at T+120 s                                |
+| 49 | 11-05 20:36:40 | watchdog           | combined             | lint-fleet storm + two forced deploys                               |
+| 50 | 11-06 05:56:21 | watchdog           | combined             | all-night multi-session agent storm                                 |
+| 51 | 11-07 01:06:21 | owner power cut    | emergency mode       | automount conflict; forced deploy after six refusals                |
+| 52 | 11-14 09:20:19 | software CF9       | combined             | morning agent storm; 8 failed deploy attempts                       |
+| 53 | 11-14 09:27:13 | watchdog           | combined             | 5 m 55 s recovery boot                                              |
+| 54 | 11-14 15:41:18 | owner power button | combined, memory-led | `session-115.scope` 77.9 G, unidentified                            |
+| 55 | 11-15 02:24:48 | software CF9       | combined             | never autopsied                                                     |
+| 56 | 11-17 15:10:56 | software CF9       | combined             | storm + ceiling                                                     |
+| 57 | 11-17 21:01:48 | not pulled         | unknown              | planned reboot versus crash unresolved                              |
+| 58 | 11-19 00:08:48 | software CF9       | combined             | io PSI 99 % from 23:55                                              |
+| 59 | 11-22 19:52:29 | software CF9       | combined             | unattributed                                                        |
+| 60 | 11-22 20:48:35 | watchdog           | combined             | printer-monitor session in-window                                   |
+| 61 | 11-23 05:53:51 | software CF9       | combined             | zero session activity                                               |
+| 62 | 11-23 21:12:17 | software CF9       | combined             | zero session activity                                               |
+| 63 | 11-24 20:44:18 | watchdog           | combined             | `cargo test` into a full rust-cache disk                            |
 
 #10 (2026-10-01 19:08) was defused and is not a cut. #51 and #54 are owner-ended wedges, so
 60 of the 62 are autonomous crash ends.
@@ -216,7 +216,7 @@ Applied: a table of these 11 now sits in the ledger after the census table (§6)
 
 The row calls #46 the "first ledger row with MEASURED dead-boot IO attribution (the 18:08:02Z
 forensic bundle, captured 56 min pre-death)". The bundle name is UTC (`scripts/io-psi-forensics.sh:47`
-`date -u`, unchanged since `3de823e83`), so 18:08:02Z is 19:08:02 CET: 3 m 32 s *after* the
+`date -u`, unchanged since `3de823e83`), so 18:08:02Z is 19:08:02 CET: 3 m 32 s _after_ the
 19:04:30 cut. The evidence pull of the same boot was written one minute later
 (`docs/status/tasks/2026-11-04_18-09_boot-fe8f7548-evidence-pull.md`). The bundle describes the
 recovery boot `91b4a3a2`, not the dead boot. The #48 and #50 rows convert the same stamp
@@ -226,9 +226,9 @@ history.
 ### F3. "Panic-reboot" is a label, not a finding; kdump has never captured anything `[V]`
 
 - The ledger classes #52, #55, #56, #58, #59, #61 and #62 as "software wrote 0x6 to 0xCF9 =
-kernel panic-reboot path". No cut of this class ever produced panic text, a pstore record or a
+  kernel panic-reboot path". No cut of this class ever produced panic text, a pstore record or a
   vmcore.
-- The same register value is what *any* software restart leaves on this board. The #59 report
+- The same register value is what _any_ software restart leaves on this board. The #59 report
   itself says an owner-forced `reboot -f` fits equally. The repo has no code that reboots the
   host except `kdump-save` (capture boot only); `kernel.sysrq = 1` is enabled.
 - The crash kernel was not loaded before 2026-11-22: boot `e5cad2ec` (the #59 boot) still ran
@@ -462,15 +462,15 @@ Historical reports were not edited.
 
 ## f) NEXT (session-harvested; every row cites this report)
 
-| #   | Row                                                                                                                                                                                           | Surface                                   |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| 1   | Make kdump capture one cut (updated: armed since 2026-11-22 19:53, #61/#62 no capture, controlled-panic test, CF9 label caveat)                                                               | `TODO_LIST.md` + `docs/todo/stability.md` |
-| 2   | NEW Alert on and decode the kswapd0 page-allocator warning                                                                                                                                    | `TODO_LIST.md` + `docs/todo/stability.md` |
-| 3   | Freeze-ledger backfill (updated: four un-pulled boots still indexed, journal at 7 G/8 G)                                                                                                      | `TODO_LIST.md` + `docs/todo/stability.md` |
-| 4   | NEW `[decision]` Number the un-numbered crash boundaries or rule them permanently un-numbered; annotate #3/#5/#16 in place                                                                    | `TODO_LIST.md` + `docs/todo/stability.md` |
-| 5   | Two stale `[blocked:user]` rows annotated (#55 autopsy, kdump dump-dir)                                                                                                                       | `docs/todo/stability.md` only             |
-| 6   | Six unharvested crash reports: deliberately not harvested here. The standing sweep rows ("Run a dedicated unharvested-§f-report sweep", "Close the unharvested-backlog count") own the class. | existing rows                             |
-| 7   | Parallel-agent-session concurrency cap `[decision]`: not re-rowed. §4 and §2.2 are the evidence it was waiting for.                                                                           | `docs/todo/stability.md:17`               |
+| # | Row                                                                                                                                                                                           | Surface                                   |
+| - | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| 1 | Make kdump capture one cut (updated: armed since 2026-11-22 19:53, #61/#62 no capture, controlled-panic test, CF9 label caveat)                                                               | `TODO_LIST.md` + `docs/todo/stability.md` |
+| 2 | NEW Alert on and decode the kswapd0 page-allocator warning                                                                                                                                    | `TODO_LIST.md` + `docs/todo/stability.md` |
+| 3 | Freeze-ledger backfill (updated: four un-pulled boots still indexed, journal at 7 G/8 G)                                                                                                      | `TODO_LIST.md` + `docs/todo/stability.md` |
+| 4 | NEW `[decision]` Number the un-numbered crash boundaries or rule them permanently un-numbered; annotate #3/#5/#16 in place                                                                    | `TODO_LIST.md` + `docs/todo/stability.md` |
+| 5 | Two stale `[blocked:user]` rows annotated (#55 autopsy, kdump dump-dir)                                                                                                                       | `docs/todo/stability.md` only             |
+| 6 | Six unharvested crash reports: deliberately not harvested here. The standing sweep rows ("Run a dedicated unharvested-§f-report sweep", "Close the unharvested-backlog count") own the class. | existing rows                             |
+| 7 | Parallel-agent-session concurrency cap `[decision]`: not re-rowed. §4 and §2.2 are the evidence it was waiting for.                                                                           | `docs/todo/stability.md:17`               |
 
 ## g) Owner questions
 

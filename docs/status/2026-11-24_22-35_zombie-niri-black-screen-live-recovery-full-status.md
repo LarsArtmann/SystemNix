@@ -17,7 +17,7 @@
 1. **"Are we in a bad FS state?" answered: NO, with evidence.** All mounts rw (`findmnt`, `/proc/mounts`); write/read/flush IO errors **0** on every BTRFS device; kernel log free of csum/EIO splats; corruption counters (1 root / 12 tlc / 386,826,121 `/data`) byte-match the documented ancient artifacts (2026-10-01 reports, `data-damage-set.md`). Journald's "corrupted or uncleanly shut down" line at 20:46 = expected rotation after the hard freeze-cut. Watch items found (see §f.9–11).
 2. **"Why is my desktop broken?" root-caused end-to-end** (timeline verified from user+system journals, monotonic ordering, process fd/parentage forensics):
    - 21:33:01 sudo bursts; 21:33:17–24 `d-stdio-bridge` PAM session churn (112–114).
-   - 21:35:26 **SDDM closed the graphical session** (`sddm-helper exited with 1`); niri got SIGTERM; DMS died as a *consequence* ("Wayland connection broke", exit 255).
+   - 21:35:26 **SDDM closed the graphical session** (`sddm-helper exited with 1`); niri got SIGTERM; DMS died as a _consequence_ ("Wayland connection broke", exit 255).
    - 21:35:27 session stack restarted **headless**: niri with **0 DRM fds**, no logind session (`failed to set logind LockedHint: failed to call GetSession`), spamming `early import: Error::DeviceMissing` ~3/s (4,200+ lines); DMS bound to it with "0 outputs"; zero seat sessions; greeter on vt2 while active VT = tty1 → black screen.
    - Identified as the documented 2026-08-18 black-screen class (desktop.md:79–80), recurring through a hole that fix left open: **`XDG_SESSION_ID` is sticky** in the user manager after logout (`import-environment` persists), so `ConditionEnvironment=XDG_SESSION_ID` passes for post-logout starts.
    - A user login attempt at 22:07:00 **failed** against the zombie (`sddm-helper exited with 1` — the "A niri session is already running" block), after which sddm logged the greeter dead (22:07:10) while the greeter process lived on **orphaned (PPID 1)** — a dead-UI state no layer watches.
@@ -34,7 +34,7 @@
 ## b) PARTIALLY DONE
 
 1. **Recovery verification**: machine-level complete (a.6); **visual confirmation pending** — only the owner's eyes can close that loop. Minor unexplained: `/sys/class/tty/tty0/active` still read `tty1` at 22:34 with a healthy seat0 session live.
-2. **Root-cause**: the *mechanism* of the headless state is pinned (sticky env + explicit start + restart-happy session stack under a still-active `graphical-session.target`), but **the 21:35:27 starter is unattributed** — no `Scheduled restart job` line for niri.service, no SDDM login in flight at that second (display-manager journal silent 22:07→22:15+). Same for the 22:15:24 phantom start after my first teardown.
+2. **Root-cause**: the _mechanism_ of the headless state is pinned (sticky env + explicit start + restart-happy session stack under a still-active `graphical-session.target`), but **the 21:35:27 starter is unattributed** — no `Scheduled restart job` line for niri.service, no SDDM login in flight at that second (display-manager journal silent 22:07→22:15+). Same for the 22:15:24 phantom start after my first teardown.
 3. **Docs persistence**: deliberately deferred to harvest rows (§f.5) rather than editing desktop.md mid-incident — the incident bullet lands with the runbook row once the visual confirmation exists.
 
 ## c) NOT STARTED
@@ -50,8 +50,8 @@
 
 1. **First teardown round (22:15:19) failed to hold**: stopped niri/niri-session-manager/dms bottom-up **without** arming the gate and **without** stopping `graphical-session.target` — niri respawned within 5 s (22:15:24). Verification window was 3 s, shorter than the stack's 5 s restart cadence; I moved on as if done. The second round (gate-first, target-first, 60 s windows) worked. This is the session's skill-critical miss.
 2. **Mechanism certainty before evidence**: I presented "Restart=on-failure fires on the SIGTERM death" as the working restart theory in two user-facing answers; the journal later showed **no** Scheduled-restart line — the restarter was an explicit unattributed start. The final answer carried an "open attribution point" caveat (partial save), but the interim certainty was wrong.
-3. **Inferred-stated-as-verified**: "Gatus has been failing since ~21:37 and pages Discord" — the firing was *inferred* (metric 1 + 60s interval); the API probe 401'd and the Discord delivery was never seen. Config + alert text: verified. Delivery: not.
-4. **Recovery latency from unclaimed capability**: my first recovery instructions told the *user* to run `systemctl --user stop …` — `busctl --user StopUnit` was agent-executable the whole time (proven live at 22:15). Roughly 40 min of black screen is partly attributable to not discovering that channel first.
+3. **Inferred-stated-as-verified**: "Gatus has been failing since ~21:37 and pages Discord" — the firing was _inferred_ (metric 1 + 60s interval); the API probe 401'd and the Discord delivery was never seen. Config + alert text: verified. Delivery: not.
+4. **Recovery latency from unclaimed capability**: my first recovery instructions told the _user_ to run `systemctl --user stop …` — `busctl --user StopUnit` was agent-executable the whole time (proven live at 22:15). Roughly 40 min of black screen is partly attributable to not discovering that channel first.
 5. **Probe waste, minor**: `/proc/stat` start-time arithmetic returned 01:48 vs real 21:35 (discarded — journal had it); `fuser` absent from PATH; `busctl show-environment` no such verb; `SwitchTo` predictable polkit denial.
 
 ## e) WHAT WE SHOULD IMPROVE

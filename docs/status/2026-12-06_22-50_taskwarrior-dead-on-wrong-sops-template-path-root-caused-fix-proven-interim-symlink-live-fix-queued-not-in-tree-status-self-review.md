@@ -45,21 +45,21 @@ Every `task` command on evo-x2 exited 2 from the gen-1040 switch (13:35) until t
 
 ## 3. What was done, with evidence
 
-| # | Step | State | Evidence |
-|---|------|-------|----------|
-| 1 | Locate both paths | done | scope line 1, 2 |
-| 2 | Measure the severity | done | scope line 3 |
-| 3 | Prove the fix on a scratch taskrc | done | scope line 4 |
-| 4 | Find the source lines | done | scope line 5 |
-| 5 | Date the breakage | done | scope line 6 |
-| 6 | Read the deploy and gate context | done | scope line 7 |
-| 7 | Blast radius: backup timer, other callers, the Pi | done | scope line 8, 9, 10 |
-| 8 | Answer 1: root cause, impact, fix, interim | done | chat; its gaps are in §5d |
-| 9 | Verify the owner's interim | done | scope line 11 |
-| 10 | Tree fix | not done | waiting for instructions |
-| 11 | Post-deploy leg, eval-time audit | not done | queued, §6 |
-| 12 | Runbook and CHANGELOG | not done | both still name the wrong path (`docs/services/taskchampion.md:19`, `CHANGELOG.md:32`) |
-| 13 | This report and its harvest | done | §6 |
+| #  | Step                                              | State    | Evidence                                                                               |
+| -- | ------------------------------------------------- | -------- | -------------------------------------------------------------------------------------- |
+| 1  | Locate both paths                                 | done     | scope line 1, 2                                                                        |
+| 2  | Measure the severity                              | done     | scope line 3                                                                           |
+| 3  | Prove the fix on a scratch taskrc                 | done     | scope line 4                                                                           |
+| 4  | Find the source lines                             | done     | scope line 5                                                                           |
+| 5  | Date the breakage                                 | done     | scope line 6                                                                           |
+| 6  | Read the deploy and gate context                  | done     | scope line 7                                                                           |
+| 7  | Blast radius: backup timer, other callers, the Pi | done     | scope line 8, 9, 10                                                                    |
+| 8  | Answer 1: root cause, impact, fix, interim        | done     | chat; its gaps are in §5d                                                              |
+| 9  | Verify the owner's interim                        | done     | scope line 11                                                                          |
+| 10 | Tree fix                                          | not done | waiting for instructions                                                               |
+| 11 | Post-deploy leg, eval-time audit                  | not done | queued, §6                                                                             |
+| 12 | Runbook and CHANGELOG                             | not done | both still name the wrong path (`docs/services/taskchampion.md:19`, `CHANGELOG.md:32`) |
+| 13 | This report and its harvest                       | done     | §6                                                                                     |
 
 ## 4. Mechanism
 
@@ -127,38 +127,38 @@ My own mistakes this session:
 
 Intake control: 3 queue rows minted, 0 closed. The header's live-failure exception applies (this session handled a live failure). No existing row covers the topic (`rg -i "sync\.encryption|sync-secret|taskwarrior-sync"` over `TODO_LIST.md` and `docs/todo/*.md`: nothing on point).
 
-| Source | Disposition | Destination / reason |
-|--------|-------------|----------------------|
-| §f.1 include fix and docs | new row | `TODO_LIST.md` services section + `docs/todo/services.md`; premise re-checked 2026-12-06 (`taskwarrior.nix:102`, rc=2 before the symlink) |
-| §f.2 post-deploy leg | new row | same files; premise re-checked 2026-12-06 (no `task` call in `scripts/`) |
-| §f.3 eval-time audit | new row | `TODO_LIST.md` pipeline section + `docs/todo/pipeline.md`; premise re-checked 2026-12-06 (`rg "run/secrets"` over the `*audit*.nix` files: only `sops-key-audit.nix` comments) |
-| §f.4 remove the symlink | new row, library only | `docs/todo/services.md`, `[blocked:user]` (sudo) |
-| §f.5 deploy and verify | part of §f.1 | close-out of the fix row; timing is §8 question 2 |
-| §f.6 backup script | not harvested | intake cap reached; re-row in the next pass |
-| §f.7 annotate the rotation report | not harvested | ANNOTATE is a separate docs-health pass |
-| §f.8 trash the scratch dir | part of §f.4 | its close-out |
-| §f.9 to §f.16 | noticed or carried | reasons on the items |
+| Source                            | Disposition           | Destination / reason                                                                                                                                                           |
+| --------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| §f.1 include fix and docs         | new row               | `TODO_LIST.md` services section + `docs/todo/services.md`; premise re-checked 2026-12-06 (`taskwarrior.nix:102`, rc=2 before the symlink)                                      |
+| §f.2 post-deploy leg              | new row               | same files; premise re-checked 2026-12-06 (no `task` call in `scripts/`)                                                                                                       |
+| §f.3 eval-time audit              | new row               | `TODO_LIST.md` pipeline section + `docs/todo/pipeline.md`; premise re-checked 2026-12-06 (`rg "run/secrets"` over the `*audit*.nix` files: only `sops-key-audit.nix` comments) |
+| §f.4 remove the symlink           | new row, library only | `docs/todo/services.md`, `[blocked:user]` (sudo)                                                                                                                               |
+| §f.5 deploy and verify            | part of §f.1          | close-out of the fix row; timing is §8 question 2                                                                                                                              |
+| §f.6 backup script                | not harvested         | intake cap reached; re-row in the next pass                                                                                                                                    |
+| §f.7 annotate the rotation report | not harvested         | ANNOTATE is a separate docs-health pass                                                                                                                                        |
+| §f.8 trash the scratch dir        | part of §f.4          | its close-out                                                                                                                                                                  |
+| §f.9 to §f.16                     | noticed or carried    | reasons on the items                                                                                                                                                           |
 
 ## 7. Next work (f): 16 items, ranked by impact, not padded to 50
 
-| # | Task | Impact | Effort | Category | State |
-|---|------|--------|--------|----------|-------|
-| 1 | **Fix the include path**: emit it from `osConfig.sops.templates."taskwarrior-sync-config".path` (absent on darwin and where the sync server is off); correct `docs/services/taskchampion.md`, add the CHANGELOG entry, add the sops-path rule to `docs/agents/secrets.md`; after the deploy verify `task count` rc=0 and `task show sync.encryption_secret` equals the fragment by hash | Critical | S | Bug | queued `[ready]` |
-| 2 | **Post-deploy leg**: run `task rc.verbose=nothing count` as `lars` and assert the include line of the HM taskrc equals the evaluated template path; fixture-test it like the other legs | Critical | S | Quality | queued `[ready]` |
-| 3 | **Eval-time audit**: a `/run/secrets/<name>` or `/run/secrets/rendered/<name>` literal in generated config must match a declared secret or template; negative legs in `scripts/negative-test-lints.sh` | High | M | Quality | queued `[ready]` |
-| 4 | **Remove the interim symlink** once the fix is deployed; if the box reboots first, `task` dies again until it is recreated or the fix deploys | High | S | Cleanup | library `[blocked:user]` |
-| 5 | **Deploy the fix and verify** | Critical | S | Bug | rides 1; §8 question 2 |
-| 6 | **Backup script**: temp file plus `mv`, so a failed export leaves no zero-byte "backup" | Medium | S | Bug | not harvested (cap) |
-| 7 | **Annotate the rotation report** inline: its §5b checks 1 and 3 and its items 23, 32, 41 now have an answer | Low | S | Documentation | not harvested (separate pass) |
-| 8 | **Trash `~/.cache/taskwarrior-include-fix/`** after the fix (scratch taskrc and two nix stderr logs, no secret inside) | Low | S | Cleanup | rides 4 |
-| 9 | **`deploy exited code=0` below failed smoke checks**: read which checks failed on 2026-12-06 18:36 and decide the exit semantics | Medium | S | Quality | noticed, not investigated |
-| 10 | **`task sync` has never moved data** (0 clients, 0 versions per the rotation report): first real sync proof | Medium | S | Feature | carried, not re-verified |
-| 11 | **macOS and phone clients have no encryption secret** since 2026-12-03 | Medium | M | Decision | carried; §8 question 3 |
-| 12 | **Second sops recipient** for `taskwarrior.yaml` (decryptable only with evo-x2's host key) | Medium | S | Decision | carried from the rotation report §8.3 |
-| 13 | **The rotation report's other 49 follow-ups** were never queued (its own item 34) | Medium | S | Documentation | owned by the NOW row "Run a dedicated unharvested-§f-report sweep" |
-| 14 | **`docs/status/README.md` live-pool addenda stopped on 2026-12-01** while 2026-12-06 alone has many reports | Low | S | Documentation | noticed, not queued |
-| 15 | **CI notice in the session banner** (Negative lint tests red) | unknown | unknown | unknown | not inspected |
-| 16 | **How much of the lesson belongs in `AGENTS.md`** ("prove the path a config reads equals the path sops-nix writes") | Low | S | Documentation | owner's call; the `docs/agents/secrets.md` part rides 1 |
+| #  | Task                                                                                                                                                                                                                                                                                                                                                                                    | Impact   | Effort  | Category      | State                                                              |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- | ------------- | ------------------------------------------------------------------ |
+| 1  | **Fix the include path**: emit it from `osConfig.sops.templates."taskwarrior-sync-config".path` (absent on darwin and where the sync server is off); correct `docs/services/taskchampion.md`, add the CHANGELOG entry, add the sops-path rule to `docs/agents/secrets.md`; after the deploy verify `task count` rc=0 and `task show sync.encryption_secret` equals the fragment by hash | Critical | S       | Bug           | queued `[ready]`                                                   |
+| 2  | **Post-deploy leg**: run `task rc.verbose=nothing count` as `lars` and assert the include line of the HM taskrc equals the evaluated template path; fixture-test it like the other legs                                                                                                                                                                                                 | Critical | S       | Quality       | queued `[ready]`                                                   |
+| 3  | **Eval-time audit**: a `/run/secrets/<name>` or `/run/secrets/rendered/<name>` literal in generated config must match a declared secret or template; negative legs in `scripts/negative-test-lints.sh`                                                                                                                                                                                  | High     | M       | Quality       | queued `[ready]`                                                   |
+| 4  | **Remove the interim symlink** once the fix is deployed; if the box reboots first, `task` dies again until it is recreated or the fix deploys                                                                                                                                                                                                                                           | High     | S       | Cleanup       | library `[blocked:user]`                                           |
+| 5  | **Deploy the fix and verify**                                                                                                                                                                                                                                                                                                                                                           | Critical | S       | Bug           | rides 1; §8 question 2                                             |
+| 6  | **Backup script**: temp file plus `mv`, so a failed export leaves no zero-byte "backup"                                                                                                                                                                                                                                                                                                 | Medium   | S       | Bug           | not harvested (cap)                                                |
+| 7  | **Annotate the rotation report** inline: its §5b checks 1 and 3 and its items 23, 32, 41 now have an answer                                                                                                                                                                                                                                                                             | Low      | S       | Documentation | not harvested (separate pass)                                      |
+| 8  | **Trash `~/.cache/taskwarrior-include-fix/`** after the fix (scratch taskrc and two nix stderr logs, no secret inside)                                                                                                                                                                                                                                                                  | Low      | S       | Cleanup       | rides 4                                                            |
+| 9  | **`deploy exited code=0` below failed smoke checks**: read which checks failed on 2026-12-06 18:36 and decide the exit semantics                                                                                                                                                                                                                                                        | Medium   | S       | Quality       | noticed, not investigated                                          |
+| 10 | **`task sync` has never moved data** (0 clients, 0 versions per the rotation report): first real sync proof                                                                                                                                                                                                                                                                             | Medium   | S       | Feature       | carried, not re-verified                                           |
+| 11 | **macOS and phone clients have no encryption secret** since 2026-12-03                                                                                                                                                                                                                                                                                                                  | Medium   | M       | Decision      | carried; §8 question 3                                             |
+| 12 | **Second sops recipient** for `taskwarrior.yaml` (decryptable only with evo-x2's host key)                                                                                                                                                                                                                                                                                              | Medium   | S       | Decision      | carried from the rotation report §8.3                              |
+| 13 | **The rotation report's other 49 follow-ups** were never queued (its own item 34)                                                                                                                                                                                                                                                                                                       | Medium   | S       | Documentation | owned by the NOW row "Run a dedicated unharvested-§f-report sweep" |
+| 14 | **`docs/status/README.md` live-pool addenda stopped on 2026-12-01** while 2026-12-06 alone has many reports                                                                                                                                                                                                                                                                             | Low      | S       | Documentation | noticed, not queued                                                |
+| 15 | **CI notice in the session banner** (Negative lint tests red)                                                                                                                                                                                                                                                                                                                           | unknown  | unknown | unknown       | not inspected                                                      |
+| 16 | **How much of the lesson belongs in `AGENTS.md`** ("prove the path a config reads equals the path sops-nix writes")                                                                                                                                                                                                                                                                     | Low      | S       | Documentation | owner's call; the `docs/agents/secrets.md` part rides 1            |
 
 ## 8. Questions I can NOT figure out myself
 

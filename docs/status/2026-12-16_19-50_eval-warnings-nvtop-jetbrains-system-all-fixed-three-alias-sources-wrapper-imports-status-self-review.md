@@ -63,6 +63,7 @@ User pasted six evaluation-warning lines (four distinct: `'system' has been rena
 ## f) NEXT (up to 50 — brainstorm, ordered by impact; deliberately NOT harvested into the queue per intake control: ≤ 3 new rows per session, close-as-many-as-minted, and most of these are advisory, not dispatch-ready)
 
 **From this session, highest impact:**
+
 1. Fix `pkgs.system` → `pkgs.stdenv.hostPlatform.system` upstream in `go-health-dashboard` (`flake.nixosModules.default` line), push, float; then optionally drop the inner-module bypass in health-dashboard.nix.
 2. Same for `quotaboard` (`homeModules.quotaboard` wrapper line), push, float; drop `(quotaboard + "/module.nix")` bypass if the wrapper becomes clean.
 3. Fleet sweep: grep every LarsArtmann input's shipped modules for `pkgs.system`/`stdenv.system` reads and fix upstream — known candidates from today's sweep: cv (`nix/packages.nix:388`, fires when cv's package is ever forced), crm (`flake.nix:327-328`, devShell), vision-review-agent (`flake.nix:335-336`, overlay), projects-management-automation (unprefetched, unverified).
@@ -120,4 +121,4 @@ User pasted six evaluation-warning lines (four distinct: `'system' has been rena
 
 ---
 
-*Report ends. Waiting for instructions.*
+_Report ends. Waiting for instructions._

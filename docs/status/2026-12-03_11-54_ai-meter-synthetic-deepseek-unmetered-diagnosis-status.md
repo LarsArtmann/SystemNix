@@ -32,15 +32,15 @@ with evidence, what it asserted on weak evidence, or what it never checked at al
 4. **Ledger census by upstream** (`/var/lib/ai-meter/usage.jsonl`, 319,292,654 B, mode 0600
    `ai-meter:ai-meter`, mtime 2026-12-03 09:42, read via sudo):
 
-   | upstream | rows |
-   |---|---|
-   | zai | 902,792 |
+   | upstream         | rows    |
+   | ---------------- | ------- |
+   | zai              | 902,792 |
    | llama-embeddings | 120,191 |
-   | llama-chat | 10,991 |
-   | fastflowlm | 948 |
-   | **synthetic** | **552** |
-   | gemini | 230 |
-   | kimi | 19 |
+   | llama-chat       | 10,991  |
+   | fastflowlm       | 948     |
+   | **synthetic**    | **552** |
+   | gemini           | 230     |
+   | kimi             | 19      |
 
 5. **Synthetic rows are CV-only and use a different model id.** All 552 are
    `model:"syn:large:text"` — `cv-tailor` 341, `cv-coaching` 211. Span:
@@ -303,19 +303,19 @@ Ordered by impact on this finding, then hygiene.
 
 ## Evidence appendix (commands, privilege, windows)
 
-| # | Command (privilege) | Purpose |
-|---|---|---|
-| 1 | `rg -l "ai-meter"` (unprivileged) | locate module, dashboard, docs |
-| 2 | `rg -n "synthetic" modules/nixos/services/ai-meter.nix` | upstream + costs wiring |
-| 3 | `sed -n 180,300p` / `640,760p` ai-meter.nix | upstream list, clients, costs option |
-| 4 | `rg -n "provider add" ~/.config/crush/crushrc` | deployed repoint list (lines 221/222/225) |
-| 5 | `sed -n 95,150p` crushrc | `crush_key synthetic synthetic_api_key` (:104) |
-| 6 | `env jq -r '.providers\|keys' ~/.local/share/crush/crush.json` | no synthetic entry |
-| 7 | `sudo ls -l /var/lib/ai-meter/` | ledger 319 MB, 0600 ai-meter |
-| 8 | `sudo grep -o '"upstream":"[^"]*"' usage.jsonl \| sort \| uniq -c` | upstream census |
-| 9 | `sudo grep '"upstream":"synthetic"' … \| env jq -r '[.client,.model]\|@tsv'` | CV-only, `syn:large:text` |
-| 10 | `sudo grep -c 'DeepSeek-V4.1-Flash-1017' usage.jsonl` | 0 |
-| 11 | `sudo grep '"upstream":"synthetic"' … \| tail -1` | last row 2026-12-03T05:47:24Z status 502 |
-| 12 | `sudo grep … \| env jq -r '[.time[0:10],.status,.client]' \| sort \| uniq -c` | 8-day status table incl. 502s |
+| #  | Command (privilege)                                                           | Purpose                                        |
+| -- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| 1  | `rg -l "ai-meter"` (unprivileged)                                             | locate module, dashboard, docs                 |
+| 2  | `rg -n "synthetic" modules/nixos/services/ai-meter.nix`                       | upstream + costs wiring                        |
+| 3  | `sed -n 180,300p` / `640,760p` ai-meter.nix                                   | upstream list, clients, costs option           |
+| 4  | `rg -n "provider add" ~/.config/crush/crushrc`                                | deployed repoint list (lines 221/222/225)      |
+| 5  | `sed -n 95,150p` crushrc                                                      | `crush_key synthetic synthetic_api_key` (:104) |
+| 6  | `env jq -r '.providers\|keys' ~/.local/share/crush/crush.json`                | no synthetic entry                             |
+| 7  | `sudo ls -l /var/lib/ai-meter/`                                               | ledger 319 MB, 0600 ai-meter                   |
+| 8  | `sudo grep -o '"upstream":"[^"]*"' usage.jsonl \| sort \| uniq -c`            | upstream census                                |
+| 9  | `sudo grep '"upstream":"synthetic"' … \| env jq -r '[.client,.model]\|@tsv'`  | CV-only, `syn:large:text`                      |
+| 10 | `sudo grep -c 'DeepSeek-V4.1-Flash-1017' usage.jsonl`                         | 0                                              |
+| 11 | `sudo grep '"upstream":"synthetic"' … \| tail -1`                             | last row 2026-12-03T05:47:24Z status 502       |
+| 12 | `sudo grep … \| env jq -r '[.time[0:10],.status,.client]' \| sort \| uniq -c` | 8-day status table incl. 502s                  |
 
 Privilege note: items 7-12 ran under plain `sudo`, non-interactive, in this agent session.

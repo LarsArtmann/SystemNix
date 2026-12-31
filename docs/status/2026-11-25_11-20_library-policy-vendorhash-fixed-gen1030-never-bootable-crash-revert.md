@@ -59,12 +59,13 @@
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
 **Deploy state**
+
 1. Re-deploy after the crash revert and confirm both anchors: DONE by deploy #2 (row ticked on both surfaces). Still open inside it: `/run/booted-system` can only equal the newest profile after the next reboot.
 2. Post-crash-calm-gate must not hold a deploy's activation for its 60-min wait (docs/todo/stability.md).
-**Deploy pipeline**
+   **Deploy pipeline**
 3. Consolidate check #1's inline benign-class awk into `vendor_freshness_real_errors` (docs/todo/pipeline.md).
 4. bank-sync-qonto-corpus: every switch restarts the 2h-cap oneshot (docs/todo/services.md): fix in tree, retagged `[blocked:deploy]`; verify on the next deploy that the journal shows no start at switch time.
-**Stability**
+   **Stability**
 5. Boot-time IO storm attribution data points for the two crash boots (docs/todo/stability.md, watch).
 6. Crash ledger rows + autopsy for `b4931451` (WDT) and `8b31b428` (CF9) — stability sessions.
 7. Boot-time "running != newest profile" tripwire — sibling row.

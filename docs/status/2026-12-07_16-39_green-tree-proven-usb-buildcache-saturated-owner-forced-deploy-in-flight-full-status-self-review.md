@@ -27,21 +27,21 @@ There is nothing left for me to fix in Nix. An owner-launched forced deploy is a
    - `l663lbai…-browser-history-agent-e40814c-go-modules` → in closure
    - `v25hjxxi…-cv-ad887fe-go-modules` → **VALID**
    - `mcyvf0xj…-branching-flow-0.6.7-go-modules` → **VALID**
-   This retires the previous session's two open worries: the `branching-flow` re-pin **and** the two `browser-history` FOD re-pins are all correct (a wrong `vendorHash` yields an invalid output, so a valid output is the proof).
+     This retires the previous session's two open worries: the `branching-flow` re-pin **and** the two `browser-history` FOD re-pins are all correct (a wrong `vendorHash` yields an invalid output, so a valid output is the proof).
 3. **Proved the four packages themselves build** — `atlas-dda43cd`, `browser-history-server-e40814c`, `cv-ad887fe`, `branching-flow-0.6.7`: every output `VALID`. So `media-atlas @ dda43cdc4` (the rev the daemon re-floated at 15:35) is **already built**; the `internal/cli` 600 s test hang does not block the deploy at all.
 4. **Confirmed the closure really contains them** — toplevel drv `l3flismxm0k2p24vfwmryi2la5gaqjnh-nixos-system-evo-x2-27.05.20261201.c555305.drv`, `nix-store -qR` → **32 960 paths**, with the expected `cv-ad887fe`, `browser-history-*-e40814c`, `atlas-dda43cd`, and `branching-flow-0.6.7` drvs present.
 5. **Root-caused the deploy-blocking IO storm** (this is the session's main finding):
 
-   | Measurement | Value |
-   | --- | --- |
-   | `io PSI some` | `avg10=92.32 avg60=90.80` at 16:29; `avg10=86.62 avg60=79.19 avg300=80.07` at 16:39 |
-   | `sdb` identity | `SanDisk SDSSDA240G`, 223.6 G, **TRAN=usb**, `/mnt/buildcache` (ext4) |
-   | `sdb` busy now | **+5028 ms per 5000 ms** and **+4023 ms per 4000 ms** → 100 % |
-   | `sdb` busy since boot | **218 378 s of 438 670 s uptime = 49.8 % average** |
-   | `sdb` bytes since boot | 2.10 TB read / **1.19 TB written** |
-   | Guard lifetime trips | zone-counts `73 48 1 5 14 14815` → **zone 6 = 14 815** trips |
-   | Guard trips today | **160** `IO-TOP (trip` lines |
-   | Trip cadence | one every **~30 s** (16:23:55 age 15 s, 16:26:55 age 43 s, 16:28:55 age 10 s) |
+   | Measurement            | Value                                                                               |
+   | ---------------------- | ----------------------------------------------------------------------------------- |
+   | `io PSI some`          | `avg10=92.32 avg60=90.80` at 16:29; `avg10=86.62 avg60=79.19 avg300=80.07` at 16:39 |
+   | `sdb` identity         | `SanDisk SDSSDA240G`, 223.6 G, **TRAN=usb**, `/mnt/buildcache` (ext4)               |
+   | `sdb` busy now         | **+5028 ms per 5000 ms** and **+4023 ms per 4000 ms** → 100 %                       |
+   | `sdb` busy since boot  | **218 378 s of 438 670 s uptime = 49.8 % average**                                  |
+   | `sdb` bytes since boot | 2.10 TB read / **1.19 TB written**                                                  |
+   | Guard lifetime trips   | zone-counts `73 48 1 5 14 14815` → **zone 6 = 14 815** trips                        |
+   | Guard trips today      | **160** `IO-TOP (trip` lines                                                        |
+   | Trip cadence           | one every **~30 s** (16:23:55 age 15 s, 16:26:55 age 43 s, 16:28:55 age 10 s)       |
 
 6. **Identified the actual writer by parent-chain walk** (not inference):
    `146976 benchkit.test` ← `3976950 go test ./benchkit/v4/... ./catalog/v4/... ./claiming/v4/...` ← `3976931 bash` in `/home/lars/projects/go-…` ← `3976066 check-coverage` ← **`654124 crush -y`** ← fish. **Another agent session**, writing Go test coverage into `/mnt/buildcache/go-tmp/go-build…`.
@@ -58,7 +58,7 @@ There is nothing left for me to fix in Nix. An owner-launched forced deploy is a
 ## §b PARTIALLY DONE
 
 1. **The deploy.** In flight (33 m 57 s at authoring), at §11, **no log output since 16:21:56** (18 min silent). Four concurrent `nix` processes are serialising on the store lock: two `nix build .#checks.x86_64-linux.go-test-cover --keep-going`, one `nix eval --json .#nixosConfigurations.evo-x2.config.warnings`, and the pre-deploy §11 `nix build …toplevel --dry-run` (17 m 46 s). I cannot tell whether §11 is progressing or wedged; the log is silent either way.
-2. **The "lift the rollback" story.** Blocked on push authority — but for the first time it is honestly optional: the tree is green *with* the rollback, so nothing depends on the push today.
+2. **The "lift the rollback" story.** Blocked on push authority — but for the first time it is honestly optional: the tree is green _with_ the rollback, so nothing depends on the push today.
 3. **Verification of the live deploy's outcome.** Watcher `092` waits for PID 3076843 to exit and will print the log tail. No anchor check, no boot-entry check, no post-deploy-check has run.
 4. **`nix flake check --no-build --all-systems`** — deliberately not run. It costs ~20 GB RSS and 4–7 min of the exact IO that is starving the live deploy. The darwin eval after the lock surgery remains unproven.
 5. **The `docs/todo/pipeline.md:1320` owner row** — still a ~3 KB single line from the previous session, still carrying a narrative that belongs in a report. Not trimmed (editing it mid-§11 is safe for the tree stamp but pointless while the outcome is unknown).
@@ -86,13 +86,13 @@ There is nothing left for me to fix in Nix. An owner-launched forced deploy is a
 4. **I mis-read the cgroup IO counter and quoted "122 GB" as though it were meaningful.** `IOReadBytes=5.59 TB` with `read_bytes=4.5 GB` for the process is a discrepancy that invalidates the number, and I presented it in an interim report without flagging it.
 5. **I inherited and repeated someone else's mis-attribution.** The handoff's "two other sessions are running `pre-deploy-check`" is wrong — those PIDs are the owner's own deploy's battery. I repeated it to the user before checking parents.
 6. **I armed a 2.5 h watcher in the previous session against a gate it does not model.** `deploy-when-quiescent.sh` never checks trip recency, so `05B` could only ever fire into an rc=12. That arm was structurally doomed and I should have known from reading the script.
-7. **I let a background job run 5 h 15 m and 1 h 3 m doing nothing but fail to reach an unreachable condition.** Polling `stat last-trip` for 3660 s while the guard trips every 30 s can never succeed; a watcher should have a *falsifiable* condition ("if trips keep arriving for 10 min, stop and tell me the gate is unreachable") rather than a deadline.
+7. **I let a background job run 5 h 15 m and 1 h 3 m doing nothing but fail to reach an unreachable condition.** Polling `stat last-trip` for 3660 s while the guard trips every 30 s can never succeed; a watcher should have a _falsifiable_ condition ("if trips keep arriving for 10 min, stop and tell me the gate is unreachable") rather than a deadline.
 8. **The previous session edited `docs/todo/pipeline.md` with a whole-file Python rewrite.** Wrong tool for a one-line-row file; it is exactly the corruption class the file's own rules warn about.
 9. **Nothing was deployed.** After ~5 h of the previous session plus this one, the host still runs `system-1041`, and the deploy that is finally happening is the owner's, not mine.
 
 ## §e WHAT WE SHOULD IMPROVE
 
-1. **Make "prove what is stale" step 0 for every deploy-blocking session.** A one-line, documented recipe: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel --dry-run --no-link` and read the list. If it is all trivial drvs, *nothing is broken* and the problem is environmental. Put this in AGENTS.md's Build & Deploy section (or in the nix-flakes reference) as the first bullet of deploy triage.
+1. **Make "prove what is stale" step 0 for every deploy-blocking session.** A one-line, documented recipe: `nix build .#nixosConfigurations.<host>.config.system.build.toplevel --dry-run --no-link` and read the list. If it is all trivial drvs, _nothing is broken_ and the problem is environmental. Put this in AGENTS.md's Build & Deploy section (or in the nix-flakes reference) as the first bullet of deploy triage.
 2. **Make "is a deploy already running?" step 0b.** `pgrep -f 'bin/deploy'` plus the newest `/var/log/systemnix-deploys/*.log` tail. Two sessions arming deploys at each other is a recurring waste.
 3. **`deploy-when-quiescent.sh` must model every gate deploy.sh applies**, or it is a trap. Minimum: the guard-recency read (`stat`/`cat` of `last-trip` + a 3600 s compare) and the flock holder. Better: import the same function from a shared lib so the two cannot drift.
 4. **Give watchers a falsification condition, not just a deadline.** "If `last-trip` mtime advances N times in M minutes, the goal is structurally unreachable — stop and report" beats a 2.5 h sleep.
@@ -142,7 +142,7 @@ There is nothing left for me to fix in Nix. An owner-launched forced deploy is a
 35. Record the exact dry-run command + expected shape (24 trivial drvs) in the nix-flakes reference.
 36. Add `docs/todo/pipeline.md` row: "deploy-when-quiescent.sh does not model the trip-recency gate" if none exists.
 37. Audit `scripts/lib/eval-relevant-paths.sh` to confirm `docs/status/` is genuinely out of the stamp (today's five daemon commits touched only docs, and §11 did not void — good evidence, worth pinning in a comment).
-38. Check whether the auto-commit daemon's lock floats can be made to *prove* the new rev builds before committing (today it re-floated `media-atlas` to a tip whose tests hang, and only luck made the FOD valid).
+38. Check whether the auto-commit daemon's lock floats can be made to _prove_ the new rev builds before committing (today it re-floated `media-atlas` to a tip whose tests hang, and only luck made the FOD valid).
 39. Consider a guard trip-budget alert: 160 IO-TOP trips in one day should page, not just log.
 40. Add `benchkit.test`/`check-coverage` to the guard's nobility list so a single agent session's test sweep cannot starve the box (or at least name it in the trip line).
 41. Measure `check-coverage`'s cost across the `go-*` package set; if it is minutes long, it belongs on a schedule, not in an agent loop.
@@ -174,17 +174,17 @@ There is nothing left for me to fix in Nix. An owner-launched forced deploy is a
 
 ## Evidence index
 
-| What | Command / path |
-| --- | --- |
-| Green-tree proof | `nix build .#nixosConfigurations.evo-x2.config.system.build.toplevel --dry-run --no-link` → RC=0, 24 drvs, 0 FODs |
-| FOD validity | `nix-store -q --outputs /nix/store/<drv>.drv` + `-e` on each output |
-| Closure | `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` → `l3flismx…`; `nix-store -qR` → 32 960 paths (`/tmp/closure.txt`) |
-| IO pressure | `head -3 /proc/pressure/io` (92.32 / 86.62 avg10 readings) |
-| sdb identity + busy | `sudo lsblk -no NAME,SIZE,TRAN,MODEL,MOUNTPOINT /dev/sdb`; `sudo awk '$3=="sdb"{print $13}' /proc/diskstats` deltas |
-| Writer chain | `/proc/<pid>/comm`, `stat`, `cmdline` walk from 146976 → 654124 |
-| ext4 health | `sudo dmesg \| grep -iE 'sdb\|EXT4-fs.*sdb\|JBD2'` |
-| Guard trips | `journalctl -u memory-emergency-guard --since today`; `/var/lib/memory-emergency-guard/zone-counts`; `/var/lib/memory-emergency-guard/last-trip` |
-| Live deploy | `/var/log/systemnix-deploys/2026-12-07_16-06-27.log`; `ps -o etime -p 3076843` |
-| §11 stamp safety | `git log --since '2026-12-07 16:06' --name-only` (no eval-relevant paths) |
-| My edits intact | `grep -c` on `lib/lars-packages.nix` and `modules/nixos/services/browser-history.nix`; `flake.lock` rev read |
-| Existing owner rows | `docs/todo/stability.md:27`, `:28`, `:123`; `scripts/deploy.sh:379-470` (`deploy_trip_recency_gate`) |
+| What                | Command / path                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Green-tree proof    | `nix build .#nixosConfigurations.evo-x2.config.system.build.toplevel --dry-run --no-link` → RC=0, 24 drvs, 0 FODs                                     |
+| FOD validity        | `nix-store -q --outputs /nix/store/<drv>.drv` + `-e` on each output                                                                                   |
+| Closure             | `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` → `l3flismx…`; `nix-store -qR` → 32 960 paths (`/tmp/closure.txt`) |
+| IO pressure         | `head -3 /proc/pressure/io` (92.32 / 86.62 avg10 readings)                                                                                            |
+| sdb identity + busy | `sudo lsblk -no NAME,SIZE,TRAN,MODEL,MOUNTPOINT /dev/sdb`; `sudo awk '$3=="sdb"{print $13}' /proc/diskstats` deltas                                   |
+| Writer chain        | `/proc/<pid>/comm`, `stat`, `cmdline` walk from 146976 → 654124                                                                                       |
+| ext4 health         | `sudo dmesg \| grep -iE 'sdb\|EXT4-fs.*sdb\|JBD2'`                                                                                                    |
+| Guard trips         | `journalctl -u memory-emergency-guard --since today`; `/var/lib/memory-emergency-guard/zone-counts`; `/var/lib/memory-emergency-guard/last-trip`      |
+| Live deploy         | `/var/log/systemnix-deploys/2026-12-07_16-06-27.log`; `ps -o etime -p 3076843`                                                                        |
+| §11 stamp safety    | `git log --since '2026-12-07 16:06' --name-only` (no eval-relevant paths)                                                                             |
+| My edits intact     | `grep -c` on `lib/lars-packages.nix` and `modules/nixos/services/browser-history.nix`; `flake.lock` rev read                                          |
+| Existing owner rows | `docs/todo/stability.md:27`, `:28`, `:123`; `scripts/deploy.sh:379-470` (`deploy_trip_recency_gate`)                                                  |

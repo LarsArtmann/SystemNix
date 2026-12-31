@@ -52,47 +52,47 @@
 
 ## a) FULLY DONE
 
-| #  | What | Where | Proof | Label |
-| -- | ---- | ----- | ----- | ----- |
-| 1 | Gortex v0.64.11 packaged from the release binary, version asserted inside the sandbox, licence shipped | SystemNix `pkgs/gortex.nix` | built `/nix/store/yqyx99wn…-gortex-0.64.11`; `gortex version` read back; no runtime references | L |
-| 2 | Overlay entry, flake package output, system PATH entry | `overlays/shared.nix`, `flake/parts/packages.nix`, `platforms/nixos/system/configuration.nix` | evo-x2 eval rc=0 at `59eedbaec`, `gortexInPath` = the store path | L |
-| 3 | Package count re-stamped 54 to 55 (row and header) | `FEATURES.md` | `doc-counts` check builds; eval prints 55 | L |
-| 4 | Packages README: gortex row and section, three stale "add a package" steps corrected | `pkgs/README.md` | formatter 0 changed | L |
-| 5 | Wiring facts and the v0.64.11 rough edges written down | `docs/agents/shell-devtools.md` "gortex", routing row in `AGENTS.md` | formatter 0 changed | L |
-| 6 | Change record and the keep-or-drop decision row | `CHANGELOG.md`, `docs/todo/ai-stack.md` | TODO gate rc=0, WARN 97 to 97 | L |
-| 7 | CV `.crushrc`: gortex MCP behind the PATH guard, outside the managed block | `~/projects/CV/.crushrc` (working tree) | loaded verbatim through the live binary: 14 gortex tools, model slot resolved to the mock | L |
-| 8 | profileagent `.crushrc` created with the same guarded block | `~/projects/profileagent/.crushrc` (commit `9fd1a29`) | same capture | L |
-| 9 | Read-only surface proven on the wire: the seven write facades never reach the model | harness `crush_mcp_probe.py` | captures `crush-probe-4`, `-guard-b`, `-CV-rc`, `-profileagent-rc` under `~/.cache/gortex-eval` | L |
-| 10 | Guard proven both ways (absent: clean run; present: tools) | same harness | `crush-probe-guard-a` (30 tools, rc 0), `-guard-b` (46 tools) | L |
-| 11 | Both real repos indexed and bound by cwd | `~/.config/gortex/config.yaml` | `scope_applied` `repo:CV` and `repo:profileagent` from stdio probes in the real paths | L |
-| 12 | Store path under an explicit GC root until the deploy | `~/.cache/gortex-eval/gortex-gc-root` | `nix-store -q --roots` lists it | L |
+| #  | What                                                                                                   | Where                                                                                         | Proof                                                                                           | Label |
+| -- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----- |
+| 1  | Gortex v0.64.11 packaged from the release binary, version asserted inside the sandbox, licence shipped | SystemNix `pkgs/gortex.nix`                                                                   | built `/nix/store/yqyx99wn…-gortex-0.64.11`; `gortex version` read back; no runtime references  | L     |
+| 2  | Overlay entry, flake package output, system PATH entry                                                 | `overlays/shared.nix`, `flake/parts/packages.nix`, `platforms/nixos/system/configuration.nix` | evo-x2 eval rc=0 at `59eedbaec`, `gortexInPath` = the store path                                | L     |
+| 3  | Package count re-stamped 54 to 55 (row and header)                                                     | `FEATURES.md`                                                                                 | `doc-counts` check builds; eval prints 55                                                       | L     |
+| 4  | Packages README: gortex row and section, three stale "add a package" steps corrected                   | `pkgs/README.md`                                                                              | formatter 0 changed                                                                             | L     |
+| 5  | Wiring facts and the v0.64.11 rough edges written down                                                 | `docs/agents/shell-devtools.md` "gortex", routing row in `AGENTS.md`                          | formatter 0 changed                                                                             | L     |
+| 6  | Change record and the keep-or-drop decision row                                                        | `CHANGELOG.md`, `docs/todo/ai-stack.md`                                                       | TODO gate rc=0, WARN 97 to 97                                                                   | L     |
+| 7  | CV `.crushrc`: gortex MCP behind the PATH guard, outside the managed block                             | `~/projects/CV/.crushrc` (working tree)                                                       | loaded verbatim through the live binary: 14 gortex tools, model slot resolved to the mock       | L     |
+| 8  | profileagent `.crushrc` created with the same guarded block                                            | `~/projects/profileagent/.crushrc` (commit `9fd1a29`)                                         | same capture                                                                                    | L     |
+| 9  | Read-only surface proven on the wire: the seven write facades never reach the model                    | harness `crush_mcp_probe.py`                                                                  | captures `crush-probe-4`, `-guard-b`, `-CV-rc`, `-profileagent-rc` under `~/.cache/gortex-eval` | L     |
+| 10 | Guard proven both ways (absent: clean run; present: tools)                                             | same harness                                                                                  | `crush-probe-guard-a` (30 tools, rc 0), `-guard-b` (46 tools)                                   | L     |
+| 11 | Both real repos indexed and bound by cwd                                                               | `~/.config/gortex/config.yaml`                                                                | `scope_applied` `repo:CV` and `repo:profileagent` from stdio probes in the real paths           | L     |
+| 12 | Store path under an explicit GC root until the deploy                                                  | `~/.cache/gortex-eval/gortex-gc-root`                                                         | `nix-store -q --roots` lists it                                                                 | L     |
 
 ## b) PARTIALLY DONE
 
-| # | What works now | What remains open | Blocker | Effort |
-| - | -------------- | ----------------- | ------- | ------ |
-| 1 | Package in tree, evaluated, lints green | Live on PATH | A deploy; three attempts by other sessions failed today, the last on another session's eval error (`wifi-failover-delegation`) | S once the tree deploys |
-| 2 | Project wiring loads and yields 14 read tools | A real Crush session inside CV and profileagent has never been run | Same deploy; then one live check | S |
-| 3 | The default surface is documented and measured | The wiring is a denylist of seven names; a future gortex version can add a write facade that passes it | Decision to switch to `--enabled-tools` and a wire proof | S |
-| 4 | Index exists for both repos (warm restart queryable in 65 s) | Warm latency, payload sizes and answer accuracy on CV are unmeasured (one cold sample: `relations callers` 15.7 s / 80 KB) | Nothing; not done | M |
-| 5 | Facts written into `shell-devtools.md` | The research report that the docs cite still carries the wrong wiring line | Not corrected yet | S |
-| 6 | CV `.crushrc` edited | The change is uncommitted in CV | The CV auto-commit daemon has not swept it | S |
-| 7 | Daemon serves both repos | It was started from an agent shell and keeps that environment | Restart from a normal shell after the deploy | S |
+| # | What works now                                               | What remains open                                                                                                          | Blocker                                                                                                                        | Effort                  |
+| - | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| 1 | Package in tree, evaluated, lints green                      | Live on PATH                                                                                                               | A deploy; three attempts by other sessions failed today, the last on another session's eval error (`wifi-failover-delegation`) | S once the tree deploys |
+| 2 | Project wiring loads and yields 14 read tools                | A real Crush session inside CV and profileagent has never been run                                                         | Same deploy; then one live check                                                                                               | S                       |
+| 3 | The default surface is documented and measured               | The wiring is a denylist of seven names; a future gortex version can add a write facade that passes it                     | Decision to switch to `--enabled-tools` and a wire proof                                                                       | S                       |
+| 4 | Index exists for both repos (warm restart queryable in 65 s) | Warm latency, payload sizes and answer accuracy on CV are unmeasured (one cold sample: `relations callers` 15.7 s / 80 KB) | Nothing; not done                                                                                                              | M                       |
+| 5 | Facts written into `shell-devtools.md`                       | The research report that the docs cite still carries the wrong wiring line                                                 | Not corrected yet                                                                                                              | S                       |
+| 6 | CV `.crushrc` edited                                         | The change is uncommitted in CV                                                                                            | The CV auto-commit daemon has not swept it                                                                                     | S                       |
+| 7 | Daemon serves both repos                                     | It was started from an agent shell and keeps that environment                                                              | Restart from a normal shell after the deploy                                                                                   | S                       |
 
 ## c) NOT STARTED
 
-| # | What is planned | Why it has not started | Still wanted? |
-| - | --------------- | ---------------------- | ------------- |
-| 1 | Deploy carrying gortex | Host storm, three failed attempts by others, owner-only call to force | Yes, it is the only path to the evaluation |
-| 2 | Full `nix flake check --no-build --all-systems` and `rpi3-dns` eval for this change | Relied on targeted proofs; the next deploy's step 1a runs it anyway | Yes, cheap in a frozen worktree |
-| 3 | Usage hints for agents in CV's and profileagent's `AGENTS.md` | Owner's files; a 64 KB policy document in CV; I did not want to edit them unasked | Owner decision |
-| 4 | Eval success criteria, end date, token accounting | Needs the owner's definition of a good trial | Owner decision |
-| 5 | Declarative `systemd.user.services.gortex` unit, store location on `/mnt/hot` | Lifecycle and disk tier are owner choices; auto-start works for a trial | Owner decision |
-| 6 | Correction of the research report in crush-config | Found at 07:30, then the owner ordered this report | Yes, first documentation task |
-| 7 | Persisting the ad-hoc wire harness as a repo script | Time; the harness lives only in `~/.cache` | Yes |
-| 8 | Upstream report of the v0.64.11 defects | Each defect seen once; the upstream filing gate wants reproduction first | Yes, later |
-| 9 | Cleanup of worktree and scratch | The scratch holds the GC root and the probe evidence until the deploy | Yes, after the deploy |
-| 10 | Update of the CHANGELOG entry state after the deploy | Not deployed | Yes |
+| #  | What is planned                                                                     | Why it has not started                                                            | Still wanted?                              |
+| -- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------ |
+| 1  | Deploy carrying gortex                                                              | Host storm, three failed attempts by others, owner-only call to force             | Yes, it is the only path to the evaluation |
+| 2  | Full `nix flake check --no-build --all-systems` and `rpi3-dns` eval for this change | Relied on targeted proofs; the next deploy's step 1a runs it anyway               | Yes, cheap in a frozen worktree            |
+| 3  | Usage hints for agents in CV's and profileagent's `AGENTS.md`                       | Owner's files; a 64 KB policy document in CV; I did not want to edit them unasked | Owner decision                             |
+| 4  | Eval success criteria, end date, token accounting                                   | Needs the owner's definition of a good trial                                      | Owner decision                             |
+| 5  | Declarative `systemd.user.services.gortex` unit, store location on `/mnt/hot`       | Lifecycle and disk tier are owner choices; auto-start works for a trial           | Owner decision                             |
+| 6  | Correction of the research report in crush-config                                   | Found at 07:30, then the owner ordered this report                                | Yes, first documentation task              |
+| 7  | Persisting the ad-hoc wire harness as a repo script                                 | Time; the harness lives only in `~/.cache`                                        | Yes                                        |
+| 8  | Upstream report of the v0.64.11 defects                                             | Each defect seen once; the upstream filing gate wants reproduction first          | Yes, later                                 |
+| 9  | Cleanup of worktree and scratch                                                     | The scratch holds the GC root and the probe evidence until the deploy             | Yes, after the deploy                      |
+| 10 | Update of the CHANGELOG entry state after the deploy                                | Not deployed                                                                      | Yes                                        |
 
 ## d) TOTALLY FUCKED UP
 
@@ -144,38 +144,38 @@
 
 ## f) Things to do next (ranked by impact)
 
-| #  | Task | Impact | Effort | Category |
-| -- | ---- | ------ | ------ | -------- |
-| 1 | Get a deploy through (after the `wifi-failover-delegation` eval error is fixed by its owner); do not force the pressure band | Critical | M | Ops |
-| 2 | After the deploy: `command -v gortex` under `/run/current-system/sw/bin`, generation anchored, daemon stopped and started from a normal shell, one live session in profileagent listing the 14 tools and answering a `search` from `repo:profileagent`, CHANGELOG state updated | High | S | Quality |
-| 3 | Switch both wirings, the doc and the CHANGELOG to `--enabled-tools` (14 names) and prove the wire set unchanged | High | S | Quality |
-| 4 | Correct the research report in crush-config in place (wiring, surface sizes, state paths) | High | S | Documentation |
-| 5 | Measure warm latency, payload bytes and answer accuracy on CV and profileagent; decide from numbers whether the trial continues | High | M | Quality |
-| 6 | Add a gortex usage hint to the two project `AGENTS.md` files (owner call) | High | S | Documentation |
-| 7 | Define success criteria and end date of the evaluation | Medium | S | Planning |
-| 8 | `nix flake check --no-build --all-systems` and `rpi3-dns` eval in a detached worktree | Medium | M | Quality |
-| 9 | Token accounting: prompt tokens per CV session with and without gortex | Medium | M | Evaluation |
-| 10 | Persist the wire harness as `scripts/crush-mcp-surface-capture.sh` in crush-config, with the negative leg | Medium | M | Quality |
-| 11 | Daemon lifecycle decision; if yes, a home-manager `systemd.user.services.gortex` unit | Medium | M | Feature |
-| 12 | Scan the restarted daemon's environment for token names; decide whether `pr` stays enabled | Medium | S | Security |
-| 13 | Daemon CPU over an hour of CV edits; exclusions if it runs hot | Medium | S | Quality |
-| 14 | CV index composition: what inflates 171,441 nodes (`work/`, `backups/`, generated files); node count and latency after excludes | Medium | M | Quality |
-| 15 | Check whether interactive CV sessions get the four qmd tools (none on the wire in the harness; 21 s cold handshake) | Medium | S | Bug |
-| 16 | Remove the worktree and the scratch after the deploy (`/tmp/mwg-cache` now) | Medium | S | Cleanup |
-| 17 | Confirm the CV daemon sweeps `.crushrc` | Low | S | Cleanup |
-| 18 | `FEATURES.md` section 13: 30 versus 55 packages | Low | S | Documentation |
-| 19 | Release watch row: re-verify the surface on every gortex bump (v0.64.11 is from 2026-10-26) | Medium | S | Documentation |
-| 20 | Two lessons into crush-config `references/lessons.md` (isolation variables, wire-captured MCP wirings), owner commit | Medium | S | Documentation |
-| 21 | SystemNix `AGENTS.md`: the d3 instance under the daemon-commit discipline | Medium | S | Documentation |
-| 22 | Store location decision (root filesystem or `/mnt/hot`) | Low | M | Feature |
-| 23 | Trim the allowlist for the CV trial (`pr`, `ask`, `review`, `recall`, `response` are read-only but rarely needed) | Medium | S | Quality |
-| 24 | Verify on the MacBook that CV sessions stay clean (gortex is Linux-only in the overlay) | Low | S | Quality |
-| 25 | Reproduce the v0.64.11 defects twice, then file upstream through the filing gate | Low | M | Upstream |
-| 26 | Track `go-cqrs-lite` and `cqrs-htmx` for cross-repo impact in CV (optional) | Low | M | Feature |
-| 27 | If the trial is kept: one sourced file for the tool list instead of five copies | Low | S | Cleanup |
-| 28 | The research report's untested items (Gortex over MCP on go-cqrs-lite, GitNexus over MCP) | Low | M | Evaluation |
-| 29 | Prune the 17 registered worktrees under `~/.cache` (all sessions) | Low | S | Cleanup |
-| 30 | Commit hygiene of the gortex change (five heuristic commits, one broken intermediate): squash only if the owner wants history rewritten | Low | S | Cleanup |
+| #  | Task                                                                                                                                                                                                                                                                            | Impact   | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Get a deploy through (after the `wifi-failover-delegation` eval error is fixed by its owner); do not force the pressure band                                                                                                                                                    | Critical | M      | Ops           |
+| 2  | After the deploy: `command -v gortex` under `/run/current-system/sw/bin`, generation anchored, daemon stopped and started from a normal shell, one live session in profileagent listing the 14 tools and answering a `search` from `repo:profileagent`, CHANGELOG state updated | High     | S      | Quality       |
+| 3  | Switch both wirings, the doc and the CHANGELOG to `--enabled-tools` (14 names) and prove the wire set unchanged                                                                                                                                                                 | High     | S      | Quality       |
+| 4  | Correct the research report in crush-config in place (wiring, surface sizes, state paths)                                                                                                                                                                                       | High     | S      | Documentation |
+| 5  | Measure warm latency, payload bytes and answer accuracy on CV and profileagent; decide from numbers whether the trial continues                                                                                                                                                 | High     | M      | Quality       |
+| 6  | Add a gortex usage hint to the two project `AGENTS.md` files (owner call)                                                                                                                                                                                                       | High     | S      | Documentation |
+| 7  | Define success criteria and end date of the evaluation                                                                                                                                                                                                                          | Medium   | S      | Planning      |
+| 8  | `nix flake check --no-build --all-systems` and `rpi3-dns` eval in a detached worktree                                                                                                                                                                                           | Medium   | M      | Quality       |
+| 9  | Token accounting: prompt tokens per CV session with and without gortex                                                                                                                                                                                                          | Medium   | M      | Evaluation    |
+| 10 | Persist the wire harness as `scripts/crush-mcp-surface-capture.sh` in crush-config, with the negative leg                                                                                                                                                                       | Medium   | M      | Quality       |
+| 11 | Daemon lifecycle decision; if yes, a home-manager `systemd.user.services.gortex` unit                                                                                                                                                                                           | Medium   | M      | Feature       |
+| 12 | Scan the restarted daemon's environment for token names; decide whether `pr` stays enabled                                                                                                                                                                                      | Medium   | S      | Security      |
+| 13 | Daemon CPU over an hour of CV edits; exclusions if it runs hot                                                                                                                                                                                                                  | Medium   | S      | Quality       |
+| 14 | CV index composition: what inflates 171,441 nodes (`work/`, `backups/`, generated files); node count and latency after excludes                                                                                                                                                 | Medium   | M      | Quality       |
+| 15 | Check whether interactive CV sessions get the four qmd tools (none on the wire in the harness; 21 s cold handshake)                                                                                                                                                             | Medium   | S      | Bug           |
+| 16 | Remove the worktree and the scratch after the deploy (`/tmp/mwg-cache` now)                                                                                                                                                                                                     | Medium   | S      | Cleanup       |
+| 17 | Confirm the CV daemon sweeps `.crushrc`                                                                                                                                                                                                                                         | Low      | S      | Cleanup       |
+| 18 | `FEATURES.md` section 13: 30 versus 55 packages                                                                                                                                                                                                                                 | Low      | S      | Documentation |
+| 19 | Release watch row: re-verify the surface on every gortex bump (v0.64.11 is from 2026-10-26)                                                                                                                                                                                     | Medium   | S      | Documentation |
+| 20 | Two lessons into crush-config `references/lessons.md` (isolation variables, wire-captured MCP wirings), owner commit                                                                                                                                                            | Medium   | S      | Documentation |
+| 21 | SystemNix `AGENTS.md`: the d3 instance under the daemon-commit discipline                                                                                                                                                                                                       | Medium   | S      | Documentation |
+| 22 | Store location decision (root filesystem or `/mnt/hot`)                                                                                                                                                                                                                         | Low      | M      | Feature       |
+| 23 | Trim the allowlist for the CV trial (`pr`, `ask`, `review`, `recall`, `response` are read-only but rarely needed)                                                                                                                                                               | Medium   | S      | Quality       |
+| 24 | Verify on the MacBook that CV sessions stay clean (gortex is Linux-only in the overlay)                                                                                                                                                                                         | Low      | S      | Quality       |
+| 25 | Reproduce the v0.64.11 defects twice, then file upstream through the filing gate                                                                                                                                                                                                | Low      | M      | Upstream      |
+| 26 | Track `go-cqrs-lite` and `cqrs-htmx` for cross-repo impact in CV (optional)                                                                                                                                                                                                     | Low      | M      | Feature       |
+| 27 | If the trial is kept: one sourced file for the tool list instead of five copies                                                                                                                                                                                                 | Low      | S      | Cleanup       |
+| 28 | The research report's untested items (Gortex over MCP on go-cqrs-lite, GitNexus over MCP)                                                                                                                                                                                       | Low      | M      | Evaluation    |
+| 29 | Prune the 17 registered worktrees under `~/.cache` (all sessions)                                                                                                                                                                                                               | Low      | S      | Cleanup       |
+| 30 | Commit hygiene of the gortex change (five heuristic commits, one broken intermediate): squash only if the owner wants history rewritten                                                                                                                                         | Low      | S      | Cleanup       |
 
 ## g) Questions I cannot answer myself
 

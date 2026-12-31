@@ -179,12 +179,13 @@ Nothing destructive or lost. Nearest misses, all caught and documented:
 ## f) NEXT (ordered; ~30 items, no padding)
 
 **Finish the feature (must):**
+
 1. tracking-papers docs pass (TODO #2/#5, CHANGELOG, README, AGENTS digest,
    sheets/README, printing-safety section) — re-read files first, sibling
    active.
 2. Push tracking-papers main.
 3. SystemNix flake input (`git+ssh://…tracking-papers?ref=refs/heads/master`)
-   + `nix flake lock`; verify locked rev == origin/main tip.
+   - `nix flake lock`; verify locked rev == origin/main tip.
 4. CI deploy key + bundle_2 secret + sops archive mirror (sops skill first;
    recipe: docs/agents/go-ecosystem.md "Bundle recipe").
 5. Enable in `platforms/nixos/system/configuration.nix`.
@@ -201,41 +202,41 @@ Nothing destructive or lost. Nearest misses, all caught and documented:
 
 **Verify in the wild (should):**
 11. First-fire watch Monday 2026-11-30 00:00: journal, held-job path, Discord
-    page (or not), printer-log row, queue re-disabled, wall sheet legible.
+page (or not), printer-log row, queue re-disabled, wall sheet legible.
 12. If held: exercise the bounded release loop verdict path; confirm the
-    FAILED row + page wording is actionable.
+FAILED row + page wording is actionable.
 13. Confirm cupsenable authorization from the service context (probe log;
-    if denied, add lars to lpadmin or a cups policy note in the runbook).
+if denied, add lars to lpadmin or a cups policy note in the runbook).
 
 **Decisions for Lars (owner-gated):**
 14. sheets/ + gallery: land automated weeks (glob-based dated catalog or
-    keep conscious-edit ritual)?
+keep conscious-edit ritual)?
 15. print-log ledger: does it supersede docs/printer-log.md rows (pipeline
-    should call `print-log record …`), and is someone else ALSO building a
-    Monday timer (overlap!)?
+should call `print-log record …`), and is someone else ALSO building a
+Monday timer (overlap!)?
 16. Habit-ledger monthly print in the same mechanism? (Brief's Option 2
-    scope; user asked weekly only.)
+scope; user asked weekly only.)
 17. WakeSystem=true (RTC wake at 00:00 sharp) vs current Persistent
-    morning-replay; printer power schedule overnight.
+morning-replay; printer power schedule overnight.
 
 **Hygiene (nice):**
 18. `nix fmt -- <my 3 files>` in tracking-papers (treefmt is the only style
-    arbiter; scoped form).
+arbiter; scoped form).
 19. Run tracking-papers `buildflow` full gate once before push (repo AGENTS
-    requires green).
+requires green).
 20. SystemNix AGENTS.md: nothing to add (runbook carries the domain facts);
-    confirm knowledge-routing table needs no new row.
+confirm knowledge-routing table needs no new row.
 21. Consider a `checks` leg in tracking-papers flake that shellchecks the
-    app script in CI-adjacent fashion (writeShellApplication already does at
-    build — redundant; only if BuildFlow skips nix builds in pre-commit).
+app script in CI-adjacent fashion (writeShellApplication already does at
+build — redundant; only if BuildFlow skips nix builds in pre-commit).
 22. SIGNoz/Gatus weekly-freshness probe on the printer-log row or staging
-    artifact mtime (cadence monitor independent of the unit's own
-    onFailure) — optional, YAGNI until first real miss.
+artifact mtime (cadence monitor independent of the unit's own
+onFailure) — optional, YAGNI until first real miss.
 23. VM-test leg for the module — low-risk oneshot+timer; skip unless the
-    first-fire misbehaves.
+first-fire misbehaves.
 24. Staging retention sanity after 8 weeks (find -delete actually pruning).
 25. Re-verify bytes-identical parity after any WeasyPrint/nixpkgs bump
-    (regression canary: one dry-run + cmp against sheets/ master).
+(regression canary: one dry-run + cmp against sheets/ master).
 
 ## g) QUESTIONS I CANNOT ANSWER MYSELF
 
@@ -337,9 +338,10 @@ overnight from sibling builds; no reboot through 04:26).
 a sibling's deploy already landed the wave — check
 `ls -t /var/log/systemnix-deploys/` + the drv-equality probe) → post-deploy
 verify (timer NextElapse Mon 00:00, rendered unit HOME=%h + ReadWritePaths
-+ onFailureP0, tmpfiles `stat ~/.local/state/tracking-papers`, anchor
-discipline) → tick the `[blocked:push]` rows in TODO_LIST +
-docs/todo/services.md.
+
+- onFailureP0, tmpfiles `stat ~/.local/state/tracking-papers`, anchor
+  discipline) → tick the `[blocked:push]` rows in TODO_LIST +
+  docs/todo/services.md.
 
 ### Deploy outcome (2026-11-25 05:26, final)
 

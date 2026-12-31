@@ -9,7 +9,7 @@
 
 ## 0. Trigger
 
-Owner, verbatim: *"WHY THE FUCK do we need overlayers for MY OWN APPS? Can't we fucking fix these issues upstream? At least file some fucking GitHub Issues and link to them in the .nix overlay files"* — followed by *"Add a comment to that file to make sure this is gonna be considered a LAST RESORT option!"*
+Owner, verbatim: _"WHY THE FUCK do we need overlayers for MY OWN APPS? Can't we fucking fix these issues upstream? At least file some fucking GitHub Issues and link to them in the .nix overlay files"_ — followed by _"Add a comment to that file to make sure this is gonna be considered a LAST RESORT option!"_
 
 The question was correct: the overlays for our own apps were almost entirely stale workarounds for bugs already fixed upstream. This session audited every own-app overlay, removed the three that were stale, and added a top-of-file LAST-RESORT policy.
 
@@ -19,11 +19,11 @@ The question was correct: the overlays for our own apps were almost entirely sta
 
 `overlays/linux.nix` has two kinds of entries:
 
-| Kind | Entries | Verdict |
-|---|---|---|
-| Upstream flakes' standard `overlays.default` package exports (how `pkgs.monitor365` etc. exist) | `dnsblockd`, `emeet-pixyd`, `monitor365`, `file-and-image-renamer`, `crush-daily`, `bank-sync`, `overview`, `discordsync` | Legit, not fixes. Kept. |
-| Genuine workarounds for our OWN apps | `monitor365SwaggerUiFixOverlay`, `crushDailyDoCheckGate`, `fleetVendorHashShims` | All three STALE / DEAD. Removed. |
-| Third-party / host shims (not own-app) | `niriLibdisplayInfoShim`, `bunMemoryLimitOverlay`, `clickhouseVersionPinOverlay` | Left untouched (correctly out of scope). |
+| Kind                                                                                            | Entries                                                                                                                   | Verdict                                  |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Upstream flakes' standard `overlays.default` package exports (how `pkgs.monitor365` etc. exist) | `dnsblockd`, `emeet-pixyd`, `monitor365`, `file-and-image-renamer`, `crush-daily`, `bank-sync`, `overview`, `discordsync` | Legit, not fixes. Kept.                  |
+| Genuine workarounds for our OWN apps                                                            | `monitor365SwaggerUiFixOverlay`, `crushDailyDoCheckGate`, `fleetVendorHashShims`                                          | All three STALE / DEAD. Removed.         |
+| Third-party / host shims (not own-app)                                                          | `niriLibdisplayInfoShim`, `bunMemoryLimitOverlay`, `clickhouseVersionPinOverlay`                                          | Left untouched (correctly out of scope). |
 
 ---
 
@@ -43,7 +43,7 @@ The question was correct: the overlays for our own apps were almost entirely sta
 8. **Documented the upstream fix commits inline** in each removal note (the "link it in the .nix file" ask, satisfied by commit links rather than new issues — see §d/§g).
 9. **Verified the edit**: `nix-instantiate --parse overlays/linux.nix` OK; `nix fmt -- overlays/linux.nix` reports `formatted 1 files (0 changed)` (canonical).
 10. **Added the LAST-RESORT policy header** at the top of `overlays/linux.nix` (box header + 3-step order: fix upstream → file issue + link + LIFT → narrowest evidence-backed override; plus the note that `*.overlays.default` entries are exports, not overrides). Parse OK, fmt 0 changed. **Still uncommitted at report time** (daemon pending).
-11. **Flagged (did not touch) a pre-existing, unrelated eval breakage**: `flake.nix` (dirty, another session) retired the `nixpkgs-llama-rag` input (comment "RETIRED 2026-12-07" at `flake.nix:55`), but `lib/flake-input-pin-audit.nix:69` still lists the allowlist row → *every* `nix eval` throws. Not caused by this session.
+11. **Flagged (did not touch) a pre-existing, unrelated eval breakage**: `flake.nix` (dirty, another session) retired the `nixpkgs-llama-rag` input (comment "RETIRED 2026-12-07" at `flake.nix:55`), but `lib/flake-input-pin-audit.nix:69` still lists the allowlist row → _every_ `nix eval` throws. Not caused by this session.
 12. **Cleaned up** the temporary `~/.cache/crush-daily-wt` worktree.
 
 ---
@@ -72,7 +72,7 @@ The question was correct: the overlays for our own apps were almost entirely sta
 
 ## 5. d) TOTALLY FUCKED UP (honest)
 
-1. **Biggest risk: the removal is committed but not build-proven.** I assert the overlays were redundant based on upstream source at the pinned revs. That is strong static evidence, but it is *not* a green build of `pkgs.monitor365-server` / `pkgs.crush-daily` on this host's nixpkgs. If the sandbox diverges, `nix run .#deploy` fails at build (safe: pre-switch, no running-system impact, trivially revertible via `58e212e99`), but I should not present this as fully done.
+1. **Biggest risk: the removal is committed but not build-proven.** I assert the overlays were redundant based on upstream source at the pinned revs. That is strong static evidence, but it is _not_ a green build of `pkgs.monitor365-server` / `pkgs.crush-daily` on this host's nixpkgs. If the sandbox diverges, `nix run .#deploy` fails at build (safe: pre-switch, no running-system impact, trivially revertible via `58e212e99`), but I should not present this as fully done.
 2. **Near-miss: almost filed a false upstream issue** for a duplicate `insertOutcomeRow` that was another session's untracked file. Caught by `git ls-files`, but only after running the test and beginning analysis. Verify-first saved it; a tracked-ness check should come first.
 3. **Minor (harmless): first removal script hit an off-by-one assertion** (closing brace line 311 vs 310). Assertions run before writes, so the file was untouched; corrected and re-ran.
 4. **Process deviation: used a Python line-range rewrite** rather than the repo-preferred `edit`/`write` tools for the large deletion. Justified (147-line block, deterministic, anchored assertions), but worth flagging.
@@ -82,16 +82,19 @@ The question was correct: the overlays for our own apps were almost entirely sta
 ## 6. e) WHAT WE SHOULD IMPROVE (what I forgot / could do better / could still improve)
 
 **Forgot:**
-- Check `git ls-files` (tracked-ness) *before* running tests / analyzing in a shared dirty tree.
+
+- Check `git ls-files` (tracked-ness) _before_ running tests / analyzing in a shared dirty tree.
 - Check `docs/todo/*` for the existing crush-daily-golden disposition row the old comment cited (`docs/todo/services.md`).
 - Review `overlays/shared.nix` and grep `docs/` for the removed names.
 
 **Could have done better:**
+
 - Default to a clean worktree (`git worktree add --detach`) for any verification run in this multi-session tree.
 - Obtain at least one build/eval proof instead of stopping at parse+fmt+source reading.
-- Ask the owner about the filing policy *before* deciding "no issues warranted".
+- Ask the owner about the filing policy _before_ deciding "no issues warranted".
 
 **Could still improve (follow-ups):**
+
 - Mechanical enforcement of the LAST-RESORT policy (lint/assertion), not just a comment.
 - Shrink `overlays/linux.nix` by moving the long drop-history to `docs/agents/nix-flakes.md`.
 - Prove the removal via `nix run .#deploy` (or targeted `nix build`) and record the result.
@@ -164,23 +167,25 @@ The question was correct: the overlays for our own apps were almost entirely sta
 
 ## 9. Evidence appendix
 
-| Fact | Evidence |
-|---|---|
-| Own-app inputs all `LarsArtmann/*` | `flake.nix` input URLs (`git+ssh://git@github.com/LarsArtmann/...`) |
-| Pinned revs | `flake.lock`: monitor365 `e560922e…`, crush-daily `10af6cba…`, dnsblockd `b16002b8…`, bank-sync `98bf8d44…`, overview `8476becb…`, discordsync `b82d6175…`, emeet-pixyd `b0dd1aa1…`, file-and-image-renamer `fdaca846…` |
-| monitor365 swagger fix | `git show e560922e:flake.nix` `preConfigure` writable zip + `SWAGGER_UI_DOWNLOAD_URL`; upstream `58063dd90`, `519931f40` |
-| monitor365 vendor patches | `git show e560922e:flake.nix` `extraDummyScript` copies `vendor-patches/libspa-sys` + `pipewire-sys`; upstream `3cd8a3a21`, `e064f3317`, `ea7316c89` |
-| monitor365 overlay exports | `git show e560922e:flake.nix:1240-1244` (`monitor365`, `monitor365-server`, `monitor365-ui`) |
-| monitor365 CI builds pkgs | `git show e560922e:.github/workflows/ci.yml:667-670` |
-| crush-daily suite green | clean worktree `10af6cba`: `go test ./...` all `ok` |
-| false-premise file untracked | `git ls-files` lists only `collector_outcomes_test.go`; `collector_intents_test.go` "exists on disk, but not in HEAD" |
-| removals commit | `git log -S 'REMOVED 2026-12-07' -- overlays/linux.nix` → `58e212e99` |
-| header uncommitted | `git log -S 'AN OVERLAY IS A LAST RESORT'` empty; worktree grep = 1 |
-| eval breakage (unrelated) | `nix eval` throws "allowlist entry 'nixpkgs-llama-rag' matches no live pin"; `flake.nix` dirty with RETIRED 2026-12-07 comment |
+| Fact                               | Evidence                                                                                                                                                                                                                |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Own-app inputs all `LarsArtmann/*` | `flake.nix` input URLs (`git+ssh://git@github.com/LarsArtmann/...`)                                                                                                                                                     |
+| Pinned revs                        | `flake.lock`: monitor365 `e560922e…`, crush-daily `10af6cba…`, dnsblockd `b16002b8…`, bank-sync `98bf8d44…`, overview `8476becb…`, discordsync `b82d6175…`, emeet-pixyd `b0dd1aa1…`, file-and-image-renamer `fdaca846…` |
+| monitor365 swagger fix             | `git show e560922e:flake.nix` `preConfigure` writable zip + `SWAGGER_UI_DOWNLOAD_URL`; upstream `58063dd90`, `519931f40`                                                                                                |
+| monitor365 vendor patches          | `git show e560922e:flake.nix` `extraDummyScript` copies `vendor-patches/libspa-sys` + `pipewire-sys`; upstream `3cd8a3a21`, `e064f3317`, `ea7316c89`                                                                    |
+| monitor365 overlay exports         | `git show e560922e:flake.nix:1240-1244` (`monitor365`, `monitor365-server`, `monitor365-ui`)                                                                                                                            |
+| monitor365 CI builds pkgs          | `git show e560922e:.github/workflows/ci.yml:667-670`                                                                                                                                                                    |
+| crush-daily suite green            | clean worktree `10af6cba`: `go test ./...` all `ok`                                                                                                                                                                     |
+| false-premise file untracked       | `git ls-files` lists only `collector_outcomes_test.go`; `collector_intents_test.go` "exists on disk, but not in HEAD"                                                                                                   |
+| removals commit                    | `git log -S 'REMOVED 2026-12-07' -- overlays/linux.nix` → `58e212e99`                                                                                                                                                   |
+| header uncommitted                 | `git log -S 'AN OVERLAY IS A LAST RESORT'` empty; worktree grep = 1                                                                                                                                                     |
+| eval breakage (unrelated)          | `nix eval` throws "allowlist entry 'nixpkgs-llama-rag' matches no live pin"; `flake.nix` dirty with RETIRED 2026-12-07 comment                                                                                          |
 
 ### Files changed by this session
+
 - `overlays/linux.nix` (removals committed in `58e212e99`; LAST-RESORT header uncommitted at report time)
 
 ### Files NOT touched (deliberately)
+
 - `flake.nix`, `flake.lock`, `lib/flake-input-pin-audit.nix` (another session's in-flight `nixpkgs-llama-rag` retirement)
 - `overlays/shared.nix`, `niriLibdisplayInfoShim`, `bunMemoryLimitOverlay`, `clickhouseVersionPinOverlay`

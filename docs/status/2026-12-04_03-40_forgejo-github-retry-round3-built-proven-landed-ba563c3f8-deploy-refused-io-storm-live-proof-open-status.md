@@ -10,13 +10,13 @@ The retry is real now. Round 3 builds, passes its fixture (all legs incl. the ne
 
 ## a. What was wrong with round 3 as inherited, and what changed
 
-| Finding | Cause | Fix |
-| ------- | ----- | --- |
-| Breaker leg failed: second repo retried with its own backoff | every caller runs `net_retry` inside `$(…)`, so `NET_DOWN=1` was set in a subshell and never reached the parent | offline state lives in a temp file (`NET_DOWN_FILE`), exists while offline |
-| `mirror-netanswer` failed | the leg armed the netfail knob (which itself forces exit 35) and pointed at a fixed `.5` response slot; the stub's counters are cumulative and the knob fires before them | no knob; non-array answer written to the NEXT counter slot; proof = counter grows by exactly one |
-| statix in the hook | `wants = x.wants` | `inherit (x) wants` |
-| subject 74 chars | house limit 72 | shortened |
-| hook needed `nix-import-lint` on PATH | tool not built | built it, put on PATH for the commit (never `--no-verify`) |
+| Finding                                                      | Cause                                                                                                                                                                     | Fix                                                                                              |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Breaker leg failed: second repo retried with its own backoff | every caller runs `net_retry` inside `$(…)`, so `NET_DOWN=1` was set in a subshell and never reached the parent                                                           | offline state lives in a temp file (`NET_DOWN_FILE`), exists while offline                       |
+| `mirror-netanswer` failed                                    | the leg armed the netfail knob (which itself forces exit 35) and pointed at a fixed `.5` response slot; the stub's counters are cumulative and the knob fires before them | no knob; non-array answer written to the NEXT counter slot; proof = counter grows by exactly one |
+| statix in the hook                                           | `wants = x.wants`                                                                                                                                                         | `inherit (x) wants`                                                                              |
+| subject 74 chars                                             | house limit 72                                                                                                                                                            | shortened                                                                                        |
+| hook needed `nix-import-lint` on PATH                        | tool not built                                                                                                                                                            | built it, put on PATH for the commit (never `--no-verify`)                                       |
 
 Generator: `~/.cache/forgejo-fix/e1c.py` (input must be the round-2 tree `/home/lars/.cache/deploy-fix/wt`). Note the landed `_forgejo-scripts.nix`/fixture are the formatter's output of the generated text (one fixture reformat), and `forgejo.nix` has the statix fix; regenerating from `e1c.py` alone does NOT reproduce the landed files byte-for-byte.
 

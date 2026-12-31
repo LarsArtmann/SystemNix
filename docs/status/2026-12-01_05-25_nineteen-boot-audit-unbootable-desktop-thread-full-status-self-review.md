@@ -25,8 +25,8 @@ between 03:35 and 03:46 is in no journal; `pre-reboot-check` §14's BLOCK branch
 session, the session-start probe said so).
 
 | done | partial | not started | fucked up |
-| --- | --- | --- | --- |
-| 12 | 6 | 10 | 8 |
+| ---- | ------- | ----------- | --------- |
+| 12   | 6       | 10          | 8         |
 
 ## a) Fully done (verified this session)
 
@@ -203,30 +203,30 @@ session, the session-start probe said so).
 
 ## f) Top next tasks (ranked by impact; "row" = where it lives after the harvest in §h)
 
-| # | Task | Impact | Effort | Category | Row |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Get off generation 1035: deploy the hardened generation (or re-arm gen-1036's boot entry as a stopgap, §g) — seven timers missing, scrub regression live, QLC collecting Go caches | Critical | M | Bug | storage.md `[blocked:push]` "Deploy the nofail-hardened generation…" (extended) + stability.md `[decision]` "Get off generation 1035…" (new) |
-| 2 | Unblock the deploy lane: push the dnsblockd `templ` fix and the media-atlas test fix (owner repos) | Critical | L | Bug | existing `docs/todo/upstream.md` rows |
-| 3 | Decide the calm-gate placement (`late-applications.target` recommended) | High | M | Design | stability.md `[decision]` (05:10 harvest) |
-| 4 | Halt the QLC Go-cache regrowth once the deploy lands: verify `GOCACHE=/mnt/buildcache/go-build` in a fresh login and prune `~/.cache/go-build` (17 G) | High | S | Cleanup | folded into row 1 |
-| 5 | Keep the root disk safe meanwhile: no manual symlink at `~/.cache/go-*`, `nix run .#pre-reboot-check` before any reboot | High | S | Process | AGENTS.md rule (done) |
-| 6 | Fix kdump so a cut produces a `vmcore`, not only `vmcore-dmesg.txt` | High | L | Bug | existing stability.md kdump rows |
-| 7 | dnsblockd `server_init` (~286 s) stops gating `multi-user.target` | High | L | Performance | existing services.md `[watch]` rows |
-| 8 | The freeze series itself (8 of 8 long boots died in IO storms) | Critical | L | Bug | existing stability.md rows |
-| 9 | §14 BLOCK-path fixture leg (symlink at a Required mount point → exit 1) | Medium | S | Quality | stability.md, queued (new) |
-| 10 | Eval assertion: `usb-storage` in the initrd while the DAS automounts keep `x-systemd.device-timeout=2s` (+ negative leg) | Medium | S | Quality | stability.md, queued (new) |
-| 11 | Investigate the 77 s journal blackout of boot `56ba232e` (greeter at +102 s) | Medium | M | Bug | stability.md, queued (new) |
-| 12 | Decide: emergency mode keeps sshd reachable | Medium | S | Feature | stability.md `[decision]` (05:10 harvest) |
-| 13 | Decide: pool device timeout 90 s → lower / automount / keep | Medium | S | Design | storage.md `[decision]` (new) |
-| 14 | Delete `~/.cache/systemnix-go-cache-return/swap-to-buildcache.sh` | Medium | S | Cleanup | storage.md `[blocked:user]` (new) |
-| 15 | §14 predicate at the end of deploy.sh (e.1) | Medium | S | Quality | e-section, not harvested (design note; fold into row 1 after the deploy) |
-| 16 | Session-start probe line for Required mounts / symlinked mount points (e.2) | Medium | S | Quality | e-section, not harvested (same fold) |
-| 17 | Pre-deploy `A\|B` predicate inventory + negative fixtures (e.5) | Medium | M | Quality | e-section, not harvested (pipeline owner question) |
-| 18 | VM tests of touched modules inside the pre-deploy battery (e.8) | Medium | L | Quality | e-section, not harvested (pipeline owner question) |
-| 19 | Journal retention ≥ 20 boots (e.7) | Low | S | Quality | not harvested (disk-budget decision) |
-| 20 | Read the remaining pstore panic texts of boots -18/-17/-16/-15/-14 (closes b.3) | Low | S | Documentation | folded into the audit report (§h note) |
-| 21 | Per-boot census columns in `boot-evidence-pull.sh` (e.4) | Low | S | Quality | existing stability.md "Boot-census template…" row (extended) |
-| 22 | Orphan boot entry `yxpz58…`: verify `pre-reboot-check` §3 flags it once its store path is collected | Low | S | Cleanup | not harvested (benign) |
+| #  | Task                                                                                                                                                                               | Impact   | Effort | Category      | Row                                                                                                                                          |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | Get off generation 1035: deploy the hardened generation (or re-arm gen-1036's boot entry as a stopgap, §g) — seven timers missing, scrub regression live, QLC collecting Go caches | Critical | M      | Bug           | storage.md `[blocked:push]` "Deploy the nofail-hardened generation…" (extended) + stability.md `[decision]` "Get off generation 1035…" (new) |
+| 2  | Unblock the deploy lane: push the dnsblockd `templ` fix and the media-atlas test fix (owner repos)                                                                                 | Critical | L      | Bug           | existing `docs/todo/upstream.md` rows                                                                                                        |
+| 3  | Decide the calm-gate placement (`late-applications.target` recommended)                                                                                                            | High     | M      | Design        | stability.md `[decision]` (05:10 harvest)                                                                                                    |
+| 4  | Halt the QLC Go-cache regrowth once the deploy lands: verify `GOCACHE=/mnt/buildcache/go-build` in a fresh login and prune `~/.cache/go-build` (17 G)                              | High     | S      | Cleanup       | folded into row 1                                                                                                                            |
+| 5  | Keep the root disk safe meanwhile: no manual symlink at `~/.cache/go-*`, `nix run .#pre-reboot-check` before any reboot                                                            | High     | S      | Process       | AGENTS.md rule (done)                                                                                                                        |
+| 6  | Fix kdump so a cut produces a `vmcore`, not only `vmcore-dmesg.txt`                                                                                                                | High     | L      | Bug           | existing stability.md kdump rows                                                                                                             |
+| 7  | dnsblockd `server_init` (~286 s) stops gating `multi-user.target`                                                                                                                  | High     | L      | Performance   | existing services.md `[watch]` rows                                                                                                          |
+| 8  | The freeze series itself (8 of 8 long boots died in IO storms)                                                                                                                     | Critical | L      | Bug           | existing stability.md rows                                                                                                                   |
+| 9  | §14 BLOCK-path fixture leg (symlink at a Required mount point → exit 1)                                                                                                            | Medium   | S      | Quality       | stability.md, queued (new)                                                                                                                   |
+| 10 | Eval assertion: `usb-storage` in the initrd while the DAS automounts keep `x-systemd.device-timeout=2s` (+ negative leg)                                                           | Medium   | S      | Quality       | stability.md, queued (new)                                                                                                                   |
+| 11 | Investigate the 77 s journal blackout of boot `56ba232e` (greeter at +102 s)                                                                                                       | Medium   | M      | Bug           | stability.md, queued (new)                                                                                                                   |
+| 12 | Decide: emergency mode keeps sshd reachable                                                                                                                                        | Medium   | S      | Feature       | stability.md `[decision]` (05:10 harvest)                                                                                                    |
+| 13 | Decide: pool device timeout 90 s → lower / automount / keep                                                                                                                        | Medium   | S      | Design        | storage.md `[decision]` (new)                                                                                                                |
+| 14 | Delete `~/.cache/systemnix-go-cache-return/swap-to-buildcache.sh`                                                                                                                  | Medium   | S      | Cleanup       | storage.md `[blocked:user]` (new)                                                                                                            |
+| 15 | §14 predicate at the end of deploy.sh (e.1)                                                                                                                                        | Medium   | S      | Quality       | e-section, not harvested (design note; fold into row 1 after the deploy)                                                                     |
+| 16 | Session-start probe line for Required mounts / symlinked mount points (e.2)                                                                                                        | Medium   | S      | Quality       | e-section, not harvested (same fold)                                                                                                         |
+| 17 | Pre-deploy `A\|B` predicate inventory + negative fixtures (e.5)                                                                                                                    | Medium   | M      | Quality       | e-section, not harvested (pipeline owner question)                                                                                           |
+| 18 | VM tests of touched modules inside the pre-deploy battery (e.8)                                                                                                                    | Medium   | L      | Quality       | e-section, not harvested (pipeline owner question)                                                                                           |
+| 19 | Journal retention ≥ 20 boots (e.7)                                                                                                                                                 | Low      | S      | Quality       | not harvested (disk-budget decision)                                                                                                         |
+| 20 | Read the remaining pstore panic texts of boots -18/-17/-16/-15/-14 (closes b.3)                                                                                                    | Low      | S      | Documentation | folded into the audit report (§h note)                                                                                                       |
+| 21 | Per-boot census columns in `boot-evidence-pull.sh` (e.4)                                                                                                                           | Low      | S      | Quality       | existing stability.md "Boot-census template…" row (extended)                                                                                 |
+| 22 | Orphan boot entry `yxpz58…`: verify `pre-reboot-check` §3 flags it once its store path is collected                                                                                | Low      | S      | Cleanup       | not harvested (benign)                                                                                                                       |
 
 ## g) Top question I cannot answer myself
 

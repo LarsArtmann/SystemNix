@@ -235,6 +235,6 @@ push happened since, and nothing auto-pushes, see §g2).
 
 ---
 
-*Report written per the status-report skill (.md default, DECIDED 2026-10-27).
+_Report written per the status-report skill (.md default, DECIDED 2026-10-27).
 Section (f) is HARVEST fuel for TODO_LIST/ROADMAP — awaiting instructions
-before routing (owner said WAIT).*
+before routing (owner said WAIT)._

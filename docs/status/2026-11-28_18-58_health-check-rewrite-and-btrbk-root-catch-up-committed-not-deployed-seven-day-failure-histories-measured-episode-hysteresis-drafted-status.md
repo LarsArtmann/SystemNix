@@ -35,16 +35,16 @@ Continuation of `docs/status/2026-11-28_11-29_desktop-health-check-storm-why-17-
 
 ### §0.1 Wave 1: what the checker does now
 
-| Case | Before | Now |
-| --- | --- | --- |
-| Timer-driven unit, first failure | FAILED (classifier never fired) | PENDING, journal only, no popup |
-| Same failure seen again, no retry in between | FAILED | PENDING (same strike) |
-| Failed again after its trigger re-fired | FAILED | FAILED, one popup per unit |
-| No trigger, or no active trigger (daemon, activation-only oneshot) | FAILED | FAILED at once |
-| First failure older than 24 h, or unknown failure time | FAILED | FAILED at once (fail closed) |
-| Failed transient unit (`systemd-run`) | FAILED | ignored (debris of its creator) |
-| A member recovers while another stays failed | popup (set hash changed) | journal line only |
-| Unchanged FAILED set | silent | silent |
+| Case                                                               | Before                          | Now                             |
+| ------------------------------------------------------------------ | ------------------------------- | ------------------------------- |
+| Timer-driven unit, first failure                                   | FAILED (classifier never fired) | PENDING, journal only, no popup |
+| Same failure seen again, no retry in between                       | FAILED                          | PENDING (same strike)           |
+| Failed again after its trigger re-fired                            | FAILED                          | FAILED, one popup per unit      |
+| No trigger, or no active trigger (daemon, activation-only oneshot) | FAILED                          | FAILED at once                  |
+| First failure older than 24 h, or unknown failure time             | FAILED                          | FAILED at once (fail closed)    |
+| Failed transient unit (`systemd-run`)                              | FAILED                          | ignored (debris of its creator) |
+| A member recovers while another stays failed                       | popup (set hash changed)        | journal line only               |
+| Unchanged FAILED set                                               | silent                          | silent                          |
 
 The count of failures lives in a ledger file per unit under `~/.cache/service-health-check/failures/`, holding the failure epoch last seen. systemd cannot supply that count: after a retry both `LastTriggerUSec` and `InactiveEnterTimestamp` belong to the newest run.
 
@@ -54,16 +54,16 @@ Unchanged on purpose: exit 1 while FAILED is non-empty, `-u critical`, the title
 
 Journal of `btrbk-root`, 23:00 each night:
 
-| Night | Refusal |
-| --- | --- |
+| Night | Refusal                                                    |
+| ----- | ---------------------------------------------------------- |
 | 11-20 | `memory-emergency-guard tripped 2 min ago (window 60 min)` |
-| 11-21 | `tripped 0 min ago` |
-| 11-22 | `tripped 0 min ago` |
-| 11-23 | `IO PSI some avg10=98.26% (>= 80% band)` |
-| 11-24 | `tripped 1 min ago` |
-| 11-25 | `tripped 18 min ago` |
-| 11-26 | `tripped 0 min ago` |
-| 11-27 | `tripped 1 min ago` |
+| 11-21 | `tripped 0 min ago`                                        |
+| 11-22 | `tripped 0 min ago`                                        |
+| 11-23 | `IO PSI some avg10=98.26% (>= 80% band)`                   |
+| 11-24 | `tripped 1 min ago`                                        |
+| 11-25 | `tripped 18 min ago`                                       |
+| 11-26 | `tripped 0 min ago`                                        |
+| 11-27 | `tripped 1 min ago`                                        |
 
 A refusal is a clean skip: the unit is not failed, `OnFailure` stays silent, and nothing retries before the next 23:00. Live directories at 16:04: newest `@.20261116T2300` in `/mnt/btrfs-root/.snapshots` and in `/mnt/pool/backups/root`.
 
@@ -81,29 +81,29 @@ The admission policy itself is untouched: the gate still decides every run.
 
 `starts` counts `Starting` lines, `failed` counts `Failed with result`, `ok` counts `Finished` plus `Deactivated successfully` (two lines per successful oneshot), `skipped` counts `Skipped due to 'exec-condition'`.
 
-| Unit | starts | ok | failed | of which timeout | skipped | last failure | last success | Reading |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| btrbk-forgejo-clean | 7 | 0 | 7 | 0 | 0 | 11-28 04:16 | never | chronic, in repo |
-| btrbk-root | 7 | 0 | 0 | 0 | 7 | none | never | refused every night (§0.2) |
-| btrfs-verify-snapshots | 7 | 0 | 7 | 0 | 0 | 11-28 00:41 | never | consequence of btrbk-root |
-| btrfs-verify-pool-backups | 7 | 0 | 7 | 0 | 0 | 11-28 00:22 | never | consequence of btrbk-root |
-| disk-growth-check | 7 | 0 | 7 | 0 | 0 | 11-28 00:55 | never | alert by failing, condition real |
-| clickhouse-db-backup | 7 | 8 | 3 | 0 | 0 | 11-28 03:10 | 11-27 03:07 | intermittent, in repo |
-| cv-backup | 7 | 12 | 1 | 1 | 0 | 11-28 03:22 | 11-27 03:17 | one night in seven |
-| monitor365-pool-copy | 7 | 8 | 3 | 0 | 0 | 11-28 03:29 | 11-26 03:25 | intermittent, in repo |
-| media-atlas-poll-embeddings | 14 | 14 | 7 | 7 | 0 | 11-28 03:12 | 11-27 03:20 | every other run times out |
-| nix-optimise | 0 | 4 | 3 | 0 | 0 | 11-28 04:10 | 11-25 04:37 | three nights in a row |
-| catalog-inventory-sync | 168 | 298 | 19 | 4 | 0 | 11-28 08:57 | 11-28 16:59 | 11 % of hourly runs |
-| hermes-perms-heal | 9 | 10 | 4 | 4 | 0 | 11-28 16:44 | 11-25 11:21 | timeouts |
-| post-crash-calm-gate | 17 | 4 | 12 | 0 | 0 | 11-28 11:47 | 11-28 16:24 | designed refusals |
-| signoz-provision | 33 | 51 | 5 | 0 | 0 | 11-28 16:59 | 11-28 16:23 | deploy-time provisioner, other session's area |
-| inboxclean-sync | 337 | 30 | 320 | 13 | 0 | 11-28 16:56 | 11-27 21:46 | owner action (OAuth grant revoked) |
-| crm-alarm-byphone | 1003 | 1854 | 76 | 0 | 0 | 11-28 17:06 | 11-28 16:56 | alert by failing, flaps |
-| system-health-metrics | 4984 | 9606 | 178 | 31 | 0 | 11-28 16:43 | 11-28 17:10 | 3.6 % flaky |
-| nextd-refresh (user) | 676 | 155 | 521 | 0 | 0 | 11-28 17:00 | 11-26 20:16 | 77 % fail, not in repo |
-| push-stall-watch (user) | 171 | 153 | 18 | 0 | 0 | 11-28 10:56 | 11-28 16:56 | intermittent |
-| gdd-crtsh (user) | 7 | 0 | 7 | 0 | 0 | 11-28 04:54 | never | crt.sh answers 502, not in repo |
-| go-cqrs-nightly-bench (user) | 7 | 0 | 7 | 0 | 0 | 11-28 06:09 | never | exit 3, in `platforms/nixos/users/home.nix` |
+| Unit                         | starts | ok   | failed | of which timeout | skipped | last failure | last success | Reading                                       |
+| ---------------------------- | ------ | ---- | ------ | ---------------- | ------- | ------------ | ------------ | --------------------------------------------- |
+| btrbk-forgejo-clean          | 7      | 0    | 7      | 0                | 0       | 11-28 04:16  | never        | chronic, in repo                              |
+| btrbk-root                   | 7      | 0    | 0      | 0                | 7       | none         | never        | refused every night (§0.2)                    |
+| btrfs-verify-snapshots       | 7      | 0    | 7      | 0                | 0       | 11-28 00:41  | never        | consequence of btrbk-root                     |
+| btrfs-verify-pool-backups    | 7      | 0    | 7      | 0                | 0       | 11-28 00:22  | never        | consequence of btrbk-root                     |
+| disk-growth-check            | 7      | 0    | 7      | 0                | 0       | 11-28 00:55  | never        | alert by failing, condition real              |
+| clickhouse-db-backup         | 7      | 8    | 3      | 0                | 0       | 11-28 03:10  | 11-27 03:07  | intermittent, in repo                         |
+| cv-backup                    | 7      | 12   | 1      | 1                | 0       | 11-28 03:22  | 11-27 03:17  | one night in seven                            |
+| monitor365-pool-copy         | 7      | 8    | 3      | 0                | 0       | 11-28 03:29  | 11-26 03:25  | intermittent, in repo                         |
+| media-atlas-poll-embeddings  | 14     | 14   | 7      | 7                | 0       | 11-28 03:12  | 11-27 03:20  | every other run times out                     |
+| nix-optimise                 | 0      | 4    | 3      | 0                | 0       | 11-28 04:10  | 11-25 04:37  | three nights in a row                         |
+| catalog-inventory-sync       | 168    | 298  | 19     | 4                | 0       | 11-28 08:57  | 11-28 16:59  | 11 % of hourly runs                           |
+| hermes-perms-heal            | 9      | 10   | 4      | 4                | 0       | 11-28 16:44  | 11-25 11:21  | timeouts                                      |
+| post-crash-calm-gate         | 17     | 4    | 12     | 0                | 0       | 11-28 11:47  | 11-28 16:24  | designed refusals                             |
+| signoz-provision             | 33     | 51   | 5      | 0                | 0       | 11-28 16:59  | 11-28 16:23  | deploy-time provisioner, other session's area |
+| inboxclean-sync              | 337    | 30   | 320    | 13               | 0       | 11-28 16:56  | 11-27 21:46  | owner action (OAuth grant revoked)            |
+| crm-alarm-byphone            | 1003   | 1854 | 76     | 0                | 0       | 11-28 17:06  | 11-28 16:56  | alert by failing, flaps                       |
+| system-health-metrics        | 4984   | 9606 | 178    | 31               | 0       | 11-28 16:43  | 11-28 17:10  | 3.6 % flaky                                   |
+| nextd-refresh (user)         | 676    | 155  | 521    | 0                | 0       | 11-28 17:00  | 11-26 20:16  | 77 % fail, not in repo                        |
+| push-stall-watch (user)      | 171    | 153  | 18     | 0                | 0       | 11-28 10:56  | 11-28 16:56  | intermittent                                  |
+| gdd-crtsh (user)             | 7      | 0    | 7      | 0                | 0       | 11-28 04:54  | never        | crt.sh answers 502, not in repo               |
+| go-cqrs-nightly-bench (user) | 7      | 0    | 7      | 0                | 0       | 11-28 06:09  | never        | exit 3, in `platforms/nixos/users/home.nix`   |
 
 Correction of the 11:29 report: it counted "6 config bugs". Measured, one is chronic (`btrbk-forgejo-clean`), four are intermittent, and `cv-backup` failed once.
 

@@ -11,38 +11,38 @@
 
 **PARTLY FIXED.** The eval break is gone at the rev this session proved, and nothing is deployed. The box is still in the IO storm, one gateway has been down for 15.5 hours, and HEAD now carries a second, unproven lock move.
 
-| Item | State | Read |
-| --- | --- | --- |
-| Eval break `services.crush-daily.chat` | Fixed by the lock float; evo-x2 eval rc 0 on `f2245f74d` plus that lock | 15:58 |
-| Build at crush-daily `9b59d57` | Not built once under SystemNix's graph | 18:45 |
-| HEAD `a51caf5e6` | Carries the crush-daily float and a nixpkgs move (`c555305` to `f13cc22`, 18:31:08); unevaluated | 18:37 |
-| Running system | `system-1043`, equal to `/run/current-system`; last successful switch 2026-12-08 18:51 | 18:37 |
-| Deploys today | 01:35 refused at entry (exit 12); 12:28 and 14:07 blocked by the same eval error (exit 1) | 18:37 |
-| IO storm | `some avg10` 65% at 18:37, 71% at 18:40; load 95; guard trips 14:19:12, 14:31:43, 18:37:27 | 18:40 |
-| `hermes.service` | `failed` since 03:10:02, `enabled`, not restarted | 18:38 |
-| Failed units | 17 at 18:38 (16 at 14:57); new: `llama-chat@8850-127.0.0.1:8850.service`, `system-health-metrics.service`; cleared: `nix-build-cleanup.service` | 18:38 |
-| Queue | 3583 open rows against the ratchet cap 3555; this session added library-only rows | 18:45 |
+| Item                                   | State                                                                                                                                           | Read  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Eval break `services.crush-daily.chat` | Fixed by the lock float; evo-x2 eval rc 0 on `f2245f74d` plus that lock                                                                         | 15:58 |
+| Build at crush-daily `9b59d57`         | Not built once under SystemNix's graph                                                                                                          | 18:45 |
+| HEAD `a51caf5e6`                       | Carries the crush-daily float and a nixpkgs move (`c555305` to `f13cc22`, 18:31:08); unevaluated                                                | 18:37 |
+| Running system                         | `system-1043`, equal to `/run/current-system`; last successful switch 2026-12-08 18:51                                                          | 18:37 |
+| Deploys today                          | 01:35 refused at entry (exit 12); 12:28 and 14:07 blocked by the same eval error (exit 1)                                                       | 18:37 |
+| IO storm                               | `some avg10` 65% at 18:37, 71% at 18:40; load 95; guard trips 14:19:12, 14:31:43, 18:37:27                                                      | 18:40 |
+| `hermes.service`                       | `failed` since 03:10:02, `enabled`, not restarted                                                                                               | 18:38 |
+| Failed units                           | 17 at 18:38 (16 at 14:57); new: `llama-chat@8850-127.0.0.1:8850.service`, `system-health-metrics.service`; cleared: `nix-build-cleanup.service` | 18:38 |
+| Queue                                  | 3583 open rows against the ratchet cap 3555; this session added library-only rows                                                               | 18:45 |
 
 ## Timeline (CET)
 
-| Time | Event |
-| --- | --- |
-| 12-08 18:51 | Generation 1043 switched (last successful deploy) |
-| 12-09 01:35 | Deploy attempt refused at entry, exit 12 after 5 s (before the chat block existed) |
-| 03:08:02 | `sudo systemctl stop hermes.service` (sudo journal pts/74); the stop times out at 120 s, SIGKILL at 03:10:02, unit `failed`, never restarted |
-| 03:45:28 | `ae14ee0ce` adds `services.crush-daily.chat` to `platforms/nixos/system/configuration.nix`; `7f0576f89` adds the chat legs to `tests/test-crush-daily.nix`; `flake.lock` holds crush-daily `10af6cba` (2026-12-01), whose module has no `chat` option |
-| 12:28:26 | Deploy attempt: `102 passed, 6 warnings, 8 failed`, exit 1 at 12:32:48 after 262 s; the error is the chat option |
-| 12:41:32 | Upstream crush-daily declares `services.crush-daily.chat` (`9b59d57`, on `origin/master`) |
-| 14:07:41 | The owner's `DEPLOY_FORCE_PRESSURE=2` run: `100 passed, 8 warnings, 8 failed`, exit 1 at 14:11:27 after 226 s, at io PSI 40.73% with a guard trip 486 s old |
-| 14:24 | This session starts |
-| 14:43:25 | `nix flake update crush-daily --refresh` in a detached worktree; narHash equals `nix flake prefetch --json --refresh` |
-| 14:56 to 15:37 | A poller waits for io PSI under 15% twice; it never comes (120 polls) |
-| 15:25 | The lock is ported into the main tree with `git apply`; the daemon commits it as `2a7a2b922` at 15:26:51, before the eval proof |
-| 15:45:31 to 15:58:50 | evo-x2 toplevel eval in the worktree, rc 0, at io PSI 30% to 46% |
-| 16:05 to 16:15 | Lesson in `docs/agents/nix-flakes.md`, rows in `docs/todo/services.md` and `docs/todo/pipeline.md`, TODO gate rc 0, worktree removed, chat answer |
-| 16:13:44 | Daemon commit `d3dc1222a` carries the three doc edits |
-| 18:31:08 | Daemon commit `a51caf5e6`: nixpkgs `c555305` to `f13cc22` (another session) |
-| 18:34:46 | `date` for this report; readings 18:37 to 18:45 |
+| Time                 | Event                                                                                                                                                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12-08 18:51          | Generation 1043 switched (last successful deploy)                                                                                                                                                                                                     |
+| 12-09 01:35          | Deploy attempt refused at entry, exit 12 after 5 s (before the chat block existed)                                                                                                                                                                    |
+| 03:08:02             | `sudo systemctl stop hermes.service` (sudo journal pts/74); the stop times out at 120 s, SIGKILL at 03:10:02, unit `failed`, never restarted                                                                                                          |
+| 03:45:28             | `ae14ee0ce` adds `services.crush-daily.chat` to `platforms/nixos/system/configuration.nix`; `7f0576f89` adds the chat legs to `tests/test-crush-daily.nix`; `flake.lock` holds crush-daily `10af6cba` (2026-12-01), whose module has no `chat` option |
+| 12:28:26             | Deploy attempt: `102 passed, 6 warnings, 8 failed`, exit 1 at 12:32:48 after 262 s; the error is the chat option                                                                                                                                      |
+| 12:41:32             | Upstream crush-daily declares `services.crush-daily.chat` (`9b59d57`, on `origin/master`)                                                                                                                                                             |
+| 14:07:41             | The owner's `DEPLOY_FORCE_PRESSURE=2` run: `100 passed, 8 warnings, 8 failed`, exit 1 at 14:11:27 after 226 s, at io PSI 40.73% with a guard trip 486 s old                                                                                           |
+| 14:24                | This session starts                                                                                                                                                                                                                                   |
+| 14:43:25             | `nix flake update crush-daily --refresh` in a detached worktree; narHash equals `nix flake prefetch --json --refresh`                                                                                                                                 |
+| 14:56 to 15:37       | A poller waits for io PSI under 15% twice; it never comes (120 polls)                                                                                                                                                                                 |
+| 15:25                | The lock is ported into the main tree with `git apply`; the daemon commits it as `2a7a2b922` at 15:26:51, before the eval proof                                                                                                                       |
+| 15:45:31 to 15:58:50 | evo-x2 toplevel eval in the worktree, rc 0, at io PSI 30% to 46%                                                                                                                                                                                      |
+| 16:05 to 16:15       | Lesson in `docs/agents/nix-flakes.md`, rows in `docs/todo/services.md` and `docs/todo/pipeline.md`, TODO gate rc 0, worktree removed, chat answer                                                                                                     |
+| 16:13:44             | Daemon commit `d3dc1222a` carries the three doc edits                                                                                                                                                                                                 |
+| 18:31:08             | Daemon commit `a51caf5e6`: nixpkgs `c555305` to `f13cc22` (another session)                                                                                                                                                                           |
+| 18:34:46             | `date` for this report; readings 18:37 to 18:45                                                                                                                                                                                                       |
 
 ## a) FULLY DONE
 
@@ -78,15 +78,15 @@
 
 1. **The IO storm, four hours and twenty minutes at least, cause not established.** io PSI `some avg10` read 22% at 14:24, 3% at 14:37, 86% to 99% from 14:50 to 15:11, 30% to 46% around 15:27 to 15:45, 85% at 16:14, 65% to 71% at 18:37 to 18:40; load 57 at 14:24, 95 to 96 at 16:14 and 18:37; the guard tripped at 14:19:12, 14:31:43 and 18:37:27. Severity: it blocks every deploy (two refusals, one forced run), and it is the class freezes #40 and #49 rode. Root cause: unknown to this session. What is measured, once (cgroup `io.stat` deltas over 7.5 s at 18:40, PSI 71%, 229 cgroups):
 
-   | Role | Unit | Rate |
-   | --- | --- | --- |
-   | Writer | `cv-server.service` | 55.3 MB/s written, 48.1 MB/s read |
-   | Writer | `forgejo-runner-evo\x2dx2.service` | 4.0 MB/s written |
-   | Reader | `overview.service` | 76.5 MB/s |
-   | Reader | `system-health-metrics.service` | 76.3 MB/s |
-   | Reader | `mail-relay-verdicts.service` | 41.4 MB/s |
-   | Reader | `inboxclean-canary-metrics.service` | 40.8 MB/s |
-   | Reader | `signoz-evaluator-deadman.service` | 39.6 MB/s |
+   | Role   | Unit                                | Rate                              |
+   | ------ | ----------------------------------- | --------------------------------- |
+   | Writer | `cv-server.service`                 | 55.3 MB/s written, 48.1 MB/s read |
+   | Writer | `forgejo-runner-evo\x2dx2.service`  | 4.0 MB/s written                  |
+   | Reader | `overview.service`                  | 76.5 MB/s                         |
+   | Reader | `system-health-metrics.service`     | 76.3 MB/s                         |
+   | Reader | `mail-relay-verdicts.service`       | 41.4 MB/s                         |
+   | Reader | `inboxclean-canary-metrics.service` | 40.8 MB/s                         |
+   | Reader | `signoz-evaluator-deadman.service`  | 39.6 MB/s                         |
 
    The most STALLED cgroups at 14:57 were `user.slice` 98%, `projects-management-automation.service` 86% and `forgejo-runner-evo\x2dx2-cache-repair.service` 82%: that ranks who waits, not who loads the disk. Mitigation: none applied; containment is the owner's decision (the Build-Storm runbook is report-only for agents).
 2. **`hermes.service` has been down for 15 h 28 min and nobody re-armed it.** A hand stop at 03:08:02 (storm mitigation, load 129) timed out at 120 s; systemd killed the main process and three children (one `llama-server`) with SIGKILL; the unit is `failed` and `enabled`, and it stays that way until the next switch restarts it on its own, as generation 1043's switch restarted nine other hand-stopped units. Severity: the messaging gateway and the llama servers it hosted are gone; the restart will land unannounced in the middle of a storm. Root cause: a stopped unit has no re-arm path and no ledger.
@@ -143,65 +143,65 @@
 
 Larger than the default 25 by request; items after 20 are a brainstorm, not a commitment list.
 
-| # | Task | Impact | Effort | Category | Harvest |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Decide `hermes.service`: start it now or leave it down; the next switch restarts it either way | Critical | S | Decision | new row, `docs/todo/services.md` |
-| 2 | Deploy the fixed tree through `scripts/deploy-when-quiescent.sh --fire`, not `DEPLOY_FORCE_PRESSURE=2` | Critical | M | Deploy | not harvested: the queue's NOW block and its `blocked:deploy` rows own deploy sequencing |
-| 3 | Build HEAD in a detached worktree with `--keep-going`; it carries two unproven floats | Critical | L | Verification | crush-daily half in the float row; the nixpkgs half belongs to the session that floated it |
-| 4 | Find what `cv-server.service` writes at 55 MB/s and what `overview.service` reads at 76 MB/s; contain or schedule it | Critical | M | Stability | new row for cv-server, `docs/todo/stability.md`; overview in the existing "Attribute `overview.service`'s IO bursts" row |
-| 5 | `system-health-metrics.service` exits 1 after reading 7.2 GB in 87 s: find the failing check and cut the read | High | M | Bug | not harvested: existing-row check not done |
-| 6 | PSI-gate the four read-amplifier timers (`mail-relay-verdicts`, `inboxclean-canary-metrics`, `signoz-evaluator-deadman`, `system-health-metrics`) | High | S | Stability | existing census row, `docs/todo/stability.md` |
-| 7 | Read why the `llama-chat@8850-127.0.0.1:8850.service` instance failed at 18:38 (`Result=success`, no exit code) | High | S | Bug | not harvested: not investigated |
-| 8 | Run the `crush-daily` VM check with its chat legs | High | M | Verification | float row, `docs/todo/services.md` |
-| 9 | Evaluate HEAD `a51caf5e6` after the nixpkgs move | High | M | Verification | not harvested: other session's float |
-| 10 | Battery: print an eval root cause once; later sections say "eval red, see check 1" | High | S | Quality | new row, `docs/todo/pipeline.md` |
-| 11 | Battery: fail fast once check 2 is red (skip the six re-evaluations) | High | S | Quality | same row |
-| 12 | Hand-stopped units: a ledger plus a post-storm re-arm review | High | S | Process | not harvested: existing-row check not done (the 02:43 report covers the switch's restarts) |
-| 13 | The three `systemd-coredump@` units die by SIGTERM or SIGKILL under the storm: raise the processing timeout before crash evidence is lost | High | S | Stability | not harvested: existing-row check not done |
-| 14 | Verify `/chat` through the protected vHost (SSE behind oauth2-proxy) and one `crush-daily-chat-*.db` after the deploy | High | S | Verification | float row |
-| 15 | Red-HEAD canary, consumer-edit lint, or accept: owner ruling | High | M | Decision | row, `docs/todo/pipeline.md` |
-| 16 | Verify the first offsite archive at the 2026-12-10 06:30 fire | High | S | Verification | existing row, `docs/todo/storage.md` |
-| 17 | Pressure gate: print "most stalled (waiting, not writing)" and an `io.stat` byte ranking beside it | Medium | S | Quality | same row as 10 |
-| 18 | Battery check 1: "syntax or evaluation error"; check 6: every failed unit or a "+N more" line | Medium | S | Quality | same row as 10 |
-| 19 | The forgejo mirror journal scan fails, so the PapDashboard ingest metrics are absent (battery §10) | Medium | S | Bug | not harvested: existing-row check not done |
-| 20 | `activitywatch-data-to-pool`: the 10-minute start timeout kills the rsync under storms; raise it, or retire the unit once the pool copy is complete | Medium | S | Bug | the 02:43 report lists the unit among those broken by the wave |
-| 21 | `nix-optimise`: exits 1 when a store path vanishes mid-walk (20 GB read per run); tolerate and rerun, PSI-gate the timer | Medium | S | Bug | not harvested: existing-row check not done |
-| 22 | `browser-history-backup`: "database is locked" at 02:15:00; add a busy timeout or a retry | Medium | S | Bug | the 02:43 report lists it as not investigated |
-| 23 | Confirm crush-daily's LLM base URL routes through ai-meter, so `/chat` calls are metered | Medium | S | Verification | not harvested: not checked |
-| 24 | Runbook `docs/services/crush-daily.md`: a chat assistant section (option, key reuse, token spend, `chat.db`, backup artifact) | Medium | S | Documentation | not harvested: belongs to the chat wave's author session |
-| 25 | Integration registry: decide whether `/chat` needs a check or a tile change | Medium | S | Documentation | same as 24 |
-| 26 | CHANGELOG entry for the crush-daily chat float, written at switch time | Medium | S | Documentation | at the deploy |
-| 27 | Stage `check-contact-registry-drift.sh` next to the battery | Medium | S | Bug | existing row, `docs/todo/pipeline.md` (the §21 row) |
-| 28 | Count forced deploys (`deploy_forced_total`) and alert on `=2` inside a trip window | Medium | S | Observability | not harvested: owner preference |
-| 29 | A helper that answers "does `services.x.y` exist at the locked rev" in seconds | Medium | S | Tooling | not harvested: idea |
-| 30 | Failed-unit census for `catalog-inventory-sync`, `paperless-exporter`, `pim-sync`, `inboxclean-sync`, `tq-agent-pool` | Medium | M | Bug | existing census row, `docs/todo/services.md` |
-| 31 | When a deploy is blocked by an eval error, fix forward before re-firing: the 14:07 re-fire added the override and removed nothing | Medium | S | Process | not harvested: behavior |
-| 32 | Agree a quiet-tree window with the other sessions before the next deploy; the quiescent helper needs four clean polls | Medium | S | Process | not harvested: behavior |
-| 33 | Stray-unit-audit warning names six dormant service attrs (`emergency`, `forgejo-dump`, `iwd`, `rescue`, `systemd-tmpfiles-clean`, `tmpfiles-clean-debug`): allowlist or remove | Low | S | Cleanup | not harvested: existing-row check not done |
-| 34 | `nix flake metadata --no-update-lock-file` after the two floats | Low | S | Verification | not harvested: one command |
-| 35 | `nix fmt -- <the three edited Markdown files> --fail-on-change` | Low | S | Quality | not harvested: one command |
-| 36 | Home Trash holds 18 GB and pins extents through every snapshot (battery §20) | Low | S | Cleanup | owner |
-| 37 | Remove the 59 foreign detached worktrees under `~/.cache`, with their owners' consent | Low | M | Cleanup | existing row `TODO_LIST.md` "Productize the isolated proof worktree" |
-| 38 | crush-daily upstream moved to `132745b` after the float: nothing to do now; remember it at the next float | Low | S | Note | none |
-| 39 | Upstream crush-daily: write down that a new module option needs the SystemNix lock float in the same wave | Medium | S | Documentation | not harvested: other repository |
-| 40 | Print the pin-audit trace once per battery | Low | S | Quality | same row as 10 |
-| 41 | Next session of mine: probe first, bytes before stall, known-value check before quoting, name the proof's rev | Medium | S | Process | not harvested: behavior |
+| #  | Task                                                                                                                                                                           | Impact   | Effort | Category      | Harvest                                                                                                                  |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| 1  | Decide `hermes.service`: start it now or leave it down; the next switch restarts it either way                                                                                 | Critical | S      | Decision      | new row, `docs/todo/services.md`                                                                                         |
+| 2  | Deploy the fixed tree through `scripts/deploy-when-quiescent.sh --fire`, not `DEPLOY_FORCE_PRESSURE=2`                                                                         | Critical | M      | Deploy        | not harvested: the queue's NOW block and its `blocked:deploy` rows own deploy sequencing                                 |
+| 3  | Build HEAD in a detached worktree with `--keep-going`; it carries two unproven floats                                                                                          | Critical | L      | Verification  | crush-daily half in the float row; the nixpkgs half belongs to the session that floated it                               |
+| 4  | Find what `cv-server.service` writes at 55 MB/s and what `overview.service` reads at 76 MB/s; contain or schedule it                                                           | Critical | M      | Stability     | new row for cv-server, `docs/todo/stability.md`; overview in the existing "Attribute `overview.service`'s IO bursts" row |
+| 5  | `system-health-metrics.service` exits 1 after reading 7.2 GB in 87 s: find the failing check and cut the read                                                                  | High     | M      | Bug           | not harvested: existing-row check not done                                                                               |
+| 6  | PSI-gate the four read-amplifier timers (`mail-relay-verdicts`, `inboxclean-canary-metrics`, `signoz-evaluator-deadman`, `system-health-metrics`)                              | High     | S      | Stability     | existing census row, `docs/todo/stability.md`                                                                            |
+| 7  | Read why the `llama-chat@8850-127.0.0.1:8850.service` instance failed at 18:38 (`Result=success`, no exit code)                                                                | High     | S      | Bug           | not harvested: not investigated                                                                                          |
+| 8  | Run the `crush-daily` VM check with its chat legs                                                                                                                              | High     | M      | Verification  | float row, `docs/todo/services.md`                                                                                       |
+| 9  | Evaluate HEAD `a51caf5e6` after the nixpkgs move                                                                                                                               | High     | M      | Verification  | not harvested: other session's float                                                                                     |
+| 10 | Battery: print an eval root cause once; later sections say "eval red, see check 1"                                                                                             | High     | S      | Quality       | new row, `docs/todo/pipeline.md`                                                                                         |
+| 11 | Battery: fail fast once check 2 is red (skip the six re-evaluations)                                                                                                           | High     | S      | Quality       | same row                                                                                                                 |
+| 12 | Hand-stopped units: a ledger plus a post-storm re-arm review                                                                                                                   | High     | S      | Process       | not harvested: existing-row check not done (the 02:43 report covers the switch's restarts)                               |
+| 13 | The three `systemd-coredump@` units die by SIGTERM or SIGKILL under the storm: raise the processing timeout before crash evidence is lost                                      | High     | S      | Stability     | not harvested: existing-row check not done                                                                               |
+| 14 | Verify `/chat` through the protected vHost (SSE behind oauth2-proxy) and one `crush-daily-chat-*.db` after the deploy                                                          | High     | S      | Verification  | float row                                                                                                                |
+| 15 | Red-HEAD canary, consumer-edit lint, or accept: owner ruling                                                                                                                   | High     | M      | Decision      | row, `docs/todo/pipeline.md`                                                                                             |
+| 16 | Verify the first offsite archive at the 2026-12-10 06:30 fire                                                                                                                  | High     | S      | Verification  | existing row, `docs/todo/storage.md`                                                                                     |
+| 17 | Pressure gate: print "most stalled (waiting, not writing)" and an `io.stat` byte ranking beside it                                                                             | Medium   | S      | Quality       | same row as 10                                                                                                           |
+| 18 | Battery check 1: "syntax or evaluation error"; check 6: every failed unit or a "+N more" line                                                                                  | Medium   | S      | Quality       | same row as 10                                                                                                           |
+| 19 | The forgejo mirror journal scan fails, so the PapDashboard ingest metrics are absent (battery §10)                                                                             | Medium   | S      | Bug           | not harvested: existing-row check not done                                                                               |
+| 20 | `activitywatch-data-to-pool`: the 10-minute start timeout kills the rsync under storms; raise it, or retire the unit once the pool copy is complete                            | Medium   | S      | Bug           | the 02:43 report lists the unit among those broken by the wave                                                           |
+| 21 | `nix-optimise`: exits 1 when a store path vanishes mid-walk (20 GB read per run); tolerate and rerun, PSI-gate the timer                                                       | Medium   | S      | Bug           | not harvested: existing-row check not done                                                                               |
+| 22 | `browser-history-backup`: "database is locked" at 02:15:00; add a busy timeout or a retry                                                                                      | Medium   | S      | Bug           | the 02:43 report lists it as not investigated                                                                            |
+| 23 | Confirm crush-daily's LLM base URL routes through ai-meter, so `/chat` calls are metered                                                                                       | Medium   | S      | Verification  | not harvested: not checked                                                                                               |
+| 24 | Runbook `docs/services/crush-daily.md`: a chat assistant section (option, key reuse, token spend, `chat.db`, backup artifact)                                                  | Medium   | S      | Documentation | not harvested: belongs to the chat wave's author session                                                                 |
+| 25 | Integration registry: decide whether `/chat` needs a check or a tile change                                                                                                    | Medium   | S      | Documentation | same as 24                                                                                                               |
+| 26 | CHANGELOG entry for the crush-daily chat float, written at switch time                                                                                                         | Medium   | S      | Documentation | at the deploy                                                                                                            |
+| 27 | Stage `check-contact-registry-drift.sh` next to the battery                                                                                                                    | Medium   | S      | Bug           | existing row, `docs/todo/pipeline.md` (the §21 row)                                                                      |
+| 28 | Count forced deploys (`deploy_forced_total`) and alert on `=2` inside a trip window                                                                                            | Medium   | S      | Observability | not harvested: owner preference                                                                                          |
+| 29 | A helper that answers "does `services.x.y` exist at the locked rev" in seconds                                                                                                 | Medium   | S      | Tooling       | not harvested: idea                                                                                                      |
+| 30 | Failed-unit census for `catalog-inventory-sync`, `paperless-exporter`, `pim-sync`, `inboxclean-sync`, `tq-agent-pool`                                                          | Medium   | M      | Bug           | existing census row, `docs/todo/services.md`                                                                             |
+| 31 | When a deploy is blocked by an eval error, fix forward before re-firing: the 14:07 re-fire added the override and removed nothing                                              | Medium   | S      | Process       | not harvested: behavior                                                                                                  |
+| 32 | Agree a quiet-tree window with the other sessions before the next deploy; the quiescent helper needs four clean polls                                                          | Medium   | S      | Process       | not harvested: behavior                                                                                                  |
+| 33 | Stray-unit-audit warning names six dormant service attrs (`emergency`, `forgejo-dump`, `iwd`, `rescue`, `systemd-tmpfiles-clean`, `tmpfiles-clean-debug`): allowlist or remove | Low      | S      | Cleanup       | not harvested: existing-row check not done                                                                               |
+| 34 | `nix flake metadata --no-update-lock-file` after the two floats                                                                                                                | Low      | S      | Verification  | not harvested: one command                                                                                               |
+| 35 | `nix fmt -- <the three edited Markdown files> --fail-on-change`                                                                                                                | Low      | S      | Quality       | not harvested: one command                                                                                               |
+| 36 | Home Trash holds 18 GB and pins extents through every snapshot (battery §20)                                                                                                   | Low      | S      | Cleanup       | owner                                                                                                                    |
+| 37 | Remove the 59 foreign detached worktrees under `~/.cache`, with their owners' consent                                                                                          | Low      | M      | Cleanup       | existing row `TODO_LIST.md` "Productize the isolated proof worktree"                                                     |
+| 38 | crush-daily upstream moved to `132745b` after the float: nothing to do now; remember it at the next float                                                                      | Low      | S      | Note          | none                                                                                                                     |
+| 39 | Upstream crush-daily: write down that a new module option needs the SystemNix lock float in the same wave                                                                      | Medium   | S      | Documentation | not harvested: other repository                                                                                          |
+| 40 | Print the pin-audit trace once per battery                                                                                                                                     | Low      | S      | Quality       | same row as 10                                                                                                           |
+| 41 | Next session of mine: probe first, bytes before stall, known-value check before quoting, name the proof's rev                                                                  | Medium   | S      | Process       | not harvested: behavior                                                                                                  |
 
 ## Harvest record
 
 The queue is over its ratchet cap (3583 open against 3555 at 18:45), so every new row is library-only with the "queue twin owed" note, the precedent of 2026-12-08.
 
-| Disposition | Items | Where |
-| --- | --- | --- |
-| Minted at 16:0x | 3, 8, 14 | `docs/todo/services.md` "Prove the crush-daily chat float at build level, then read `/chat` live" |
-| Minted at 16:0x | 15 | `docs/todo/pipeline.md` "A red HEAD stays invisible until someone deploys" |
-| Minted with this report | 1 | `docs/todo/services.md` "`hermes.service` has been down since 2026-12-09 03:10:02: bring it back, or keep it down through the storm?" |
-| Minted with this report | 10, 11, 17, 18, 40 | `docs/todo/pipeline.md` "Pre-deploy battery: say an eval root cause once, fail fast on it, and label it" |
-| Minted with this report | 4 (the cv-server half) | `docs/todo/stability.md` "Attribute `cv-server.service`'s write rate in the 2026-12-09 IO storm" |
-| Existing row covers it | 4 (overview), 6, 16, 27, 30, 37 | `docs/todo/stability.md` (overview row, census row), `docs/todo/storage.md`, `docs/todo/pipeline.md` (§21 row), `docs/todo/services.md` (census row), `TODO_LIST.md` (proof worktree) |
-| Deliberately not harvested | 2, 9, 24, 25, 26, 39 | Owned elsewhere: deploy sequencing (the NOW block), the session that floated nixpkgs, the chat wave's author session, the upstream repository |
-| Deliberately not harvested | 5, 7, 12, 13, 19, 21, 22, 33 | Noticed, not investigated; whether a row already exists was not checked, and the owner asked for no research beyond this session's work |
-| Deliberately not harvested | 23, 28, 29, 31, 32, 34, 35, 36, 38, 41 | Ideas, behavior notes and one-command follow-ups; none is a bounded engineering task yet |
+| Disposition                | Items                                  | Where                                                                                                                                                                                 |
+| -------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Minted at 16:0x            | 3, 8, 14                               | `docs/todo/services.md` "Prove the crush-daily chat float at build level, then read `/chat` live"                                                                                     |
+| Minted at 16:0x            | 15                                     | `docs/todo/pipeline.md` "A red HEAD stays invisible until someone deploys"                                                                                                            |
+| Minted with this report    | 1                                      | `docs/todo/services.md` "`hermes.service` has been down since 2026-12-09 03:10:02: bring it back, or keep it down through the storm?"                                                 |
+| Minted with this report    | 10, 11, 17, 18, 40                     | `docs/todo/pipeline.md` "Pre-deploy battery: say an eval root cause once, fail fast on it, and label it"                                                                              |
+| Minted with this report    | 4 (the cv-server half)                 | `docs/todo/stability.md` "Attribute `cv-server.service`'s write rate in the 2026-12-09 IO storm"                                                                                      |
+| Existing row covers it     | 4 (overview), 6, 16, 27, 30, 37        | `docs/todo/stability.md` (overview row, census row), `docs/todo/storage.md`, `docs/todo/pipeline.md` (§21 row), `docs/todo/services.md` (census row), `TODO_LIST.md` (proof worktree) |
+| Deliberately not harvested | 2, 9, 24, 25, 26, 39                   | Owned elsewhere: deploy sequencing (the NOW block), the session that floated nixpkgs, the chat wave's author session, the upstream repository                                         |
+| Deliberately not harvested | 5, 7, 12, 13, 19, 21, 22, 33           | Noticed, not investigated; whether a row already exists was not checked, and the owner asked for no research beyond this session's work                                               |
+| Deliberately not harvested | 23, 28, 29, 31, 32, 34, 35, 36, 38, 41 | Ideas, behavior notes and one-command follow-ups; none is a bounded engineering task yet                                                                                              |
 
 ## g) Questions
 
@@ -230,4 +230,3 @@ Written 18:50, committed by the daemon as `4c7d23aae` at 18:54:13, corrected in 
 2. The timeline listed 03:08:02 after 03:45:28; the rows are in order now.
 3. The load range quoted 129, a value from the hermes log of 03:08, beside this session's own readings; the sentence now carries only readings taken by this session.
 4. "All under `crush-daily/`" was imprecise: the 14 paths are the `crush-daily` node itself and 13 beneath it. The predicate that printed `False` at 18:57 tested a prefix that the node's own path cannot match.
-

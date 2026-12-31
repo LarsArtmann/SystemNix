@@ -195,9 +195,10 @@ mode nor a prompt set for its own "0/465".
 
 "Started" still means `/health` serves 200 on the BACKEND port :8851
 (ExecStartPost start-contract; TimeoutStartSec 35min covers the psi-wait gate
-+ a cold load + probe budget). The 2026-10-08 ensure-timer convergence
-machinery (timer re-starting a condition-skipped unit) was RETIRED with the
-always-on posture on 2026-11-18 — the socket IS the convergence now.
+
+- a cold load + probe budget). The 2026-10-08 ensure-timer convergence
+  machinery (timer re-starting a condition-skipped unit) was RETIRED with the
+  always-on posture on 2026-11-18 — the socket IS the convergence now.
 
 Source: <https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF>
 
@@ -316,18 +317,18 @@ The box was under an IO storm for most of the window (io PSI some avg60 33 →
 loaded" is the drop in `MemAvailable` plus the drop in free zram between the
 reading before the load and the reading after it.
 
-| Probe | `mmap` + `--lazy-mode on` (the default) | `none` |
-| ----- | -------------------------------------- | ------ |
-| Harness start → `/health` 200 | 141 s | 713 s |
-| Cost while loaded | 16 GB of `MemAvailable` + 9 GB more in zram; cgroup peak 28.4 GB (page cache, reclaimable) | 25 GB of `MemAvailable` + 7 GB more in zram; cgroup peak 23.2 GB, `VmRSS` 16.7 GB |
-| Where the weights sit | 28.28 GB in GTT; the 15.36 GB table in page cache, read on demand | 28.28 GB in GTT; the 15.36 GB table resident in the process (by `VmRSS`; the default log level prints no buffer sizes) |
-| Chat, 33-token prompt | `OK`, no think block, 26 tok/s | same, 29 tok/s (the first prompt took 31 s) |
-| Tool call, 215-token prompt | `finish_reason=tool_calls`, `{"location":"Berlin","unit":"celsius"}`, 31 tok/s | same, 33 tok/s |
-| Tool-result turn | answered from the tool result, 30 tok/s | same, 32 tok/s |
-| Logprobs, invoice → YES/NO | `YES` −0.01, `NO` −6.72 | identical |
-| `enable_thinking: true` override | `reasoning_content` "17 * 23 = 391.", `content` "391" | same |
-| 5,642-token prompt | 7.25 s prefill (777 tok/s), 28 tok/s | not run |
-| 2,637-token prompt | 3.12 s prefill (844 tok/s), 30 tok/s | not run |
+| Probe                            | `mmap` + `--lazy-mode on` (the default)                                                    | `none`                                                                                                                 |
+| -------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Harness start → `/health` 200    | 141 s                                                                                      | 713 s                                                                                                                  |
+| Cost while loaded                | 16 GB of `MemAvailable` + 9 GB more in zram; cgroup peak 28.4 GB (page cache, reclaimable) | 25 GB of `MemAvailable` + 7 GB more in zram; cgroup peak 23.2 GB, `VmRSS` 16.7 GB                                      |
+| Where the weights sit            | 28.28 GB in GTT; the 15.36 GB table in page cache, read on demand                          | 28.28 GB in GTT; the 15.36 GB table resident in the process (by `VmRSS`; the default log level prints no buffer sizes) |
+| Chat, 33-token prompt            | `OK`, no think block, 26 tok/s                                                             | same, 29 tok/s (the first prompt took 31 s)                                                                            |
+| Tool call, 215-token prompt      | `finish_reason=tool_calls`, `{"location":"Berlin","unit":"celsius"}`, 31 tok/s             | same, 33 tok/s                                                                                                         |
+| Tool-result turn                 | answered from the tool result, 30 tok/s                                                    | same, 32 tok/s                                                                                                         |
+| Logprobs, invoice → YES/NO       | `YES` −0.01, `NO` −6.72                                                                    | identical                                                                                                              |
+| `enable_thinking: true` override | `reasoning_content` "17 * 23 = 391.", `content` "391"                                      | same                                                                                                                   |
+| 5,642-token prompt               | 7.25 s prefill (777 tok/s), 28 tok/s                                                       | not run                                                                                                                |
+| 2,637-token prompt               | 3.12 s prefill (844 tok/s), 30 tok/s                                                       | not run                                                                                                                |
 
 The vendor's run contract is the `mmap` arm (`--load-mode mmap --lazy-mode
 on`; its 16 GB CPU test kept about 9.68 MB of the table resident), and the
@@ -346,11 +347,11 @@ and prefills where the Qwen3.6 brain sat under load.
 
 Long prompts, each ending `finish_reason=stop` with a correct two-sentence answer about the records:
 
-| Prompt         | Prefill               | Decode   |
-| -------------- | --------------------- | -------- |
-| 13,442 tokens  | 14.8 s (906 tok/s)    | 29 tok/s |
-| 63,070 tokens  | 95.8 s (658 tok/s)    | 21 tok/s |
-| 119,211 tokens | 246.6 s (483 tok/s)   | 21 tok/s |
+| Prompt         | Prefill             | Decode   |
+| -------------- | ------------------- | -------- |
+| 13,442 tokens  | 14.8 s (906 tok/s)  | 29 tok/s |
+| 63,070 tokens  | 95.8 s (658 tok/s)  | 21 tok/s |
+| 119,211 tokens | 246.6 s (483 tok/s) | 21 tok/s |
 
 During the two long prompts the cgroup's charge fell from 16.4 GB to 3.2 GB: the box was short of memory (`MemAvailable` 17 GB) and the kernel reclaimed the mapped file's pages. That is the ceiling working as designed (the unit stays far below `MemoryMax`), and it is also why a long prefill under pressure runs at half the short-prompt rate.
 
@@ -375,13 +376,13 @@ The two long-prompt probes of the first run of this trial failed in the probe it
 Box under io pressure throughout (io PSI some 28-60%), so these are
 storm-window numbers, not a calm-box best case:
 
-| Probe | CPU (before) | iGPU (after) |
-| ----- | ------------ | ------------ |
-| Prompt processing | 5-18 tok/s under IO pressure (the 2026-11-27 browser-history summary timeout: 4,678 of 5,190 tokens in 600 s); calm-box figure never measured | **1,245 tok/s** (6,120-token prompt in 4.9 s) |
-| Generation | ~17 tok/s (2026-10-08, calm) | **53-56 tok/s** |
-| 6k-token chat request, 200 output tokens | did not finish in 10 min on 2026-11-27 | **8.8 s** wall |
-| Cold load of the 23.4 GB model | ~8 min (2026-11-28 02:37→02:44, storm) | **2m29s** (`load_mode = none`, 41/41 layers, 22.1 GiB ROCm0 model buffer) |
-| 4 parallel chat requests | interleaved on 12 threads | all 4 done in 9.4 s (default 4 slots; production pinned `--parallel 1` from 2026-11-28 to 2026-12-11) |
+| Probe                                    | CPU (before)                                                                                                                                  | iGPU (after)                                                                                          |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Prompt processing                        | 5-18 tok/s under IO pressure (the 2026-11-27 browser-history summary timeout: 4,678 of 5,190 tokens in 600 s); calm-box figure never measured | **1,245 tok/s** (6,120-token prompt in 4.9 s)                                                         |
+| Generation                               | ~17 tok/s (2026-10-08, calm)                                                                                                                  | **53-56 tok/s**                                                                                       |
+| 6k-token chat request, 200 output tokens | did not finish in 10 min on 2026-11-27                                                                                                        | **8.8 s** wall                                                                                        |
+| Cold load of the 23.4 GB model           | ~8 min (2026-11-28 02:37→02:44, storm)                                                                                                        | **2m29s** (`load_mode = none`, 41/41 layers, 22.1 GiB ROCm0 model buffer)                             |
+| 4 parallel chat requests                 | interleaved on 12 threads                                                                                                                     | all 4 done in 9.4 s (default 4 slots; production pinned `--parallel 1` from 2026-11-28 to 2026-12-11) |
 
 The iGPU numbers do not depend on page-cache hits — the weights are
 resident in GTT — which is the point: the CPU posture collapsed whenever IO
@@ -396,10 +397,10 @@ Size them from the passive probe after the deploy, against two baselines:
 decode 32-39 tok/s and prefill 588-738 tok/s under live load, or the calm-ish
 53-56 / 1,245 above.
 
-| Change | Where | Verified | Expected | Rollback |
-| ----- | ----- | -------- | -------- | -------- |
-| `ROCBLAS_USE_HIPBLASLT=1` | `services.llama-chat.rocblasHipblaslt` | the unit's rocblas 7.2.4 names the variable and dlopens `libhipblaslt.so.1` by rpath; hipblaslt 7.2.4 ships gfx1151 code objects; the "on" arm benchmarked without a rocBLAS error | community: the largest ROCm prefill gain (one source: 349 to 986 tok/s pp512 on a 7B) | delete the line |
-| q8_0 KV cache | `services.llama-chat.kvCacheType` | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router) | no speed gain at the 4.9k-token real turn; the KV window halves, 2.6 to 1.3 GiB of GTT at 128k (Qwen3.6 figures; Qwen4's KV is the same size by its header shapes, so the 200k default goes 4.1 to 2.1 GiB) | delete the line |
+| Change                    | Where                                  | Verified                                                                                                                                                                           | Expected                                                                                                                                                                                                    | Rollback        |
+| ------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `ROCBLAS_USE_HIPBLASLT=1` | `services.llama-chat.rocblasHipblaslt` | the unit's rocblas 7.2.4 names the variable and dlopens `libhipblaslt.so.1` by rpath; hipblaslt 7.2.4 ships gfx1151 code objects; the "on" arm benchmarked without a rocBLAS error | community: the largest ROCm prefill gain (one source: 349 to 986 tok/s pp512 on a 7B)                                                                                                                       | delete the line |
+| q8_0 KV cache             | `services.llama-chat.kvCacheType`      | a `[*]` INI key reaches the child's argv as `--cache-type-k q8_0` (llama.cpp 1.1.0, scratch router)                                                                                | no speed gain at the 4.9k-token real turn; the KV window halves, 2.6 to 1.3 GiB of GTT at 128k (Qwen3.6 figures; Qwen4's KV is the same size by its header shapes, so the 200k default goes 4.1 to 2.1 GiB) | delete the line |
 
 Checked and NOT changed:
 
@@ -560,15 +561,15 @@ streamed completions through the real client path (ai-meter `:8107` → public
 socket → router → child): plain answers carry content only, the two-field
 shape below returns `reasoning_content` deltas before the content.
 
-| The request carries | What the brain gets |
-| --- | --- |
-| nothing | off: system line "Reasoning effort is set to off", prompt ends `<think></think>`, no `reasoning_content` |
-| `chat_template_kwargs: {"enable_thinking": true}` | on, effort high, prompt ends `<think>` |
-| `reasoning_effort: "low"`, `"high"` or `"xhigh"` **plus** that kwarg | on at that level (the brain's levels: `reasoningEfforts`) |
-| `reasoning_effort: "<level>"` alone | **HTTP 500** `Conflicting thinking settings: enable_thinking=false with reasoning_effort=<level>` |
-| `reasoning_effort: "off"` | off |
-| `reasoning_effort: "minimal"`, `"medium"`, `"max"` | HTTP 400: outside the template's levels (`medium` probed live; the child's `/props` lists all three under `chat_template_caps.reasoning_effort_rejected`) |
-| `thinking: {"type": "enabled"}` | ignored: off |
+| The request carries                                                  | What the brain gets                                                                                                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| nothing                                                              | off: system line "Reasoning effort is set to off", prompt ends `<think></think>`, no `reasoning_content`                                                  |
+| `chat_template_kwargs: {"enable_thinking": true}`                    | on, effort high, prompt ends `<think>`                                                                                                                    |
+| `reasoning_effort: "low"`, `"high"` or `"xhigh"` **plus** that kwarg | on at that level (the brain's levels: `reasoningEfforts`)                                                                                                 |
+| `reasoning_effort: "<level>"` alone                                  | **HTTP 500** `Conflicting thinking settings: enable_thinking=false with reasoning_effort=<level>`                                                         |
+| `reasoning_effort: "off"`                                            | off                                                                                                                                                       |
+| `reasoning_effort: "minimal"`, `"medium"`, `"max"`                   | HTTP 400: outside the template's levels (`medium` probed live; the child's `/props` lists all three under `chat_template_caps.reasoning_effort_rejected`) |
+| `thinking: {"type": "enabled"}`                                      | ignored: off                                                                                                                                              |
 
 A consumer that wants reasoning sends BOTH fields. Why the server does not
 simply accept `reasoning_effort` alone: llama.cpp 1.1.1 merges each request's
@@ -579,13 +580,13 @@ defaults on a scratch server with the brain's own template, the same requests
 each (render-only, `--chat-template-file`; `--chat-template` takes the
 template text, a path there renders AS the prompt):
 
-| Server default | plain | kwarg on | `reasoning_effort` alone | both |
-| --- | --- | --- | --- | --- |
-| `--chat-template-kwargs {"enable_thinking":false}` (the live preset) | off | on | **500** | on |
-| `--reasoning off` (the successor flag) | off | on | **500** | on |
-| `--reasoning off --reasoning-effort off` | off | **500** | **500** | on |
-| `--reasoning-effort off` | **500** | **500** | on | on |
-| none | **on** | on | on | on |
+| Server default                                                       | plain   | kwarg on | `reasoning_effort` alone | both |
+| -------------------------------------------------------------------- | ------- | -------- | ------------------------ | ---- |
+| `--chat-template-kwargs {"enable_thinking":false}` (the live preset) | off     | on       | **500**                  | on   |
+| `--reasoning off` (the successor flag)                               | off     | on       | **500**                  | on   |
+| `--reasoning off --reasoning-effort off`                             | off     | **500**  | **500**                  | on   |
+| `--reasoning-effort off`                                             | **500** | **500**  | on                       | on   |
+| none                                                                 | **on**  | on       | on                       | on   |
 
 `--reasoning off` is a drop-in for the kwargs default on this template (the
 `[watch]` row in `docs/todo/ai-stack.md`). The one gap, the standard OpenAI
@@ -600,21 +601,21 @@ generations 1047 and 1048, `temperature: 0`, one sample per cell, on a box
 under IO storm (io PSI `some` 60 to 90 %) while other consumers used the same
 slot. Two prompts: **sheep** (one arithmetic trap, "all but 9 run away") and
 **seats** (five friends in a row, three placement rules, the answer is Ben).
-Seconds: *queue* until the first delta (the slot was busy), *generate* from
+Seconds: _queue_ until the first delta (the slot was busy), _generate_ from
 the first delta to the last.
 
-| Request shape | Prompt, token cap | queue | generate | completion tokens | reasoning | result |
-| --- | --- | --- | --- | --- | --- | --- |
-| plain (thinking off) | sheep, 1024 | 266.6 | 10.8 | 175 | none | **9**, then the working written as content: wrong |
-| `low` | sheep, 1024 | 296.1 | 19.1 | 62 | 119 chars | 22, right |
-| `high` | sheep, 1024 | lost at the gate twice (below) | | | | |
-| `xhigh` | sheep, 1024 | 35.1 | 8.7 | 73 | 138 chars | 22, right |
-| plain | seats, 1024 | 124.4 | 40.6 | 1024, cut | none | no answer: the working filled the cap as content |
-| `low` | seats, 1024 | 168.3 | 5.8 | 148 | 341 chars | Ben, right |
-| `low` | seats, 4096 | 18.6 | 56.7 | 884 | 3,144 chars | Ben, right |
-| `high` | seats, 1024 | 1.5 | 50.9 | 1024, cut | 3,015 chars | no answer: the reasoning hit the cap |
-| `high` | seats, 4096 | 21.2 | 49.1 | 674 | 1,518 chars | Ben, right, with the row |
-| `xhigh` | seats, 4096 | 39.8 | 264.0 | 4096, cut | 14,247 chars | no answer: still reasoning at the cap |
+| Request shape        | Prompt, token cap | queue                          | generate | completion tokens | reasoning    | result                                            |
+| -------------------- | ----------------- | ------------------------------ | -------- | ----------------- | ------------ | ------------------------------------------------- |
+| plain (thinking off) | sheep, 1024       | 266.6                          | 10.8     | 175               | none         | **9**, then the working written as content: wrong |
+| `low`                | sheep, 1024       | 296.1                          | 19.1     | 62                | 119 chars    | 22, right                                         |
+| `high`               | sheep, 1024       | lost at the gate twice (below) |          |                   |              |                                                   |
+| `xhigh`              | sheep, 1024       | 35.1                           | 8.7      | 73                | 138 chars    | 22, right                                         |
+| plain                | seats, 1024       | 124.4                          | 40.6     | 1024, cut         | none         | no answer: the working filled the cap as content  |
+| `low`                | seats, 1024       | 168.3                          | 5.8      | 148               | 341 chars    | Ben, right                                        |
+| `low`                | seats, 4096       | 18.6                           | 56.7     | 884               | 3,144 chars  | Ben, right                                        |
+| `high`               | seats, 1024       | 1.5                            | 50.9     | 1024, cut         | 3,015 chars  | no answer: the reasoning hit the cap              |
+| `high`               | seats, 4096       | 21.2                           | 49.1     | 674               | 1,518 chars  | Ben, right, with the row                          |
+| `xhigh`              | seats, 4096       | 39.8                           | 264.0    | 4096, cut         | 14,247 chars | no answer: still reasoning at the cap             |
 
 What the numbers say:
 

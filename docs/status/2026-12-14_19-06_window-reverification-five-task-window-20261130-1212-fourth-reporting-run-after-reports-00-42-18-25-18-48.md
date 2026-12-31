@@ -6,17 +6,17 @@
 
 **Dispatch-time dedup.** SAME-WINDOW, fourth time. `docs/status/2026-12-14_00-42_window-closeout-five-task-window-forgejo-lock-monitor365-dir-bytes-llama-flags-memcg-oom-kaby-address.md` (`f93cc0373`) is the full pass; `docs/status/2026-12-14_18-25_window-reverification-five-task-window-20261130-1212-report-of-00-42-requeued-by-slow-verify-gate-pi-dns-probe-deployed.md` (`6de56ea24`) and `docs/status/2026-12-14_18-48_window-reverification-five-task-window-20261130-1212-third-reporting-run-after-reports-00-42-and-18-25.md` (`ae7b8a600`) are its re-verifications. The payload is unchanged: the same five task ids, completion timestamps and `dedupKey`. Sections a) to c) are satisfied by citation to those three; each landing is marked at HEAD below; band drift (h) is read fresh.
 
-| Landing | At HEAD | Live, 19:09 | Verdict |
-| ------- | ------- | ----------- | ------- |
-| Memcg storm-timeout replay (`system-health.nix` lines 463, 475, 1053; `selftests.nix:1826`; the fixture script) | unchanged | `system_memcg_oom_scrape_errors 0`; no gatus alert for the check since 18:51 | GREEN |
-| `--no-mmap`/`--direct-io` row ticked (`TODO_LIST.md:477`); runbook bullet (`docs/services/llama-rag.md:33`) | unchanged | not applicable | GREEN |
-| llama-vlm on the iGPU (`configuration.nix:1720`) | unchanged | the unit renders `--gpu-layers all --load-mode none` | GREEN |
-| kaby static address (`platforms/nixos/kaby/default.nix:471`, `:491`; `TODO_LIST.md:491` `[x]`) | unchanged | not applicable | GREEN |
-| DNS probe fix (`dns-failover.nix:18`, `:26`; the Pi since `2a21f2baa`) | unchanged | evo-x2: no FAULT or MASTER line and no probe overrun since 18:51 | GREEN |
-| Storage ledger's readings (`TODO_LIST.md:166`, `:168` `[x]`) | unchanged | third point: the gauge reads 84921758802 (3.7 MB below the 18:49 reading), `storage_collector_dir_size_last_success_unix_secs` = 18:52:02, `refresh_skipped 0` | GREEN |
-| Storage ledger gate still 1000 bp (`storage-collector.nix:188`; `TODO_LIST.md:178`, `:180` open) | unchanged | three scheduled walks in a calm hour passed it: 18:12:02, 18:32:02, 18:52:02 | unchanged |
-| Forgejo: lock row open (`TODO_LIST.md:600`); `lars/wise-go` failing | unchanged | since 18:51: 1,056 journal lines, no prune line, no `Repository 182` line, one more `lars/wise-go` line | unchanged |
-| Documentation (FEATURES row 66, README line 136, AGENTS.md llama-vlm sentence, the appendices of the 00:42 report) | present as the second and third passes left them | not applicable | GREEN |
+| Landing                                                                                                            | At HEAD                                          | Live, 19:09                                                                                                                                                    | Verdict   |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| Memcg storm-timeout replay (`system-health.nix` lines 463, 475, 1053; `selftests.nix:1826`; the fixture script)    | unchanged                                        | `system_memcg_oom_scrape_errors 0`; no gatus alert for the check since 18:51                                                                                   | GREEN     |
+| `--no-mmap`/`--direct-io` row ticked (`TODO_LIST.md:477`); runbook bullet (`docs/services/llama-rag.md:33`)        | unchanged                                        | not applicable                                                                                                                                                 | GREEN     |
+| llama-vlm on the iGPU (`configuration.nix:1720`)                                                                   | unchanged                                        | the unit renders `--gpu-layers all --load-mode none`                                                                                                           | GREEN     |
+| kaby static address (`platforms/nixos/kaby/default.nix:471`, `:491`; `TODO_LIST.md:491` `[x]`)                     | unchanged                                        | not applicable                                                                                                                                                 | GREEN     |
+| DNS probe fix (`dns-failover.nix:18`, `:26`; the Pi since `2a21f2baa`)                                             | unchanged                                        | evo-x2: no FAULT or MASTER line and no probe overrun since 18:51                                                                                               | GREEN     |
+| Storage ledger's readings (`TODO_LIST.md:166`, `:168` `[x]`)                                                       | unchanged                                        | third point: the gauge reads 84921758802 (3.7 MB below the 18:49 reading), `storage_collector_dir_size_last_success_unix_secs` = 18:52:02, `refresh_skipped 0` | GREEN     |
+| Storage ledger gate still 1000 bp (`storage-collector.nix:188`; `TODO_LIST.md:178`, `:180` open)                   | unchanged                                        | three scheduled walks in a calm hour passed it: 18:12:02, 18:32:02, 18:52:02                                                                                   | unchanged |
+| Forgejo: lock row open (`TODO_LIST.md:600`); `lars/wise-go` failing                                                | unchanged                                        | since 18:51: 1,056 journal lines, no prune line, no `Repository 182` line, one more `lars/wise-go` line                                                        | unchanged |
+| Documentation (FEATURES row 66, README line 136, AGENTS.md llama-vlm sentence, the appendices of the 00:42 report) | present as the second and third passes left them | not applicable                                                                                                                                                 | GREEN     |
 
 ## a) FULLY DONE
 
@@ -68,14 +68,14 @@ No new question. The two BLOCKED rows of the first report stand unchanged (`TODO
 
 ## Verification table of this pass
 
-| Check | Result |
-| ----- | ------ |
-| Earlier reports | the 00:42 report read in full in the second pass; the 18:25 and 18:48 reports are this reporter's own text and were not re-read from disk |
-| Tree identity | `git log ae7b8a600..HEAD` before the skeleton: empty; landings re-grepped at HEAD: the table above |
-| Live reads 19:09 to 19:10, generation 1053 | textfiles, one unit file, the pool cgroup, the kernel log since 18:35, four journals |
-| Queue journal | `tq facts` at 19:09:28: 36,389 facts; 0 `task.reprioritized`; this task: 22 claims, 19 requeues, 2 releases, 0 completions |
-| `nix flake check` | not run before this commit; one run of the gate's command after it (e.2), outcome not in this file |
-| Queue writes | none: no row appended, reworded or ticked |
+| Check                                      | Result                                                                                                                                    |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Earlier reports                            | the 00:42 report read in full in the second pass; the 18:25 and 18:48 reports are this reporter's own text and were not re-read from disk |
+| Tree identity                              | `git log ae7b8a600..HEAD` before the skeleton: empty; landings re-grepped at HEAD: the table above                                        |
+| Live reads 19:09 to 19:10, generation 1053 | textfiles, one unit file, the pool cgroup, the kernel log since 18:35, four journals                                                      |
+| Queue journal                              | `tq facts` at 19:09:28: 36,389 facts; 0 `task.reprioritized`; this task: 22 claims, 19 requeues, 2 releases, 0 completions                |
+| `nix flake check`                          | not run before this commit; one run of the gate's command after it (e.2), outcome not in this file                                        |
+| Queue writes                               | none: no row appended, reworded or ticked                                                                                                 |
 
 ## Re-verification appendix (2026-12-14 19:45, the queue's fifth reporting run of this window)
 

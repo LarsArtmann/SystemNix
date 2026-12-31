@@ -22,15 +22,15 @@
 
 ### 1.1 All 19 stale literals are now correct (this session: the last 7)
 
-| package | locked rev | new / confirmed value | how |
-| --- | --- | --- | --- |
-| buildflow | 3b7311a | `sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=` | realised the package FOD |
-| go-structure-linter | bdf521e4 | `sha256-56VyKr5J1CllvKQjUJsO8MKZc5+CYhGlwBL4aclmBmo=` | realised the package FOD |
-| go-taskqueue (`tq`, BOTH surfaces) | 17682feb | `sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=` | `nix-store --realise --check` (plain realise returned 0 — the REUSED-FOD trap) |
-| browser-history-server | 5b712eb3 | `sha256-khdasce2qlMDdsbcC/PfOjVK7iry33ledb9We2Xb5r4=` | realised from the toplevel closure |
-| browser-history-agent | 5b712eb3 | `sha256-ZVQnkrOrRyi6BMcjoWH+wt7aHP77/nZOcZ0Z6uTk4UY=` | same |
-| cv | 626fff2e | `sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=` | same |
-| indexer | 8639bc94 → c43db31 | `sha256-zuHJDJ5NZ+d56XCmsYlwkIld5OnlRCeLac2TY552cwM=` | drv-identity from the 22:58 check-mode finding, then proven upstream |
+| package                            | locked rev         | new / confirmed value                                 | how                                                                            |
+| ---------------------------------- | ------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
+| buildflow                          | 3b7311a            | `sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=` | realised the package FOD                                                       |
+| go-structure-linter                | bdf521e4           | `sha256-56VyKr5J1CllvKQjUJsO8MKZc5+CYhGlwBL4aclmBmo=` | realised the package FOD                                                       |
+| go-taskqueue (`tq`, BOTH surfaces) | 17682feb           | `sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=` | `nix-store --realise --check` (plain realise returned 0 — the REUSED-FOD trap) |
+| browser-history-server             | 5b712eb3           | `sha256-khdasce2qlMDdsbcC/PfOjVK7iry33ledb9We2Xb5r4=` | realised from the toplevel closure                                             |
+| browser-history-agent              | 5b712eb3           | `sha256-ZVQnkrOrRyi6BMcjoWH+wt7aHP77/nZOcZ0Z6uTk4UY=` | same                                                                           |
+| cv                                 | 626fff2e           | `sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=` | same                                                                           |
+| indexer                            | 8639bc94 → c43db31 | `sha256-zuHJDJ5NZ+d56XCmsYlwkIld5OnlRCeLac2TY552cwM=` | drv-identity from the 22:58 check-mode finding, then proven upstream           |
 
 Files: `lib/lars-packages.nix` (buildflow, go-structure-linter, tq),
 `modules/nixos/services/tq-agent-pool.nix` (twin), `browser-history.nix` (both FODs), `cv.nix`.

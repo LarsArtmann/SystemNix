@@ -2,19 +2,18 @@
 
 > **Superseded in part 2026-12-11 03:25:** the change set is ported to master (`0f40d677b`) and the final proof is green. Current state: [the 2026-12-11 04:59 follow-up](./2026-12-11_04-59_pin-trace-followup-ported-to-master-final-proof-green-worktrees-removed-not-deployed-full-status-self-review.md).
 
-
 _Date-time at report time: `date` → 2026-12-10 21:38:34 CET. Owner ask: the flake-input-pin-audit trace with the one word "update?", then "READ, UNDERSTAND, RESEARCH, REFLECT … execute and verify one step at a time", then this report order ("report, then wait")._
 
 ## 0. Where everything is
 
-| What | Where | State |
-| --- | --- | --- |
-| Probe fix (`.github/workflows/hermes-bump.yml`) | master, commit `9002a704b` (daemon) | IN MASTER. Unpushed, so unproven in CI; replayed locally 5 of 5 verdicts |
-| hermes-agent lift, qmd v2.9.0, audit rows, negative-test anchor, qmd-gpu header, runbook and TODO edits | detached worktree `~/.cache/pin-update/wt-final` (base `801149772`), 13 files, uncommitted | NOT IN MASTER. The auto-commit daemon cannot see a worktree. Final proof NOT run |
-| Proof #1 (hermes tip + qmd, rev-pin form) | worktree `~/.cache/pin-update/wt-hermes` (base `40c81630e`), log `~/.cache/pin-update/toplevel-proof.log` | GREEN: keep-going toplevel rc=0, hermes VM test rc=0 |
-| qmd gate runs | `~/.cache/pin-update/qmd-gates.sh`, outputs `qmd-gates-2.out`, scratch state `qmd-test-2/` | GREEN: fail=0 |
-| Probe-fix replay | `~/.cache/pin-update/test-hermes-probe.sh`, `probe-test-2.out` | GREEN: fail=0 |
-| This report | master, `docs/status/` | new file |
+| What                                                                                                    | Where                                                                                                     | State                                                                            |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Probe fix (`.github/workflows/hermes-bump.yml`)                                                         | master, commit `9002a704b` (daemon)                                                                       | IN MASTER. Unpushed, so unproven in CI; replayed locally 5 of 5 verdicts         |
+| hermes-agent lift, qmd v2.9.0, audit rows, negative-test anchor, qmd-gpu header, runbook and TODO edits | detached worktree `~/.cache/pin-update/wt-final` (base `801149772`), 13 files, uncommitted                | NOT IN MASTER. The auto-commit daemon cannot see a worktree. Final proof NOT run |
+| Proof #1 (hermes tip + qmd, rev-pin form)                                                               | worktree `~/.cache/pin-update/wt-hermes` (base `40c81630e`), log `~/.cache/pin-update/toplevel-proof.log` | GREEN: keep-going toplevel rc=0, hermes VM test rc=0                             |
+| qmd gate runs                                                                                           | `~/.cache/pin-update/qmd-gates.sh`, outputs `qmd-gates-2.out`, scratch state `qmd-test-2/`                | GREEN: fail=0                                                                    |
+| Probe-fix replay                                                                                        | `~/.cache/pin-update/test-hermes-probe.sh`, `probe-test-2.out`                                            | GREEN: fail=0                                                                    |
+| This report                                                                                             | master, `docs/status/`                                                                                    | new file                                                                         |
 
 Two loose ends of my own making: the worktree's docs (hermes runbook, qmd section, three TODO rows) link to a report draft named `2026-12-10_19-55_…` that exists only in the worktree. At port time re-point those links to this report and drop the draft. And `pkgs/systemnix-lint/README.md:24` cites `hermes-bump.yml:43` for the lint-bearing line, which my fix moved to line 70.
 
@@ -24,12 +23,12 @@ A quiescence-gated job that would have run the final proof was stopped on the re
 
 ## 1. The answer to "update?"
 
-| Pin | State before | LIFT condition, checked 2026-12-10 | Result |
-| --- | --- | --- | --- |
-| `hermes-agent` | REV-PINNED at 21ae0e12 (2026-11-12) | upstream packaging re-synced + keep-going toplevel proof on the floated rev | **Liftable, lifted in the worktree**: upstream tip 770108ef (past v1.0.0) is green through our graph. One consumer fix (`dingtalk` extra). |
-| `qmd` | TAG-PINNED at v2.8.3 (since 2026-08-20) | bump the tag deliberately, re-verify CLI + `qmd mcp` | **Bumpable, bumped in the worktree**: v2.9.0 (2026-11-18). `pkgs/qmd-gpu.nix` recipe unchanged, gates green. |
-| `nixpkgs-hermes` | REV-PINNED at f9a75f41 | unstable ships patchelf >= 0.19 again | **STAYS**: nixos-unstable tip f13cc226 ships patchelf 0.15.2 (probed). |
-| `paperless-gpt-src` | TAG-PINNED at v0.31.0 | bump tag + both hashes together | **STAYS**: v0.31.0 is still upstream's newest tag (2026-10-14). |
+| Pin                 | State before                            | LIFT condition, checked 2026-12-10                                          | Result                                                                                                                                     |
+| ------------------- | --------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `hermes-agent`      | REV-PINNED at 21ae0e12 (2026-11-12)     | upstream packaging re-synced + keep-going toplevel proof on the floated rev | **Liftable, lifted in the worktree**: upstream tip 770108ef (past v1.0.0) is green through our graph. One consumer fix (`dingtalk` extra). |
+| `qmd`               | TAG-PINNED at v2.8.3 (since 2026-08-20) | bump the tag deliberately, re-verify CLI + `qmd mcp`                        | **Bumpable, bumped in the worktree**: v2.9.0 (2026-11-18). `pkgs/qmd-gpu.nix` recipe unchanged, gates green.                               |
+| `nixpkgs-hermes`    | REV-PINNED at f9a75f41                  | unstable ships patchelf >= 0.19 again                                       | **STAYS**: nixos-unstable tip f13cc226 ships patchelf 0.15.2 (probed).                                                                     |
+| `paperless-gpt-src` | TAG-PINNED at v0.31.0                   | bump tag + both hashes together                                             | **STAYS**: v0.31.0 is still upstream's newest tag (2026-10-14).                                                                            |
 
 Nothing is deployed. Live generation still runs hermes 21ae0e12 and qmd 2.8.3. The eval trace keeps listing four pins until the port lands.
 

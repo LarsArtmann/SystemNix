@@ -183,5 +183,5 @@
 ## g) QUESTIONS FOR THE OWNER (up to 3)
 
 1. **Notebooks/planner:** should `Notes z gumką Story - Sowa`, `Cute Girl`, `Agenda 2023` and the owl spiral notebook stay in Grimmory/Storbi as physical books, or should I remove them (they are not reading books and have no real ISBN/author)?
-2. **Nietzsche set:** do you want the *Werke in vier Bänden* as four separate entries (current state; Bands 2–4 have no ISBN) or as one boxed-set entry with the shared ISBN `978-3-7306-0850-0`?
+2. **Nietzsche set:** do you want the _Werke in vier Bänden_ as four separate entries (current state; Bands 2–4 have no ISBN) or as one boxed-set entry with the shared ISBN `978-3-7306-0850-0`?
 3. **Deploy + covers:** should I now fix the two stale FODs and deploy the pending SystemNix/Storbi integration (with a real deploy window), and should I upload the front-cover photos from Immich to Grimmory as part of that follow-up?

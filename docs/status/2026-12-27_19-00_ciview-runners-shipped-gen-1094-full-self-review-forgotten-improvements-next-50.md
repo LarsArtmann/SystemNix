@@ -57,6 +57,7 @@
 ## f) UP TO 50 THINGS TO GET DONE NEXT (this session's observations only; ordered by impact)
 
 **The runners page's own loose ends**
+
 1. Investigate the 5 queued jobs vs 4 idle runners: read each queued workflow's `runs-on` from the forge and compare against the runners' labels (`native`, `broadwell`) — a label mismatch would explain hours of queueing.
 2. Recheck the pasted "Source is partial" banner after generation 1094 (never rechecked).
 3. Screenshot-proof `/runners` in a headless browser (the four rows, labels, versions) — closes the UI-claim gap.

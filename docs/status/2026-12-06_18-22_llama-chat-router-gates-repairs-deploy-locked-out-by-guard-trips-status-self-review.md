@@ -257,7 +257,7 @@ lives in earlier daemon commits (`21aa55f09`, `e540c746a`, `b0fd37da4`,
 4. **Docs sweep.** Five files updated; `llama-rag.md`, `ai-meter.md`, and the
    dashboard/apps surfaces still describe a single-model backend.
 5. **Waiter capability.** It polls correctly and classifies rc=12/13, but it
-   cannot distinguish *which* gate refused, and it stops after eight attempts.
+   cannot distinguish _which_ gate refused, and it stops after eight attempts.
 6. **Report §f follow-through** from the 07-48 report: items 10, 11, 12, 16, 18,
    20, 28 are closed or queued; 13-15, 17, 19, 21-27 and 29-50 remain open.
 
@@ -385,58 +385,58 @@ lives in earlier daemon commits (`21aa55f09`, `e540c746a`, `b0fd37da4`,
 
 Ordered by impact/effort. `[S]`/`[M]`/`[L]` = effort.
 
-| #   | Item                                                                                                          | Impact   | Effort | Category     |
-| --- | ------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ |
-| 1   | Explain the guard trip cadence (14781 trips; ~15 min apart today) before the next deploy attempt                | Critical | M      | Stability    |
-| 2   | Deploy once a 60-min trip-free window exists; verify `ExecStart` carries `--models-preset`                       | Critical | S      | Deploy       |
-| 3   | Confirm `ActiveEnterTimestamp` moved and the backend is the router, not the old single-model exec                | Critical | S      | Verification |
-| 4   | Live catalogue: both ids listed, `unloaded`, nothing `loaded`                                                    | Critical | S      | Verification |
-| 5   | First live run of the post-deploy catalogue leg (rides the deploy)                                               | Critical | S      | Gate         |
-| 6   | Deploy-gate refusals get a stable reason token so waiters can time themselves                                    | High     | S      | Gate         |
-| 7   | Fold PSI + trip-recency into `scripts/deploy-when-quiescent.sh`; retire the scratch waiter                       | High     | M      | Tooling      |
-| 8   | Implement the model-health collector (per-model presence from the preset)                                        | High     | M      | Feature      |
-| 9   | Bridge-gate fixture, both branches                                                                               | High     | M      | Test         |
-| 10  | Bridge gate live: all-loaded fast path                                                                           | High     | S      | Verification |
-| 11  | Bridge gate live: io-PSI wait path, with a forced load under load                                                | High     | M      | Verification |
-| 12  | Bonsai Q2_0 first load: wall time, `MemAvailable`, io PSI, child journal lines → runbook                          | High     | M      | Verification |
-| 13  | `--models-max 1` LRU proof both directions                                                                       | High     | S      | Verification |
-| 14  | Sleep-across-probes + reload timing on the real unit                                                             | High     | S      | Verification |
-| 15  | One InboxClean `/chat` turn through the router                                                                   | High     | S      | Verification |
-| 16  | One paperless-triage verdict through ai-meter on the router                                                      | High     | S      | Verification |
-| 17  | One metered crush turn on `llama-chat/qwen3.6-35b-a3b-aggressive`                                                | High     | S      | Verification |
-| 18  | qemu VM test: two tiny GGUFs, listing + on-demand load + sleep ≠ restart                                         | High     | M      | Test         |
-| 19  | Build touched checks in the pre-commit hook (always-red class)                                                   | High     | M      | Quality      |
-| 20  | Decide the LAN catalogue exposure (accept / API-key / drop LAN bypass)                                           | Medium   | S      | Security     |
-| 21  | Model-level SigNoz/Gatus signal so "unit green" stops standing in for "brain works"                              | Medium   | M      | Monitoring   |
-| 22  | Publish catalogue + status to the integration manifest (one source, no id duplication)                            | Medium   | M      | Feature      |
-| 23  | Per-model dashboard tile from the preset                                                                         | Medium   | M      | Feature      |
-| 24  | Validate `preset` keys at eval (reject unknown long-option names)                                                 | Medium   | M      | Quality      |
-| 25  | `--models-memory-margin` measurement on GTT before considering `modelsMax > 1`                                    | Medium   | M      | Feature      |
-| 26  | Bench router overhead at steady state (TTFT p50/p95 vs single-model)                                             | Medium   | M      | Perf         |
-| 27  | Add Bonsai as a selectable model in crush-config                                                                 | Medium   | S      | Config       |
-| 28  | Reconcile the "which model is the brain" policy in one authoritative table                                        | Medium   | S      | Docs         |
-| 29  | Sweep `llama-rag.md`, `ai-meter.md`, apps/dashboard prose for single-model assumptions                             | Medium   | S      | Docs         |
-| 30  | Record "preset is the only catalogue truth" in runbook + row                                                      | Medium   | S      | Docs         |
-| 31  | Make the runbook's model table authoritative (id, path, ctx, preset quirks, measured load cost)                   | Medium   | S      | Docs         |
-| 32  | Decide whether the legacy single-model branch stays as rollback or is deleted after the soak                      | Medium   | S      | Decision     |
-| 33  | Cost the `llamachat` negative group honestly (4 min/case) and decide nightly vs paths-triggered                   | Medium   | S      | Quality      |
-| 34  | Re-run the 07-48 report's open §f items (13-15, 17, 19, 21-27, 29-50) and close or drop them                      | Medium   | M      | Process      |
-| 35  | Upstream `charmbracelet/crush` PR: fix the `jsonschema` tag + regenerate `schema.json`                             | Medium   | S      | Upstream     |
-| 36  | Full `nix flake check --no-build --all-systems` in a quiet window                                                 | Medium   | M      | Quality      |
-| 37  | Add the router's measurement recipe (scratch unit) to the runbook                                                | Low      | S      | Docs         |
-| 38  | Test what a killed child does mid-generation (client error shape)                                                 | Low      | M      | Robustness   |
-| 39  | Test a preset entry with an unreadable path (permissions)                                                         | Low      | S      | Robustness   |
-| 40  | Confirm router children inherit the unit cgroup (MemoryMax/OOMScoreAdjust)                                         | Low      | S      | Verification |
-| 41  | Confirm children die with the router (no orphan llama-server)                                                     | Low      | S      | Robustness   |
-| 42  | Measure resident RSS of the router + one sleeping child                                                            | Low      | S      | Perf         |
-| 43  | Evaluate the `stop-timeout` preset key for faster forced stops                                                     | Low      | S      | Feature      |
-| 44  | Document the 9-model cache-publishing trap in `docs/agents/storage.md`                                             | Low      | S      | Docs         |
-| 45  | Add the catalogue to the `llama.home.lan` landing/UI expectations                                                  | Low      | S      | Docs         |
-| 46  | Re-check the deploy-restart audit's view of the new unit shape (restartTriggers unchanged)                          | Low      | S      | Gate         |
-| 47  | Decide Bonsai's thinking policy (thinks at `xhigh` by default; consumer budgets)                                   | Low      | S      | Decision     |
-| 48  | Add a per-model template/`--jinja` override table to docs                                                          | Low      | S      | Docs         |
-| 49  | Re-open the Agent-Router adoption question now that T1 landed                                                      | Low      | M      | Decision     |
-| 50  | Turn the scratch deploy waiter into a repo tool with a fixture and a documented stop condition                     | Low      | M      | Tooling      |
+| #  | Item                                                                                              | Impact   | Effort | Category     |
+| -- | ------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ |
+| 1  | Explain the guard trip cadence (14781 trips; ~15 min apart today) before the next deploy attempt  | Critical | M      | Stability    |
+| 2  | Deploy once a 60-min trip-free window exists; verify `ExecStart` carries `--models-preset`        | Critical | S      | Deploy       |
+| 3  | Confirm `ActiveEnterTimestamp` moved and the backend is the router, not the old single-model exec | Critical | S      | Verification |
+| 4  | Live catalogue: both ids listed, `unloaded`, nothing `loaded`                                     | Critical | S      | Verification |
+| 5  | First live run of the post-deploy catalogue leg (rides the deploy)                                | Critical | S      | Gate         |
+| 6  | Deploy-gate refusals get a stable reason token so waiters can time themselves                     | High     | S      | Gate         |
+| 7  | Fold PSI + trip-recency into `scripts/deploy-when-quiescent.sh`; retire the scratch waiter        | High     | M      | Tooling      |
+| 8  | Implement the model-health collector (per-model presence from the preset)                         | High     | M      | Feature      |
+| 9  | Bridge-gate fixture, both branches                                                                | High     | M      | Test         |
+| 10 | Bridge gate live: all-loaded fast path                                                            | High     | S      | Verification |
+| 11 | Bridge gate live: io-PSI wait path, with a forced load under load                                 | High     | M      | Verification |
+| 12 | Bonsai Q2_0 first load: wall time, `MemAvailable`, io PSI, child journal lines → runbook          | High     | M      | Verification |
+| 13 | `--models-max 1` LRU proof both directions                                                        | High     | S      | Verification |
+| 14 | Sleep-across-probes + reload timing on the real unit                                              | High     | S      | Verification |
+| 15 | One InboxClean `/chat` turn through the router                                                    | High     | S      | Verification |
+| 16 | One paperless-triage verdict through ai-meter on the router                                       | High     | S      | Verification |
+| 17 | One metered crush turn on `llama-chat/qwen3.6-35b-a3b-aggressive`                                 | High     | S      | Verification |
+| 18 | qemu VM test: two tiny GGUFs, listing + on-demand load + sleep ≠ restart                          | High     | M      | Test         |
+| 19 | Build touched checks in the pre-commit hook (always-red class)                                    | High     | M      | Quality      |
+| 20 | Decide the LAN catalogue exposure (accept / API-key / drop LAN bypass)                            | Medium   | S      | Security     |
+| 21 | Model-level SigNoz/Gatus signal so "unit green" stops standing in for "brain works"               | Medium   | M      | Monitoring   |
+| 22 | Publish catalogue + status to the integration manifest (one source, no id duplication)            | Medium   | M      | Feature      |
+| 23 | Per-model dashboard tile from the preset                                                          | Medium   | M      | Feature      |
+| 24 | Validate `preset` keys at eval (reject unknown long-option names)                                 | Medium   | M      | Quality      |
+| 25 | `--models-memory-margin` measurement on GTT before considering `modelsMax > 1`                    | Medium   | M      | Feature      |
+| 26 | Bench router overhead at steady state (TTFT p50/p95 vs single-model)                              | Medium   | M      | Perf         |
+| 27 | Add Bonsai as a selectable model in crush-config                                                  | Medium   | S      | Config       |
+| 28 | Reconcile the "which model is the brain" policy in one authoritative table                        | Medium   | S      | Docs         |
+| 29 | Sweep `llama-rag.md`, `ai-meter.md`, apps/dashboard prose for single-model assumptions            | Medium   | S      | Docs         |
+| 30 | Record "preset is the only catalogue truth" in runbook + row                                      | Medium   | S      | Docs         |
+| 31 | Make the runbook's model table authoritative (id, path, ctx, preset quirks, measured load cost)   | Medium   | S      | Docs         |
+| 32 | Decide whether the legacy single-model branch stays as rollback or is deleted after the soak      | Medium   | S      | Decision     |
+| 33 | Cost the `llamachat` negative group honestly (4 min/case) and decide nightly vs paths-triggered   | Medium   | S      | Quality      |
+| 34 | Re-run the 07-48 report's open §f items (13-15, 17, 19, 21-27, 29-50) and close or drop them      | Medium   | M      | Process      |
+| 35 | Upstream `charmbracelet/crush` PR: fix the `jsonschema` tag + regenerate `schema.json`            | Medium   | S      | Upstream     |
+| 36 | Full `nix flake check --no-build --all-systems` in a quiet window                                 | Medium   | M      | Quality      |
+| 37 | Add the router's measurement recipe (scratch unit) to the runbook                                 | Low      | S      | Docs         |
+| 38 | Test what a killed child does mid-generation (client error shape)                                 | Low      | M      | Robustness   |
+| 39 | Test a preset entry with an unreadable path (permissions)                                         | Low      | S      | Robustness   |
+| 40 | Confirm router children inherit the unit cgroup (MemoryMax/OOMScoreAdjust)                        | Low      | S      | Verification |
+| 41 | Confirm children die with the router (no orphan llama-server)                                     | Low      | S      | Robustness   |
+| 42 | Measure resident RSS of the router + one sleeping child                                           | Low      | S      | Perf         |
+| 43 | Evaluate the `stop-timeout` preset key for faster forced stops                                    | Low      | S      | Feature      |
+| 44 | Document the 9-model cache-publishing trap in `docs/agents/storage.md`                            | Low      | S      | Docs         |
+| 45 | Add the catalogue to the `llama.home.lan` landing/UI expectations                                 | Low      | S      | Docs         |
+| 46 | Re-check the deploy-restart audit's view of the new unit shape (restartTriggers unchanged)        | Low      | S      | Gate         |
+| 47 | Decide Bonsai's thinking policy (thinks at `xhigh` by default; consumer budgets)                  | Low      | S      | Decision     |
+| 48 | Add a per-model template/`--jinja` override table to docs                                         | Low      | S      | Docs         |
+| 49 | Re-open the Agent-Router adoption question now that T1 landed                                     | Low      | M      | Decision     |
+| 50 | Turn the scratch deploy waiter into a repo tool with a fixture and a documented stop condition    | Low      | M      | Tooling      |
 
 **HARVESTED at authoring (harvest log):** items 2-5 and 10-17 are the OWED list of the existing
 `[blocked:deploy] llama-chat router mode: deploy + live verification` row and are

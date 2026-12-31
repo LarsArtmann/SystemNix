@@ -12,16 +12,16 @@
 
 ## What landed (all committed in HEAD)
 
-| File | Content |
-| ---- | ------- |
-| `modules/nixos/services/nextd.nix` (new) | `services.nextd-monitor`: 2-min textfile collector unit+timer (`nextd.prom`, 12 metrics, fail-closed), integration registry entry (subdomain `nextd`, Layer 2 protected vHost, 3 Gatus checks, tile), catalog entry |
-| `platforms/common/dns-local.nix` | `"nextd"` local subdomain |
-| `lib/ports.nix` | `nextd-ui = 7673` |
-| `modules/nixos/services/_signoz-alerts.nix` | 2 or-absent rules: "nextd Service Down" (critical), "nextd Queue Stale (>45m)" (warning) |
-| `platforms/nixos/system/configuration.nix` | `services.nextd-monitor.enable = true` |
-| `docs/services/nextd.md` (new) | runbook: scope, metrics table, emission-order contract, alerts map, operating, eval-verification commands |
-| `docs/agents/integration-registry.md` | regenerated service-matrix block (+ `nextd` row, + sibling rows parca/pim-sync/system-health — the matrix is tree-truth) |
-| `README.md`, `FEATURES.md` | doc-count re-stamps: 164 modules / 343 endpoints / 78 mkRule sites |
+| File                                        | Content                                                                                                                                                                                                             |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/nextd.nix` (new)    | `services.nextd-monitor`: 2-min textfile collector unit+timer (`nextd.prom`, 12 metrics, fail-closed), integration registry entry (subdomain `nextd`, Layer 2 protected vHost, 3 Gatus checks, tile), catalog entry |
+| `platforms/common/dns-local.nix`            | `"nextd"` local subdomain                                                                                                                                                                                           |
+| `lib/ports.nix`                             | `nextd-ui = 7673`                                                                                                                                                                                                   |
+| `modules/nixos/services/_signoz-alerts.nix` | 2 or-absent rules: "nextd Service Down" (critical), "nextd Queue Stale (>45m)" (warning)                                                                                                                            |
+| `platforms/nixos/system/configuration.nix`  | `services.nextd-monitor.enable = true`                                                                                                                                                                              |
+| `docs/services/nextd.md` (new)              | runbook: scope, metrics table, emission-order contract, alerts map, operating, eval-verification commands                                                                                                           |
+| `docs/agents/integration-registry.md`       | regenerated service-matrix block (+ `nextd` row, + sibling rows parca/pim-sync/system-health — the matrix is tree-truth)                                                                                            |
+| `README.md`, `FEATURES.md`                  | doc-count re-stamps: 164 modules / 343 endpoints / 78 mkRule sites                                                                                                                                                  |
 
 ## a) FULLY DONE
 
@@ -87,6 +87,7 @@
 ## f) Up to 50 things to get done next
 
 **Deploy + live verification (the wave is tree-complete, zero of this has run):**
+
 1. Resolve the foreign parca 8116 gatus-coverage gate (owning session: add the endpoint or `allowPorts`) — prerequisite for any clean toplevel eval.
 2. Obtain a quiescent-window clean toplevel eval (two attempts so far: foreign assertion; rc=102 churn).
 3. Fire the deploy (`bash scripts/deploy-when-quiescent.sh --fire` is the patient path on this box).

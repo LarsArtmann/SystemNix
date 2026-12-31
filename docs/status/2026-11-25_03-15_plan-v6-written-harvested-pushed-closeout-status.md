@@ -113,40 +113,40 @@ The plan exists, is committed and pushed, and its arithmetic is machine-checked.
 
 Impact: Critical / High / Medium / Low. Effort: S (48 min or less) / M (49 to 72 min) / L (84 min or more). Items 1 to 27 are plan v6's tasks; the plan file holds the micro-tasks.
 
-| # | Task | Impact | Effort | Category | Status |
-| --- | --- | --- | --- | --- | --- |
-| 1 | T01 Owner: kill the two public-history keys | Critical | S | Security | owner, not started |
-| 2 | T02 Owner: CI auth (read-only PAT and deploy keys) | Critical | M | Bug | owner, not started |
-| 3 | T03 Ruling pack for the 2026-11-07 block, then the ruling | High | S | Decision | not started |
-| 4 | T04 Scripted re-park of the block, only if ruled | High | L | Cleanup | waits on T03 |
-| 5 | T05 Intake control (annotate rule, bulk guard, WARN ratchet) | High | L | Quality | rowed, ready |
-| 6 | T06 NOW block at the top of the queue | Medium | M | Process | rowed, ready |
-| 7 | T07 `dead-guard-lint` green on master | High | S | Bug | existing row |
-| 8 | T08 Live-failure triage (four units) | High | M | Bug | rowed, ready |
-| 9 | T09 Pool follow-through and budget ruling | Medium | M | Bug | decision row |
-| 10 | T10 AGENTS.md dead marking and session-start probe | Medium | M | Documentation | rowed, ready (2 rows) |
-| 11 | T11 `scripts/backlog-flow.sh` | Medium | S | Feature | rowed, ready |
-| 12 | T12 Harness INFRA class and live mutations | High | L | Quality | rowed, ready (2 rows) |
-| 13 | T13 Local execution path for CI-only gates | Medium | M | Feature | rowed, ready |
-| 14 | T14 First honest harness run | Medium | L | Quality | existing row |
-| 15 | T15 Unharvested reports: annotate wave 1 | Medium | L | Process | not started |
-| 16 | T16 Pipeline sweep wave 1 | Medium | S | Cleanup | not started |
-| 17 | T17 Services sweep wave 1 | Medium | S | Cleanup | not started |
-| 18 | T18 Stability and monitoring sweep wave 1 | Medium | S | Cleanup | not started |
-| 19 | T19 Blocked and watch stale-claims sweep wave 1 | Medium | M | Cleanup | not started |
-| 20 | T20 Decisions triage wave 1 | Medium | M | Process | not started |
-| 21 | T21 VM-test and eval-guard backlog | Low | S | Quality | not started |
-| 22 | T22 Storage sweep wave 1 | Low | S | Cleanup | not started |
-| 23 | T23 Desktop, ai-stack, security, pixel6 wave | Low | S | Cleanup | not started |
-| 24 | T24 Upstream lane batch 1 | Low | S | Cleanup | not started |
-| 25 | T25 Retro and re-triage at +7 and +30 days | Low | S | Process | not started |
-| 26 | T26 Owner ceremonies one-pager | Low | S | Process | not started |
-| 27 | T27 ROADMAP graduation and two proposal stubs | Low | S | Documentation | not started |
-| 28 | Check the pool unit state (no harvest lines since 01:30) | High | S | Bug | NEW |
-| 29 | Render-check the mermaid graph of plan v6 | Low | S | Documentation | NEW |
-| 30 | Notes under v4 and v5 (no tombstone lines) | Low | S | Documentation | NEW |
-| 31 | Re-run the todo gate in a calm window and confirm drift 133 and unharvested counts | Low | S | Quality | NEW |
-| 32 | Re-message nothing: the pushed heuristic commits stay as they are | Low | S | Process | decided |
+| #  | Task                                                                               | Impact   | Effort | Category      | Status                |
+| -- | ---------------------------------------------------------------------------------- | -------- | ------ | ------------- | --------------------- |
+| 1  | T01 Owner: kill the two public-history keys                                        | Critical | S      | Security      | owner, not started    |
+| 2  | T02 Owner: CI auth (read-only PAT and deploy keys)                                 | Critical | M      | Bug           | owner, not started    |
+| 3  | T03 Ruling pack for the 2026-11-07 block, then the ruling                          | High     | S      | Decision      | not started           |
+| 4  | T04 Scripted re-park of the block, only if ruled                                   | High     | L      | Cleanup       | waits on T03          |
+| 5  | T05 Intake control (annotate rule, bulk guard, WARN ratchet)                       | High     | L      | Quality       | rowed, ready          |
+| 6  | T06 NOW block at the top of the queue                                              | Medium   | M      | Process       | rowed, ready          |
+| 7  | T07 `dead-guard-lint` green on master                                              | High     | S      | Bug           | existing row          |
+| 8  | T08 Live-failure triage (four units)                                               | High     | M      | Bug           | rowed, ready          |
+| 9  | T09 Pool follow-through and budget ruling                                          | Medium   | M      | Bug           | decision row          |
+| 10 | T10 AGENTS.md dead marking and session-start probe                                 | Medium   | M      | Documentation | rowed, ready (2 rows) |
+| 11 | T11 `scripts/backlog-flow.sh`                                                      | Medium   | S      | Feature       | rowed, ready          |
+| 12 | T12 Harness INFRA class and live mutations                                         | High     | L      | Quality       | rowed, ready (2 rows) |
+| 13 | T13 Local execution path for CI-only gates                                         | Medium   | M      | Feature       | rowed, ready          |
+| 14 | T14 First honest harness run                                                       | Medium   | L      | Quality       | existing row          |
+| 15 | T15 Unharvested reports: annotate wave 1                                           | Medium   | L      | Process       | not started           |
+| 16 | T16 Pipeline sweep wave 1                                                          | Medium   | S      | Cleanup       | not started           |
+| 17 | T17 Services sweep wave 1                                                          | Medium   | S      | Cleanup       | not started           |
+| 18 | T18 Stability and monitoring sweep wave 1                                          | Medium   | S      | Cleanup       | not started           |
+| 19 | T19 Blocked and watch stale-claims sweep wave 1                                    | Medium   | M      | Cleanup       | not started           |
+| 20 | T20 Decisions triage wave 1                                                        | Medium   | M      | Process       | not started           |
+| 21 | T21 VM-test and eval-guard backlog                                                 | Low      | S      | Quality       | not started           |
+| 22 | T22 Storage sweep wave 1                                                           | Low      | S      | Cleanup       | not started           |
+| 23 | T23 Desktop, ai-stack, security, pixel6 wave                                       | Low      | S      | Cleanup       | not started           |
+| 24 | T24 Upstream lane batch 1                                                          | Low      | S      | Cleanup       | not started           |
+| 25 | T25 Retro and re-triage at +7 and +30 days                                         | Low      | S      | Process       | not started           |
+| 26 | T26 Owner ceremonies one-pager                                                     | Low      | S      | Process       | not started           |
+| 27 | T27 ROADMAP graduation and two proposal stubs                                      | Low      | S      | Documentation | not started           |
+| 28 | Check the pool unit state (no harvest lines since 01:30)                           | High     | S      | Bug           | NEW                   |
+| 29 | Render-check the mermaid graph of plan v6                                          | Low      | S      | Documentation | NEW                   |
+| 30 | Notes under v4 and v5 (no tombstone lines)                                         | Low      | S      | Documentation | NEW                   |
+| 31 | Re-run the todo gate in a calm window and confirm drift 133 and unharvested counts | Low      | S      | Quality       | NEW                   |
+| 32 | Re-message nothing: the pushed heuristic commits stay as they are                  | Low      | S      | Process       | decided               |
 
 ---
 

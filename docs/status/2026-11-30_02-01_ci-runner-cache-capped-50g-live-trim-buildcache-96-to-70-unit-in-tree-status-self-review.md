@@ -16,15 +16,15 @@ pointers with its 21:00 state; none of it was advanced in this window.
 
 ## a. Result in one table
 
-| Fact | Before (2026-11-29) | After | Evidence |
-| ---- | ---- | ---- | ---- |
-| `/mnt/buildcache/ci-runner-cache` size | 94.19 GiB in 1,064,551 files (22:22, 22:31) | 40.00 GiB in 352,967 files (re-measured 22:32:43) | `~/.cache/buildcache-ci-trim/live-dry.log`, `live-apply.log`, `live-after.log` |
-| buildcache disk | 199G used, 9.0G free, 96% (22:31) | 145G used, 64G free, 70% (22:32); 151G, 73% at 01:35 | `df` in `df-before.txt`, `post-probe` |
-| Evicted | | 9 hub `run-*` dirs 16.04 GiB, 2 npm caches 0.62 GiB, 101,390 Go build cache files 37.54 GiB; 711,584 files; 54.49 GiB freed on the filesystem | `live-apply.log` |
-| Walk time | | 23 to 30 s warm; the first cold idle-class walk did not finish inside 15 min | `inventory.log`, `live-dry.log` |
-| Delete time | | 17 s for 711,584 files | `live-apply.log` |
-| Cap enforcement | none | live tree capped once by hand; automatic cap is in tree, NOT deployed | `/run/current-system/etc/systemd/system` has no `cache-trim` unit |
-| Checks | | `ci-runner-cache-trim-selftest` and `ci-runner-cache-trim-rendered` both valid at `f84ff67eb` | `nix-build5.log`, `nix-build6.log` |
+| Fact                                   | Before (2026-11-29)                         | After                                                                                                                                         | Evidence                                                                       |
+| -------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `/mnt/buildcache/ci-runner-cache` size | 94.19 GiB in 1,064,551 files (22:22, 22:31) | 40.00 GiB in 352,967 files (re-measured 22:32:43)                                                                                             | `~/.cache/buildcache-ci-trim/live-dry.log`, `live-apply.log`, `live-after.log` |
+| buildcache disk                        | 199G used, 9.0G free, 96% (22:31)           | 145G used, 64G free, 70% (22:32); 151G, 73% at 01:35                                                                                          | `df` in `df-before.txt`, `post-probe`                                          |
+| Evicted                                |                                             | 9 hub `run-*` dirs 16.04 GiB, 2 npm caches 0.62 GiB, 101,390 Go build cache files 37.54 GiB; 711,584 files; 54.49 GiB freed on the filesystem | `live-apply.log`                                                               |
+| Walk time                              |                                             | 23 to 30 s warm; the first cold idle-class walk did not finish inside 15 min                                                                  | `inventory.log`, `live-dry.log`                                                |
+| Delete time                            |                                             | 17 s for 711,584 files                                                                                                                        | `live-apply.log`                                                               |
+| Cap enforcement                        | none                                        | live tree capped once by hand; automatic cap is in tree, NOT deployed                                                                         | `/run/current-system/etc/systemd/system` has no `cache-trim` unit              |
+| Checks                                 |                                             | `ci-runner-cache-trim-selftest` and `ci-runner-cache-trim-rendered` both valid at `f84ff67eb`                                                 | `nix-build5.log`, `nix-build6.log`                                             |
 
 Composition before the trim (each inode once): Go build caches 70.00 GiB (the runner's `gocache`
 7.9 GiB plus the hub's `ec-hub/gocache-shared` 62 GiB), job state 16.04 GiB (nine `run-*` dirs from
@@ -78,18 +78,18 @@ plan, probe scripts, detached worktree `wt` at `fe6695527`).
 
 ## c. Timeline
 
-| Time | Step |
-| ---- | ---- |
-| 21:10 | First inventory at idle IO class; killed by my own 15 min timeout after 1.1M entries. Partial breakdown already named `ec-hub/gocache-shared` (62 GiB) as the bulk. |
-| 21:50 to 22:07 | Script and fixture written. The fixture caught a classifier bug (extracted module trees assumed at depth 1 or 2). |
-| 22:10 | Live dry run at best-effort 7. PSI `some avg10` was 29 at launch and 93 six minutes later (load 286, nine `journalctl`, `nix`, `go`, `git` in D state). |
-| 22:19 | Stopped my own walk (explicit PID) and added the io-pressure gate. |
-| 22:22 | Dry run in a calm window: 30 s walk, 94.19 GiB, plan 54.19 GiB. |
-| 22:27 | `cache/vcs` rule added (0.9 GiB sat in `other`). |
-| 22:31:26 | Live apply with the unit's environment. Done 22:32:06. |
-| 22:32:43 | Re-measured: 40.00 GiB, within cap. |
-| 22:33 | Formatter canonical on the three Nix files. |
-| 01:35 to 02:01 | Built the checks. Three rounds of defects, all mine (section d). Green at `f84ff67eb`. |
+| Time           | Step                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 21:10          | First inventory at idle IO class; killed by my own 15 min timeout after 1.1M entries. Partial breakdown already named `ec-hub/gocache-shared` (62 GiB) as the bulk. |
+| 21:50 to 22:07 | Script and fixture written. The fixture caught a classifier bug (extracted module trees assumed at depth 1 or 2).                                                   |
+| 22:10          | Live dry run at best-effort 7. PSI `some avg10` was 29 at launch and 93 six minutes later (load 286, nine `journalctl`, `nix`, `go`, `git` in D state).             |
+| 22:19          | Stopped my own walk (explicit PID) and added the io-pressure gate.                                                                                                  |
+| 22:22          | Dry run in a calm window: 30 s walk, 94.19 GiB, plan 54.19 GiB.                                                                                                     |
+| 22:27          | `cache/vcs` rule added (0.9 GiB sat in `other`).                                                                                                                    |
+| 22:31:26       | Live apply with the unit's environment. Done 22:32:06.                                                                                                              |
+| 22:32:43       | Re-measured: 40.00 GiB, within cap.                                                                                                                                 |
+| 22:33          | Formatter canonical on the three Nix files.                                                                                                                         |
+| 01:35 to 02:01 | Built the checks. Three rounds of defects, all mine (section d). Green at `f84ff67eb`.                                                                              |
 
 ## d. Self-review: what I got wrong
 
@@ -104,7 +104,7 @@ plan, probe scripts, detached worktree `wt` at `fe6695527`).
    I violated the batch rule for eval-forced files twice: that edit batch had no restore step,
    and my repair attempt was a mis-quoted `sed` that cost another minute.
 3. **The rendered check sat red in HEAD for about 3.5 hours** (from its first commit at about
-   22:21 until 01:46): it asserted that `ExecStart` starts with `exec `, but NixOS wraps `script`
+   22:21 until 01:46): it asserted that `ExecStart` starts with `exec`, but NixOS wraps `script`
    in a unit script. `nix flake check` evaluation was failing on my attribute all that time. I
    chose the live trim over building the check (right call at 96% disk) and then the turn paused
    for three hours with the check unbuilt.
@@ -155,14 +155,14 @@ plan, probe scripts, detached worktree `wt` at `fe6695527`).
 Harvest is deliberately deferred again, with the 21:00 report's, because the owner's standing
 instruction is to wait. Mapping when the hold lifts:
 
-| Follow-up | Surfaces |
-| ---- | ---- |
-| Deploy the cap timer; verify the first timer run under the unit sandbox (journal, `ci_runner_cache_*`, no OnFailure) | `TODO_LIST.md` + `docs/todo/services.md` |
-| Delete `~/.cache/systemnix-go-cache-return/swap-to-buildcache.sh` after one boot on generation 1036 or later | `TODO_LIST.md` + `docs/todo/storage.md` |
-| Add an eval-time audit: every tool a `writeShellApplication` text calls is in `runtimeInputs` (the class of defect d1) | `docs/todo/pipeline.md`, upstream candidate `nixos-modules` |
-| Decide whether the standard `go-build` gets a size cap with age-based eviction instead of the 90% `go clean -cache` wipe | `docs/todo/storage.md` `[decision]` |
-| Decide whether CI shares the standard Go caches instead of its own 6.8 GiB module copy and 8 GiB build cache | `docs/todo/services.md` `[decision]` |
-| Close the hub row "SystemNix-side full GC" once the timer is deployed | `eventcatalog-hub/TODO_LIST.md` |
+| Follow-up                                                                                                                | Surfaces                                                    |
+| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Deploy the cap timer; verify the first timer run under the unit sandbox (journal, `ci_runner_cache_*`, no OnFailure)     | `TODO_LIST.md` + `docs/todo/services.md`                    |
+| Delete `~/.cache/systemnix-go-cache-return/swap-to-buildcache.sh` after one boot on generation 1036 or later             | `TODO_LIST.md` + `docs/todo/storage.md`                     |
+| Add an eval-time audit: every tool a `writeShellApplication` text calls is in `runtimeInputs` (the class of defect d1)   | `docs/todo/pipeline.md`, upstream candidate `nixos-modules` |
+| Decide whether the standard `go-build` gets a size cap with age-based eviction instead of the 90% `go clean -cache` wipe | `docs/todo/storage.md` `[decision]`                         |
+| Decide whether CI shares the standard Go caches instead of its own 6.8 GiB module copy and 8 GiB build cache             | `docs/todo/services.md` `[decision]`                        |
+| Close the hub row "SystemNix-side full GC" once the timer is deployed                                                    | `eventcatalog-hub/TODO_LIST.md`                             |
 
 ## g. Evidence paths
 

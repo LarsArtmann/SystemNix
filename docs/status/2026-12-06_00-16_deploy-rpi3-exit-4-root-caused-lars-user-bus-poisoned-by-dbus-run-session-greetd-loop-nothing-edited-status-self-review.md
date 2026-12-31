@@ -64,28 +64,28 @@ docs/services/rpi3-dns.md flake/parts/apps.nix` is empty).
 
 ## The chain, step by step
 
-| # | Step | Evidence | Kind |
-| - | ---- | -------- | ---- |
-| 1 | `switch-to-configuration` is the Rust rewrite. For every user logind lists whose `/run/user/<uid>` exists it re-executes itself as that user. The child opens the session bus and calls `Subscribe`; a failed child sets exit code 4. | `main.rs:2380-2440` (`reloading user units for {name}`, `exit_code = 4`), `:1359-1362` (`Failed to subscribe to systemd dbus messages`) | read |
-| 2 | The user bus socket accepts the child's connection and starts the broker on demand. | Pi journal 20:41:46 `Starting D-Bus User Message Bus...` | observed |
-| 3 | The broker dies at once. | `dbus-broker-launch … ERROR launcher_connect @ ../src/launch/launcher.c +1274: No such file or directory`, `Exiting due to fatal error: -2`; user manager: `Failed to set up API bus: Transport endpoint is not connected`, `dbus-broker.service: Failed with result 'exit-code'` | observed, 20:41:46 and 22:04:40 |
-| 4 | The child's connection drops with the broker. | `Connection was disconnected before a reply was received`, `warning: user activation for lars failed` | observed |
-| 5 | In user scope `launcher_connect()` is `sd_bus_open_user()`, which prefers `DBUS_SESSION_BUS_ADDRESS` from its environment. | dbus-broker v37 `src/launch/launcher.c`, `launcher_connect` and `launcher_run` | read |
-| 6 | The `lars` user manager's environment block holds `DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/dbus-wBJzoG5DeT,guid=…` next to `GREETD_SOCK`; `/proc/80771/environ` has no such variable. | probe 7, `setpriv … env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user show-environment` | observed |
-| 7 | The session wrapper runs `dbus-run-session -- niri-session`; `niri-session` calls `systemctl --user import-environment` with no list and then `dbus-update-activation-environment --all`. | `platforms/nixos/rpi3/desktop.nix:36`; the Pi's `niri-session` script | read |
-| 8 | So each greetd session imports the address of its own private bus into the user manager, where it outlives the session. | steps 6 and 7 | **inferred** |
-| 9 | `lars` is a logind user because greetd's autologin is a session of class `greeter` on seat0. | `loginctl list-sessions`; logind `New session '312' of user 'lars' with class 'greeter' and type 'tty'` | observed |
-| 10 | greetd restarts every 32 s: `error: check_children: greeter exited without creating a session`, `Scheduled restart job, restart counter is at 131`. | greetd journal, cycle starts 21:47:02, 21:47:34, 21:48:06; `NRestarts=117` at 21:44 | observed |
+| #  | Step                                                                                                                                                                                                                                  | Evidence                                                                                                                                                                                                                                                                          | Kind                            |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| 1  | `switch-to-configuration` is the Rust rewrite. For every user logind lists whose `/run/user/<uid>` exists it re-executes itself as that user. The child opens the session bus and calls `Subscribe`; a failed child sets exit code 4. | `main.rs:2380-2440` (`reloading user units for {name}`, `exit_code = 4`), `:1359-1362` (`Failed to subscribe to systemd dbus messages`)                                                                                                                                           | read                            |
+| 2  | The user bus socket accepts the child's connection and starts the broker on demand.                                                                                                                                                   | Pi journal 20:41:46 `Starting D-Bus User Message Bus...`                                                                                                                                                                                                                          | observed                        |
+| 3  | The broker dies at once.                                                                                                                                                                                                              | `dbus-broker-launch … ERROR launcher_connect @ ../src/launch/launcher.c +1274: No such file or directory`, `Exiting due to fatal error: -2`; user manager: `Failed to set up API bus: Transport endpoint is not connected`, `dbus-broker.service: Failed with result 'exit-code'` | observed, 20:41:46 and 22:04:40 |
+| 4  | The child's connection drops with the broker.                                                                                                                                                                                         | `Connection was disconnected before a reply was received`, `warning: user activation for lars failed`                                                                                                                                                                             | observed                        |
+| 5  | In user scope `launcher_connect()` is `sd_bus_open_user()`, which prefers `DBUS_SESSION_BUS_ADDRESS` from its environment.                                                                                                            | dbus-broker v37 `src/launch/launcher.c`, `launcher_connect` and `launcher_run`                                                                                                                                                                                                    | read                            |
+| 6  | The `lars` user manager's environment block holds `DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/dbus-wBJzoG5DeT,guid=…` next to `GREETD_SOCK`; `/proc/80771/environ` has no such variable.                                                 | probe 7, `setpriv … env XDG_RUNTIME_DIR=/run/user/1000 systemctl --user show-environment`                                                                                                                                                                                         | observed                        |
+| 7  | The session wrapper runs `dbus-run-session -- niri-session`; `niri-session` calls `systemctl --user import-environment` with no list and then `dbus-update-activation-environment --all`.                                             | `platforms/nixos/rpi3/desktop.nix:36`; the Pi's `niri-session` script                                                                                                                                                                                                             | read                            |
+| 8  | So each greetd session imports the address of its own private bus into the user manager, where it outlives the session.                                                                                                               | steps 6 and 7                                                                                                                                                                                                                                                                     | **inferred**                    |
+| 9  | `lars` is a logind user because greetd's autologin is a session of class `greeter` on seat0.                                                                                                                                          | `loginctl list-sessions`; logind `New session '312' of user 'lars' with class 'greeter' and type 'tty'`                                                                                                                                                                           | observed                        |
+| 10 | greetd restarts every 32 s: `error: check_children: greeter exited without creating a session`, `Scheduled restart job, restart counter is at 131`.                                                                                   | greetd journal, cycle starts 21:47:02, 21:47:34, 21:48:06; `NRestarts=117` at 21:44                                                                                                                                                                                               | observed                        |
 
 ## Timeline (CET, 2026-12-05)
 
-| Time | Event | Source |
-| ---- | ----- | ------ |
-| 19:13:45-19:20:45 | Deploy 5 by another session, from `~/.cache/rpi3/wt2-snap`, rc 0. `the following new units were started: greetd.service`. Only `reloading user units for root...`; `lars` had no session yet. | `~/.cache/rpi3/deploy-5.log` |
-| 19:20:46 | `lars` user manager starts (PID 80771, no restart since). | `systemctl show user@1000.service` |
-| 19:35:06-19:35:20 | Switch, exit 4, same error at 19:35:14. | switch unit journal |
-| 20:41:37-20:41:51 | Switch, exit 4. This is the run in the paste (`Consumed 5.869s CPU time over 14.168s`). | switch unit journal |
-| 21:39-22:17 | This session's probes. | `~/.cache/rpi3-fix/probe{1..9}.sh` |
+| Time              | Event                                                                                                                                                                                         | Source                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| 19:13:45-19:20:45 | Deploy 5 by another session, from `~/.cache/rpi3/wt2-snap`, rc 0. `the following new units were started: greetd.service`. Only `reloading user units for root...`; `lars` had no session yet. | `~/.cache/rpi3/deploy-5.log`       |
+| 19:20:46          | `lars` user manager starts (PID 80771, no restart since).                                                                                                                                     | `systemctl show user@1000.service` |
+| 19:35:06-19:35:20 | Switch, exit 4, same error at 19:35:14.                                                                                                                                                       | switch unit journal                |
+| 20:41:37-20:41:51 | Switch, exit 4. This is the run in the paste (`Consumed 5.869s CPU time over 14.168s`).                                                                                                       | switch unit journal                |
+| 21:39-22:17       | This session's probes.                                                                                                                                                                        | `~/.cache/rpi3-fix/probe{1..9}.sh` |
 
 ## Live state of the Pi at 21:39 (read-only unless named under "changed")
 
@@ -138,15 +138,15 @@ No fix is done. Nothing in (b) or (c) has been written.
 
 ## c) NOT STARTED
 
-| Item | Why not | Still wanted |
-| ---- | ------- | ------------ |
-| The one-line edit in `desktop.nix` | Instruction is now report, then wait | Yes, first edit |
-| Live repair on the Pi (stop greetd, unset the address, prove a clean switch) | Same; it mutates a host whose first job is DNS | Yes, first action |
-| Proof in a detached worktree (parse, `rpi3-dns` toplevel eval, build) | No edit yet | Yes |
-| Capture niri's real exit reason | Needs a journal-logged run in a seat session, greetd stopped | Yes |
-| A guard against `dbus-run-session` around a systemd-hosted session | Not designed | Yes, see (e) 2 |
-| Runbook and agent-doc updates | Nothing is fixed yet | Yes, see (f) 13 and 14 |
-| Queue rows for this report's follow-ups | Deliberately not harvested: the instruction was report, then wait (same as the 18-06 report). Home when harvested: `docs/todo/desktop.md` for greetd and niri, `docs/todo/services.md` for the rpi3 script and runbook rows. | After the answers |
+| Item                                                                         | Why not                                                                                                                                                                                                                      | Still wanted           |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| The one-line edit in `desktop.nix`                                           | Instruction is now report, then wait                                                                                                                                                                                         | Yes, first edit        |
+| Live repair on the Pi (stop greetd, unset the address, prove a clean switch) | Same; it mutates a host whose first job is DNS                                                                                                                                                                               | Yes, first action      |
+| Proof in a detached worktree (parse, `rpi3-dns` toplevel eval, build)        | No edit yet                                                                                                                                                                                                                  | Yes                    |
+| Capture niri's real exit reason                                              | Needs a journal-logged run in a seat session, greetd stopped                                                                                                                                                                 | Yes                    |
+| A guard against `dbus-run-session` around a systemd-hosted session           | Not designed                                                                                                                                                                                                                 | Yes, see (e) 2         |
+| Runbook and agent-doc updates                                                | Nothing is fixed yet                                                                                                                                                                                                         | Yes, see (f) 13 and 14 |
+| Queue rows for this report's follow-ups                                      | Deliberately not harvested: the instruction was report, then wait (same as the 18-06 report). Home when harvested: `docs/todo/desktop.md` for greetd and niri, `docs/todo/services.md` for the rpi3 script and runbook rows. | After the answers      |
 
 ## d) TOTALLY FUCKED UP
 
@@ -161,10 +161,10 @@ No fix is done. Nothing in (b) or (c) has been written.
    exactly the storm.
 4. **This session: nine probes, about 45 minutes, zero edits**, on a "fix?" ask. The diagnosis is complete and the
    fix is one line. Same shape as §d.1 of the 18-06 report.
-   - *What I forgot:* `scripts/session-start-probe.sh`; a todo list (nudged twice); to disclose the Pi mutations as
+   - _What I forgot:_ `scripts/session-start-probe.sh`; a todo list (nudged twice); to disclose the Pi mutations as
      they happened (they are listed above, written at report time); to re-pin HEAD before writing (caught: the
      check ran before this file was written).
-   - *What I could have done better:* read the failing component's own journal first. The one window
+   - _What I could have done better:_ read the failing component's own journal first. The one window
      20:41:30-20:42:00 held the whole chain; I got to it at probe 2 but only after theorising about logind
      teardown races and their probabilities. AGENTS.md already says "diagnosed from the unit's OWN log".
 5. **Two probes answered a different question than asked.** `systemctl -M lars@ show dbus.service` (without
@@ -178,7 +178,7 @@ No fix is done. Nothing in (b) or (c) has been written.
 8. **Observed, not caused here:** the Pi runs generation 4 on a boot of generation 2. A crash or reboot before the
    next planned one lands on the old system.
 
-*Did I lie?* No claim in this report rests on memory alone, and the three wrong turns (the logind-race theory, the
+_Did I lie?_ No claim in this report rests on memory alone, and the three wrong turns (the logind-race theory, the
 "it would be ECONNREFUSED" doubt, the system-manager probe) were dropped before any of them reached a conclusion.
 One slip of mine: the last probe's script contained `${PIPESTATUS[0]}`, which the agent tool shell cannot expand.
 It ran on the Pi under real bash and printed `start rc=1`, so nothing was lost.
@@ -206,33 +206,33 @@ It ran on the Pi under real bash and printed `start rc=1`, so nothing was lost.
 
 ## f) Next tasks (25; the rest of the 50 is not filled on purpose)
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Stop the greetd loop on the Pi live (`systemctl stop greetd.service`) | High | S | Bug |
-| 2 | Remove `DBUS_SESSION_BUS_ADDRESS` from the `lars` user manager over its private socket; prove the broker starts | High | S | Bug |
-| 3 | Prove a `switch` returns 0 with `lars` logged in (`nix run .#deploy-rpi3`, twice: real, then no-op) | High | S | Bug |
-| 4 | `platforms/nixos/rpi3/desktop.nix:36`: drop `dbus-run-session --`; check the `pkgs.dbus` PATH entry | High | S | Bug |
-| 5 | Prove in a detached worktree (parse, `rpi3-dns` eval, build), deploy, repeat 3 | High | M | Bug |
-| 6 | Capture niri's real exit reason (journal-logged run in a seat session, greetd stopped) | High | M | Bug |
-| 7 | Decide greetd on or off on the Pi until niri starts (question 3) | High | S | Decision |
-| 8 | Start limit for the greetd unit on the Pi (read what the nixpkgs greetd module sets first) | Medium | S | Bug |
-| 9 | `scripts/rpi3-deploy.sh`: failure triage block on non-zero `nixos-rebuild` | Medium | S | Quality |
-| 10 | `scripts/rpi3-deploy.sh`: one log per attempt | Medium | S | Quality |
-| 11 | Post-switch probe: `greetd` `NRestarts`, `loginctl list-users` | Medium | S | Monitoring |
-| 12 | Eval assertion (plus negative leg) against `dbus-run-session` in a greetd session command | Medium | S | Quality |
-| 13 | `docs/services/rpi3-dns.md`: the two defects, exit 4 meaning, the probe rule | Medium | S | Documentation |
-| 14 | `docs/agents/systemd.md`: the "user activation, exit 4" class and its first look | Medium | S | Documentation |
-| 15 | Run the runbook's "Verify after a deploy" block once (`dnsblockd`, `keepalived`, two `dig` answers) | Medium | S | Operations |
-| 16 | Re-prove master's Pi toplevel before the next deploy (HEAD moved; no eval ran here) | Medium | S | Operations |
-| 17 | Diff booted generation 2 against generation 4; plan the Pi's reboot | Medium | M | Operations |
-| 18 | Inspect CI run 47558330420 | Medium | S | Quality |
-| 19 | `ls /tmp/dbus-wBJzoG5DeT` on the Pi; mark the `ENOENT` link proven or reopen it | Low | S | Quality |
-| 20 | Identify the `login` PAM sessions for `lars` that closed at 19:06:51 and 21:44:48 | Low | S | Bug |
-| 21 | Rotate the Pi journal; confirm the "truncated, ignoring file" warning is gone | Low | S | Cleanup |
-| 22 | Run `scripts/session-start-probe.sh` at the start of the next session | Low | S | Process |
-| 23 | Annotate §d.7 of the 18-06 report (RAM headroom is hour-dependent: 283 MB at 21:39) | Low | S | Documentation |
-| 24 | Upstream note to niri (argument-less `import-environment` imports `DBUS_SESSION_BUS_ADDRESS`), only after a reproduction in a throwaway user on evo-x2 | Low | M | Upstream |
-| 25 | Issues #148 #149 #150 from the 18-06 report: untouched by this session, their design stands | Medium | M | Bug |
+| #  | Task                                                                                                                                                   | Impact | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------ | ------------- |
+| 1  | Stop the greetd loop on the Pi live (`systemctl stop greetd.service`)                                                                                  | High   | S      | Bug           |
+| 2  | Remove `DBUS_SESSION_BUS_ADDRESS` from the `lars` user manager over its private socket; prove the broker starts                                        | High   | S      | Bug           |
+| 3  | Prove a `switch` returns 0 with `lars` logged in (`nix run .#deploy-rpi3`, twice: real, then no-op)                                                    | High   | S      | Bug           |
+| 4  | `platforms/nixos/rpi3/desktop.nix:36`: drop `dbus-run-session --`; check the `pkgs.dbus` PATH entry                                                    | High   | S      | Bug           |
+| 5  | Prove in a detached worktree (parse, `rpi3-dns` eval, build), deploy, repeat 3                                                                         | High   | M      | Bug           |
+| 6  | Capture niri's real exit reason (journal-logged run in a seat session, greetd stopped)                                                                 | High   | M      | Bug           |
+| 7  | Decide greetd on or off on the Pi until niri starts (question 3)                                                                                       | High   | S      | Decision      |
+| 8  | Start limit for the greetd unit on the Pi (read what the nixpkgs greetd module sets first)                                                             | Medium | S      | Bug           |
+| 9  | `scripts/rpi3-deploy.sh`: failure triage block on non-zero `nixos-rebuild`                                                                             | Medium | S      | Quality       |
+| 10 | `scripts/rpi3-deploy.sh`: one log per attempt                                                                                                          | Medium | S      | Quality       |
+| 11 | Post-switch probe: `greetd` `NRestarts`, `loginctl list-users`                                                                                         | Medium | S      | Monitoring    |
+| 12 | Eval assertion (plus negative leg) against `dbus-run-session` in a greetd session command                                                              | Medium | S      | Quality       |
+| 13 | `docs/services/rpi3-dns.md`: the two defects, exit 4 meaning, the probe rule                                                                           | Medium | S      | Documentation |
+| 14 | `docs/agents/systemd.md`: the "user activation, exit 4" class and its first look                                                                       | Medium | S      | Documentation |
+| 15 | Run the runbook's "Verify after a deploy" block once (`dnsblockd`, `keepalived`, two `dig` answers)                                                    | Medium | S      | Operations    |
+| 16 | Re-prove master's Pi toplevel before the next deploy (HEAD moved; no eval ran here)                                                                    | Medium | S      | Operations    |
+| 17 | Diff booted generation 2 against generation 4; plan the Pi's reboot                                                                                    | Medium | M      | Operations    |
+| 18 | Inspect CI run 47558330420                                                                                                                             | Medium | S      | Quality       |
+| 19 | `ls /tmp/dbus-wBJzoG5DeT` on the Pi; mark the `ENOENT` link proven or reopen it                                                                        | Low    | S      | Quality       |
+| 20 | Identify the `login` PAM sessions for `lars` that closed at 19:06:51 and 21:44:48                                                                      | Low    | S      | Bug           |
+| 21 | Rotate the Pi journal; confirm the "truncated, ignoring file" warning is gone                                                                          | Low    | S      | Cleanup       |
+| 22 | Run `scripts/session-start-probe.sh` at the start of the next session                                                                                  | Low    | S      | Process       |
+| 23 | Annotate §d.7 of the 18-06 report (RAM headroom is hour-dependent: 283 MB at 21:39)                                                                    | Low    | S      | Documentation |
+| 24 | Upstream note to niri (argument-less `import-environment` imports `DBUS_SESSION_BUS_ADDRESS`), only after a reproduction in a throwaway user on evo-x2 | Low    | M      | Upstream      |
+| 25 | Issues #148 #149 #150 from the 18-06 report: untouched by this session, their design stands                                                            | Medium | M      | Bug           |
 
 ## g) Questions I cannot answer myself
 
@@ -267,16 +267,16 @@ command or file. Master at the time of the acceptance run: `865fb9746`.
 
 ### Proof chain
 
-| Step | Result |
-| ---- | ------ |
-| `nix-instantiate --parse` on the edited file, in the batch of the edit | rc 0 |
-| `nix fmt -- platforms/nixos/rpi3/desktop.nix --fail-on-change` | `formatted 1 files (0 changed)` |
-| Wrapper built from the Pi config; `bash -n` on the store path | `/nix/store/m95b5q80khqkvbmdh8najwzfv80n8960-niri-autologin`, ok |
-| Detached worktree at `261997f4e`: Pi toplevel, `checks.x86_64-linux.statix`, `.deadnix` | built, rc 0 (`~/.cache/rpi3-fix/wt-build.log`) |
-| `systemctl stop greetd.service` on the Pi, 02:15:03 | `lars` user manager gone, no `lars` session, `/run/user` = `0` by 02:15:14 |
-| Deploy from the worktree, switch 02:39:32 to 02:39:49 | rc 0; only root's user activation ran; `the following new units were started: greetd.service` |
-| Second switch from master, 02:49:26 to 02:49:46, `lars` logged in | rc 0 |
-| State at 03:04 | generation 5 `nn02n4z5myyzjdymkn8rasjsf867bkn3`; no failed units (system and `lars`); `lars` broker `active/running`; manager block `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`; `dnsblockd` and `keepalived` active; `dig` OK from the Pi and from evo-x2; `MemAvailable 255652 kB` |
+| Step                                                                                    | Result                                                                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nix-instantiate --parse` on the edited file, in the batch of the edit                  | rc 0                                                                                                                                                                                                                                                                                             |
+| `nix fmt -- platforms/nixos/rpi3/desktop.nix --fail-on-change`                          | `formatted 1 files (0 changed)`                                                                                                                                                                                                                                                                  |
+| Wrapper built from the Pi config; `bash -n` on the store path                           | `/nix/store/m95b5q80khqkvbmdh8najwzfv80n8960-niri-autologin`, ok                                                                                                                                                                                                                                 |
+| Detached worktree at `261997f4e`: Pi toplevel, `checks.x86_64-linux.statix`, `.deadnix` | built, rc 0 (`~/.cache/rpi3-fix/wt-build.log`)                                                                                                                                                                                                                                                   |
+| `systemctl stop greetd.service` on the Pi, 02:15:03                                     | `lars` user manager gone, no `lars` session, `/run/user` = `0` by 02:15:14                                                                                                                                                                                                                       |
+| Deploy from the worktree, switch 02:39:32 to 02:39:49                                   | rc 0; only root's user activation ran; `the following new units were started: greetd.service`                                                                                                                                                                                                    |
+| Second switch from master, 02:49:26 to 02:49:46, `lars` logged in                       | rc 0                                                                                                                                                                                                                                                                                             |
+| State at 03:04                                                                          | generation 5 `nn02n4z5myyzjdymkn8rasjsf867bkn3`; no failed units (system and `lars`); `lars` broker `active/running`; manager block `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus`; `dnsblockd` and `keepalived` active; `dig` OK from the Pi and from evo-x2; `MemAvailable 255652 kB` |
 
 ### New finding: niri runs, but has no outputs
 
@@ -302,20 +302,20 @@ on the Pi ships `vc4_dri.so`; why the EGL device is software anyway was not dete
 
 ### (f) after this half
 
-| Item | State |
-| ---- | ----- |
-| 1, 2, 3 (stop loop, clean the block, prove a switch) | Done live; 2 fell out of 1 (the manager exits with the session) |
-| 4, 5 (the edit, the proof in a worktree) | Done, `261997f4e` |
-| 6 (niri's exit reason) | Answered: the session starts; the compositor's remaining problem is the new finding |
-| 7 (greetd on or off) | Owner decision, see above |
-| 8 (greetd start limit) | Not done; moot while the session is stable |
-| 9, 10 (deploy script triage block, one log per attempt) | Harvested: queue row and `docs/todo/services.md` |
-| 11 (probe prints greetd `NRestarts`) | Only the runbook's verify block gained the line; the script is unchanged |
-| 12 (guard against `dbus-run-session`) | Deliberately not built: an assertion in the file that defines the wrapper would only test its own text. The rule is in `docs/agents/desktop.md` |
-| 13, 14 (docs) | Done: `docs/services/rpi3-dns.md` (defect, exit 4, verify block, probe rule, desktop state) and one bullet in `docs/agents/desktop.md` instead of `systemd.md` |
-| 15 (runbook verify block) | Partly: units, both `dig` answers, NTP and memory were read; `sops-install-secrets` and the voltage grep were not |
-| 16 (re-prove master's Pi toplevel) | Done: master `865fb9746` built the same toplevel `nn02n4z5...` |
-| 17 to 25 | Not done. 19 is moot (the manager that held the dead address exited) |
+| Item                                                    | State                                                                                                                                                          |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1, 2, 3 (stop loop, clean the block, prove a switch)    | Done live; 2 fell out of 1 (the manager exits with the session)                                                                                                |
+| 4, 5 (the edit, the proof in a worktree)                | Done, `261997f4e`                                                                                                                                              |
+| 6 (niri's exit reason)                                  | Answered: the session starts; the compositor's remaining problem is the new finding                                                                            |
+| 7 (greetd on or off)                                    | Owner decision, see above                                                                                                                                      |
+| 8 (greetd start limit)                                  | Not done; moot while the session is stable                                                                                                                     |
+| 9, 10 (deploy script triage block, one log per attempt) | Harvested: queue row and `docs/todo/services.md`                                                                                                               |
+| 11 (probe prints greetd `NRestarts`)                    | Only the runbook's verify block gained the line; the script is unchanged                                                                                       |
+| 12 (guard against `dbus-run-session`)                   | Deliberately not built: an assertion in the file that defines the wrapper would only test its own text. The rule is in `docs/agents/desktop.md`                |
+| 13, 14 (docs)                                           | Done: `docs/services/rpi3-dns.md` (defect, exit 4, verify block, probe rule, desktop state) and one bullet in `docs/agents/desktop.md` instead of `systemd.md` |
+| 15 (runbook verify block)                               | Partly: units, both `dig` answers, NTP and memory were read; `sops-install-secrets` and the voltage grep were not                                              |
+| 16 (re-prove master's Pi toplevel)                      | Done: master `865fb9746` built the same toplevel `nn02n4z5...`                                                                                                 |
+| 17 to 25                                                | Not done. 19 is moot (the manager that held the dead address exited)                                                                                           |
 
 Queue: one row closed ("rpi3-dns full-toplevel eval", both surfaces; this deploy did its ask), one row minted
 ("rpi3-deploy.sh: on a failed switch print a triage block and keep one log per attempt"), one decision row in the

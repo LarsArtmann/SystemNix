@@ -8,17 +8,17 @@ Both moves are in master and proven once on the ported change set: `hermes-agent
 
 ## 1. What happened in this session (after the wait order)
 
-| Step | Outcome | Evidence |
-| --- | --- | --- |
-| Draft report links re-pointed | 6 links in 4 files now name the 21:38 report; the 19:55 draft is gone | `rg -c` 1 + 1 + 2 + 2 |
-| Final proof, quiescence-gated | gate opened 23:28:59 after 50 min of storm; keep-going toplevel build rc=0 (2m30s), hermes VM test rc=0, `CASES=inputpin` 4 passed / 0 failed | `~/.cache/pin-update/final-proof-2/{status.log,final-toplevel.log,final-vmtest.log,final-inputpin-cases.log,final.diff}` (diff md5 `9c8e88222bffd36dfac569f9e90e5f3b`) |
-| Store read after the build | toplevel output valid (`9lc1ry00…`), its closure references `qmd-2.9.0-gpu` (`mlkz2h1i…`) and the hermes env | `nix-store -qR` filtered |
-| Port | `git apply` of 12 of 13 files clean; `FEATURES.md` refused, its two rows replaced by hand and compared line for line | `0f40d677b` (daemon) for the eval-forced files; later daemon commits for the docs |
-| Master eval | rc=0, trace = `nixpkgs-hermes`, `paperless-gpt-src`, `qmd v2.9.0`; `flake.lock` md5 `c06d43a806683a2c47eca0aad94928ed` equals the proven worktree's | `~/.cache/pin-update/master-verify/eval.log` |
-| Formatter, parse | `nix fmt --fail-on-change` rc=0 on the four Nix files; `nix-instantiate --parse` ok; `bash -n` ok | |
-| TODO gate | rc=0, no WARN naming my rows; 153 unharvested §f reports fleet-wide | `~/.cache/pin-update/master-verify/todo-gate.log` |
-| Docs | CHANGELOG top entry; addendum at the top of `docs/status/README.md`; `pkgs/systemnix-lint/README.md:24` `hermes-bump.yml:43` → `:70` | in tree |
-| Cleanup | `wt-final`, `wt-hermes`, `wt-qmd` removed; logs kept in `~/.cache/pin-update/` | `git worktree list` |
+| Step                          | Outcome                                                                                                                                             | Evidence                                                                                                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Draft report links re-pointed | 6 links in 4 files now name the 21:38 report; the 19:55 draft is gone                                                                               | `rg -c` 1 + 1 + 2 + 2                                                                                                                                                  |
+| Final proof, quiescence-gated | gate opened 23:28:59 after 50 min of storm; keep-going toplevel build rc=0 (2m30s), hermes VM test rc=0, `CASES=inputpin` 4 passed / 0 failed       | `~/.cache/pin-update/final-proof-2/{status.log,final-toplevel.log,final-vmtest.log,final-inputpin-cases.log,final.diff}` (diff md5 `9c8e88222bffd36dfac569f9e90e5f3b`) |
+| Store read after the build    | toplevel output valid (`9lc1ry00…`), its closure references `qmd-2.9.0-gpu` (`mlkz2h1i…`) and the hermes env                                        | `nix-store -qR` filtered                                                                                                                                               |
+| Port                          | `git apply` of 12 of 13 files clean; `FEATURES.md` refused, its two rows replaced by hand and compared line for line                                | `0f40d677b` (daemon) for the eval-forced files; later daemon commits for the docs                                                                                      |
+| Master eval                   | rc=0, trace = `nixpkgs-hermes`, `paperless-gpt-src`, `qmd v2.9.0`; `flake.lock` md5 `c06d43a806683a2c47eca0aad94928ed` equals the proven worktree's | `~/.cache/pin-update/master-verify/eval.log`                                                                                                                           |
+| Formatter, parse              | `nix fmt --fail-on-change` rc=0 on the four Nix files; `nix-instantiate --parse` ok; `bash -n` ok                                                   |                                                                                                                                                                        |
+| TODO gate                     | rc=0, no WARN naming my rows; 153 unharvested §f reports fleet-wide                                                                                 | `~/.cache/pin-update/master-verify/todo-gate.log`                                                                                                                      |
+| Docs                          | CHANGELOG top entry; addendum at the top of `docs/status/README.md`; `pkgs/systemnix-lint/README.md:24` `hermes-bump.yml:43` → `:70`                | in tree                                                                                                                                                                |
+| Cleanup                       | `wt-final`, `wt-hermes`, `wt-qmd` removed; logs kept in `~/.cache/pin-update/`                                                                      | `git worktree list`                                                                                                                                                    |
 
 ## a) Fully done
 

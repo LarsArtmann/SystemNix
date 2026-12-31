@@ -8,22 +8,22 @@
 
 Verified in this session, each by the command named:
 
-| # | Claim | Command and result |
-| --- | --- | --- |
-| 1 | The ai-meter Go module builds and vets | `go build ./... && go vet ./...` in `pkgs/ai-meter`: rc=0 (`~/.cache/aimeter/gate2.log`, 11:31) |
-| 2 | The whole suite passes under the race detector, three times over | `go test -race -count=3 ./...`: `ok github.com/larsartmann/systemnix/ai-meter 16.680s`, rc=0 (same log). 83 test functions in the module, 35 of them in the two admission test files |
-| 3 | The proxy end-to-end tests pass | `go test -race -count=1 -run TestProxy -v`: 30 PASS lines (tests and subtests), rc=0 (`~/.cache/aimeter/proxy-e2e.log`) |
-| 4 | The linter is clean | `BUILDFLOW_NO_RESULT_CACHE=1 buildflow -s "golangci-lint [pkgs/ai-meter]" -v`: `golangci-lint> 0 issues`, rc=0 |
-| 5 | The new tests can fail | 10 one-line mutations of the admission code, each on a copy under `~/.cache/aimeter-neuter/`; every one made its test FAIL (table in section a) |
-| 6 | The zai upstream carries the admission block the plan names | `nix eval --raw .#nixosConfigurations.evo-x2.config.sops.templates."ai-meter-config".content`, compared with python3: `EQUALS PLAN BLOCK: True`, `gated: ['zai']` |
-| 7 | The tree evaluates | `nix flake check --no-build`: rc=0, `all checks passed!`, at 11:42:48, tree `984ebd102` (`~/.cache/aimeter/t04-1.log`) |
-| 8 | The existing VM test builds and passes | `nix build .#checks.x86_64-linux.ai-meter-vm --no-link -L`: rc=0 at 11:43:26, same tree |
-| 9 | The pre-deploy gate passes | `bash scripts/pre-deploy-check.sh`: rc=0 at 11:51:19, same tree |
-| 10 | Who calls z.ai through the proxy, and how often it is rejected | last 80 MB of `/var/lib/ai-meter/usage.jsonl` (2026-11-14T06:50Z to 2026-11-25T10:33Z): `crush` 236,749 calls, 40,572 answered 429 (17.1%); `cvagent` 734 calls, 430 answered 429 (58.6%). No other client |
-| 11 | Admission control is NOT running | `journalctl -u ai-meter -b 0`: the unit logs `proxy listening` and nothing about admission; `:8108/metrics` at 17:31 carries no `ai_meter_admission_*`, no `ai_meter_quota_exhausted`, no `ai_meter_upstream_rejections_total` |
-| 12 | The host runs an older generation than the newest one | `readlink /run/current-system` is `gwfgxm1v...`, which is the target of `system-1029-link`; `system-1030-link` points at `hggziryw...` |
-| 13 | The host rebooted twice during the session | `journalctl --list-boots`: boot `b4931451` ended 08:57:47, boot `8b31b428` ran 08:58:54 to 11:05:51, boot `0737ecd7` runs since 11:06:51 |
-| 14 | The repo name is free and the credentials work | `gh auth status` (account LarsArtmann, scope `repo`); `git ls-remote forgejo@evo-x2.home.lan:lars/ai-meter.git` answers `Cannot find repository`; `gh repo view LarsArtmann/ai-meter` answers not found; `~/projects/ai-meter` does not exist |
+| #  | Claim                                                            | Command and result                                                                                                                                                                                                                            |
+| -- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | The ai-meter Go module builds and vets                           | `go build ./... && go vet ./...` in `pkgs/ai-meter`: rc=0 (`~/.cache/aimeter/gate2.log`, 11:31)                                                                                                                                               |
+| 2  | The whole suite passes under the race detector, three times over | `go test -race -count=3 ./...`: `ok github.com/larsartmann/systemnix/ai-meter 16.680s`, rc=0 (same log). 83 test functions in the module, 35 of them in the two admission test files                                                          |
+| 3  | The proxy end-to-end tests pass                                  | `go test -race -count=1 -run TestProxy -v`: 30 PASS lines (tests and subtests), rc=0 (`~/.cache/aimeter/proxy-e2e.log`)                                                                                                                       |
+| 4  | The linter is clean                                              | `BUILDFLOW_NO_RESULT_CACHE=1 buildflow -s "golangci-lint [pkgs/ai-meter]" -v`: `golangci-lint> 0 issues`, rc=0                                                                                                                                |
+| 5  | The new tests can fail                                           | 10 one-line mutations of the admission code, each on a copy under `~/.cache/aimeter-neuter/`; every one made its test FAIL (table in section a)                                                                                               |
+| 6  | The zai upstream carries the admission block the plan names      | `nix eval --raw .#nixosConfigurations.evo-x2.config.sops.templates."ai-meter-config".content`, compared with python3: `EQUALS PLAN BLOCK: True`, `gated: ['zai']`                                                                             |
+| 7  | The tree evaluates                                               | `nix flake check --no-build`: rc=0, `all checks passed!`, at 11:42:48, tree `984ebd102` (`~/.cache/aimeter/t04-1.log`)                                                                                                                        |
+| 8  | The existing VM test builds and passes                           | `nix build .#checks.x86_64-linux.ai-meter-vm --no-link -L`: rc=0 at 11:43:26, same tree                                                                                                                                                       |
+| 9  | The pre-deploy gate passes                                       | `bash scripts/pre-deploy-check.sh`: rc=0 at 11:51:19, same tree                                                                                                                                                                               |
+| 10 | Who calls z.ai through the proxy, and how often it is rejected   | last 80 MB of `/var/lib/ai-meter/usage.jsonl` (2026-11-14T06:50Z to 2026-11-25T10:33Z): `crush` 236,749 calls, 40,572 answered 429 (17.1%); `cvagent` 734 calls, 430 answered 429 (58.6%). No other client                                    |
+| 11 | Admission control is NOT running                                 | `journalctl -u ai-meter -b 0`: the unit logs `proxy listening` and nothing about admission; `:8108/metrics` at 17:31 carries no `ai_meter_admission_*`, no `ai_meter_quota_exhausted`, no `ai_meter_upstream_rejections_total`                |
+| 12 | The host runs an older generation than the newest one            | `readlink /run/current-system` is `gwfgxm1v...`, which is the target of `system-1029-link`; `system-1030-link` points at `hggziryw...`                                                                                                        |
+| 13 | The host rebooted twice during the session                       | `journalctl --list-boots`: boot `b4931451` ended 08:57:47, boot `8b31b428` ran 08:58:54 to 11:05:51, boot `0737ecd7` runs since 11:06:51                                                                                                      |
+| 14 | The repo name is free and the credentials work                   | `gh auth status` (account LarsArtmann, scope `repo`); `git ls-remote forgejo@evo-x2.home.lan:lars/ai-meter.git` answers `Cannot find repository`; `gh repo view LarsArtmann/ai-meter` answers not found; `~/projects/ai-meter` does not exist |
 
 NOT verified here:
 
@@ -43,27 +43,27 @@ NOT verified here:
 
 ## a) FULLY DONE
 
-| What | Evidence | Files |
-| --- | --- | --- |
-| Plan marked as executing (twin-executor tombstone) | commit `5db2bdb7e`; the header word changed from Written to Created because `scripts/plan-marker.sh` anchors on that line | the plan file |
-| T01: `admission` block on the zai upstream, with the evidence from the plan in its comment | scope row 6 | `modules/nixos/services/ai-meter.nix` |
-| T02 and T03: 12 end-to-end tests of the proxy: 10 against a gated fake upstream, 2 against an ungated one | scope rows 2 and 3 | `pkgs/ai-meter/admission_proxy_test.go` (new, 711 lines) |
-| 5 new unit tests and one rewritten: queue ordered by first arrival, first arrival kept for a resent call, ring of arrivals bounded, a raised allowance goes to the longest waiting call, wait time counted once per call, the arrival key tells clients and bodies apart | scope row 2 | `pkgs/ai-meter/admission_test.go` |
-| Pre-deploy battery for T04.1 | scope rows 7 to 9 | none |
-| T08.1 premises | scope row 14 | none |
+| What                                                                                                                                                                                                                                                                     | Evidence                                                                                                                  | Files                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Plan marked as executing (twin-executor tombstone)                                                                                                                                                                                                                       | commit `5db2bdb7e`; the header word changed from Written to Created because `scripts/plan-marker.sh` anchors on that line | the plan file                                            |
+| T01: `admission` block on the zai upstream, with the evidence from the plan in its comment                                                                                                                                                                               | scope row 6                                                                                                               | `modules/nixos/services/ai-meter.nix`                    |
+| T02 and T03: 12 end-to-end tests of the proxy: 10 against a gated fake upstream, 2 against an ungated one                                                                                                                                                                | scope rows 2 and 3                                                                                                        | `pkgs/ai-meter/admission_proxy_test.go` (new, 711 lines) |
+| 5 new unit tests and one rewritten: queue ordered by first arrival, first arrival kept for a resent call, ring of arrivals bounded, a raised allowance goes to the longest waiting call, wait time counted once per call, the arrival key tells clients and bodies apart | scope row 2                                                                                                               | `pkgs/ai-meter/admission_test.go`                        |
+| Pre-deploy battery for T04.1                                                                                                                                                                                                                                             | scope rows 7 to 9                                                                                                         | none                                                     |
+| T08.1 premises                                                                                                                                                                                                                                                           | scope row 14                                                                                                              | none                                                     |
 
 Defects found by re-reading the code, all fixed, and the test that now holds each one:
 
-| # | Defect | Origin | Caught by |
-| --- | --- | --- | --- |
+| # | Defect                                                                                                                                                                                   | Origin                                          | Caught by                                                                              |
+| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
 | 1 | After the proxy replayed a final 429 it fell back into the retry loop instead of returning: a call that gave up kept being sent to the upstream in a tight loop until its budget ran out | this session (a `return` dropped in a refactor) | `TestProxyAdmissionGivesUpAfterTheLastRetry` (it hung for the full test timeout first) |
-| 2 | The `Retry-After` of the quota circuit was always `1`: the subtraction was inverted, so clients were told to return in one second during a lockout hours long | planning session | `TestProxyAdmissionOpensACircuitWhileTheQuotaIsSpent` |
-| 3 | The upstream response body was no longer closed on the success path (a stream that ends in a read error leaked its connection) | planning session | not held by a test; fixed by restoring the `defer` |
-| 4 | The wait metric added a call's whole waiting time again on every later wait | planning session | `TestPendingWaitsAreCountedOncePerCallHoweverOftenItWaits` |
-| 5 | A call that ran out of budget in the queue recorded `queue_ms` 0 | planning session | `TestProxyAdmissionSendsBackACallThatOutlivesItsWaitBudget` |
-| 6 | The test clock started at a fixed date (2026-11-25 12:00 UTC); after that moment four tests would have failed on every run | planning session | the clock now starts one hour ahead of the real one |
-| 7 | The new `kept_arrival` metric family was written with a literal `\n`, gluing its lines onto one and breaking the exposition | this session (a failed edit's parameters) | `TestProxyAdmissionACallTheClientSendsAgainKeepsItsPlace` |
-| 8 | A raised allowance could be taken by a brand-new arrival while older calls kept waiting | planning session (design) | `TestGateARaisedAllowanceGoesToTheLongestWaitingCall` |
+| 2 | The `Retry-After` of the quota circuit was always `1`: the subtraction was inverted, so clients were told to return in one second during a lockout hours long                            | planning session                                | `TestProxyAdmissionOpensACircuitWhileTheQuotaIsSpent`                                  |
+| 3 | The upstream response body was no longer closed on the success path (a stream that ends in a read error leaked its connection)                                                           | planning session                                | not held by a test; fixed by restoring the `defer`                                     |
+| 4 | The wait metric added a call's whole waiting time again on every later wait                                                                                                              | planning session                                | `TestPendingWaitsAreCountedOncePerCallHoweverOftenItWaits`                             |
+| 5 | A call that ran out of budget in the queue recorded `queue_ms` 0                                                                                                                         | planning session                                | `TestProxyAdmissionSendsBackACallThatOutlivesItsWaitBudget`                            |
+| 6 | The test clock started at a fixed date (2026-11-25 12:00 UTC); after that moment four tests would have failed on every run                                                               | planning session                                | the clock now starts one hour ahead of the real one                                    |
+| 7 | The new `kept_arrival` metric family was written with a literal `\n`, gluing its lines onto one and breaking the exposition                                                              | this session (a failed edit's parameters)       | `TestProxyAdmissionACallTheClientSendsAgainKeepsItsPlace`                              |
+| 8 | A raised allowance could be taken by a brand-new arrival while older calls kept waiting                                                                                                  | planning session (design)                       | `TestGateARaisedAllowanceGoesToTheLongestWaitingCall`                                  |
 
 Two behavior changes came with the fixes and are not spelled out in the plan:
 
@@ -82,23 +82,23 @@ Cost: about 60 lines in `admission.go`, a SHA-256 of each request body to a gate
 
 ## b) PARTIALLY DONE
 
-| Item | What works | What is open | Blocker | Effort left |
-| --- | --- | --- | --- | --- |
-| T04 deploy and prove live | Pre-deploy battery green (rows 7 to 9) | Deploy not fired; journal line, metrics after 15 min, the 2-hour 429 share all missing | "Then wait for instructions"; plus the generation state in section d | S for the deploy and the checks; 2 h of waiting for the proof |
-| Docs for admission control | Nothing written | Runbook section, CHANGELOG entry, domain terms, pacer decision row, alert row, hand-off note to the dashboard rewrite (all of T07) | Not reached | M |
-| Commit messages | Everything is committed | My work sits in daemon commits named `chore: auto-commit N changed file(s)`, mixed with other sessions' files; no commit describes it; nothing pushed | Amending would absorb other sessions' files | S, by a pathspec commit of the remaining work and a status pointer |
-| Plan file | Tombstone present | The plan does not describe the arrival-order queue, the new outcome names or the new metric | Not written back | S |
+| Item                       | What works                             | What is open                                                                                                                                          | Blocker                                                              | Effort left                                                        |
+| -------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| T04 deploy and prove live  | Pre-deploy battery green (rows 7 to 9) | Deploy not fired; journal line, metrics after 15 min, the 2-hour 429 share all missing                                                                | "Then wait for instructions"; plus the generation state in section d | S for the deploy and the checks; 2 h of waiting for the proof      |
+| Docs for admission control | Nothing written                        | Runbook section, CHANGELOG entry, domain terms, pacer decision row, alert row, hand-off note to the dashboard rewrite (all of T07)                    | Not reached                                                          | M                                                                  |
+| Commit messages            | Everything is committed                | My work sits in daemon commits named `chore: auto-commit N changed file(s)`, mixed with other sessions' files; no commit describes it; nothing pushed | Amending would absorb other sessions' files                          | S, by a pathspec commit of the remaining work and a status pointer |
+| Plan file                  | Tombstone present                      | The plan does not describe the arrival-order queue, the new outcome names or the new metric                                                           | Not written back                                                     | S                                                                  |
 
 ## c) NOT STARTED
 
-| Plan task | What it is | Why not |
-| --- | --- | --- |
-| T04.2 to T04.5 | Deploy, anchor check, journal, metrics, 2-hour proof | Waiting for the go |
-| T05 | Format check, checks green, one new negative leg in `scripts/negative-test-lints.sh` | Ordered after the deploy |
-| T06 | Two VM subtests for admission in `tests/test-ai-meter.nix` | Ordered after the deploy |
-| T07 | Admission docs and the credit-pacer decision row | Ordered after the deploy |
-| T08.2 to T08.4 | Create the Forgejo repo and the GitHub twin, register in `forgejo.canonicalRepos`, `meta set` | Only the premises were checked |
-| T09 to T18 | History split, repo scaffolding, repo flake, module path, SystemNix input, call-site switch, parity deploy, removal of the in-tree source, docs, follow-up rows | The repo lane was not started |
+| Plan task      | What it is                                                                                                                                                      | Why not                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| T04.2 to T04.5 | Deploy, anchor check, journal, metrics, 2-hour proof                                                                                                            | Waiting for the go             |
+| T05            | Format check, checks green, one new negative leg in `scripts/negative-test-lints.sh`                                                                            | Ordered after the deploy       |
+| T06            | Two VM subtests for admission in `tests/test-ai-meter.nix`                                                                                                      | Ordered after the deploy       |
+| T07            | Admission docs and the credit-pacer decision row                                                                                                                | Ordered after the deploy       |
+| T08.2 to T08.4 | Create the Forgejo repo and the GitHub twin, register in `forgejo.canonicalRepos`, `meta set`                                                                   | Only the premises were checked |
+| T09 to T18     | History split, repo scaffolding, repo flake, module path, SystemNix input, call-site switch, parity deploy, removal of the in-tree source, docs, follow-up rows | The repo lane was not started  |
 
 That is 15 of 18 plan tasks not started, 3 done, 1 at its first step.
 
@@ -184,38 +184,38 @@ Honest answers to the review questions, then what follows from them.
 
 Ranked by impact. The first four decide whether today's work reaches the user.
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Decide the generation: anchor the running 1029, or deploy the current tree (which carries 1030's content and more) | Critical | S | Decision |
-| 2 | T04.2: deploy through `scripts/deploy-when-quiescent.sh --fire`, read `/var/log/systemnix-deploys/<ts>.log` | Critical | S | Deploy |
-| 3 | T04.3: anchor check (`readlink /run/current-system` equals the newest `system-N-link`), `journalctl -u ai-meter` shows `admission control enabled` with `max_concurrency 8` | Critical | S | Verify |
-| 4 | T04.4 and T04.5: admission series present after 15 min; client-visible 429 share on zai over 2 h against the 16.9% baseline; `attempts` and `admission` in the ledger | Critical | M | Verify |
-| 5 | Find out why the 11:05 boot chose 1029 (`bootctl status`, boot entries, boot counting) and who rebooted at 08:57 and 11:05; if 08:57 was not ordered, it is a freeze | High | M | Stability |
-| 6 | Read `ai_meter_admission_kept_arrival_total` after the first sent-back call: it proves or refutes that crush resends identical bytes | High | S | Verify |
-| 7 | Add a flake check that runs the whole Go suite of ai-meter | High | S | Quality |
-| 8 | T07.1: runbook section "Admission control" (what, why, knobs, how to read the families, traps, the arrival-order rule) | High | M | Documentation |
-| 9 | T06: two VM subtests (queued calls all 200 with upstream peak 1; an absorbed 429 never reaches the client), plus a neutered copy that turns one red | High | M | Quality |
-| 10 | T05.3: permanent negative leg that removes the `retryable_codes is required` refusal and must fail the Go-test check | High | S | Quality |
-| 11 | Exposition well-formedness test for `/metrics` | Medium | S | Quality |
-| 12 | T07.3: `[decision]` row for the credit pacer (55 five-hour lockouts in 30 days) and an alert row for `gave_up` and `timeout` | Medium | S | Documentation |
-| 13 | T07.4: hand-off note naming the admission families for the dashboard rewrite (that session owns the dashboard JSON) | Medium | S | Documentation |
-| 14 | Write the arrival-order queue, the outcome names and the new family into the plan file | Medium | S | Documentation |
-| 15 | T07.2: CHANGELOG entry and domain terms (admission control, allowance, absorbed, quota circuit). Re-read `docs/DOMAIN_LANGUAGE.md` first: another session modified it today | Medium | S | Documentation |
-| 16 | cvagent: why 58.6% of its z.ai calls are rejected (734 calls in 11 days); confirm the share drops after the deploy | Medium | S | Bug |
-| 17 | T08.2 to T08.4: create the Forgejo repo (private) and the GitHub twin, add `ai-meter` to `forgejo.canonicalRepos`, `meta set --project ai-meter` | Medium | S | Feature |
-| 18 | T09: `git subtree split --prefix=pkgs/ai-meter`, verify 31 commits and an empty tree diff, clone to `~/projects/ai-meter`, push to both remotes | Medium | S | Feature |
-| 19 | T10: repo scaffolding (LICENSE, README, AGENTS.md, STACK.md, CHANGELOG, FEATURES, ROADMAP, TODO_LIST, CONTRIBUTING, SECURITY, tooling, domain language) | Medium | L | Feature |
-| 20 | T11: flake in the new repo (package, checks with `go test`, devShell, treefmt) and a green `buildflow --build-mode dev` | Medium | M | Feature |
-| 21 | T12: module path `github.com/LarsArtmann/ai-meter`, no build artifacts tracked, same metric families from both builds | Medium | S | Feature |
-| 22 | T13: SystemNix input `ai-meter` with the two follows; float the lock with `nix flake update ai-meter` | Medium | S | Feature |
-| 23 | T14: call sites on the input; the two sed-in-place negative legs moved onto a copy | Medium | M | Refactor |
-| 24 | T15: parity proof (same VM subtests, same `-help`, closure references the input source) and deploy | Medium | M | Deploy |
-| 25 | T16: remove `pkgs/ai-meter/` with `trash`, fix every path reference, re-point the four queue rows and their library twins | Medium | S | Cleanup |
-| 26 | T17: runbook header, data-ownership row, CHANGELOG, status report, `plan-marker.sh done` | Medium | M | Documentation |
-| 27 | T18: rows for the CI deploy key, the toolchain floor and the `v0.2.0` cut | Low | S | Documentation |
-| 28 | gofmt `pkgs/ai-meter/usage_test.go` | Low | S | Cleanup |
-| 29 | A boot-time warning (unit plus alert) when the running generation is not the newest, so a reverted deploy is seen in minutes, not in a status report | Medium | S | Stability |
-| 30 | Commit the remaining plan work with pathspec commits that say what they are; decide whether `master` gets pushed (ahead 10) | Low | S | Cleanup |
+| #  | Task                                                                                                                                                                        | Impact   | Effort | Category      |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Decide the generation: anchor the running 1029, or deploy the current tree (which carries 1030's content and more)                                                          | Critical | S      | Decision      |
+| 2  | T04.2: deploy through `scripts/deploy-when-quiescent.sh --fire`, read `/var/log/systemnix-deploys/<ts>.log`                                                                 | Critical | S      | Deploy        |
+| 3  | T04.3: anchor check (`readlink /run/current-system` equals the newest `system-N-link`), `journalctl -u ai-meter` shows `admission control enabled` with `max_concurrency 8` | Critical | S      | Verify        |
+| 4  | T04.4 and T04.5: admission series present after 15 min; client-visible 429 share on zai over 2 h against the 16.9% baseline; `attempts` and `admission` in the ledger       | Critical | M      | Verify        |
+| 5  | Find out why the 11:05 boot chose 1029 (`bootctl status`, boot entries, boot counting) and who rebooted at 08:57 and 11:05; if 08:57 was not ordered, it is a freeze        | High     | M      | Stability     |
+| 6  | Read `ai_meter_admission_kept_arrival_total` after the first sent-back call: it proves or refutes that crush resends identical bytes                                        | High     | S      | Verify        |
+| 7  | Add a flake check that runs the whole Go suite of ai-meter                                                                                                                  | High     | S      | Quality       |
+| 8  | T07.1: runbook section "Admission control" (what, why, knobs, how to read the families, traps, the arrival-order rule)                                                      | High     | M      | Documentation |
+| 9  | T06: two VM subtests (queued calls all 200 with upstream peak 1; an absorbed 429 never reaches the client), plus a neutered copy that turns one red                         | High     | M      | Quality       |
+| 10 | T05.3: permanent negative leg that removes the `retryable_codes is required` refusal and must fail the Go-test check                                                        | High     | S      | Quality       |
+| 11 | Exposition well-formedness test for `/metrics`                                                                                                                              | Medium   | S      | Quality       |
+| 12 | T07.3: `[decision]` row for the credit pacer (55 five-hour lockouts in 30 days) and an alert row for `gave_up` and `timeout`                                                | Medium   | S      | Documentation |
+| 13 | T07.4: hand-off note naming the admission families for the dashboard rewrite (that session owns the dashboard JSON)                                                         | Medium   | S      | Documentation |
+| 14 | Write the arrival-order queue, the outcome names and the new family into the plan file                                                                                      | Medium   | S      | Documentation |
+| 15 | T07.2: CHANGELOG entry and domain terms (admission control, allowance, absorbed, quota circuit). Re-read `docs/DOMAIN_LANGUAGE.md` first: another session modified it today | Medium   | S      | Documentation |
+| 16 | cvagent: why 58.6% of its z.ai calls are rejected (734 calls in 11 days); confirm the share drops after the deploy                                                          | Medium   | S      | Bug           |
+| 17 | T08.2 to T08.4: create the Forgejo repo (private) and the GitHub twin, add `ai-meter` to `forgejo.canonicalRepos`, `meta set --project ai-meter`                            | Medium   | S      | Feature       |
+| 18 | T09: `git subtree split --prefix=pkgs/ai-meter`, verify 31 commits and an empty tree diff, clone to `~/projects/ai-meter`, push to both remotes                             | Medium   | S      | Feature       |
+| 19 | T10: repo scaffolding (LICENSE, README, AGENTS.md, STACK.md, CHANGELOG, FEATURES, ROADMAP, TODO_LIST, CONTRIBUTING, SECURITY, tooling, domain language)                     | Medium   | L      | Feature       |
+| 20 | T11: flake in the new repo (package, checks with `go test`, devShell, treefmt) and a green `buildflow --build-mode dev`                                                     | Medium   | M      | Feature       |
+| 21 | T12: module path `github.com/LarsArtmann/ai-meter`, no build artifacts tracked, same metric families from both builds                                                       | Medium   | S      | Feature       |
+| 22 | T13: SystemNix input `ai-meter` with the two follows; float the lock with `nix flake update ai-meter`                                                                       | Medium   | S      | Feature       |
+| 23 | T14: call sites on the input; the two sed-in-place negative legs moved onto a copy                                                                                          | Medium   | M      | Refactor      |
+| 24 | T15: parity proof (same VM subtests, same `-help`, closure references the input source) and deploy                                                                          | Medium   | M      | Deploy        |
+| 25 | T16: remove `pkgs/ai-meter/` with `trash`, fix every path reference, re-point the four queue rows and their library twins                                                   | Medium   | S      | Cleanup       |
+| 26 | T17: runbook header, data-ownership row, CHANGELOG, status report, `plan-marker.sh done`                                                                                    | Medium   | M      | Documentation |
+| 27 | T18: rows for the CI deploy key, the toolchain floor and the `v0.2.0` cut                                                                                                   | Low      | S      | Documentation |
+| 28 | gofmt `pkgs/ai-meter/usage_test.go`                                                                                                                                         | Low      | S      | Cleanup       |
+| 29 | A boot-time warning (unit plus alert) when the running generation is not the newest, so a reverted deploy is seen in minutes, not in a status report                        | Medium   | S      | Stability     |
+| 30 | Commit the remaining plan work with pathspec commits that say what they are; decide whether `master` gets pushed (ahead 10)                                                 | Low      | S      | Cleanup       |
 
 Items 1 to 4 and 8 to 16 belong to the executing session (this one) and are not put in the queue.
 
@@ -231,12 +231,12 @@ Nothing from section f was written into `TODO_LIST.md` or the domain libraries, 
 
 ## Timeline of the session
 
-| Time (CET) | Event |
-| --- | --- |
-| 06:21 | Session start on boot `b4931451`, tree `07b83e5a1`, tombstone written and committed (`5db2bdb7e`) |
-| 06:22 to 06:40 | Re-read of the admission code, first fixes, unit tests, lint and race run green |
-| 08:57 | Boot `b4931451` ends; its last lines are request logs |
+| Time (CET)     | Event                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 06:21          | Session start on boot `b4931451`, tree `07b83e5a1`, tombstone written and committed (`5db2bdb7e`)                             |
+| 06:22 to 06:40 | Re-read of the admission code, first fixes, unit tests, lint and race run green                                               |
+| 08:57          | Boot `b4931451` ends; its last lines are request logs                                                                         |
 | 11:02 to 11:33 | End-to-end tests written; infinite loop found and fixed; exposition bug found and fixed; 10 mutations proven; full gate green |
-| 11:05 | Boot `8b31b428` ends with an orderly shutdown; boot `0737ecd7` starts 11:06:51 on gen 1029 |
-| 11:36 to 11:51 | Pre-deploy battery green on tree `984ebd102` |
-| 17:31 | This report. Nothing deployed, nothing pushed |
+| 11:05          | Boot `8b31b428` ends with an orderly shutdown; boot `0737ecd7` starts 11:06:51 on gen 1029                                    |
+| 11:36 to 11:51 | Pre-deploy battery green on tree `984ebd102`                                                                                  |
+| 17:31          | This report. Nothing deployed, nothing pushed                                                                                 |

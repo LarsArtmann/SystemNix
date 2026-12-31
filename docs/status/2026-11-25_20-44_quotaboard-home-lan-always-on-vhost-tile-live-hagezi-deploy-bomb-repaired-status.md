@@ -40,19 +40,19 @@
 7. **HaGeZi deploy bomb — root cause fixed and hashes restored** (`5d1674211`): `scripts/dns-update.sh` derives the HaGeZi base from the file (`extract_hagezi_base`, comment lines ignored, unpinned refs extract empty → loud error), 3 new selftest cases (11/11 green), the 8 wrong hash lines restored — all 6 build got-hashes match, file byte-identical to `c7fb34007^`. Workflow `.github/workflows/dns-blocklist-drift.yml` re-documented (it is a REPAIR pass now) and the stale GitLab claim in `docs/services/dnsblockd.md` corrected.
 8. **Live verification (20:45–20:47):**
 
-| Probe | Result |
-| --- | --- |
-| Unit file `~/.config/systemd/user/quotaboard.service` | `[Install] WantedBy=default.target`; `default.target.wants/quotaboard.service` symlink dated 19:05; old `graphical-session.target.wants` link gone |
-| Unit state | `active`, ActiveEnterTimestamp 19:05:13 CET; `graphical-session.target` active only since 19:57:35 |
-| Listener | `127.0.0.1:8791` LISTEN |
-| Loopback `/health/ready` | 200 `{"status":"up"}` |
-| Loopback `/api/quotas` | 200, real providers (`"mock":false` on `/version`, zai `state: ok`, fresh `generatedAt`) |
-| `https://quotaboard.home.lan` via `192.168.1.150:443` + SNI | `/health`, `/`, `/api/quotas`, `/favicon.svg` all 200; TLS 1.3; `-Server` header suppressed |
-| `/etc/caddy/vhost-layers` | line 39: `protected quotaboard 8791` |
-| `/etc/papdashboard/services.json` | tile `AI / Quotaboard / https://quotaboard.home.lan / quotaboard.svg` |
-| `https://dash.home.lan/icons/quotaboard.svg` | 200 `image/svg+xml`, 290 bytes |
-| Anchors | running = profile = `preferred` entry on `/boot` AND `/boot-mirror` (`init=/nix/store/6q9jp84a…`) |
-| Mock-mode pre-deploy probe | vHost `Host` + same-origin `POST /refresh` → 200; cross-origin → 403 (throwaway instance on `127.0.0.1:18791`, killed afterwards, port confirmed free) |
+| Probe                                                       | Result                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Unit file `~/.config/systemd/user/quotaboard.service`       | `[Install] WantedBy=default.target`; `default.target.wants/quotaboard.service` symlink dated 19:05; old `graphical-session.target.wants` link gone     |
+| Unit state                                                  | `active`, ActiveEnterTimestamp 19:05:13 CET; `graphical-session.target` active only since 19:57:35                                                     |
+| Listener                                                    | `127.0.0.1:8791` LISTEN                                                                                                                                |
+| Loopback `/health/ready`                                    | 200 `{"status":"up"}`                                                                                                                                  |
+| Loopback `/api/quotas`                                      | 200, real providers (`"mock":false` on `/version`, zai `state: ok`, fresh `generatedAt`)                                                               |
+| `https://quotaboard.home.lan` via `192.168.1.150:443` + SNI | `/health`, `/`, `/api/quotas`, `/favicon.svg` all 200; TLS 1.3; `-Server` header suppressed                                                            |
+| `/etc/caddy/vhost-layers`                                   | line 39: `protected quotaboard 8791`                                                                                                                   |
+| `/etc/papdashboard/services.json`                           | tile `AI / Quotaboard / https://quotaboard.home.lan / quotaboard.svg`                                                                                  |
+| `https://dash.home.lan/icons/quotaboard.svg`                | 200 `image/svg+xml`, 290 bytes                                                                                                                         |
+| Anchors                                                     | running = profile = `preferred` entry on `/boot` AND `/boot-mirror` (`init=/nix/store/6q9jp84a…`)                                                      |
+| Mock-mode pre-deploy probe                                  | vHost `Host` + same-origin `POST /refresh` → 200; cross-origin → 403 (throwaway instance on `127.0.0.1:18791`, killed afterwards, port confirmed free) |
 
 ## b) PARTIALLY DONE
 

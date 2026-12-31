@@ -34,15 +34,15 @@
 
 ## 1. Where everything is
 
-| What | Where | State |
-| --- | --- | --- |
-| Step 1 removed from the battery | `scripts/pre-deploy-check.sh`, master `0165cd03c` (16:14:23) | in master, `bash -n` clean, wrapper unbuilt |
-| Battery test updated (new tripwire) | `scripts/test-deploy-pipeline.sh`, master `8cb60cd70` (16:14:23) | 107 ok / 0 FAIL, negative leg proven |
-| Re-measure paragraph | `docs/agents/nix-flakes.md` ("flake-check memory profile"), master `8f9fbdf3f` (03:25:40) | in master; its rule (1) now needs a rewording |
-| crush.db `created_at` is seconds | `AGENTS.md`, master `050cbd56a` (03:36:17) | in master |
-| The broken intermediate commit | `1fa8955b7` (15:41:27) | in history, superseded two commits later, nothing consumed it |
-| Nightly walk | nothing in the repo; design in section 4 of this report | not written |
-| Scratch artifacts | `~/.cache/flake-walk/` (`step1-replacement.txt`, `pdc.orig`, `pdc.new`, `pdc.out`, `mut-pipeline/`, `test-deploy-pipeline.out`, `a4-build.log`), `~/.cache/predeploy-flakecheck-class.txt` | outside the repo, to trash when done |
+| What                                | Where                                                                                                                                                                                      | State                                                         |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| Step 1 removed from the battery     | `scripts/pre-deploy-check.sh`, master `0165cd03c` (16:14:23)                                                                                                                               | in master, `bash -n` clean, wrapper unbuilt                   |
+| Battery test updated (new tripwire) | `scripts/test-deploy-pipeline.sh`, master `8cb60cd70` (16:14:23)                                                                                                                           | 107 ok / 0 FAIL, negative leg proven                          |
+| Re-measure paragraph                | `docs/agents/nix-flakes.md` ("flake-check memory profile"), master `8f9fbdf3f` (03:25:40)                                                                                                  | in master; its rule (1) now needs a rewording                 |
+| crush.db `created_at` is seconds    | `AGENTS.md`, master `050cbd56a` (03:36:17)                                                                                                                                                 | in master                                                     |
+| The broken intermediate commit      | `1fa8955b7` (15:41:27)                                                                                                                                                                     | in history, superseded two commits later, nothing consumed it |
+| Nightly walk                        | nothing in the repo; design in section 4 of this report                                                                                                                                    | not written                                                   |
+| Scratch artifacts                   | `~/.cache/flake-walk/` (`step1-replacement.txt`, `pdc.orig`, `pdc.new`, `pdc.out`, `mut-pipeline/`, `test-deploy-pipeline.out`, `a4-build.log`), `~/.cache/predeploy-flakecheck-class.txt` | outside the repo, to trash when done                          |
 
 ## a) FULLY DONE
 
@@ -132,41 +132,41 @@
 
 ## f) Things to get done next (33; not harvested into TODO_LIST.md, by the owner's report-then-wait order)
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Make the docs true again for the removal: `docs/agents/nix-flakes.md:154` and `:146`, `docs/services/dnsblockd.md:151`, `docs/CONTRIBUTING.md:341`, one AGENTS.md pointer | Critical | S | Documentation |
-| 2 | Build the pre-deploy-check wrapper in a calm window with the corrected command (D2) and record the store path | Critical | S | Quality |
-| 3 | Write `scripts/flake-walk.sh` per section 4 (calm gate via the admission gate, MemAvailable floor, tree-hash stamp, `--keep-going --all-systems`, verdicts, metric) | Critical | M | Feature |
-| 4 | Write `scripts/test-flake-walk.sh`: pass, partial, fail, inconclusive, killed, skip (pressure, memory floor, lock busy), cached skip, plus a classifier mutation leg | Critical | M | Quality |
-| 5 | Wire `flake-walk-selftest` in `flake/parts/checks/selftests.nix` (copy of the nix-admission-gate-selftest pattern) and build it | High | S | Quality |
-| 6 | Write `modules/nixos/services/flake-walk.nix` and enable it on evo-x2 in `platforms/nixos/system/configuration.nix` | Critical | M | Feature |
-| 7 | Re-stamp `README.md:82` and `FEATURES.md:29` for the new module (166 modules, 175 files) in the same change as item 6 | Critical | S | Documentation |
-| 8 | Add the SigNoz rule (fail verdict persists, or no finished walk in 48 h) to `_signoz-alerts.nix`; edit and `nix-instantiate --parse` in the same tool batch | High | S | Feature |
-| 9 | Write the runbook `docs/services/flake-walk.md` (verdicts, exit codes, how to run by hand, the trap that a deploy and a walk can overlap) | High | S | Documentation |
-| 10 | evo-x2 toplevel eval (`drvPath`) to prove the host assembles with the new unit and passes the eval-time audits | Critical | S | Quality |
-| 11 | One real walk under the real serviceConfig in a transient unit, only when the box is calm | Critical | M | Quality |
-| 12 | Add the FEATURES.md "Scheduled Tasks" row for the nightly walk | Medium | S | Documentation |
-| 13 | Tick `TODO_LIST.md:4101` and `docs/todo/pipeline.md:1258` as done by removal, both surfaces in one batch | Medium | S | Cleanup |
-| 14 | Harvest this section into `TODO_LIST.md` and the domain libraries (at most 3 new queue rows per session) | High | M | Documentation |
-| 15 | AGENTS.md lesson: a tracked gate script such as `pre-deploy-check.sh` is live for every session's next deploy; build the new content in scratch, read its diff, then write once | High | S | Documentation |
-| 16 | AGENTS.md lesson: `nix eval --raw` prints the pin-audit trace on stdout; take the last line | Medium | S | Documentation |
-| 17 | Monitoring docs: document the system-health top-12 process census (`system_process_mem_bytes`, ring stamps are UTC) as the first probe for "why is pid X using RAM" | High | S | Documentation |
-| 18 | Decide the hook's own whole-flake leg (question 2); if it stays, let it reuse a fresh nightly pass for an identical tree | High | M | Decision |
-| 19 | Measure the night-time MemAvailable distribution and set the walk's floor from data instead of the 30 GiB default | Medium | S | Quality |
-| 20 | Make the CI private-input auth work so CI can own the whole-flake gate (owner step) | High | M | Decision |
-| 21 | Split the walk into per-group processes (hosts, checks, tests) so the peak is one group's footprint | Medium | L | Feature |
-| 22 | Re-verify or correct the "every auto-discovered `nixosModules.<name>` standalone" clause at `docs/agents/nix-flakes.md:144` | Low | S | Documentation |
-| 23 | Re-derive or drop the README prose count "76 alert rules" | Low | S | Documentation |
-| 24 | Decide on a size or retention policy for `.crush/crush.db` (14.7 GB at 02:28, file and directory mode 0777) | Medium | S | Decision |
-| 25 | Clean stale rows from the FEATURES.md "Scheduled Tasks" table (for example "Docker prune"; Docker was removed 2026-10-08) | Low | S | Cleanup |
-| 26 | Check whether `scripts/validate.sh` is called anywhere; wire it or document it as manual | Low | S | Cleanup |
-| 27 | Add this report to `docs/status/README.md` as a live pool addendum | Low | S | Documentation |
-| 28 | Add the CHANGELOG entry for "the pre-deploy battery no longer runs the whole-flake walk" (check the house convention first) | Medium | S | Documentation |
-| 29 | Run the TODO gate (`scripts/check-todo-system.sh`) after items 13 and 14 and read its WARN counts | Medium | S | Quality |
-| 30 | After the first deployed night: read `journalctl -u flake-walk` and the `.prom` file, and confirm the timer is `waiting` | High | S | Quality |
-| 31 | Trash the scratch files in `~/.cache/flake-walk/` and `~/.cache/predeploy-flakecheck-class.txt` once items 2 to 4 are done | Low | S | Cleanup |
-| 32 | After the nightly walk has run a week: re-read its verdict distribution and drop the `doc-counts` and `features-drift` refusals from the hook if the walk covers them | Low | M | Decision |
-| 33 | Add a negative-test leg for the module (the timer must not be in `multi-user.target`'s want set; a oneshot there restarts on every switch) | Medium | S | Quality |
+| #  | Task                                                                                                                                                                            | Impact   | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Make the docs true again for the removal: `docs/agents/nix-flakes.md:154` and `:146`, `docs/services/dnsblockd.md:151`, `docs/CONTRIBUTING.md:341`, one AGENTS.md pointer       | Critical | S      | Documentation |
+| 2  | Build the pre-deploy-check wrapper in a calm window with the corrected command (D2) and record the store path                                                                   | Critical | S      | Quality       |
+| 3  | Write `scripts/flake-walk.sh` per section 4 (calm gate via the admission gate, MemAvailable floor, tree-hash stamp, `--keep-going --all-systems`, verdicts, metric)             | Critical | M      | Feature       |
+| 4  | Write `scripts/test-flake-walk.sh`: pass, partial, fail, inconclusive, killed, skip (pressure, memory floor, lock busy), cached skip, plus a classifier mutation leg            | Critical | M      | Quality       |
+| 5  | Wire `flake-walk-selftest` in `flake/parts/checks/selftests.nix` (copy of the nix-admission-gate-selftest pattern) and build it                                                 | High     | S      | Quality       |
+| 6  | Write `modules/nixos/services/flake-walk.nix` and enable it on evo-x2 in `platforms/nixos/system/configuration.nix`                                                             | Critical | M      | Feature       |
+| 7  | Re-stamp `README.md:82` and `FEATURES.md:29` for the new module (166 modules, 175 files) in the same change as item 6                                                           | Critical | S      | Documentation |
+| 8  | Add the SigNoz rule (fail verdict persists, or no finished walk in 48 h) to `_signoz-alerts.nix`; edit and `nix-instantiate --parse` in the same tool batch                     | High     | S      | Feature       |
+| 9  | Write the runbook `docs/services/flake-walk.md` (verdicts, exit codes, how to run by hand, the trap that a deploy and a walk can overlap)                                       | High     | S      | Documentation |
+| 10 | evo-x2 toplevel eval (`drvPath`) to prove the host assembles with the new unit and passes the eval-time audits                                                                  | Critical | S      | Quality       |
+| 11 | One real walk under the real serviceConfig in a transient unit, only when the box is calm                                                                                       | Critical | M      | Quality       |
+| 12 | Add the FEATURES.md "Scheduled Tasks" row for the nightly walk                                                                                                                  | Medium   | S      | Documentation |
+| 13 | Tick `TODO_LIST.md:4101` and `docs/todo/pipeline.md:1258` as done by removal, both surfaces in one batch                                                                        | Medium   | S      | Cleanup       |
+| 14 | Harvest this section into `TODO_LIST.md` and the domain libraries (at most 3 new queue rows per session)                                                                        | High     | M      | Documentation |
+| 15 | AGENTS.md lesson: a tracked gate script such as `pre-deploy-check.sh` is live for every session's next deploy; build the new content in scratch, read its diff, then write once | High     | S      | Documentation |
+| 16 | AGENTS.md lesson: `nix eval --raw` prints the pin-audit trace on stdout; take the last line                                                                                     | Medium   | S      | Documentation |
+| 17 | Monitoring docs: document the system-health top-12 process census (`system_process_mem_bytes`, ring stamps are UTC) as the first probe for "why is pid X using RAM"             | High     | S      | Documentation |
+| 18 | Decide the hook's own whole-flake leg (question 2); if it stays, let it reuse a fresh nightly pass for an identical tree                                                        | High     | M      | Decision      |
+| 19 | Measure the night-time MemAvailable distribution and set the walk's floor from data instead of the 30 GiB default                                                               | Medium   | S      | Quality       |
+| 20 | Make the CI private-input auth work so CI can own the whole-flake gate (owner step)                                                                                             | High     | M      | Decision      |
+| 21 | Split the walk into per-group processes (hosts, checks, tests) so the peak is one group's footprint                                                                             | Medium   | L      | Feature       |
+| 22 | Re-verify or correct the "every auto-discovered `nixosModules.<name>` standalone" clause at `docs/agents/nix-flakes.md:144`                                                     | Low      | S      | Documentation |
+| 23 | Re-derive or drop the README prose count "76 alert rules"                                                                                                                       | Low      | S      | Documentation |
+| 24 | Decide on a size or retention policy for `.crush/crush.db` (14.7 GB at 02:28, file and directory mode 0777)                                                                     | Medium   | S      | Decision      |
+| 25 | Clean stale rows from the FEATURES.md "Scheduled Tasks" table (for example "Docker prune"; Docker was removed 2026-10-08)                                                       | Low      | S      | Cleanup       |
+| 26 | Check whether `scripts/validate.sh` is called anywhere; wire it or document it as manual                                                                                        | Low      | S      | Cleanup       |
+| 27 | Add this report to `docs/status/README.md` as a live pool addendum                                                                                                              | Low      | S      | Documentation |
+| 28 | Add the CHANGELOG entry for "the pre-deploy battery no longer runs the whole-flake walk" (check the house convention first)                                                     | Medium   | S      | Documentation |
+| 29 | Run the TODO gate (`scripts/check-todo-system.sh`) after items 13 and 14 and read its WARN counts                                                                               | Medium   | S      | Quality       |
+| 30 | After the first deployed night: read `journalctl -u flake-walk` and the `.prom` file, and confirm the timer is `waiting`                                                        | High     | S      | Quality       |
+| 31 | Trash the scratch files in `~/.cache/flake-walk/` and `~/.cache/predeploy-flakecheck-class.txt` once items 2 to 4 are done                                                      | Low      | S      | Cleanup       |
+| 32 | After the nightly walk has run a week: re-read its verdict distribution and drop the `doc-counts` and `features-drift` refusals from the hook if the walk covers them           | Low      | M      | Decision      |
+| 33 | Add a negative-test leg for the module (the timer must not be in `multi-user.target`'s want set; a oneshot there restarts on every switch)                                      | Medium   | S      | Quality       |
 
 Items 21 and 32 are ROADMAP fuel; the rest are queue-shaped.
 
@@ -182,7 +182,7 @@ Items 21 and 32 are ROADMAP fuel; the rest are queue-shaped.
 - **Calm gate, in order:** pressure sources readable (else skip, fail closed); MemAvailable at or above the floor (else skip); `REAL_NIX=$(type -P true) "$gate" flake check` (the real `nix-admission-gate.sh`, seams shared with its own selftest) and skip on a refusal, with the gate's reason in the journal. `ADMISSION_GATE_FORCE` is unset first.
 - **Once per tree hash:** key = sha256 of `git rev-parse HEAD` plus `git diff HEAD` (the recipe the battery used); a stored verdict for the key means skip. Pass, partial and fail are stamped; inconclusive is not.
 - **Command:** `nix flake check --no-build --keep-going --all-systems --no-write-lock-file`.
-- **Verdicts:** rc 0 → pass. Real error blocks → fail (exit 1). Only benign blocks (`is not valid`, narinfo) → partial (exit 0). Only fetch or lock errors (`Permission denied (publickey)`, `Could not read from remote repository`, `Could not resolve`, `--no-write-lock-file`) or a kill with no error text → inconclusive (exit 1, not stamped). An error block runs from one `error:` line to the next or to the next `warning:`, `trace:`, `checking ` or `derivation evaluated` line.
+- **Verdicts:** rc 0 → pass. Real error blocks → fail (exit 1). Only benign blocks (`is not valid`, narinfo) → partial (exit 0). Only fetch or lock errors (`Permission denied (publickey)`, `Could not read from remote repository`, `Could not resolve`, `--no-write-lock-file`) or a kill with no error text → inconclusive (exit 1, not stamped). An error block runs from one `error:` line to the next or to the next `warning:`, `trace:`, `checking` or `derivation evaluated` line.
 - **Metric** `flake-walk.prom`: `flake_walk_last_attempt_unix`, `flake_walk_last_finish_unix`, `flake_walk_last_pass_unix`, `flake_walk_last_fail_unix`, `flake_walk_last_verdict{verdict="…"}` and the three error counts. Written by `mktemp` in the textfile dir plus rename, with an exit trap.
 - **Unit:** oneshot, `User` = primary user, `WorkingDirectory` = the repo, `TimeoutStartSec` 90 min (overrides the 5 min default of `serviceOneshotDefaults`), `harden` with `MemoryMax` 40G and `ProtectHome = "read-only"`, `ReadWritePaths` for the nix cache, `StateDirectory`, `onFailure` (desktop toast), the timer in `timers.target` only, `Persistent = true`.
 - **Constraints found while researching:** `doc-counts` pins the module count (items 7); `textfile-tmp`, `doc-links`, `serviceconfig-merge` and `shell-nullglob` rules in `pkgs/systemnix-lint/README.md`; `_signoz-alerts.nix` is evaluated by every eval, so a parse error there stops every session; a new `.nix` file and its reference must land in one batch; the step 1 classifier logic to re-home is at `ba563c3f8:scripts/pre-deploy-check.sh:155-199`.

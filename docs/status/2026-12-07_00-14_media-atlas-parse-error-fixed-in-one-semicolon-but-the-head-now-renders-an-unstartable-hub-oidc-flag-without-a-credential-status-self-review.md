@@ -16,21 +16,21 @@ The pasted `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` transcript died with `erro
 
 ## §1 Timeline (what actually happened, in order)
 
-| Time | Act | Evidence |
-| --- | --- | --- |
-| 23:41 | Pasted deploy transcript read; failure pinned to `media-atlas.nix:305:13` | user paste |
-| 23:42:28 | Origin commit found: the broken block arrived in the **daemon** commit `1676034f8`, which swept a parallel session's wave (`flake.lock` 160 lines, `media-atlas.nix` 27, `scripts/rpi3-deploy.sh` 218) | `git show 1676034f8 --stat` |
-| 23:42 | CI inspected as instructed: run `47711342302` fails **not** on this — `Failed to fetch git repository 'ssh://git@github.com/LarsArtmann/Code-To-CV-Agent'` (missing deploy key/PAT, plan v6 T02) | `gh run view 47711342302 --log-failed` |
-| 23:43 | Missing `;` added after the `)` of the guarded `auth` merge | `edit` |
-| 23:43 | `nix-instantiate --parse` → `PARSE_OK` (same batch discipline: parse before anything else touches eval) | rc 0 |
-| 23:44 | `nix fmt -- --fail-on-change modules/nixos/services/media-atlas.nix` → alejandra rewrote the `// (…)` block (16 ins / 18 del, exit 1 *by design*) | treefmt output |
-| 23:45 | evo-x2 toplevel eval green: `…-nixos-system-evo-x2-27.05.20261201.c555305.drv` | `nix eval --raw …drvPath` |
-| 23:45:58 | Daemon committed my edit as `8271f211d` (heuristic message) | `git log` |
-| 23:46 | Amended into `03a127ad5` ("fix: restore a parseable media-atlas module…"), pathspec-scoped, unpushed | `git commit --amend -- modules/…` |
-| 23:47 | Pre-commit green, **but every Nix leg skipped**: "No staged .nix files — skipping Nix linters", "No staged files — skipping Nix flake check" | hook log |
-| 00:05 | Ran the skipped legs by hand: `nix build .#checks.x86_64-linux.statix .#checks.x86_64-linux.deadnix --no-link` → **statix clean, deadnix RED** (`oidcProviderKey` unused, line 98) | check log |
-| 00:07 | rpi3-dns toplevel eval green: `…-nixos-system-rpi3-dns-sd-card-…drv` | `nix eval` |
-| 00:10 | OIDC chain audit → the `§2.2` finding (no `LoadCredential`, no client row, secret read at assembly) | evals + store source |
+| Time     | Act                                                                                                                                                                                                    | Evidence                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------- |
+| 23:41    | Pasted deploy transcript read; failure pinned to `media-atlas.nix:305:13`                                                                                                                              | user paste                             |
+| 23:42:28 | Origin commit found: the broken block arrived in the **daemon** commit `1676034f8`, which swept a parallel session's wave (`flake.lock` 160 lines, `media-atlas.nix` 27, `scripts/rpi3-deploy.sh` 218) | `git show 1676034f8 --stat`            |
+| 23:42    | CI inspected as instructed: run `47711342302` fails **not** on this — `Failed to fetch git repository 'ssh://git@github.com/LarsArtmann/Code-To-CV-Agent'` (missing deploy key/PAT, plan v6 T02)       | `gh run view 47711342302 --log-failed` |
+| 23:43    | Missing `;` added after the `)` of the guarded `auth` merge                                                                                                                                            | `edit`                                 |
+| 23:43    | `nix-instantiate --parse` → `PARSE_OK` (same batch discipline: parse before anything else touches eval)                                                                                                | rc 0                                   |
+| 23:44    | `nix fmt -- --fail-on-change modules/nixos/services/media-atlas.nix` → alejandra rewrote the `// (…)` block (16 ins / 18 del, exit 1 _by design_)                                                      | treefmt output                         |
+| 23:45    | evo-x2 toplevel eval green: `…-nixos-system-evo-x2-27.05.20261201.c555305.drv`                                                                                                                         | `nix eval --raw …drvPath`              |
+| 23:45:58 | Daemon committed my edit as `8271f211d` (heuristic message)                                                                                                                                            | `git log`                              |
+| 23:46    | Amended into `03a127ad5` ("fix: restore a parseable media-atlas module…"), pathspec-scoped, unpushed                                                                                                   | `git commit --amend -- modules/…`      |
+| 23:47    | Pre-commit green, **but every Nix leg skipped**: "No staged .nix files — skipping Nix linters", "No staged files — skipping Nix flake check"                                                           | hook log                               |
+| 00:05    | Ran the skipped legs by hand: `nix build .#checks.x86_64-linux.statix .#checks.x86_64-linux.deadnix --no-link` → **statix clean, deadnix RED** (`oidcProviderKey` unused, line 98)                     | check log                              |
+| 00:07    | rpi3-dns toplevel eval green: `…-nixos-system-rpi3-dns-sd-card-…drv`                                                                                                                                   | `nix eval`                             |
+| 00:10    | OIDC chain audit → the `§2.2` finding (no `LoadCredential`, no client row, secret read at assembly)                                                                                                    | evals + store source                   |
 
 ---
 
@@ -47,7 +47,7 @@ The pasted `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` transcript died with `erro
 ## §b PARTIALLY DONE
 
 1. **"The tree is green" is only half true.** `eval` is green; `deadnix` (a `nix flake check` member) is **red** on `oidcProviderKey = "pocket-id"` (`media-atlas.nix:98`). I reported the parse fix before discovering it — the claim "eval green therefore fixed" was premature against this repo's own gate set.
-2. **The skipped-leg obligation was paid in part.** I ran `statix` + `deadnix`, but not the full `nix flake check --no-build --all-systems` (the 20 GB / 4-7 min walk) and not the `aarch64-darwin` eval. Neither leg was needed to prove *this* one-character change; both are needed to certify the tree.
+2. **The skipped-leg obligation was paid in part.** I ran `statix` + `deadnix`, but not the full `nix flake check --no-build --all-systems` (the 20 GB / 4-7 min walk) and not the `aarch64-darwin` eval. Neither leg was needed to prove _this_ one-character change; both are needed to certify the tree.
 3. **The media-atlas OIDC gap is diagnosed, not closed** — three missing legs named in §2.2, no code written.
 4. **The harvest is an UPDATE, not a mint** — library row `docs/todo/services.md:1354` carries the corrected premise; no queue row minted (see §e.6).
 
@@ -65,7 +65,7 @@ The pasted `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` transcript died with `erro
 
 ## §d TOTALLY FUCKED UP
 
-### d.1 The head cannot start the hub it declares (highest severity, *not* caused by my fix)
+### d.1 The head cannot start the hub it declares (highest severity, _not_ caused by my fix)
 
 Rendered from HEAD:
 
@@ -84,7 +84,7 @@ systemd.services.media-atlas.serviceConfig.LoadCredential  →  (absent)
 
 Upstream reads that secret **at assembly, not lazily** (`internal/identity/oidc.go:192` rejects an empty flag value, `:222 readSecretFile` runs inside the constructor before `newLazyProvider`), and systemd only sets `CREDENTIALS_DIRECTORY` when it actually passes a credential. So the next deploy installs a serve unit whose start fails with `read oidc client secret file …` / `ErrOIDCClientSecretFileMissing`.
 
-The **live** unit is fine today — `atlas-36dadcb`, `ActiveState=active`, and its `ExecStart` has **no** `--auth-oidc-*` flags at all, because the running generation predates the `36dadcb`→`dda43cd` float that makes the site block's guard true. The breakage is *pending*, carried by the tree, not yet by the box.
+The **live** unit is fine today — `atlas-36dadcb`, `ActiveState=active`, and its `ExecStart` has **no** `--auth-oidc-*` flags at all, because the running generation predates the `36dadcb`→`dda43cd` float that makes the site block's guard true. The breakage is _pending_, carried by the tree, not yet by the box.
 
 ### d.2 Pocket ID has no `media-atlas` client
 
@@ -108,7 +108,7 @@ Pre-commit said "no staged .nix files" and I let the amend stand, then reported 
 
 ### d.7 Mine: I amended a shared commit without stating the 2-minute window
 
-`8271f211d` was mine alone (verified with `git show --stat` before the amend), so no foreign work was rewritten — but I never checked the tree for a *second* in-flight edit by the media-atlas session between the daemon commit and my amend. It happened to be clean; that was luck, not procedure.
+`8271f211d` was mine alone (verified with `git show --stat` before the amend), so no foreign work was rewritten — but I never checked the tree for a _second_ in-flight edit by the media-atlas session between the daemon commit and my amend. It happened to be clean; that was luck, not procedure.
 
 ### d.8 Context: the failing command itself was `DEPLOY_FORCE_PRESSURE=2`
 
@@ -147,7 +147,7 @@ The deploy that produced the paste bypassed a pressure gate. Whatever the gate w
 10. `aarch64-darwin` toplevel eval (hygiene).
 11. A keep-going toplevel **build** proof for the current lock (`36dadcb`→`dda43cd` float is unbuilt).
 12. Read `dda43cd`'s CHANGELOG/FEATURES for anything else the OIDC landing changed (callback path, provider listing, `/login` route names).
-13. Probe the login page of the *new* build before flipping: passkey page + provider button presence.
+13. Probe the login page of the _new_ build before flipping: passkey page + provider button presence.
 
 **Gate work (new audits)**
 
@@ -163,7 +163,7 @@ The deploy that produced the paste bypassed a pressure gate. Whatever the gate w
 20. Retag/re-point `docs/todo/services.md:1354` once §g.1 is answered (it is agent work now, owner-gated only at the deploy).
 21. Add a `post-deploy-check` leg that the hub's rendered `ExecStart` carries no `--auth-oidc-*` flag unless a credential was mounted (catches a silent half-wiring).
 22. Reconcile AGENTS.md's "15 live reports" cadence figure with reality (1,616 top-level reports, 1,436 archived, measured 2026-12-07 00:1x) — either define what "live" counts or drop the number; the current sentence cannot be satisfied by any session.
-23. Note in AGENTS.md (or the crush-config lessons file) the precise trap: *pre-commit's "No staged .nix files" on a daemon-swept amend means the Nix legs never ran — re-run `statix`/`deadnix` before claiming green* (the rule exists; the tell-tale message that predicts it does not).
+23. Note in AGENTS.md (or the crush-config lessons file) the precise trap: _pre-commit's "No staged .nix files" on a daemon-swept amend means the Nix legs never ran — re-run `statix`/`deadnix` before claiming green_ (the rule exists; the tell-tale message that predicts it does not).
 
 **Adjacent, observed only**
 
@@ -227,7 +227,7 @@ Upstream (lock `00476i240`, media-atlas tip `dda43cd`): `internal/identity/oidc.
 
 ## §i Self-review
 
-**Forgot (until the second pass):** that "eval green" is not this repo's gate; that the `deadnix`/`statix` legs had been skipped by the hook I had just read about; that a rendered `CREDENTIALS_DIRECTORY` reference without a credential is a start-time failure, not a login-time one; that the live unit has *no* OIDC flags (I assumed the flip had already happened until I read `pgrep -af`); that row 1354 existed with a now-false premise.
+**Forgot (until the second pass):** that "eval green" is not this repo's gate; that the `deadnix`/`statix` legs had been skipped by the hook I had just read about; that a rendered `CREDENTIALS_DIRECTORY` reference without a credential is a start-time failure, not a login-time one; that the live unit has _no_ OIDC flags (I assumed the flip had already happened until I read `pgrep -af`); that row 1354 existed with a now-false premise.
 
 **Could have done better:** run `statix`/`deadnix` in the same batch as the parse check (40 s, and the session would have ended with "tree green, hub bricked" instead of "parse fixed, claim wrong"); state in the first reply that the fix was verified only by eval; ask who owns the module before amending around their commit.
 

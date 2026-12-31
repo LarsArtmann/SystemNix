@@ -9,16 +9,16 @@ work. Work is paused on the owner's order; nothing after the report was done.
 
 ## Verdict
 
-| Question                                        | Answer                                                                                                                                                                                   |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Does the bow exist and work?                    | Yes, as a standalone repo: tracker, overlay, two artwork styles, NixOS module, checks. `nix flake check -L` is green on the current head `943b83d` (9 s) and was green on the release commit `daac248` |
-| Is it on the owner's screen right now?          | No. It ran only during my test runs (the last one ended about 18:50 on 2026-12-15). No unit exists on the live system                                                                   |
-| Is it in SystemNix?                             | No. I read the three insertion points and wrote nothing. `git status` of SystemNix is clean at 02:49 (`450d67ae0`)                                                                       |
-| Is the repo on GitHub?                          | Yes, public: `https://github.com/LarsArtmann/pink-ribbon`, branch `master` at `daac248`, tag `v0.1.0` on the same commit                                                                                 |
-| Is everything committed and pushed?             | No. Five auto-commit daemon commits from 02:50 (`a86a12b` to `943b83d`) carry another session's edits (lint cleanups and repository scaffolding) and are not pushed. I reviewed the three code diffs and did not touch them |
-| Proven live?                                    | The nix-built launcher shows the bow beside the pointer in a clock window: four runs in a row (18:43 to 18:50) and one run from the tree (17:59). Four earlier runs (17:12 to 17:38) logged the same state but showed no bow in the crop; cause unknown |
-| Proven under the real unit sandbox?             | Half. Under `systemd-run --user` with the module's sandbox properties the tracker opened libinput and the overlay got its first fix (17:1x). The crop of that run showed no bow (one of the four unexplained runs)   |
-| Deployed?                                       | No                                                                                                                                                                                       |
+| Question                               | Answer                                                                                                                                                                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does the bow exist and work?           | Yes, as a standalone repo: tracker, overlay, two artwork styles, NixOS module, checks. `nix flake check -L` is green on the current head `943b83d` (9 s) and was green on the release commit `daac248`                                                  |
+| Is it on the owner's screen right now? | No. It ran only during my test runs (the last one ended about 18:50 on 2026-12-15). No unit exists on the live system                                                                                                                                   |
+| Is it in SystemNix?                    | No. I read the three insertion points and wrote nothing. `git status` of SystemNix is clean at 02:49 (`450d67ae0`)                                                                                                                                      |
+| Is the repo on GitHub?                 | Yes, public: `https://github.com/LarsArtmann/pink-ribbon`, branch `master` at `daac248`, tag `v0.1.0` on the same commit                                                                                                                                |
+| Is everything committed and pushed?    | No. Five auto-commit daemon commits from 02:50 (`a86a12b` to `943b83d`) carry another session's edits (lint cleanups and repository scaffolding) and are not pushed. I reviewed the three code diffs and did not touch them                             |
+| Proven live?                           | The nix-built launcher shows the bow beside the pointer in a clock window: four runs in a row (18:43 to 18:50) and one run from the tree (17:59). Four earlier runs (17:12 to 17:38) logged the same state but showed no bow in the crop; cause unknown |
+| Proven under the real unit sandbox?    | Half. Under `systemd-run --user` with the module's sandbox properties the tracker opened libinput and the overlay got its first fix (17:1x). The crop of that run showed no bow (one of the four unexplained runs)                                      |
+| Deployed?                              | No                                                                                                                                                                                                                                                      |
 
 ## State at 02:49
 
@@ -35,24 +35,24 @@ work. Work is paused on the owner's order; nothing after the report was done.
 
 ## Timeline of this session (2026-12-15 unless noted)
 
-| Time    | What happened                                                                                                                                                                                          |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 12:58   | Lease taken in pink-ribbon, deadman armed for 4 h                                                                                                                                                     |
-| 13:00   | Hole probe verified live: arming gives `enter` with exact coordinates in 12 to 36 ms without motion; moving the hole under the pointer gives `exit` about 21 ms later                                 |
-| 13:59   | The Go tracker is written and green on the host                                                                                                                                                       |
-| 15:30   | First live render with the placeholder artwork, from the tree                                                                                                                                          |
-| 13:59, 16:18 | A concurrent session committed the whole tree twice with `git add -A`: my untracked sources, and with them `scratch/` (a screenshot of the owner's screen, a binary) and the lease file |
-| 16:31   | Session resumed after an interruption. `scratch/` and `.tq/` untracked and ignored                                                                                                                    |
-| 16:4x   | Artwork: the satin bow (subagent) taken as the base, a per-frame fur edge added by me, the plush bow (subagent) kept as a second style                                                                 |
-| 17:05   | `nix build` of tracker, artwork and launcher green in 31 s after one round trip (`meta.mainProgram`)                                                                                                   |
-| 17:12 to 17:38 | Four runs show no bow in the crop while the log reports the first fix (unexplained)                                                                                                                  |
-| 17:59   | Bow visible from the tree with the real artwork                                                                                                                                                     |
-| 18:3x   | The same tree overlay renders under three quickshell builds of the same revision                                                                                                                      |
-| 18:43 to 18:50 | Four launcher runs with the bow visible in every crop                                                                                                                                              |
-| 19:2x   | Go: flag parsing extracted and tested, a libinput seat test added; suite green (app 93.7 %, estimate 94.7 %, policy 98.4 %, libinput 54.1 %, cmd 28.4 %, host run)                                 |
-| 19:3x to 20:2x | README, LICENSE, CHANGELOG, STACK, AGENTS and TODO rewritten; checks `module-unit` and `formatting` fixed; `nix flake check -L` green                                                              |
-| 20:28   | History replaced by one root commit `daac248` with the same tree; repository created on GitHub and pushed; `v0.1.0` tagged and pushed                                                                |
-| 02:49   | Lease released; the daemon committed five batches of another session's edits that had waited for the lease; `nix flake check -L` green on the new head `943b83d`                                     |
+| Time           | What happened                                                                                                                                                                           |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12:58          | Lease taken in pink-ribbon, deadman armed for 4 h                                                                                                                                       |
+| 13:00          | Hole probe verified live: arming gives `enter` with exact coordinates in 12 to 36 ms without motion; moving the hole under the pointer gives `exit` about 21 ms later                   |
+| 13:59          | The Go tracker is written and green on the host                                                                                                                                         |
+| 15:30          | First live render with the placeholder artwork, from the tree                                                                                                                           |
+| 13:59, 16:18   | A concurrent session committed the whole tree twice with `git add -A`: my untracked sources, and with them `scratch/` (a screenshot of the owner's screen, a binary) and the lease file |
+| 16:31          | Session resumed after an interruption. `scratch/` and `.tq/` untracked and ignored                                                                                                      |
+| 16:4x          | Artwork: the satin bow (subagent) taken as the base, a per-frame fur edge added by me, the plush bow (subagent) kept as a second style                                                  |
+| 17:05          | `nix build` of tracker, artwork and launcher green in 31 s after one round trip (`meta.mainProgram`)                                                                                    |
+| 17:12 to 17:38 | Four runs show no bow in the crop while the log reports the first fix (unexplained)                                                                                                     |
+| 17:59          | Bow visible from the tree with the real artwork                                                                                                                                         |
+| 18:3x          | The same tree overlay renders under three quickshell builds of the same revision                                                                                                        |
+| 18:43 to 18:50 | Four launcher runs with the bow visible in every crop                                                                                                                                   |
+| 19:2x          | Go: flag parsing extracted and tested, a libinput seat test added; suite green (app 93.7 %, estimate 94.7 %, policy 98.4 %, libinput 54.1 %, cmd 28.4 %, host run)                      |
+| 19:3x to 20:2x | README, LICENSE, CHANGELOG, STACK, AGENTS and TODO rewritten; checks `module-unit` and `formatting` fixed; `nix flake check -L` green                                                   |
+| 20:28          | History replaced by one root commit `daac248` with the same tree; repository created on GitHub and pushed; `v0.1.0` tagged and pushed                                                   |
+| 02:49          | Lease released; the daemon committed five batches of another session's edits that had waited for the lease; `nix flake check -L` green on the new head `943b83d`                        |
 
 ## a) Fully done
 
@@ -149,22 +149,22 @@ work. Work is paused on the owner's order; nothing after the report was done.
 ## e) What I forgot and what I could have done better
 
 - **Think of the lease as binding one actor only.** It holds the auto-commit daemon. The
-   concurrent session committed with `git add -A` regardless, twice.
+  concurrent session committed with `git add -A` regardless, twice.
 - **Ignore before you create.** A scratch directory in a shared tree needs its `.gitignore`
-   line in the same batch as its first file.
+  line in the same batch as its first file.
 - **Render artwork without nix.** `rsvg-convert` from the store on a generated SVG takes 1.3 s.
-   Both artwork subagents waited about two hours on the nix build queue under load, one until I
-   stopped it.
+  Both artwork subagents waited about two hours on the nix build queue under load, one until I
+  stopped it.
 - **Log state from the first version.** The two-second tick and the frame-loading warning
-   would have explained the four invisible runs. I added them at 18:3x.
+  would have explained the four invisible runs. I added them at 18:3x.
 - **Sandbox proof first.** I proved the foreground launcher four times and the unit sandbox
-   once, in a run that failed to show the bow. The deploy's shape is the sandbox.
+  once, in a run that failed to show the bow. The deploy's shape is the sandbox.
 - **Tool-shell habits cost about 40 minutes:** `grim` lost its environment in a chained
-   command (use a script file), `xargs` is blocked, my first ImageMagick colour count was
-   inverted, the `write` tool died on the output budget for a long file, the edit tool and the
-   LSP tools refused files outside the working directory.
+  command (use a script file), `xargs` is blocked, my first ImageMagick colour count was
+  inverted, the `write` tool died on the output budget for a long file, the edit tool and the
+  LSP tools refused files outside the working directory.
 - **Report the concurrent session's commits the moment they appear.** I saw them at 16:31
-   and handled them, but did not tell the owner before this report.
+  and handled them, but did not tell the owner before this report.
 
 Running while I write this: a deploy attempt of another session started at 02:48:43
 (`/var/log/systemnix-deploys/2026-12-16_02-48-43.log`). I did not read its outcome.

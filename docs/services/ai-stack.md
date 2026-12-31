@@ -21,16 +21,16 @@ DMS widget, port 11434 and the ai-models ollama paths are all gone;
 
 ## What ships
 
-| Name                                       | Kind       | What it does                                                                                                  | How to call it                                        |
-| ------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| llama.cpp HIP build (`llama-cpp-rocwmma`)  | package    | `pkgs.llama-cpp.override { rocmSupport = true; }` on the root nixpkgs; `llama-server`, `llama-cli`, … with the HIP backend | bare `llama-server` works (Nix RPATH); prefer the wrapper |
-| `llama-server-rocm`                        | wrapper    | bakes `LD_LIBRARY_PATH` (ROCm runtime libs) around `llama-server` so gfx1150 is detected on Strix Halo         | `llama-server-rocm <llama-server args>`               |
-| `llamacpp-server`                          | wrapper    | ad-hoc personal chat launcher: gemma-4-12B + mmproj + MTP draft on 127.0.0.1:8899, all layers on the iGPU      | `llamacpp-server [extra llama-server args]`           |
-| `gpu-python`                               | wrapper    | runs a command with the ROCm env and the PyTorch allocator cap baked in                                       | `gpu-python <command> [args...]`                      |
-| `tesseract5`, `poppler-utils`              | packages   | OCR and PDF text extraction for AI pipelines                                                                  | as usual                                              |
-| `jupyter`, `python313`                     | packages   | notebooks and the Python 3.13 interpreter                                                                     | `gpu-python jupyter lab`, `gpu-python python3 x.py`   |
-| `rocmEnv`                                  | session env| `HSA_OVERRIDE_GFX_VERSION` + `HSA_ENABLE_SDMA` via `environment.sessionVariables`                             | automatic in every login shell                        |
-| memlock `*` soft + hard `unlimited`        | PAM limits | `security.pam.loginLimits` — lets ROCm pin host memory (ROCr userptr registration)                            | automatic                                             |
+| Name                                      | Kind        | What it does                                                                                                               | How to call it                                            |
+| ----------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| llama.cpp HIP build (`llama-cpp-rocwmma`) | package     | `pkgs.llama-cpp.override { rocmSupport = true; }` on the root nixpkgs; `llama-server`, `llama-cli`, … with the HIP backend | bare `llama-server` works (Nix RPATH); prefer the wrapper |
+| `llama-server-rocm`                       | wrapper     | bakes `LD_LIBRARY_PATH` (ROCm runtime libs) around `llama-server` so gfx1150 is detected on Strix Halo                     | `llama-server-rocm <llama-server args>`                   |
+| `llamacpp-server`                         | wrapper     | ad-hoc personal chat launcher: gemma-4-12B + mmproj + MTP draft on 127.0.0.1:8899, all layers on the iGPU                  | `llamacpp-server [extra llama-server args]`               |
+| `gpu-python`                              | wrapper     | runs a command with the ROCm env and the PyTorch allocator cap baked in                                                    | `gpu-python <command> [args...]`                          |
+| `tesseract5`, `poppler-utils`             | packages    | OCR and PDF text extraction for AI pipelines                                                                               | as usual                                                  |
+| `jupyter`, `python313`                    | packages    | notebooks and the Python 3.13 interpreter                                                                                  | `gpu-python jupyter lab`, `gpu-python python3 x.py`       |
+| `rocmEnv`                                 | session env | `HSA_OVERRIDE_GFX_VERSION` + `HSA_ENABLE_SDMA` via `environment.sessionVariables`                                          | automatic in every login shell                            |
+| memlock `*` soft + hard `unlimited`       | PAM limits  | `security.pam.loginLimits` — lets ROCm pin host memory (ROCr userptr registration)                                         | automatic                                                 |
 
 ## The ROCm environment
 
@@ -39,12 +39,12 @@ Single source: `lib/rocm.nix` returns `env`; ai-stack exports it
 standalone `llama-server` silently fell back to CPU: the variables existed
 only inside services.
 
-| Variable                  | Value                                                 | Scope                                | Why it exists                                                                                                                                |
-| ------------------------- | ----------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HSA_OVERRIDE_GFX_VERSION`| `11.5.1`                                              | session + all three wrappers         | gfx1150 (RDNA 3.5 / Strix Halo) is NOT officially supported by ROCm; without the override the runtime finds no HIP device and falls back to CPU |
-| `HSA_ENABLE_SDMA`         | `0`                                                   | session + all three wrappers         | avoids SDMA hang bugs on gfx11 APUs                                                                                                          |
-| `PYTORCH_CUDA_ALLOC_CONF` | `per_process_memory_fraction:${GPU_MEM_FRACTION:-0.95}`| `gpu-python` only (NOT session)     | caps PyTorch's allocator at 95 % of the visible GPU pool (≈ all system RAM, GTT-first); per-call override `GPU_MEM_FRACTION=0.8 gpu-python …`|
-| `LD_LIBRARY_PATH`         | `makeLdLibraryPath`: stdenv cc.lib, zstd, rocm clr/rocminfo/rocrand/rocblas/rocm-runtime/rocm-comgr | baked into `llama-server-rocm` and `gpu-python` only | dlopen'd ROCm runtime libs resolve outside nix-store RPATHs |
+| Variable                   | Value                                                                                               | Scope                                                | Why it exists                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HSA_OVERRIDE_GFX_VERSION` | `11.5.1`                                                                                            | session + all three wrappers                         | gfx1150 (RDNA 3.5 / Strix Halo) is NOT officially supported by ROCm; without the override the runtime finds no HIP device and falls back to CPU |
+| `HSA_ENABLE_SDMA`          | `0`                                                                                                 | session + all three wrappers                         | avoids SDMA hang bugs on gfx11 APUs                                                                                                             |
+| `PYTORCH_CUDA_ALLOC_CONF`  | `per_process_memory_fraction:${GPU_MEM_FRACTION:-0.95}`                                             | `gpu-python` only (NOT session)                      | caps PyTorch's allocator at 95 % of the visible GPU pool (≈ all system RAM, GTT-first); per-call override `GPU_MEM_FRACTION=0.8 gpu-python …`   |
+| `LD_LIBRARY_PATH`          | `makeLdLibraryPath`: stdenv cc.lib, zstd, rocm clr/rocminfo/rocrand/rocblas/rocm-runtime/rocm-comgr | baked into `llama-server-rocm` and `gpu-python` only | dlopen'd ROCm runtime libs resolve outside nix-store RPATHs                                                                                     |
 
 The same two HSA variables are consumed elsewhere, all from the same
 `lib/rocm.nix`: the llama-chat iGPU unit and the llama-rag / llama-vlm

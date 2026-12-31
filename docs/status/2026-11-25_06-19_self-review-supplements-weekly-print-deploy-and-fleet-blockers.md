@@ -59,6 +59,7 @@
 ## f) NEXT (ordered, ~30)
 
 **This task's tail**
+
 1. Pre-Monday rehearsal: `systemd-run --uid=lars -p Environment=PRINT_SUPPLEMENTS_DRY_RUN=1 <store-path>/bin/print-supplements-weekly` — proves the deployed gen under its real sandbox.
 2. Decide + fix the print-log write path: add `~/.local/share/print-log` to the unit ReadWritePaths (one-line module edit + redeploy riding the next wave) OR record accepted-non-fix in the runbook.
 3. Decide the printer-log-in-repo policy (machine rows riding daemon commits vs machine-local log; affects repo growth).
@@ -67,12 +68,12 @@
 6. Re-float `library-policy` to their newest tip (`a1975c9c`+, they kept committing past my `a60fda4` pin point) on the next routine lock wave.
 7. SystemNix CHANGELOG entry for the new service (check the repo's convention first).
 8. tracking-papers: annotate TODO #2's Source column with the deploy completion (the annotation text predates the deploy by ~4h).
-**Fleet CI (queued work this session fed)**
+   **Fleet CI (queued work this session fed)**
 9. CV slug fix: rename archive key to `code_to_cv_agent_key`, rebuild BUNDLE_2 with `@REPO Code-To-CV-Agent`, verify the next push gets past the cv fetch.
 10. Census the bundle: which of the ~46 private inputs' fetches CI actually walks (lock-graph walk listing `ssh://git@github.com/LarsArtmann/*` nodes) vs the 4 keyed — the real gap list behind "more species beneath".
 11. The `file:///home/lars/...` machine-only lock-node class: add an eval guard or CI leg that fails on ANY nested-lock local-path node (the project-meta species cost CI runs for days).
 12. Owner-gated: the full per-repo read-only key sweep into BUNDLE_2 + sops mirror (existing queued row).
-**Overflow from this session's observations**
+    **Overflow from this session's observations**
 13. tracking-papers docs-gates grind debt (4 freshness + 2 annotate findings) — the owning grind session's own report; harvest if still orphaned next session.
 14. The buildflow `nix-hash-fix 97% failure` preflight warning surfaced in every run — investigate or exclude per its own hint.
 15. library-policy: confirm their force-push-back incident got the history-rewrite verification checklist (origin/master moved backward mid-night; no evidence anyone ran the checklist).

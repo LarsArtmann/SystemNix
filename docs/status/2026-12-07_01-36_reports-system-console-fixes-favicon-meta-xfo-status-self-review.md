@@ -8,11 +8,11 @@
 
 ## Root cause (proven, not guessed)
 
-| Console line | Cause | Evidence |
-| --- | --- | --- |
+| Console line                                                                       | Cause                                                                                                                                                                                                                                                                                                                                                                                                                                    | Evidence                   |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | `X-Frame-Options may only be set via an HTTP header… may not be set inside <meta>` | `web/templates/layouts/base.templ:22-26` rendered a whole security-header block as `<meta http-equiv>` tags. Chrome ignores meta XFO/XCTO/XSS and logs exactly that warning on every page. The app's own middleware (`internal/middleware/security.go:181`) already sends the real headers, and the live 401 response carried them (probe: `X-Frame-Options`, CSP-with-nonce, nosniff, HSTS over LAN openssl probe to 192.168.1.150:443) | source + live header probe |
-| `favicon.ico 404` | No favicon existed anywhere; static tree embedded only `css` + `js` (`web/static/static.go`) | source |
-| `Unchecked runtime.lastError: The message port closed…` | Not app-side: classic browser-extension noise. Nothing in the app opens a message port on page load; nothing was changed for it | diagnosis only, no probe |
+| `favicon.ico 404`                                                                  | No favicon existed anywhere; static tree embedded only `css` + `js` (`web/static/static.go`)                                                                                                                                                                                                                                                                                                                                             | source                     |
+| `Unchecked runtime.lastError: The message port closed…`                            | Not app-side: classic browser-extension noise. Nothing in the app opens a message port on page load; nothing was changed for it                                                                                                                                                                                                                                                                                                          | diagnosis only, no probe   |
 
 Also removed while in there: the stale meta **CSP** — it is honored by browsers and intersected the middleware's real header CSP (`script-src 'self'` without the nonce), which would have blocked any future nonce'd inline script.
 
@@ -67,6 +67,7 @@ Also removed while in there: the stale meta **CSP** — it is honored by browser
 ## f) Up to 50 things to get done next
 
 Deploy-outcome (this session's tail — do first):
+
 1. When job 03D reports: verify deploy exit + `✓ Boot-entry anchored` line in `/var/log/systemnix-deploys/<new>.log`.
 2. `readlink /run/current-system` == newest `system-N-link` (anchor discipline).
 3. Live probe: `GET /favicon.ico` → 200 `image/svg+xml` on reports.home.lan (LAN openssl pattern).

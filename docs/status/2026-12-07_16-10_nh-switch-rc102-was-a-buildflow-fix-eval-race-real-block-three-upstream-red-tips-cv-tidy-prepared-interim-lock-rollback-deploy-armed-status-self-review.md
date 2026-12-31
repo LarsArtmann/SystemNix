@@ -16,11 +16,11 @@ Underneath it, the deploy had been blocked all day for a completely different re
 
 ## §a. FULLY DONE (with evidence)
 
-1. **rc=102 root-caused and proven transient.** Two independent `nix eval …toplevel.drvPath` reproducers hashed *different* `-source` store paths, so the tree genuinely changed mid-eval. The writer was `buildflow --fix --build-mode=full` (PID 1449463, another session, 15 m budget, started 09:37:32, exited **09:38:53**) with children `nix flake update --output-lock-file /tmp/buildflow-flake-preview-…` and `nix develop . --command vulnix --json …/result`. `scripts/deploy-when-quiescent.sh --probe` agreed (`PROBE-HOT: … modules/nixos/services modules/nixos/services/summit-planner.nix modules/nixos/services/dns-blocker.nix`). Writer discovered by `/proc/<pid>/cwd` enumeration, not by history files.
+1. **rc=102 root-caused and proven transient.** Two independent `nix eval …toplevel.drvPath` reproducers hashed _different_ `-source` store paths, so the tree genuinely changed mid-eval. The writer was `buildflow --fix --build-mode=full` (PID 1449463, another session, 15 m budget, started 09:37:32, exited **09:38:53**) with children `nix flake update --output-lock-file /tmp/buildflow-flake-preview-…` and `nix develop . --command vulnix --json …/result`. `scripts/deploy-when-quiescent.sh --probe` agreed (`PROBE-HOT: … modules/nixos/services modules/nixos/services/summit-planner.nix modules/nixos/services/dns-blocker.nix`). Writer discovered by `/proc/<pid>/cwd` enumeration, not by history files.
 2. **`branching-flow` vendorHash repaired and re-verified.** §11 fresh run 14:55 (`--section-11-only`, 1 m 58 s) gave `specified sha256-DLfibpbTaKM6oUFFITxlGyBJmjBl0WYfSxIcRnLTBno= / got sha256-8dSHit8iIDnWMIweGZRnOOfU6/ou0AMP52p5VB9jSeQ=` at `lib/lars-packages.nix`; `scripts/fod-hash-diff.sh <log> --apply` wrote it (one line, `flakePkgShim inputs.branching-flow "default"`). A later §11 run printed `✓ re-verified: branching-flow-0.6.7-go-modules`.
 3. **`browser-history` vendorHashes ×2 repaired.** After the rollback (§a.5) §11 reported `browser-history-server-e40814c-go-modules` (`khdasce2…` → `vSJZvXr6…`) and `browser-history-agent-e40814c-go-modules` (`mekWnOhh…` → `P1XU5kS8…`), both at `modules/nixos/services/browser-history.nix`; applied with the same tool and committed (`25e95db8b`).
 4. **CV's `go.sum` drift reproduced, understood and fixed in a local branch.** `nix-store --realise …cv-9dbdad6-go-modules.drv` gave the real text: `ERROR: go mod tidy inside the vendor FOD changed committed go.sum semantics beyond the prepared (locally replaced) modules — the committed go.mod/go.sum pair is out of sync (the daemon dep-wave class)`. Cause of a **first false negative** on my side: at `58c7ae3` (6 commits past the locked `9dbdad6`, `go.mod`/`go.sum` byte-identical between them — so float-forward cannot fix it) `go mod tidy` alone dies `go: finding module for package github.com/LarsArtmann/CV/internal/ui/components/common: no matching versions for query "latest"`, because `internal/ui/components/common/` holds **only six `.templ` files** — every `*_templ.go` is gitignored (`.gitignore:34,51-52,220`). With `templ generate` first (devshell templ 0.3.1118), `go mod tidy` removes exactly **168 module-graph-only `/go.mod` lines from `go.sum`**; `go.mod` is unchanged. Committed as **`73b78f49f` on branch `fix/go-sum-tidy-20261207`** in worktree `~/.cache/cv-tidy-wt` (CV pre-commit: "All pre-commit checks passed", with the build leg skipped on budget under load 59 and the test-count guard self-healing to 4647 entries).
-5. **Interim lock rollback landed: the three broken nodes now point at the revs the host is already running.** Proven from the *deployed* units: `/run/current-system/etc/systemd/system/cv-server.service` → `cv-ad887fe`, `browser-history.service` → `browser-history-server-e40814c`, `media-atlas.service` → `atlas-36dadcb`. Undeployed locked revs were `cv 9dbdad6`, `browser-history bfa5ef7`, `media-atlas cec668d`. I prefetched each proven rev (`nix flake prefetch --json`) and wrote `rev`/`narHash`/`lastModified`/`revCount` into those three `flake.lock` nodes, keeping the `?ref=refs/heads/master` URL so nothing becomes a pin. Backup `~/.cache/deploy-watch/flake.lock.bak-*`; committed `a6bf71c7c`. `nix eval --raw …evo-x2…toplevel.drvPath` → `/nix/store/w442fmms0hnzh7flrr6zgxb4i8n01mpc-nixos-system-evo-x2-27.05.20261201.c555305.drv` (green). **Behaviour-neutral by construction** (same binaries the host runs now) and reversible.
+5. **Interim lock rollback landed: the three broken nodes now point at the revs the host is already running.** Proven from the _deployed_ units: `/run/current-system/etc/systemd/system/cv-server.service` → `cv-ad887fe`, `browser-history.service` → `browser-history-server-e40814c`, `media-atlas.service` → `atlas-36dadcb`. Undeployed locked revs were `cv 9dbdad6`, `browser-history bfa5ef7`, `media-atlas cec668d`. I prefetched each proven rev (`nix flake prefetch --json`) and wrote `rev`/`narHash`/`lastModified`/`revCount` into those three `flake.lock` nodes, keeping the `?ref=refs/heads/master` URL so nothing becomes a pin. Backup `~/.cache/deploy-watch/flake.lock.bak-*`; committed `a6bf71c7c`. `nix eval --raw …evo-x2…toplevel.drvPath` → `/nix/store/w442fmms0hnzh7flrr6zgxb4i8n01mpc-nixos-system-evo-x2-27.05.20261201.c555305.drv` (green). **Behaviour-neutral by construction** (same binaries the host runs now) and reversible.
 6. **Upstream tip census with `gh`.** `browser-history d7da94b (09:12Z)`, `CV 58c7ae3 (07:07Z)`, `media-atlas 43b1111 (11:28Z)`; every commit between the locked revs and these tips is `chore: auto-commit … (heuristic)`. So no upstream fix exists to float to.
 7. **`browser-history` build rot inventoried precisely (beyond the one line the morning report named).** At both `bfa5ef7` and `d7da94b`, `api/dashboard.go:193` is a bare `// TokenUsage` where `type TokenUsage struct {` belonged (`nix build` dies `api/dashboard.go:194:2: syntax error: non-declaration statement outside function body`). Restoring the declaration (verified green for the syntax error alone) exposes a **half-applied `pages.go` → `dashboard.go` merge**: `api/dashboard.go:114/128/134/142/143/148/149 f.Weighted undefined (dashboardFilterParams has no such field)`, `withWeighted`/`withoutWeighted` redeclared (`:127`/`:133` vs `:142`/`:148`), `historyFilterKeys` redeclared (`dashboard.go:77` vs `pages.go:44`), and `api/history_templ.go:765 sortURL` receives `"time"` and a `dashboardFilterParams` value where it wants a `PageURL` + string.
 8. **A trip-age-gated deploy waiter is armed** (job 05B, log `~/.cache/deploy-watch/arm-*.log`): it polls `stat -c %Y /var/lib/memory-emergency-guard/last-trip` until ≥3660 s, then hands over to `scripts/deploy-when-quiescent.sh --fire` (4×60 s clean+cold polls, green-eval gate, rc-classified outcomes), bounded by a 2.5 h deadline. This exists because the quiescence watcher does NOT model deploy.sh's guard-recency gate (§d.4).
@@ -32,9 +32,9 @@ Underneath it, the deploy had been blocked all day for a completely different re
 ## §b. PARTIALLY DONE
 
 1. **CV fix: tidy half landed, vendorHash re-bake missing.** Dropping 168 `go.sum` graph lines changes the vendor tree, so `nix/packages.nix`'s `vendorHash` must be re-baked (`nix run .#refresh-vendor-hash`, which exists in CV at `nix/apps.nix:89,750`) and the package built green before a push. Neither was run — heavy builds were deliberately withheld to keep the IO calm window for the deploy.
-2. **`media-atlas` hang: observed, not re-measured to conclusion.** My keep-going build reached `atlas-cec668d> Running phase: checkPhase` after a 52 s build phase and I killed the job before the documented 600 s timeout expired, so I have *re-confirmation* of the shape but no fresh timeout record this session.
+2. **`media-atlas` hang: observed, not re-measured to conclusion.** My keep-going build reached `atlas-cec668d> Running phase: checkPhase` after a 52 s build phase and I killed the job before the documented 600 s timeout expired, so I have _re-confirmation_ of the shape but no fresh timeout record this session.
 3. **`browser-history`: repaired nothing upstream.** The one-line restore was applied, understood, and then deliberately thrown away (the commit could not pass CV-style gates); the work remaining is a refactor completion, see §c.4.
-4. **§11 proof of the FINAL tree.** Two §11 runs were voided by tree mutation mid-run (`e5b9e79* → 585fb27`, `a6bf71c* → 25e95db`) because parallel sessions commit continuously. The two `browser-history` FOD re-pins are therefore *tool-written and not yet re-verified end-to-end*; the deploy battery's own §11 will settle it, or refute it.
+4. **§11 proof of the FINAL tree.** Two §11 runs were voided by tree mutation mid-run (`e5b9e79* → 585fb27`, `a6bf71c* → 25e95db`) because parallel sessions commit continuously. The two `browser-history` FOD re-pins are therefore _tool-written and not yet re-verified end-to-end_; the deploy battery's own §11 will settle it, or refute it.
 5. **The deploy itself**: armed, not fired. Nothing was activated, so **no change reached the host this session**; the rollback only exists in the tree.
 
 ---
@@ -59,7 +59,7 @@ Underneath it, the deploy had been blocked all day for a completely different re
 5. **I burned IO that pushed my own window out.** I launched a full keep-going toplevel build (~25 min), then killed it (job 032) once I already knew the three blocking roots; the atlas `checkPhase` hang plus the second §11 ran while io PSI sat at 45–50 %, and the guard tripped at 15:10 and again at 15:49 — each trip resets the 60 min window the deploy needs.
 6. **I edited a 2.2 KB single-line TODO row with a python whole-file rewrite** — the exact clobber risk the repo documents — instead of a full-line `edit`. It worked, and I verified it, but it was the wrong tool.
 7. **I committed a production lock rollback before proving the darwin/all-systems eval.** The evo-x2 eval was green first, which is the deploy's gate, but the repo's pre-commit walks all systems for exactly this reason.
-8. **I left the CV fix unbuilt.** A "fix" whose `vendorHash` is not re-baked and whose nix build is not green is a *plan*, not a fix; the honest label is "prepared".
+8. **I left the CV fix unbuilt.** A "fix" whose `vendorHash` is not re-baked and whose nix build is not green is a _plan_, not a fix; the honest label is "prepared".
 9. **I made the owner row worse to read.** `docs/todo/pipeline.md:1320` is now a ~3 KB single physical line; the house rule forces single lines, but my UPDATE should have been trimmed to the decisive facts (revs, hashes, LIFT command) and the narrative belongs here.
 
 ---
@@ -74,7 +74,7 @@ Underneath it, the deploy had been blocked all day for a completely different re
 6. **`fod-hash-diff.sh --apply` should refuse placeholder literals** (`lib.fakeHash`, `sha256-AAAA…`) by default — the 2026-12-07 morning session already paid for this; it is still unimplemented.
 7. **IO-PAUSE coverage gap.** Zone-6 trips keep firing with the pausable-tree search structurally disarmed because the top movers (`overview.service`, `mail-relay-verdicts`, `system-health-metrics`) are not in `ioPause.cgroupPatterns`. Either extend the patterns or accept that the guard can only log.
 8. **Rollbacks need their own canonical artefact.** A 3-node lock rollback currently lives as prose inside a TODO row; a small `docs/` note (or a `flake.lock`-adjacent comment) per rollback with rev, narHash source, proof and LIFT command would make the next session's re-float safe.
-9. **Report-then-wait sessions still owe their evidence:** my §11 verdicts were each voided by a *parallel daemon commit*; the shared-tree mutation rule needs a "record the tree stamp you proved, not the tree" convention in report templates.
+9. **Report-then-wait sessions still owe their evidence:** my §11 verdicts were each voided by a _parallel daemon commit_; the shared-tree mutation rule needs a "record the tree stamp you proved, not the tree" convention in report templates.
 
 ---
 
@@ -107,7 +107,7 @@ Underneath it, the deploy had been blocked all day for a completely different re
 25. Trim `docs/todo/pipeline.md:1320`'s UPDATE to the decisive facts and move the narrative here.
 26. Add a `docs/` note "interim lock rollbacks" listing (rev, narHash origin, proof, LIFT) — this one is the first entry.
 27. Give the memory guard's `last-trip` readers a single helper (there are several readers; the 11:58 session fixed two).
-28. Verify that the two `browser-history` FOD re-pins survive a *second* §11 run (the one that was mutation-voided).
+28. Verify that the two `browser-history` FOD re-pins survive a _second_ §11 run (the one that was mutation-voided).
 29. Re-check that no other input in the tree is at a red-tip rev (the morning enumeration named 13 stale FODs; §11 has only been green-by-parts since).
 30. Run the negative-test-lints harness if any eval-time audit was touched this session (none by me, but the lock rollback touches eval inputs).
 31. Re-run `scripts/negative-test-lints.sh` group `inputpin` to confirm the rollback did not trip the pin audit.
@@ -121,7 +121,7 @@ Underneath it, the deploy had been blocked all day for a completely different re
 39. Rerun `nix fmt --fail-on-change -- <changed paths>` for the files I touched (`docs/todo/pipeline.md` is markdown; `flake.lock` is generated; `lib/lars-packages.nix`, `modules/nixos/services/browser-history.nix` are nix).
 40. Verify `lib/lars-packages.nix` and `modules/nixos/services/browser-history.nix` are alejandra-clean (I did not run `nix fmt`).
 41. Re-run the llama-chat / kdump verifications the tree has been waiting days for, once the deploy lands.
-42. Check `post-deploy-check` §26 (kdump STAGED vs live) — the capture side only goes live after a *reboot*, which this deploy does not do.
+42. Check `post-deploy-check` §26 (kdump STAGED vs live) — the capture side only goes live after a _reboot_, which this deploy does not do.
 43. Note in the report chain that the host is still on the pre-session generation, so none of this session's tree changes are live.
 44. If the deploy keeps refusing past 18:40, escalate with the current PSI + trip age and ask for `DEPLOY_FORCE_PRESSURE=2` (do not self-authorise).
 45. Keep the CV worktree until the push happens; delete it afterwards (`git worktree remove`, branch survives).
@@ -143,16 +143,16 @@ Underneath it, the deploy had been blocked all day for a completely different re
 
 ## Evidence index
 
-| What | Where |
-| --- | --- |
-| rc=102 reproducers + writer census | this session's eval output; `pgrep -af`, `/proc/*/cwd` enumeration |
-| buildflow run | PID 1449463, 09:37:32 → 09:38:53, `~/.cache/buildflow/cache.db` mtime 09:33 |
-| Quiescence watcher run 1 | `~/.cache/deploy-watch/20261207_0939_fire.log` (09:39 → 14:54, rc=12 at 14:54:36) |
-| §11 runs | `~/.cache/deploy-watch/s11-1455.log`, `s11b-*.log`, `s11c-*.log`, `s11d-*.log` |
-| Guard trips | `journalctl -u memory-emergency-guard` (141 IO-TOP trips today; 14:09 IO-PAUSE disarmed) |
-| Deploy histories | `/var/log/systemnix-deploys/2026-12-07_{09-02-38,11-02-42,13-02-55,14-54-34}.log` |
-| Lock rollback | commit `a6bf71c7c`, backup `~/.cache/deploy-watch/flake.lock.bak-*` |
-| FOD re-pins | `lib/lars-packages.nix` (`branching-flow`), `modules/nixos/services/browser-history.nix` ×2, commit `25e95db8b` |
-| CV tidy branch | `~/.cache/cv-tidy-wt` @ `73b78f49f` (`fix/go-sum-tidy-20261207`), log `~/.cache/deploy-watch/cv-tidy2.log` |
-| browser-history damage | `git show d7da94b:api/dashboard.go` (line 193), pre-commit build output in this session |
-| Owner row | `docs/todo/pipeline.md:1320` (UPDATE 2026-12-07 15:1x) |
+| What                               | Where                                                                                                           |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| rc=102 reproducers + writer census | this session's eval output; `pgrep -af`, `/proc/*/cwd` enumeration                                              |
+| buildflow run                      | PID 1449463, 09:37:32 → 09:38:53, `~/.cache/buildflow/cache.db` mtime 09:33                                     |
+| Quiescence watcher run 1           | `~/.cache/deploy-watch/20261207_0939_fire.log` (09:39 → 14:54, rc=12 at 14:54:36)                               |
+| §11 runs                           | `~/.cache/deploy-watch/s11-1455.log`, `s11b-*.log`, `s11c-*.log`, `s11d-*.log`                                  |
+| Guard trips                        | `journalctl -u memory-emergency-guard` (141 IO-TOP trips today; 14:09 IO-PAUSE disarmed)                        |
+| Deploy histories                   | `/var/log/systemnix-deploys/2026-12-07_{09-02-38,11-02-42,13-02-55,14-54-34}.log`                               |
+| Lock rollback                      | commit `a6bf71c7c`, backup `~/.cache/deploy-watch/flake.lock.bak-*`                                             |
+| FOD re-pins                        | `lib/lars-packages.nix` (`branching-flow`), `modules/nixos/services/browser-history.nix` ×2, commit `25e95db8b` |
+| CV tidy branch                     | `~/.cache/cv-tidy-wt` @ `73b78f49f` (`fix/go-sum-tidy-20261207`), log `~/.cache/deploy-watch/cv-tidy2.log`      |
+| browser-history damage             | `git show d7da94b:api/dashboard.go` (line 193), pre-commit build output in this session                         |
+| Owner row                          | `docs/todo/pipeline.md:1320` (UPDATE 2026-12-07 15:1x)                                                          |

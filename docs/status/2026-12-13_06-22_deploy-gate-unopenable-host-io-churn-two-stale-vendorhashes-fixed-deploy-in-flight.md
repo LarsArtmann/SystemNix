@@ -18,34 +18,34 @@ when this report was written, under io PSI `some avg10=82%` and load `82`.
 
 ## TL;DR
 
-| Question | Answer |
-| --- | --- |
-| Why did the owner's deploy refuse? | The guard trip-recency gate: `memory-emergency-guard tripped inside the last 60 min (969s ago)`. `=1` overrides only the point-in-time pressure gate, never a trip-recent window (by design, freeze #40). |
-| Was that the only blocker? | **No.** The owner's second attempt (`04:21`) got past the gates and failed the battery with 3 ✗: one transient eval failure and **two stale vendorHashes** (`cv-97d9405-go-modules`, `buildflow-dec6d15-go-modules`). Both are repaired and proven in this session. |
+| Question                                  | Answer                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Why did the owner's deploy refuse?        | The guard trip-recency gate: `memory-emergency-guard tripped inside the last 60 min (969s ago)`. `=1` overrides only the point-in-time pressure gate, never a trip-recent window (by design, freeze #40).                                                                                                                                                                                       |
+| Was that the only blocker?                | **No.** The owner's second attempt (`04:21`) got past the gates and failed the battery with 3 ✗: one transient eval failure and **two stale vendorHashes** (`cv-97d9405-go-modules`, `buildflow-dec6d15-go-modules`). Both are repaired and proven in this session.                                                                                                                             |
 | Can the trip gate ever open on this host? | Not reliably. Host services trip zone-6 every few minutes (`inboxclean-backup` @174 MB/s, `restic-backups-app-dumps` @102 MB/s, `papdashboard` @171 MB/s, `niri-health-metrics` @120 MB/s, `system-health-metrics` @116 MB/s, sshd 50-94 MB/s, hermes slice 66 MB/s). None of them is pausable by the guard's attribution (`no pattern` / `0 pausable`), so each trip resets the 60-min window. |
-| Is the box about to freeze? | No evidence of that class: `hung_task_panic=0`, memory `PSI some avg10 ~0-12%`, `MemAvailable 37-55 GiB`, zram 21/62 GB. The pressure is write churn against 4 saturated block devices, not memory thrash. |
-| Deploy state now | In flight with the owner's explicit `=2` ("just fucking get shit done you pussy"). |
+| Is the box about to freeze?               | No evidence of that class: `hung_task_panic=0`, memory `PSI some avg10 ~0-12%`, `MemAvailable 37-55 GiB`, zram 21/62 GB. The pressure is write churn against 4 saturated block devices, not memory thrash.                                                                                                                                                                                      |
+| Deploy state now                          | In flight with the owner's explicit `=2` ("just fucking get shit done you pussy").                                                                                                                                                                                                                                                                                                              |
 
 ---
 
 ## Evidence gathered (first-hand, this session)
 
-| Fact | Value |
-| --- | --- |
-| Floats from `nix flake update` | `dankMaterialShell 8c8fcf2c → 681062b7` (+ `dux-qml-common 7988aa5f`), `hermes-agent f4affc58 → e714cceb`, `homebrew-cask da38daaa`, `nix-darwin 0f133342`, `nur 1dc4978f`, `silent-sddm 6490143` |
-| Float sizes | DMS **2 commits** ("settings: keep the back and forward button overlay off touch", "shared: bump common"); silent-sddm **1 commit** ("Mango and Umbriel icons"); hermes **25 commits** (plugins/voice/desktop; plugin auto-update now on by default); nur changes `nur.repos.charmbracelet.crush` only |
-| evo-x2 eval (new lock) | green, drv `1ga8x6z6…`; deployed deriver was `5qn86rgc…` → a real deploy was needed |
-| darwin eval (nix-darwin + homebrew-cask floats) | green, drv `psl2i8c0rd7rs17jbcg9jvmzagzbvxzj-darwin-system-27.05.0f13334.drv` |
-| Deploy build set | **161 derivations** to build, **103 paths** (303 MiB) to fetch |
-| Substitutes prefetched | 103 `copying path` lines, `--max-jobs 0 --keep-going` |
-| Stale FOD #1 | `cv-97d9405-go-modules`: specified `sha256-j3M8T5yp…`, **got `sha256-8hqwEhXwPXYiTwUhXU9acFTqysrP79LCCI6r9Zbbuag=`** |
-| Stale FOD #2 | `buildflow-dec6d15-go-modules`: specified `sha256-0G2tGpPs…`, **got `sha256-Kw8ulNYGoc7F5/0ZziiHtM/pBPy07eNI+2yOyaBZAXs=`** |
-| Repair proven | `nix-store --realise --keep-going` → `0mbh6pvcrm544gr40h48qrbwqjf2jqig-buildflow-dec6d15-go-modules`, `1jvnxb9gw0mdh91mf1y62z2y9lkapmcd-cv-97d9405-go-modules`, rc=0 |
-| Battery failure source | `/var/log/systemnix-deploys/2026-12-13_04-21-06.log`: `=== Summary: 152 passed, 40 warnings, 3 failed ===` |
-| Guard trip cadence tonight | 04:27:20, 04:48:05, 04:50:40, 04:54:11, 04:56:45, 05:07:16, 05:47:49, 06:06:32, 06:21:11 |
-| Loop found | `system-health-metrics.service`: 6 bash children, **1.9 GB read in 27.9 s**, **3.2 GB memory peak**, hot-looping; the guard SIGSTOPped it at 04:48 ("D 0/8") and again at 06:13 — it never yielded |
-| Device truth (raw counters, 5 s) | nvme0n1/nvme1n1 idle-ish, `sda` **0.04 % util** (my earlier "96 %" was a bad awk join — see d2), all four block devices 101-102 % at battery entry because of writers, not a wedged disk |
-| Kernel | `kernel.hung_task_panic = 0` (freeze #67/#68 panic class is off at runtime) |
+| Fact                                            | Value                                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Floats from `nix flake update`                  | `dankMaterialShell 8c8fcf2c → 681062b7` (+ `dux-qml-common 7988aa5f`), `hermes-agent f4affc58 → e714cceb`, `homebrew-cask da38daaa`, `nix-darwin 0f133342`, `nur 1dc4978f`, `silent-sddm 6490143`                                                                                                      |
+| Float sizes                                     | DMS **2 commits** ("settings: keep the back and forward button overlay off touch", "shared: bump common"); silent-sddm **1 commit** ("Mango and Umbriel icons"); hermes **25 commits** (plugins/voice/desktop; plugin auto-update now on by default); nur changes `nur.repos.charmbracelet.crush` only |
+| evo-x2 eval (new lock)                          | green, drv `1ga8x6z6…`; deployed deriver was `5qn86rgc…` → a real deploy was needed                                                                                                                                                                                                                    |
+| darwin eval (nix-darwin + homebrew-cask floats) | green, drv `psl2i8c0rd7rs17jbcg9jvmzagzbvxzj-darwin-system-27.05.0f13334.drv`                                                                                                                                                                                                                          |
+| Deploy build set                                | **161 derivations** to build, **103 paths** (303 MiB) to fetch                                                                                                                                                                                                                                         |
+| Substitutes prefetched                          | 103 `copying path` lines, `--max-jobs 0 --keep-going`                                                                                                                                                                                                                                                  |
+| Stale FOD #1                                    | `cv-97d9405-go-modules`: specified `sha256-j3M8T5yp…`, **got `sha256-8hqwEhXwPXYiTwUhXU9acFTqysrP79LCCI6r9Zbbuag=`**                                                                                                                                                                                   |
+| Stale FOD #2                                    | `buildflow-dec6d15-go-modules`: specified `sha256-0G2tGpPs…`, **got `sha256-Kw8ulNYGoc7F5/0ZziiHtM/pBPy07eNI+2yOyaBZAXs=`**                                                                                                                                                                            |
+| Repair proven                                   | `nix-store --realise --keep-going` → `0mbh6pvcrm544gr40h48qrbwqjf2jqig-buildflow-dec6d15-go-modules`, `1jvnxb9gw0mdh91mf1y62z2y9lkapmcd-cv-97d9405-go-modules`, rc=0                                                                                                                                   |
+| Battery failure source                          | `/var/log/systemnix-deploys/2026-12-13_04-21-06.log`: `=== Summary: 152 passed, 40 warnings, 3 failed ===`                                                                                                                                                                                             |
+| Guard trip cadence tonight                      | 04:27:20, 04:48:05, 04:50:40, 04:54:11, 04:56:45, 05:07:16, 05:47:49, 06:06:32, 06:21:11                                                                                                                                                                                                               |
+| Loop found                                      | `system-health-metrics.service`: 6 bash children, **1.9 GB read in 27.9 s**, **3.2 GB memory peak**, hot-looping; the guard SIGSTOPped it at 04:48 ("D 0/8") and again at 06:13 — it never yielded                                                                                                     |
+| Device truth (raw counters, 5 s)                | nvme0n1/nvme1n1 idle-ish, `sda` **0.04 % util** (my earlier "96 %" was a bad awk join — see d2), all four block devices 101-102 % at battery entry because of writers, not a wedged disk                                                                                                               |
+| Kernel                                          | `kernel.hung_task_panic = 0` (freeze #67/#68 panic class is off at runtime)                                                                                                                                                                                                                            |
 
 ---
 
@@ -67,7 +67,7 @@ when this report was written, under io PSI `some avg10=82%` and load `82`.
 ## b) PARTIALLY DONE
 
 1. **The deploy itself** — in the battery at 06:22; outcome unknown at write time.
-2. **The metrics-collector bug** — the unit is stopped, the *cause* (why bash children re-spawn) is NOT understood or fixed. `system-health-metrics.timer` is currently **inactive** and must be re-armed after the deploy.
+2. **The metrics-collector bug** — the unit is stopped, the _cause_ (why bash children re-spawn) is NOT understood or fixed. `system-health-metrics.timer` is currently **inactive** and must be re-armed after the deploy.
 3. **The guard's IO-PAUSE gap** — observed (it reported "0 pausable" while naming the top movers), not analysed against the module source.
 4. **Documentation of this session's lessons** — only this report. No `docs/todo/*.md` row, no `AGENTS.md`/`docs/agents/stability.md` addition yet.
 5. **The `niri-health-metrics` collector** (121.5 MB read and 219 MB peak per 4.8 s run) — left running; unknown whether it is by design or the same bug.

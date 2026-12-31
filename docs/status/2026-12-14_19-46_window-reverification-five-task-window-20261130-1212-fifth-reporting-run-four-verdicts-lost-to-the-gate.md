@@ -6,16 +6,16 @@
 
 **Dispatch-time dedup.** SAME-WINDOW, fifth time. `docs/status/2026-12-14_00-42_window-closeout-five-task-window-forgejo-lock-monitor365-dir-bytes-llama-flags-memcg-oom-kaby-address.md` (`f93cc0373`) is the full pass; its re-verifications are `docs/status/2026-12-14_18-25_window-reverification-five-task-window-20261130-1212-report-of-00-42-requeued-by-slow-verify-gate-pi-dns-probe-deployed.md` (`6de56ea24`), `docs/status/2026-12-14_18-48_window-reverification-five-task-window-20261130-1212-third-reporting-run-after-reports-00-42-and-18-25.md` (`ae7b8a600`) and `docs/status/2026-12-14_19-06_window-reverification-five-task-window-20261130-1212-fourth-reporting-run-after-reports-00-42-18-25-18-48.md` (`a2812354d`). The payload is unchanged: the same five task ids, completion timestamps and `dedupKey`. Sections a) to c) are satisfied by citation to those four; each landing is marked at HEAD below; band drift (h) is read fresh.
 
-| Landing | At HEAD | Live, 19:47 | Verdict |
-| ------- | ------- | ----------- | ------- |
-| Memcg storm-timeout replay (`system-health.nix` lines 463, 475, 1053; `selftests.nix:1826`; the fixture script) | unchanged | `system_memcg_oom_scrape_errors 0`; no gatus alert for the check since 19:10 | GREEN |
-| `--no-mmap`/`--direct-io` row (`TODO_LIST.md:477` `[x]`; `docs/services/llama-rag.md:33`) and kaby static address (`platforms/nixos/kaby/default.nix:471`, `:491`; `TODO_LIST.md:491` `[x]`) | unchanged | not applicable | GREEN |
-| llama-vlm on the iGPU (`configuration.nix:1720`) | unchanged | the unit renders `--gpu-layers all --load-mode none` | GREEN |
-| DNS probe fix (`dns-failover.nix:18`, `:26`; the Pi since `2a21f2baa`) | unchanged | evo-x2: no FAULT or MASTER line and no probe overrun since 19:10 | GREEN |
-| Storage ledger's readings (`TODO_LIST.md:166`, `:168` `[x]`) | unchanged | the gauge reads 84925503913; `storage_collector_dir_size_last_success_unix_secs` = 19:32:02; `refresh_skipped 0` | GREEN |
-| Storage ledger gate still 1000 bp (`storage-collector.nix:188`; `TODO_LIST.md:178`, `:180` open) | unchanged | not re-read beyond the stamps | unchanged |
-| Forgejo: lock row open (`TODO_LIST.md:600`); `lars/wise-go` failing | unchanged | since 19:10: 1,097 journal lines, no prune line, no `Repository 182` line, no `lars/wise-go` line | unchanged |
-| Documentation of the four earlier passes | present as they left it | not applicable | GREEN |
+| Landing                                                                                                                                                                                      | At HEAD                 | Live, 19:47                                                                                                      | Verdict   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------- | --------- |
+| Memcg storm-timeout replay (`system-health.nix` lines 463, 475, 1053; `selftests.nix:1826`; the fixture script)                                                                              | unchanged               | `system_memcg_oom_scrape_errors 0`; no gatus alert for the check since 19:10                                     | GREEN     |
+| `--no-mmap`/`--direct-io` row (`TODO_LIST.md:477` `[x]`; `docs/services/llama-rag.md:33`) and kaby static address (`platforms/nixos/kaby/default.nix:471`, `:491`; `TODO_LIST.md:491` `[x]`) | unchanged               | not applicable                                                                                                   | GREEN     |
+| llama-vlm on the iGPU (`configuration.nix:1720`)                                                                                                                                             | unchanged               | the unit renders `--gpu-layers all --load-mode none`                                                             | GREEN     |
+| DNS probe fix (`dns-failover.nix:18`, `:26`; the Pi since `2a21f2baa`)                                                                                                                       | unchanged               | evo-x2: no FAULT or MASTER line and no probe overrun since 19:10                                                 | GREEN     |
+| Storage ledger's readings (`TODO_LIST.md:166`, `:168` `[x]`)                                                                                                                                 | unchanged               | the gauge reads 84925503913; `storage_collector_dir_size_last_success_unix_secs` = 19:32:02; `refresh_skipped 0` | GREEN     |
+| Storage ledger gate still 1000 bp (`storage-collector.nix:188`; `TODO_LIST.md:178`, `:180` open)                                                                                             | unchanged               | not re-read beyond the stamps                                                                                    | unchanged |
+| Forgejo: lock row open (`TODO_LIST.md:600`); `lars/wise-go` failing                                                                                                                          | unchanged               | since 19:10: 1,097 journal lines, no prune line, no `Repository 182` line, no `lars/wise-go` line                | unchanged |
+| Documentation of the four earlier passes                                                                                                                                                     | present as they left it | not applicable                                                                                                   | GREEN     |
 
 ## a) FULLY DONE
 
@@ -65,14 +65,14 @@ One, and it is asked through `tq ask` rather than minted as a row (`TODO_LIST.md
 
 ## Verification table of this pass
 
-| Check | Result |
-| ----- | ------ |
-| Earlier reports | the 00:42 report read in full in the second pass; the 18:25, 18:48 and 19:06 reports are this reporter's own text and were not re-read from disk |
-| Tree identity | `git log a2812354d..HEAD` before the skeleton: empty; landings re-grepped at HEAD: the table above |
-| Live reads 19:43 to 19:47, generation 1053 | textfiles, one unit file, the pool cgroup, the kernel log since 18:35, four journals |
-| Queue journal | `tq facts` at 19:47: 36,416 facts; 0 `task.reprioritized`; this task: 23 claims, 19 requeues, 3 releases, 0 completions |
-| `nix flake check` | not run by this pass (the fourth pass ran it: all checks passed in 7 minutes outside the pool) |
-| Queue writes | none: no row appended, reworded or ticked |
+| Check                                      | Result                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Earlier reports                            | the 00:42 report read in full in the second pass; the 18:25, 18:48 and 19:06 reports are this reporter's own text and were not re-read from disk |
+| Tree identity                              | `git log a2812354d..HEAD` before the skeleton: empty; landings re-grepped at HEAD: the table above                                               |
+| Live reads 19:43 to 19:47, generation 1053 | textfiles, one unit file, the pool cgroup, the kernel log since 18:35, four journals                                                             |
+| Queue journal                              | `tq facts` at 19:47: 36,416 facts; 0 `task.reprioritized`; this task: 23 claims, 19 requeues, 3 releases, 0 completions                          |
+| `nix flake check`                          | not run by this pass (the fourth pass ran it: all checks passed in 7 minutes outside the pool)                                                   |
+| Queue writes                               | none: no row appended, reworded or ticked                                                                                                        |
 
 ## Re-verification appendix (2026-12-14 20:04, the queue's sixth reporting run of this window)
 

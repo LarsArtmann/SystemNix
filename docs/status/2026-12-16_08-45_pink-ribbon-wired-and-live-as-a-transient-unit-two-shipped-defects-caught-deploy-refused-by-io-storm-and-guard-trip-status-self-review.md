@@ -8,13 +8,13 @@ found, and the deploy that the box refuses.
 
 ## Verdict
 
-| Question | Answer |
-| --- | --- |
-| Is the feature in SystemNix? | Yes, committed in `70f90f290`: flake input `pink-ribbon` (branch ref, follows root nixpkgs, now pinned to `5f64ca5` = 0.1.2), wrapper `modules/nixos/desktop/pink-ribbon-cursor.nix`, `services.pink-ribbon-cursor.enable = true`, and a niri `layer-rule` that keeps the bow out of screencasts. The toplevel evaluated and built twice with the 0.1.0 pin; the 0.1.2-pinned rebuild is UNPROVEN because its eval worker was frozen by the guard (see the 09:00 section) |
-| Is it deployed? | No. Every deploy attempt is refused: first the IO-pressure gate (rc=12), then, with `DEPLOY_FORCE_PRESSURE=1`, the guard trip-recency gate, which demands `=2`; `=2` is the documented freeze path and was not used |
-| Does it work on the desktop right now? | Yes, as a transient user unit `pink-ribbon-cursor-live` started from the 0.1.2 launcher with the module's own sandbox properties (512M). The tracker child runs. It dies with a logout or a user-manager restart, and the deploy replaces it |
-| Did verification find defects? | Two, both shipped in the 0.1.0/0.1.1 packages and both fixed upstream before any deploy: the tracker package installed no binary, and the unit's 256M memory ceiling was already reached by the overlay |
-| Is the repo green? | `nix flake check -L` passes on `5f64ca5` (Go tests under `-race` in the sandbox, artwork contract, module contract, formatting); `buildflow` exits 0 with warning-severity findings only |
+| Question                               | Answer                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Is the feature in SystemNix?           | Yes, committed in `70f90f290`: flake input `pink-ribbon` (branch ref, follows root nixpkgs, now pinned to `5f64ca5` = 0.1.2), wrapper `modules/nixos/desktop/pink-ribbon-cursor.nix`, `services.pink-ribbon-cursor.enable = true`, and a niri `layer-rule` that keeps the bow out of screencasts. The toplevel evaluated and built twice with the 0.1.0 pin; the 0.1.2-pinned rebuild is UNPROVEN because its eval worker was frozen by the guard (see the 09:00 section) |
+| Is it deployed?                        | No. Every deploy attempt is refused: first the IO-pressure gate (rc=12), then, with `DEPLOY_FORCE_PRESSURE=1`, the guard trip-recency gate, which demands `=2`; `=2` is the documented freeze path and was not used                                                                                                                                                                                                                                                       |
+| Does it work on the desktop right now? | Yes, as a transient user unit `pink-ribbon-cursor-live` started from the 0.1.2 launcher with the module's own sandbox properties (512M). The tracker child runs. It dies with a logout or a user-manager restart, and the deploy replaces it                                                                                                                                                                                                                              |
+| Did verification find defects?         | Two, both shipped in the 0.1.0/0.1.1 packages and both fixed upstream before any deploy: the tracker package installed no binary, and the unit's 256M memory ceiling was already reached by the overlay                                                                                                                                                                                                                                                                   |
+| Is the repo green?                     | `nix flake check -L` passes on `5f64ca5` (Go tests under `-race` in the sandbox, artwork contract, module contract, formatting); `buildflow` exits 0 with warning-severity findings only                                                                                                                                                                                                                                                                                  |
 
 ## What changed in pink-ribbon (0.1.0 to 0.1.2)
 
@@ -69,11 +69,11 @@ it dissolved once `src` and `subPackages` were right. The paths
 
 Three attempts, all refused, each naming its own gate:
 
-| Attempt | Result | Gate |
-| --- | --- | --- |
-| 08:25:51 | rc=12 | I/O PSI some avg10 65 % with the disk 102 % busy; the top stalled cgroup was a user session scope |
-| 08:28 (after a pressure drop to 56 %) | rc=12 | the same pressure gate, 65 % at the gate's own sample |
-| 08:29 with `DEPLOY_FORCE_PRESSURE=1` | rc=12 | guard trip-recency: `memory-emergency-guard` tripped 54 s earlier; the gate demands `DEPLOY_FORCE_PRESSURE=2` and quotes freeze #40, where `=1` forced a switch into io PSI 98.9 % and the box died 9 minutes later |
+| Attempt                               | Result | Gate                                                                                                                                                                                                                |
+| ------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 08:25:51                              | rc=12  | I/O PSI some avg10 65 % with the disk 102 % busy; the top stalled cgroup was a user session scope                                                                                                                   |
+| 08:28 (after a pressure drop to 56 %) | rc=12  | the same pressure gate, 65 % at the gate's own sample                                                                                                                                                               |
+| 08:29 with `DEPLOY_FORCE_PRESSURE=1`  | rc=12  | guard trip-recency: `memory-emergency-guard` tripped 54 s earlier; the gate demands `DEPLOY_FORCE_PRESSURE=2` and quotes freeze #40, where `=1` forced a switch into io PSI 98.9 % and the box died 9 minutes later |
 
 `=2` was not used. The storm is external and measurable: 12 guard trips in 30
 minutes and 28 in 70 (`journalctl -u memory-emergency-guard`), while a 3-second
@@ -171,11 +171,11 @@ a second eval in the same storm would freeze the same way.
 
 A 3-second `/proc/*/io` sample names the writers of the storm:
 
-| Writer | Belongs to | Rate in 3 s |
-| --- | --- | --- |
+| Writer                                                 | Belongs to                                                                     | Rate in 3 s               |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ | ------------------------- |
 | `go build -o /tmp/pma-buildgate-… ./...` (two at once) | `projects-management-automation.service` (the auto-commit daemon's build gate) | 45 MB written, 13 MB read |
-| `gortex daemon start` | `tq-agent-pool.service` | 92 MB + 27 MB written |
-| `gortex daemon start` | user session 5732 (another session) | (the same daemon class) |
+| `gortex daemon start`                                  | `tq-agent-pool.service`                                                        | 92 MB + 27 MB written     |
+| `gortex daemon start`                                  | user session 5732 (another session)                                            | (the same daemon class)   |
 
 Evals in this tree also hit churn, not just pressure: one run died with
 `store path … contents have changed`, a later one with a parse fragment from a

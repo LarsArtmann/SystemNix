@@ -26,23 +26,23 @@ from `lib.attrValues cfg.paths` (before, a hand-written list could miss a new
 All directories are owned `lars:users`, mode `0755` (user/group come from the
 `user`/`group` options, `user` defaulting to `users.primaryUser` = `lars`).
 
-| Path                        | Who writes it                                                                                                             | Declared by                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| `/data/ai`                  | — (parent)                                                                                                                 | tmpfiles literal                     |
-| `/data/ai/models`           | — (parent)                                                                                                                 | tmpfiles literal                     |
-| `/data/ai/cache`            | — (parent)                                                                                                                 | tmpfiles literal                     |
-| `/data/ai/models/gguf`      | `llama-rag-model-fetch` oneshot (bge-m3, bge-reranker GGUFs); read by llama-rag's servers                                  | `paths.gguf` + `LLAMA_MODEL_PATH`    |
-| `/data/ai/models/whisper`   | nothing in-tree — reserved                                                                                                 | `paths.whisper`                      |
-| `/data/ai/models/jan`       | the Jan app (`data_folder`, see [jan.md](jan.md)) incl. its auto-updating llama.cpp engines; GGUFs read by llama-chat/vlm   | `paths.jan`                          |
-| `/data/ai/models/vision`    | nothing in-tree — reserved                                                                                                 | `paths.vision`                       |
-| `/data/ai/models/image`     | nothing in-tree — reserved                                                                                                 | `paths.image`                        |
-| `/data/ai/models/embeddings`| nothing in-tree — reserved (llama-rag embeddings actually live under `gguf`)                                               | `paths.embeddings`                   |
-| `/data/ai/models/tts`       | nothing in-tree — reserved                                                                                                 | `paths.tts`                          |
-| `/data/ai/models/fastflowlm`| the FastFlowLM runtime (mmap'd model dir) — service currently OFF on evo-x2 (`fastflowlm.enable = false`)                   | `paths.fastflowlm`                   |
-| `/data/ai/cache/huggingface`| HF-honoring tools via `HF_HOME`                                                                                             | `paths.huggingface`                  |
-| `/data/ai/cache/huggingface/hub` | HF downloads via `HF_HUB_CACHE`/`HUGGINGFACE_HUB_CACHE`; the caption model removed on 2026-12-13 still sits here (9.9 GB, nothing loads it)                   | `paths.huggingface-hub`              |
-| `/data/ai/cache/huggingface/transformers` | tools still honoring the deprecated `TRANSFORMERS_CACHE`                                                      | `paths.huggingface-transformers`     |
-| `/data/ai/workspaces`       | notebook/agent scratch (jupyter, gpu-python) — no in-tree path reference                                                   | `paths.workspaces`                   |
+| Path                                      | Who writes it                                                                                                                               | Declared by                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| `/data/ai`                                | — (parent)                                                                                                                                  | tmpfiles literal                  |
+| `/data/ai/models`                         | — (parent)                                                                                                                                  | tmpfiles literal                  |
+| `/data/ai/cache`                          | — (parent)                                                                                                                                  | tmpfiles literal                  |
+| `/data/ai/models/gguf`                    | `llama-rag-model-fetch` oneshot (bge-m3, bge-reranker GGUFs); read by llama-rag's servers                                                   | `paths.gguf` + `LLAMA_MODEL_PATH` |
+| `/data/ai/models/whisper`                 | nothing in-tree — reserved                                                                                                                  | `paths.whisper`                   |
+| `/data/ai/models/jan`                     | the Jan app (`data_folder`, see [jan.md](jan.md)) incl. its auto-updating llama.cpp engines; GGUFs read by llama-chat/vlm                   | `paths.jan`                       |
+| `/data/ai/models/vision`                  | nothing in-tree — reserved                                                                                                                  | `paths.vision`                    |
+| `/data/ai/models/image`                   | nothing in-tree — reserved                                                                                                                  | `paths.image`                     |
+| `/data/ai/models/embeddings`              | nothing in-tree — reserved (llama-rag embeddings actually live under `gguf`)                                                                | `paths.embeddings`                |
+| `/data/ai/models/tts`                     | nothing in-tree — reserved                                                                                                                  | `paths.tts`                       |
+| `/data/ai/models/fastflowlm`              | the FastFlowLM runtime (mmap'd model dir) — service currently OFF on evo-x2 (`fastflowlm.enable = false`)                                   | `paths.fastflowlm`                |
+| `/data/ai/cache/huggingface`              | HF-honoring tools via `HF_HOME`                                                                                                             | `paths.huggingface`               |
+| `/data/ai/cache/huggingface/hub`          | HF downloads via `HF_HUB_CACHE`/`HUGGINGFACE_HUB_CACHE`; the caption model removed on 2026-12-13 still sits here (9.9 GB, nothing loads it) | `paths.huggingface-hub`           |
+| `/data/ai/cache/huggingface/transformers` | tools still honoring the deprecated `TRANSFORMERS_CACHE`                                                                                    | `paths.huggingface-transformers`  |
+| `/data/ai/workspaces`                     | notebook/agent scratch (jupyter, gpu-python) — no in-tree path reference                                                                    | `paths.workspaces`                |
 
 Env vars exported (`environment.sessionVariables`): `HF_HOME`, `HF_HUB_CACHE`,
 `HUGGINGFACE_HUB_CACHE` (legacy alias, same value), `TRANSFORMERS_CACHE`
@@ -50,17 +50,17 @@ Env vars exported (`environment.sessionVariables`): `HF_HOME`, `HF_HUB_CACHE`,
 
 ## Consumers
 
-| Consumer                                            | How it points into the tree                                                                                                                                        |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `modules/nixos/services/ai-stack.nix` (janModels)   | the ONLY code reader of the option: `options ? services.ai-models` guard → `config.services.ai-models.paths.jan`, else literal `/data/ai/models/jan` fallback      |
-| `platforms/nixos/system/configuration.nix`          | `ai-models.enable = true` (the module ships in every host via the auto-import of `modules/nixos/services`)                                                          |
-| `modules/nixos/services/llama-rag.nix`              | by literal: `modelDir` default `/data/ai/models/gguf` (the `paths.gguf` value by another name)                                                                      |
-| `modules/nixos/services/fastflowlm.nix`             | by literal: `modelPath` default `/data/ai/models/fastflowlm`                                                                                                       |
-| `modules/nixos/services/llama-chat.nix`             | by literal: `modelPath` default deep in the jan tree (see [llama-chat.md](llama-chat.md))                                                                          |
-| `platforms/nixos/system/configuration.nix` (vlm) | by literal: the llama-vlm model (e4b) under the jan tree; the caption model it named under the HF hub snapshot path was dropped on 2026-12-13 |
-| `platforms/nixos/users/home.nix`                    | by literal: the Jan data-link activation (`JAN_TARGET=/data/ai/models/jan`)                                                                                        |
-| `platforms/nixos/system/backup.nix`                 | borg excludes `/data/ai/models` + `/data/ai/cache` as re-pullable weights                                                                                          |
-| `modules/nixos/services/system-health.nix`          | alert prose names `/data/ai/models/fastflowlm`                                                                                                                     |
+| Consumer                                          | How it points into the tree                                                                                                                                   |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/ai-stack.nix` (janModels) | the ONLY code reader of the option: `options ? services.ai-models` guard → `config.services.ai-models.paths.jan`, else literal `/data/ai/models/jan` fallback |
+| `platforms/nixos/system/configuration.nix`        | `ai-models.enable = true` (the module ships in every host via the auto-import of `modules/nixos/services`)                                                    |
+| `modules/nixos/services/llama-rag.nix`            | by literal: `modelDir` default `/data/ai/models/gguf` (the `paths.gguf` value by another name)                                                                |
+| `modules/nixos/services/fastflowlm.nix`           | by literal: `modelPath` default `/data/ai/models/fastflowlm`                                                                                                  |
+| `modules/nixos/services/llama-chat.nix`           | by literal: `modelPath` default deep in the jan tree (see [llama-chat.md](llama-chat.md))                                                                     |
+| `platforms/nixos/system/configuration.nix` (vlm)  | by literal: the llama-vlm model (e4b) under the jan tree; the caption model it named under the HF hub snapshot path was dropped on 2026-12-13                 |
+| `platforms/nixos/users/home.nix`                  | by literal: the Jan data-link activation (`JAN_TARGET=/data/ai/models/jan`)                                                                                   |
+| `platforms/nixos/system/backup.nix`               | borg excludes `/data/ai/models` + `/data/ai/cache` as re-pullable weights                                                                                     |
+| `modules/nixos/services/system-health.nix`        | alert prose names `/data/ai/models/fastflowlm`                                                                                                                |
 
 The literals are deliberate debt, not an accident: re-pointing llama-rag,
 fastflowlm and llama-chat at `services.ai-models.paths` is queued (item 13 in the

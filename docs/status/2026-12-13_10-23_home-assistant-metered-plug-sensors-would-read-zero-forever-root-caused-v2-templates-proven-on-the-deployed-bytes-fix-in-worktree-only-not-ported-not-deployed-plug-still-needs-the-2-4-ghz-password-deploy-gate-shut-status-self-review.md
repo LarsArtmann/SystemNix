@@ -38,20 +38,20 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
 
 ## The chain, item by item
 
-| Step | State | Evidence |
-| --- | --- | --- |
-| Cost of both displays 24/7 | done | research note; numbers in the scope |
-| Home Assistant runs on loopback behind `hass.home.lan` | done, live | generation 1046, listener `127.0.0.1:8117` |
-| Shelly integration shipped and importable | done | import test in the unit's module path |
-| Owner's onboarding steps | rehearsed on a throwaway instance | `POST /api/onboarding/users`, token, Shelly flow, manual entry |
-| Integration talks to the real plug | proven | 22 entities, power and energy read |
-| Metered sensors follow the plug | **fails in the deployed config** | 0.0 W forever; fixed in the worktree, proven on the rendered file |
-| Build-time gate covers UI-added integrations and the trap | done in the worktree | `config_flows` in the report, two legs pass |
-| Fix in master | not done | worktree only |
-| Deploy | not done | gate shut: guard trip 10:23:18, io PSI avg300 63 % |
-| Plug on the LAN Wi-Fi | blocked on the owner | needs the 2.4 GHz password |
-| Owner account, plug added in the live UI | blocked on the owner | after the Wi-Fi join |
-| Docs | not done | list in section b |
+| Step                                                      | State                             | Evidence                                                          |
+| --------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------- |
+| Cost of both displays 24/7                                | done                              | research note; numbers in the scope                               |
+| Home Assistant runs on loopback behind `hass.home.lan`    | done, live                        | generation 1046, listener `127.0.0.1:8117`                        |
+| Shelly integration shipped and importable                 | done                              | import test in the unit's module path                             |
+| Owner's onboarding steps                                  | rehearsed on a throwaway instance | `POST /api/onboarding/users`, token, Shelly flow, manual entry    |
+| Integration talks to the real plug                        | proven                            | 22 entities, power and energy read                                |
+| Metered sensors follow the plug                           | **fails in the deployed config**  | 0.0 W forever; fixed in the worktree, proven on the rendered file |
+| Build-time gate covers UI-added integrations and the trap | done in the worktree              | `config_flows` in the report, two legs pass                       |
+| Fix in master                                             | not done                          | worktree only                                                     |
+| Deploy                                                    | not done                          | gate shut: guard trip 10:23:18, io PSI avg300 63 %                |
+| Plug on the LAN Wi-Fi                                     | blocked on the owner              | needs the 2.4 GHz password                                        |
+| Owner account, plug added in the live UI                  | blocked on the owner              | after the Wi-Fi join                                              |
+| Docs                                                      | not done                          | list in section b                                                 |
 
 ## a) FULLY DONE
 
@@ -74,7 +74,7 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
    - `FEATURES.md` row 77, `CHANGELOG.md` line 19, the module header (done in the worktree).
    - `docs/services/router.md` describes the admin page as plain HTTP on `192.168.1.1` (line 13) and names no reachability limit; from evo-x2 port 80 timed out at 05:25 while port 8080 answered with a reset.
    - The Gatus check "Home Assistant Backend" accepts any status below 500, so it stays green both before and after onboarding.
-   Effort: M.
+     Effort: M.
 4. **`~/.cache/home-assistant/shelly-wifi-join.py`.** Works as written (asks for the password hidden, sends it to the plug with a static address, retries around the 11-second drops) but expects the host to sit on the plug's setup network already; it does not bring that link up, does not check the plug on the LAN afterwards and does not remove the temporary profile. Effort: S.
 5. **Cleanup.** Nine throwaway configuration directories under `~/.cache/home-assistant/` (`rehearsal-0*`, `scratch-v2-config`, `scratch-v3-config`, `flowtest`) hold a throwaway owner hash and token (file mode 0600), and eight worktrees (`wt` to `wt8`) exist. Effort: S.
 
@@ -136,48 +136,48 @@ The report describes master at `08ac29cb4` (`git rev-parse --short HEAD`, 10:23)
 
 Forty items; the first nine finish the owner's request, the rest are ordered by value. Items 1 to 5 and 9 are the in-flight work of this session and close with it; items 15, 17, 18, 20, 27, 28, 29 and 36 are new and go to `docs/todo/services.md` or `docs/todo/storage.md` at the next working step (deliberately not harvested now: the owner ordered a stop after this report).
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Port the worktree diff (module and the two harness legs) onto master at the current HEAD; parse; formatter with `--fail-on-change` | Critical | S | Bug |
-| 2 | Run `CASES=homeassistant,homeassistant-control bash scripts/negative-test-lints.sh` from a fresh worktree at the committed HEAD (expect 13 of 13) | Critical | M | Quality |
-| 3 | Toplevel keep-going build from a frozen worktree at that HEAD | Critical | M | Bug |
-| 4 | Deploy with `nix run .#deploy` once the guard gate is open and the pressure gates pass; direct in the tool shell, turn kept alive | Critical | M | Bug |
-| 5 | Verify live: unit restarted, journal without invalid sensor states, metered sensors `unknown` instead of 0.0, `/auth/providers` still 400, smoke lines pass, profile and boot entry anchored | Critical | S | Bug |
-| 6 | Owner: give the plug the 2.4 GHz Wi-Fi password (`python3 ~/.cache/home-assistant/shelly-wifi-join.py` on evo-x2, typed at the hidden prompt) or set one password for both bands on the router | Critical (owner) | S | Feature |
-| 7 | Owner: create the account at `https://hass.home.lan`, then add "Shelly" (discovered list, or manual entry `192.168.1.153`); not the Bluetooth provisioning step | Critical (owner) | S | Feature |
-| 8 | Check the live instance after items 6 and 7: power, energy and cost follow the plug; first metered hour, day and month carry data | Critical | S | Bug |
-| 9 | Docs pass: glossary line 125, `FEATURES.md` row 77, `CHANGELOG.md`, row 1386, runbook, report Part 3 with the owed sentence | High | M | Documentation |
-| 10 | Harden the join script: bring the setup link up itself, verify the plug on the LAN, remove the temporary profile | High | S | Quality |
-| 11 | Remove the `shelly-plug-setup` profile from evo-x2 once the plug is on the LAN | High | S | Cleanup |
-| 12 | Trash the nine throwaway directories and remove the eight worktrees | Medium | S | Cleanup |
-| 13 | Note in `docs/services/router.md`: admin page on port 80 timed out from evo-x2 on 2026-12-13 05:25, port 8080 answered with a reset | Medium | S | Documentation |
-| 14 | Decide on the `energy` component: configure the Energy dashboard or drop the component | Medium | S | Decision |
-| 15 | Check whether `/var/lib/hass` is in a backup set; add it if not | Medium | M | Bug |
-| 16 | Make the gate's "place" plural correct | Low | S | Quality |
-| 17 | Build-time test that renders the templates against a fake state machine (`{{ none }}`, per-device rules) | Medium | M | Quality |
-| 18 | Check in the rehearsal script and its client as a documented tool; runbook section "Rehearse a template change" | Medium | M | Quality |
-| 19 | Watch the plug's "energy consumed" entity after it is enabled in the live UI (unavailable for a while, then a value; the template tolerates both) | Low | S | Bug |
-| 20 | Alert when `sensor.metered_plug_power` stays unavailable for more than a day after onboarding | Medium | M | Feature |
-| 21 | Record the lesson "an import test through the `hass` launcher alone reports every component dependency missing; use the unit's `PYTHONPATH`" where template and gate work is documented | Medium | S | Documentation |
-| 22 | Read how the 06:21 deploy of the other session ended (log has no exit line) | Medium | S | Bug |
-| 23 | Stability rows: the guard trips about every 80 minutes this morning and keeps every deploy gate shut | High | L | Bug |
-| 24 | Row 1387: Home Assistant 2026.12.2 or later (orjson) when nixpkgs carries it | Medium | M | Bug |
-| 25 | Row 1388: verify the seeded HTTP settings store on the first bump past 2027.2 | Medium | S | Bug |
-| 26 | Write the static address `.153` rationale into the runbook | Low | S | Documentation |
-| 27 | After onboarding, tighten the "Home Assistant Backend" Gatus check from "any status below 500" to "exactly 200", so a backend that falls back to the not-onboarded answer alerts | Low | S | Feature |
-| 28 | A second plug for the second display, if the two are not the same model | Medium | S | Feature |
-| 29 | Energy price: confirm the helper's 1.10 PLN/kWh against the next bill; note the edit path in the runbook | Low | S | Documentation |
-| 30 | Add the measured display readings (22 to 25 W while in use) to the research note | Low | S | Documentation |
-| 31 | Confirm the auto-off display's standby draw with the same plug (one night of readings) | Low | S | Feature |
-| 32 | CI: the negative-test workflow is red for auth reasons (existing owner step); the new legs run only locally until then | Medium | M | Pipeline |
-| 33 | Reduce worktree sprawl: one worktree per change, removed at the end of the change | Low | S | Cleanup |
-| 34 | Status README: register this report (done with the report) | Low | S | Documentation |
-| 35 | Harvest items 15, 17, 18, 20, 27, 28, 29 and 36 into the domain libraries at the next working step | Medium | S | Documentation |
-| 36 | Decide whether the router's admin page should answer from evo-x2 | Low | S | Decision |
-| 37 | Keep the cost figures in one place (research note) and link them from the runbook | Low | S | Documentation |
-| 38 | Re-read the earlier report's owner questions 1 and 2 and close them with this report's answers | Low | S | Documentation |
-| 39 | Add the Home Assistant template traps to the module header only (no second copy elsewhere) | Low | S | Documentation |
-| 40 | After the first week: compare the metered kWh with the modelled 24.7 W figure | Low | S | Feature |
+| #  | Task                                                                                                                                                                                           | Impact           | Effort | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ------ | ------------- |
+| 1  | Port the worktree diff (module and the two harness legs) onto master at the current HEAD; parse; formatter with `--fail-on-change`                                                             | Critical         | S      | Bug           |
+| 2  | Run `CASES=homeassistant,homeassistant-control bash scripts/negative-test-lints.sh` from a fresh worktree at the committed HEAD (expect 13 of 13)                                              | Critical         | M      | Quality       |
+| 3  | Toplevel keep-going build from a frozen worktree at that HEAD                                                                                                                                  | Critical         | M      | Bug           |
+| 4  | Deploy with `nix run .#deploy` once the guard gate is open and the pressure gates pass; direct in the tool shell, turn kept alive                                                              | Critical         | M      | Bug           |
+| 5  | Verify live: unit restarted, journal without invalid sensor states, metered sensors `unknown` instead of 0.0, `/auth/providers` still 400, smoke lines pass, profile and boot entry anchored   | Critical         | S      | Bug           |
+| 6  | Owner: give the plug the 2.4 GHz Wi-Fi password (`python3 ~/.cache/home-assistant/shelly-wifi-join.py` on evo-x2, typed at the hidden prompt) or set one password for both bands on the router | Critical (owner) | S      | Feature       |
+| 7  | Owner: create the account at `https://hass.home.lan`, then add "Shelly" (discovered list, or manual entry `192.168.1.153`); not the Bluetooth provisioning step                                | Critical (owner) | S      | Feature       |
+| 8  | Check the live instance after items 6 and 7: power, energy and cost follow the plug; first metered hour, day and month carry data                                                              | Critical         | S      | Bug           |
+| 9  | Docs pass: glossary line 125, `FEATURES.md` row 77, `CHANGELOG.md`, row 1386, runbook, report Part 3 with the owed sentence                                                                    | High             | M      | Documentation |
+| 10 | Harden the join script: bring the setup link up itself, verify the plug on the LAN, remove the temporary profile                                                                               | High             | S      | Quality       |
+| 11 | Remove the `shelly-plug-setup` profile from evo-x2 once the plug is on the LAN                                                                                                                 | High             | S      | Cleanup       |
+| 12 | Trash the nine throwaway directories and remove the eight worktrees                                                                                                                            | Medium           | S      | Cleanup       |
+| 13 | Note in `docs/services/router.md`: admin page on port 80 timed out from evo-x2 on 2026-12-13 05:25, port 8080 answered with a reset                                                            | Medium           | S      | Documentation |
+| 14 | Decide on the `energy` component: configure the Energy dashboard or drop the component                                                                                                         | Medium           | S      | Decision      |
+| 15 | Check whether `/var/lib/hass` is in a backup set; add it if not                                                                                                                                | Medium           | M      | Bug           |
+| 16 | Make the gate's "place" plural correct                                                                                                                                                         | Low              | S      | Quality       |
+| 17 | Build-time test that renders the templates against a fake state machine (`{{ none }}`, per-device rules)                                                                                       | Medium           | M      | Quality       |
+| 18 | Check in the rehearsal script and its client as a documented tool; runbook section "Rehearse a template change"                                                                                | Medium           | M      | Quality       |
+| 19 | Watch the plug's "energy consumed" entity after it is enabled in the live UI (unavailable for a while, then a value; the template tolerates both)                                              | Low              | S      | Bug           |
+| 20 | Alert when `sensor.metered_plug_power` stays unavailable for more than a day after onboarding                                                                                                  | Medium           | M      | Feature       |
+| 21 | Record the lesson "an import test through the `hass` launcher alone reports every component dependency missing; use the unit's `PYTHONPATH`" where template and gate work is documented        | Medium           | S      | Documentation |
+| 22 | Read how the 06:21 deploy of the other session ended (log has no exit line)                                                                                                                    | Medium           | S      | Bug           |
+| 23 | Stability rows: the guard trips about every 80 minutes this morning and keeps every deploy gate shut                                                                                           | High             | L      | Bug           |
+| 24 | Row 1387: Home Assistant 2026.12.2 or later (orjson) when nixpkgs carries it                                                                                                                   | Medium           | M      | Bug           |
+| 25 | Row 1388: verify the seeded HTTP settings store on the first bump past 2027.2                                                                                                                  | Medium           | S      | Bug           |
+| 26 | Write the static address `.153` rationale into the runbook                                                                                                                                     | Low              | S      | Documentation |
+| 27 | After onboarding, tighten the "Home Assistant Backend" Gatus check from "any status below 500" to "exactly 200", so a backend that falls back to the not-onboarded answer alerts               | Low              | S      | Feature       |
+| 28 | A second plug for the second display, if the two are not the same model                                                                                                                        | Medium           | S      | Feature       |
+| 29 | Energy price: confirm the helper's 1.10 PLN/kWh against the next bill; note the edit path in the runbook                                                                                       | Low              | S      | Documentation |
+| 30 | Add the measured display readings (22 to 25 W while in use) to the research note                                                                                                               | Low              | S      | Documentation |
+| 31 | Confirm the auto-off display's standby draw with the same plug (one night of readings)                                                                                                         | Low              | S      | Feature       |
+| 32 | CI: the negative-test workflow is red for auth reasons (existing owner step); the new legs run only locally until then                                                                         | Medium           | M      | Pipeline      |
+| 33 | Reduce worktree sprawl: one worktree per change, removed at the end of the change                                                                                                              | Low              | S      | Cleanup       |
+| 34 | Status README: register this report (done with the report)                                                                                                                                     | Low              | S      | Documentation |
+| 35 | Harvest items 15, 17, 18, 20, 27, 28, 29 and 36 into the domain libraries at the next working step                                                                                             | Medium           | S      | Documentation |
+| 36 | Decide whether the router's admin page should answer from evo-x2                                                                                                                               | Low              | S      | Decision      |
+| 37 | Keep the cost figures in one place (research note) and link them from the runbook                                                                                                              | Low              | S      | Documentation |
+| 38 | Re-read the earlier report's owner questions 1 and 2 and close them with this report's answers                                                                                                 | Low              | S      | Documentation |
+| 39 | Add the Home Assistant template traps to the module header only (no second copy elsewhere)                                                                                                     | Low              | S      | Documentation |
+| 40 | After the first week: compare the metered kWh with the modelled 24.7 W figure                                                                                                                  | Low              | S      | Feature       |
 
 ## g) Questions
 

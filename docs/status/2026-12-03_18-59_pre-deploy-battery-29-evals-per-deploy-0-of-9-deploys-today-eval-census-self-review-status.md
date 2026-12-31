@@ -55,59 +55,59 @@ Nothing was built. These are analysis results, each with its artifact.
 
 1. **Eval census.** One deploy attempt evaluates the evo-x2 configuration 29 times without a condition, plus 3 conditional evals. 26 of the 29 are replaceable by one eval; §1, the sops manifest build and `nh os switch` remain.
 
-   | Where | Evals | Evidence |
-   | --- | --- | --- |
-   | §1 `nix flake check --no-build` | 1 | `pre-deploy-check.sh:152`; skipped only when the same tracked tree passed within 12 h (`:131-153`) |
-   | §2 §3 §4 §4b | 4 | `:300` or `:312`, `:322`, `:338`, `:385`; `:338` and `:385` are the identical command |
-   | §9 | 2 | `:475`, `:476` |
-   | §10 | 1 | `:1196` |
-   | §12 §13 | 2 | `:1280`, `:1348` |
-   | §14 | 4 | `:1378`, `:1380`, `:1381`, `:1382` |
-   | §16 | 3 | `:524`, `:556`, `:557` |
-   | §22 | 4 | `:673`, `:715`, `:726`, `:735` |
-   | §11 `--dry-run` | 1 | `lib/vendor-freshness.sh:489` |
-   | §18 `shadow-split-gate.sh` | 5 | `:296-299`, `:303` |
-   | §19 sops manifest | 1 | `sops-predeploy-gate.sh:55`, through `$SOPS_GATE_NIX` |
-   | `nh os switch` | 1 | `deploy.sh:864` |
-   | Conditional | 3 | `pre-deploy-check.sh:548` (iconsDir build), `vendor-freshness.sh:510` (fallback), `deploy.sh:790` (race detector without a manifest) |
+   | Where                           | Evals | Evidence                                                                                                                             |
+   | ------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------ |
+   | §1 `nix flake check --no-build` | 1     | `pre-deploy-check.sh:152`; skipped only when the same tracked tree passed within 12 h (`:131-153`)                                   |
+   | §2 §3 §4 §4b                    | 4     | `:300` or `:312`, `:322`, `:338`, `:385`; `:338` and `:385` are the identical command                                                |
+   | §9                              | 2     | `:475`, `:476`                                                                                                                       |
+   | §10                             | 1     | `:1196`                                                                                                                              |
+   | §12 §13                         | 2     | `:1280`, `:1348`                                                                                                                     |
+   | §14                             | 4     | `:1378`, `:1380`, `:1381`, `:1382`                                                                                                   |
+   | §16                             | 3     | `:524`, `:556`, `:557`                                                                                                               |
+   | §22                             | 4     | `:673`, `:715`, `:726`, `:735`                                                                                                       |
+   | §11 `--dry-run`                 | 1     | `lib/vendor-freshness.sh:489`                                                                                                        |
+   | §18 `shadow-split-gate.sh`      | 5     | `:296-299`, `:303`                                                                                                                   |
+   | §19 sops manifest               | 1     | `sops-predeploy-gate.sh:55`, through `$SOPS_GATE_NIX`                                                                                |
+   | `nh os switch`                  | 1     | `deploy.sh:864`                                                                                                                      |
+   | Conditional                     | 3     | `pre-deploy-check.sh:548` (iconsDir build), `vendor-freshness.sh:510` (fallback), `deploy.sh:790` (race detector without a manifest) |
 
 2. **Per-eval cost, 7 samples, about 17:50, load avg 246-257.**
 
-   | Eval | Seconds | rc |
-   | --- | --- | --- |
-   | `virtualisation.docker.enable` | 42.1 | 1 |
-   | same, repeated | 28.0 | 1 |
-   | `fileSystems --json` | 29.1 | 0 |
-   | same, repeated | 43.0 | 0 |
-   | `services.searx.enable` | 82.2 | 1 (attribute absent) |
-   | `services.searx.settings.server.port` | 47.3 | 1 |
-   | §12 ExecStart map | 29.8 | 0 |
+   | Eval                                  | Seconds | rc                   |
+   | ------------------------------------- | ------- | -------------------- |
+   | `virtualisation.docker.enable`        | 42.1    | 1                    |
+   | same, repeated                        | 28.0    | 1                    |
+   | `fileSystems --json`                  | 29.1    | 0                    |
+   | same, repeated                        | 43.0    | 0                    |
+   | `services.searx.enable`               | 82.2    | 1 (attribute absent) |
+   | `services.searx.settings.server.port` | 47.3    | 1                    |
+   | §12 ExecStart map                     | 29.8    | 0                    |
 
    Mean 43 s. The two rc=1 on `docker.enable` were not investigated; `|| echo "false"` turns that into a pass in §3, which is what the existing "Harden pre-deploy §3" row describes.
 
 3. **Today's deploy ledger.** 9 attempts, 0 successful, 5 batteries, 16,107 s (4 h 28 min 27 s) of battery time. No attempt since 17:20:19.
 
-   | # | Log | Exit | Duration | Outcome |
-   | --- | --- | --- | --- | --- |
-   | 1 | 07-56-50 | 12 | 1 s | guard trip-recency refusal |
-   | 2 | 08-35-39 | 1 | 2244 s | battery 148 passed / 70 warn / 9 failed |
-   | 3 | 08-49-58 | 13 | 41 s | lock: another deploy running |
-   | 4 | 10-28-48 | 1 | 2839 s | battery 148 / 69 / 10; §2 toplevel eval also failed |
-   | 5 | 12-25-02 | 13 | 28 s | lock |
-   | 6 | 11-54-28 | 1 | 2790 s | battery 149 / 69 / 9 |
-   | 7 | 14-24-54 | 13 | 15 s | lock |
-   | 8 | 14-04-34 | 1 | 2089 s | battery 149 / 69 / 7 |
-   | 9 | 15-37-54 | 0 | 6145 s | ended at §12; see §d.6 |
+   | # | Log      | Exit | Duration | Outcome                                             |
+   | - | -------- | ---- | -------- | --------------------------------------------------- |
+   | 1 | 07-56-50 | 12   | 1 s      | guard trip-recency refusal                          |
+   | 2 | 08-35-39 | 1    | 2244 s   | battery 148 passed / 70 warn / 9 failed             |
+   | 3 | 08-49-58 | 13   | 41 s     | lock: another deploy running                        |
+   | 4 | 10-28-48 | 1    | 2839 s   | battery 148 / 69 / 10; §2 toplevel eval also failed |
+   | 5 | 12-25-02 | 13   | 28 s     | lock                                                |
+   | 6 | 11-54-28 | 1    | 2790 s   | battery 149 / 69 / 9                                |
+   | 7 | 14-24-54 | 13   | 15 s     | lock                                                |
+   | 8 | 14-04-34 | 1    | 2089 s   | battery 149 / 69 / 7                                |
+   | 9 | 15-37-54 | 0    | 6145 s   | ended at §12; see §d.6                              |
 
    §1 failed in 5 of 5 batteries. §11 per battery:
 
    | Battery | `vendorHash STALE` | `NOT REALISED` | re-verified | `tracking-papers` stale | `cv` not realised |
-   | --- | --- | --- | --- | --- | --- |
-   | 08:35 | 7 | 1 | 2 | yes | yes |
-   | 10:28 | 7 | 1 | 0 | yes | yes |
-   | 11:54 | 7 | 1 | 0 | yes | yes |
-   | 14:04 | 3 | 2 | 2 | yes | yes |
-   | 15:37 | 5 | 7 | 7 | yes | yes |
+   | ------- | ------------------ | -------------- | ----------- | ----------------------- | ----------------- |
+   | 08:35   | 7                  | 1              | 2           | yes                     | yes               |
+   | 10:28   | 7                  | 1              | 0           | yes                     | yes               |
+   | 11:54   | 7                  | 1              | 0           | yes                     | yes               |
+   | 14:04   | 3                  | 2              | 2           | yes                     | yes               |
+   | 15:37   | 5                  | 7              | 7           | yes                     | yes               |
 
    The same seven FOD names are stale in the 08:35, 10:28 and 11:54 batteries: 7,873 s (2 h 11 min) spent re-discovering one set.
 
@@ -208,16 +208,16 @@ Twenty-four items. More would be padding.
 
 ### Harvest ledger
 
-| Source | Disposition | Destination / reason |
-| --- | --- | --- |
-| §f.1 nix-email-contract red | new row | `TODO_LIST.md` + `docs/todo/pipeline.md`; live instance of "Harden test-nix-email.nix shape reads" (`TODO_LIST.md:2526`). Premise re-checked 2026-12-03: line 177 unchanged at `42d3607a1`. |
-| §f.2 config-snapshot eval | new row | queue + `pipeline.md`; subsumes "Harden pre-deploy §3 against eval failure". Premise re-checked 2026-12-03: census lines read today; plan 2026-10-17 has no such milestone. |
-| §f.3 NOT REALISED cause | new row | queue + `pipeline.md`. Premise re-checked 2026-12-03: `vendor-freshness.sh:551-575`. |
-| §f.4 tracking-papers hash | library only | `pipeline.md`, `[blocked:push]`, `(repo: tracking-papers)`. Premise re-checked 2026-12-03: literal at `60c5e6b1:flake.nix:117`. |
-| §f.5 §1 scope | library only | `pipeline.md`, `[decision]`. |
-| §f.6 re-verify transport error | library only | `pipeline.md`, `[decision]`. |
-| §f.7 to §f.24 | not harvested | reasons on the lines |
-| sibling 18:43 §f.14 (nix-email-contract red) | same row | §f.1 row cites both reports |
+| Source                                       | Disposition   | Destination / reason                                                                                                                                                                        |
+| -------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| §f.1 nix-email-contract red                  | new row       | `TODO_LIST.md` + `docs/todo/pipeline.md`; live instance of "Harden test-nix-email.nix shape reads" (`TODO_LIST.md:2526`). Premise re-checked 2026-12-03: line 177 unchanged at `42d3607a1`. |
+| §f.2 config-snapshot eval                    | new row       | queue + `pipeline.md`; subsumes "Harden pre-deploy §3 against eval failure". Premise re-checked 2026-12-03: census lines read today; plan 2026-10-17 has no such milestone.                 |
+| §f.3 NOT REALISED cause                      | new row       | queue + `pipeline.md`. Premise re-checked 2026-12-03: `vendor-freshness.sh:551-575`.                                                                                                        |
+| §f.4 tracking-papers hash                    | library only  | `pipeline.md`, `[blocked:push]`, `(repo: tracking-papers)`. Premise re-checked 2026-12-03: literal at `60c5e6b1:flake.nix:117`.                                                             |
+| §f.5 §1 scope                                | library only  | `pipeline.md`, `[decision]`.                                                                                                                                                                |
+| §f.6 re-verify transport error               | library only  | `pipeline.md`, `[decision]`.                                                                                                                                                                |
+| §f.7 to §f.24                                | not harvested | reasons on the lines                                                                                                                                                                        |
+| sibling 18:43 §f.14 (nix-email-contract red) | same row      | §f.1 row cites both reports                                                                                                                                                                 |
 
 Intake: 3 rows minted, 0 closed. The incident exception is cited (0 of 9 deploys today). The open-row ratchet reads `BACKLOG_MAX_OPEN=3555`; the 17:22 probe counted 3,580 open rows before these three.
 

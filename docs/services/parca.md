@@ -15,12 +15,12 @@ It answers "where does the CPU time of X go" for anything on the host and "who b
 
 ## Units
 
-| Unit | Runs as | Role |
-| ---- | ------- | ---- |
-| `parca.service` | `parca` (static system user) | Profile store, DWARF extraction for symbolization, UI, query API. `RequiresMountsFor=/var/lib/parca` through `StateDirectory`, `ConditionPathIsMountPoint` from hot-db: on a detached Samsung it fails closed instead of writing to the QLC root. Loopback-only network (`IPAddressDeny=any`, `IPAddressAllow=localhost`). |
-| `parca-agent.service` | `root` | eBPF sampler. `requires` and `partOf` the server: no server, nothing to deliver to, the agent stops with it. |
-| `parca-metrics.service` (timer, 5 min) | `parca` | Textfile collector `scripts/parca-metrics.sh`: freshness and storage gauges. |
-| `parca-debuginfo-prune.service` (timer, daily) | `parca` | Deletes stored debuginfo objects older than `services.parca.debuginfoRetentionDays` (default 14). |
+| Unit                                           | Runs as                      | Role                                                                                                                                                                                                                                                                                                                       |
+| ---------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `parca.service`                                | `parca` (static system user) | Profile store, DWARF extraction for symbolization, UI, query API. `RequiresMountsFor=/var/lib/parca` through `StateDirectory`, `ConditionPathIsMountPoint` from hot-db: on a detached Samsung it fails closed instead of writing to the QLC root. Loopback-only network (`IPAddressDeny=any`, `IPAddressAllow=localhost`). |
+| `parca-agent.service`                          | `root`                       | eBPF sampler. `requires` and `partOf` the server: no server, nothing to deliver to, the agent stops with it.                                                                                                                                                                                                               |
+| `parca-metrics.service` (timer, 5 min)         | `parca`                      | Textfile collector `scripts/parca-metrics.sh`: freshness and storage gauges.                                                                                                                                                                                                                                               |
+| `parca-debuginfo-prune.service` (timer, daily) | `parca`                      | Deletes stored debuginfo objects older than `services.parca.debuginfoRetentionDays` (default 14).                                                                                                                                                                                                                          |
 
 The agent is the one privileged unit. Its sandbox differs from `harden {}` in exactly four places, each proven necessary by a transient-unit trial (2026-12-09):
 
@@ -70,13 +70,13 @@ Process names and profile types: `curl -s http://127.0.0.1:8115/api/profiles/lab
 
 Everything lives in `/var/lib/parca` on the hot tier:
 
-| Path | Holds | Gauge |
-| ---- | ----- | ----- |
-| `bucket/blocks` | profile blocks (parquet) | `parca_state_bytes{kind="blocks"}` |
-| `bucket/debuginfo` | DWARF objects the agent uploaded | `parca_state_bytes{kind="debuginfo"}`, `parca_debuginfo_build_ids` |
-| `debuginfo-cache` | the server's extracted copies of those objects | (same growth as `debuginfo`) |
-| `metastore` | label index (badger) | `parca_state_bytes{kind="metastore"}` |
-| `databases/parca/wal` | write-ahead log of samples not yet in a block | `parca_state_bytes{kind="wal"}` |
+| Path                  | Holds                                          | Gauge                                                              |
+| --------------------- | ---------------------------------------------- | ------------------------------------------------------------------ |
+| `bucket/blocks`       | profile blocks (parquet)                       | `parca_state_bytes{kind="blocks"}`                                 |
+| `bucket/debuginfo`    | DWARF objects the agent uploaded               | `parca_state_bytes{kind="debuginfo"}`, `parca_debuginfo_build_ids` |
+| `debuginfo-cache`     | the server's extracted copies of those objects | (same growth as `debuginfo`)                                       |
+| `metastore`           | label index (badger)                           | `parca_state_bytes{kind="metastore"}`                              |
+| `databases/parca/wal` | write-ahead log of samples not yet in a block  | `parca_state_bytes{kind="wal"}`                                    |
 
 - **First start is a census.** The agent reads every mapped executable: about 1650 build IDs, 3.7 GB of debuginfo objects and 2.2 GB of extracted cache on evo-x2, written over roughly 20 minutes at `uploadParallelism = 4`. Afterwards only binaries it has not seen are uploaded.
 - **Write-ahead log (`writeAheadLog`, on).** Samples reach a block only when the server's active memory fills or it stops. A graceful stop flushes (a deploy loses nothing); a freeze, a power loss or `SIGKILL` loses everything unflushed unless the log is on. With the log on, the directory grows to about 64 MB (`--storage-snapshot-trigger-size`, a quarter of `storageActiveMemory`), is compacted into a block and starts over.

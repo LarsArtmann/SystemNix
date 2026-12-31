@@ -6,14 +6,14 @@
 
 ## a) Fully done
 
-| Item | Evidence |
-| --- | --- |
-| Todo list recreated from the handoff | 7 items, 3 completed this session |
-| Host state probed at 05:23 | IO PSI some avg10 92.97 %, load average 248, 59 agent/build processes, memory guard tripping every ~150 s (`trip-history` mtimes 05:23:19), tree dirty with two other-session files under `docs/status/` |
-| Patient deploy armed in the background | `bash scripts/deploy-when-quiescent.sh --fire`, log `~/.cache/systemnix-forensics/2026-12-02_14-28_freeze/s3/deploy-fire4.log` (64 lines) |
-| Health sweep (failed units) | `systemctl --failed`: 15 units, all pre-session jobs: borgbackup-job-hetzner, crm-alarm-memory-budget, crowdsec-setup, crush-hot-db-migrate, cv-scan, cvagent-scan, forgejo-backup, inboxclean-backup, inboxclean-sync, monitor365-pool-copy, nix-optimise, paperless-exporter, pim-sync, post-crash-calm-gate, service-health-check |
-| Health sweep (BTRFS) | `sudo -n btrfs device stats`: `/` corruption_errs 1, `/mnt/hot` corruption_errs 12 (nvme1n1p2), `/mnt/pool` all zero. The non-zero counters match the 2026-06 corruption history in the archive; I did NOT check whether they grew since |
-| Live `kernel.hung_task_panic` | reads `0` at 05:23 and 07:51. The running generation (gen 1036-era, `vfysz5w17…`) has NO such line in its `sysctl.d/nixos.conf`, so the 0 was set at runtime by someone, not deployed. It reverts to 1 on the next boot until the tree is deployed |
+| Item                                   | Evidence                                                                                                                                                                                                                                                                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Todo list recreated from the handoff   | 7 items, 3 completed this session                                                                                                                                                                                                                                                                                                    |
+| Host state probed at 05:23             | IO PSI some avg10 92.97 %, load average 248, 59 agent/build processes, memory guard tripping every ~150 s (`trip-history` mtimes 05:23:19), tree dirty with two other-session files under `docs/status/`                                                                                                                             |
+| Patient deploy armed in the background | `bash scripts/deploy-when-quiescent.sh --fire`, log `~/.cache/systemnix-forensics/2026-12-02_14-28_freeze/s3/deploy-fire4.log` (64 lines)                                                                                                                                                                                            |
+| Health sweep (failed units)            | `systemctl --failed`: 15 units, all pre-session jobs: borgbackup-job-hetzner, crm-alarm-memory-budget, crowdsec-setup, crush-hot-db-migrate, cv-scan, cvagent-scan, forgejo-backup, inboxclean-backup, inboxclean-sync, monitor365-pool-copy, nix-optimise, paperless-exporter, pim-sync, post-crash-calm-gate, service-health-check |
+| Health sweep (BTRFS)                   | `sudo -n btrfs device stats`: `/` corruption_errs 1, `/mnt/hot` corruption_errs 12 (nvme1n1p2), `/mnt/pool` all zero. The non-zero counters match the 2026-06 corruption history in the archive; I did NOT check whether they grew since                                                                                             |
+| Live `kernel.hung_task_panic`          | reads `0` at 05:23 and 07:51. The running generation (gen 1036-era, `vfysz5w17…`) has NO such line in its `sysctl.d/nixos.conf`, so the 0 was set at runtime by someone, not deployed. It reverts to 1 on the next boot until the tree is deployed                                                                                   |
 
 ## b) Partially done
 

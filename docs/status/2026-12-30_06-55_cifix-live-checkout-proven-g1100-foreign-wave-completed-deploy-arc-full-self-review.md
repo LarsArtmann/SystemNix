@@ -57,7 +57,7 @@
 12. The queued-jobs Gatus probe (a task stuck `queued` beyond a threshold).
 13. Executor doctrine paragraph (native alias vs workflow edits vs a future runtime) in the forgejo runbook.
 14. pim-sync quality-gates' nix-installer guard (it succeeded on this host today, but pin the behavior with a `command -v nix` guard or verify it no-ops deterministically).
-15-50: the carried lists stand (sops provisioning recipes — the NIL005 reds; cvagent scan; monitor365-graphical-helper; fork hygiene: fmt/CI/version/README table; setup-go cold-cache watch; deploy machinery polish; tv-dashboard CI block idea; Hydra-vs-Actions doctrine paragraph; docs guards re-run step in CONTRIBUTING).
+    15-50: the carried lists stand (sops provisioning recipes — the NIL005 reds; cvagent scan; monitor365-graphical-helper; fork hygiene: fmt/CI/version/README table; setup-go cold-cache watch; deploy machinery polish; tv-dashboard CI block idea; Hydra-vs-Actions doctrine paragraph; docs guards re-run step in CONTRIBUTING).
 
 ## Verification chain
 

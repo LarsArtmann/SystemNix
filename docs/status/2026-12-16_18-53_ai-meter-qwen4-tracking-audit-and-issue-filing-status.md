@@ -5,14 +5,14 @@
 
 ## Summary
 
-| Item | Outcome |
-| --- | --- |
-| Question: does ai-meter distinguish Qwen4 thinking vs non-thinking? | Answered: no. Both crush lenses hit the same upstream/model and only differ in the request body. |
-| Question: does crush forward everything to ai-meter? | Answered: yes when the meter health guard passes; verified crush v1.0.0 `provider add` merge semantics from source. |
-| Question: why does tracking feel buggy? | Answered with live ledger, metrics, dashboard and config evidence; four ai-meter defects/gaps and one SystemNix wiring gap found. |
-| Issues filed | ai-meter #3, #4, #5, #6; SystemNix #155. |
-| Code changes | None requested, none made. |
-| Report self-harvest | Deliberately not harvested into `TODO_LIST.md`/`docs/todo/*.md`: every direct follow-up is now a GitHub issue (#3 to #6 in ai-meter, #155 in SystemNix) and the session was a read-only audit/issue-filing run, not a work-queue harvest. |
+| Item                                                                | Outcome                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Question: does ai-meter distinguish Qwen4 thinking vs non-thinking? | Answered: no. Both crush lenses hit the same upstream/model and only differ in the request body.                                                                                                                                          |
+| Question: does crush forward everything to ai-meter?                | Answered: yes when the meter health guard passes; verified crush v1.0.0 `provider add` merge semantics from source.                                                                                                                       |
+| Question: why does tracking feel buggy?                             | Answered with live ledger, metrics, dashboard and config evidence; four ai-meter defects/gaps and one SystemNix wiring gap found.                                                                                                         |
+| Issues filed                                                        | ai-meter #3, #4, #5, #6; SystemNix #155.                                                                                                                                                                                                  |
+| Code changes                                                        | None requested, none made.                                                                                                                                                                                                                |
+| Report self-harvest                                                 | Deliberately not harvested into `TODO_LIST.md`/`docs/todo/*.md`: every direct follow-up is now a GitHub issue (#3 to #6 in ai-meter, #155 in SystemNix) and the session was a read-only audit/issue-filing run, not a work-queue harvest. |
 
 ## Evidence collected
 

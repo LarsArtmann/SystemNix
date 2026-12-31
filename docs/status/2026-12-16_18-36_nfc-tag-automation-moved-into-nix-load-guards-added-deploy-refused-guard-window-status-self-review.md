@@ -27,15 +27,15 @@
 
 ## a) Fully done
 
-| Item | Where | Proof |
-| --- | --- | --- |
-| Root cause of "scan does nothing" | `/etc/home-assistant/configuration.yaml` of the running generation | no `automation:` key; `automations.yaml` (328 B, written 2026-12-15 10:01) was never read; 0 `automation.*` entities since the instance was created |
-| Option `services.home-assistant.monitorTag` (`enable` default true, `tagId`, `plug`) | `modules/nixos/services/home-assistant.nix` (`automation = lib.optional monitorTag.enable …` at line 594 at report time) | eval returns one entry |
-| The automation in `configuration.yaml` | same | `config.automation` eval: trigger `tag`, `tag_id` `4292c04d-…`, `switch.toggle` on the Shelly relay |
-| Eval assertion: option on and `automation` missing or empty fails the build | `config.assertions` in the module | written; NOT negatively tested |
-| Post-deploy check: configuration lists automations and the instance has none = FAIL | `scripts/post-deploy-check.sh`, before the DNS block | `bash -n`, shellcheck clean; never run live |
-| Stale `/var/lib/hass/automations.yaml` | `sudo -n -u hass trash …`, rc 0 | gone from the config directory (a later unprivileged `ls` says permission denied, which is the directory mode, not a read) |
-| Runbook section "The NFC tag (the monitor plug)" | `docs/services/home-assistant.md` | one `##` heading |
+| Item                                                                                 | Where                                                                                                                    | Proof                                                                                                                                               |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Root cause of "scan does nothing"                                                    | `/etc/home-assistant/configuration.yaml` of the running generation                                                       | no `automation:` key; `automations.yaml` (328 B, written 2026-12-15 10:01) was never read; 0 `automation.*` entities since the instance was created |
+| Option `services.home-assistant.monitorTag` (`enable` default true, `tagId`, `plug`) | `modules/nixos/services/home-assistant.nix` (`automation = lib.optional monitorTag.enable …` at line 594 at report time) | eval returns one entry                                                                                                                              |
+| The automation in `configuration.yaml`                                               | same                                                                                                                     | `config.automation` eval: trigger `tag`, `tag_id` `4292c04d-…`, `switch.toggle` on the Shelly relay                                                 |
+| Eval assertion: option on and `automation` missing or empty fails the build          | `config.assertions` in the module                                                                                        | written; NOT negatively tested                                                                                                                      |
+| Post-deploy check: configuration lists automations and the instance has none = FAIL  | `scripts/post-deploy-check.sh`, before the DNS block                                                                     | `bash -n`, shellcheck clean; never run live                                                                                                         |
+| Stale `/var/lib/hass/automations.yaml`                                               | `sudo -n -u hass trash …`, rc 0                                                                                          | gone from the config directory (a later unprivileged `ls` says permission denied, which is the directory mode, not a read)                          |
+| Runbook section "The NFC tag (the monitor plug)"                                     | `docs/services/home-assistant.md`                                                                                        | one `##` heading                                                                                                                                    |
 
 ## b) Partially done
 

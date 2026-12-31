@@ -169,6 +169,7 @@ catalogue fixture, the runbook paragraph and the ai-stack row brought along. Not
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
 **Deploy + prove (the change itself)**
+
 1. `nix run .#deploy` (or `bash scripts/deploy-when-quiescent.sh --fire`) once the tree is calm, carrying the ctx bump plus
    the whole undeployed llama wave.
 2. After the switch: read the new `llama-chat-models.ini` from the store and confirm `c = 131072` in the primary section.
@@ -193,7 +194,7 @@ catalogue fixture, the runbook paragraph and the ai-stack row brought along. Not
 **Proof machinery**
 15. Build a small exposing expression for the generated `llama-chat-models.ini` so its bytes can be read without a deploy.
 16. Add a fixture leg (in `scripts/test-llama-chat-catalogue.sh` or a new check) that asserts the preset's `c` equals the
-    module's `ctxSize` instead of hard-coding the number.
+module's `ctxSize` instead of hard-coding the number.
 17. Add the router VM test (ai-stack row 26) with a 128k-capable tiny model so the preset is exercised end-to-end.
 18. Add a `scripts/negative-test-lints.sh` leg that flips `ctxSize` and proves the fixture assertion fires.
 19. Read the GGUF metadata for `qwen3.context_length` and record it beside the option's "native max 262144" sentence.
@@ -211,17 +212,17 @@ catalogue fixture, the runbook paragraph and the ai-stack row brought along. Not
 27. Re-read ai-stack rows 27/29 ("≥64k ctx") and decide whether they should read "≥128k" now.
 28. Harvest this report's follow-ups into `docs/todo/ai-stack.md` / `stability.md` at the next planning pass.
 29. Add a one-line "windows on this host" table (llama-chat / bonsai / llama-rag / llama-vlm) to `docs/services/llama-chat.md`
-    so the next "what is the max context?" question is answered from a doc, not from four greps.
+so the next "what is the max context?" question is answered from a doc, not from four greps.
 30. Cross-link the doubling in `docs/services/llama-vlm.md` and `docs/services/llama-rag.md` if their windows stay put.
 
 **Process / agent hygiene**
 31. Re-run the skipped pre-commit legs (shellcheck on the fixture, statix/deadnix/nix-import-lint) for the three daemon-swept
-    files, or reason explicitly why the change class does not need them.
+files, or reason explicitly why the change class does not need them.
 32. Re-do the formatter check with an honest exit code (`nix fmt -- <paths> --fail-on-change; rc=$?` with no pipeline, or
-    redirect to a file).
+redirect to a file).
 33. Keep `rg -n` (never `-r`) in every recursive search; consider a muscle-memory alias.
 34. When a numeric default changes, grep for the OLD literal across `scripts/` and `docs/services/` in the same batch (this
-    time it found `scripts/test-llama-chat-catalogue.sh:57` — the one that mattered).
+time it found `scripts/test-llama-chat-catalogue.sh:57` — the one that mattered).
 35. When a question is about live state, put the probe in the FIRST tool batch, not the third.
 
 **Wider llama hygiene already on the books (not caused by this session)**
@@ -261,17 +262,17 @@ catalogue fixture, the runbook paragraph and the ai-stack row brought along. Not
 
 ## Verification ledger (what was actually run this session)
 
-| Probe | Result |
-| --- | --- |
-| `nix-instantiate --parse modules/nixos/services/llama-chat.nix` | ok |
-| `bash -n scripts/test-llama-chat-catalogue.sh` | ok |
-| `nix eval --json …config.services.llama-chat.ctxSize` | `131072` (eval guards green) |
-| `nix fmt -- <3 paths> --fail-on-change` | `formatted 3 files (0 changed)` |
-| `cat /nix/store/ifaarng7…-llama-chat-models.ini` (deployed preset) | `c = 65536`, `chat-template-kwargs = {"enable_thinking":false}` |
-| `pgrep -af llama-server` (redacted) | router `3860064` (`--models-max 1 --sleep-idle-seconds 3600 --port 8851`), child `3863345` (`--ctx-size 65536 --chat-template-kwargs {"enable_thinking":false}`) |
-| `GET /props` on 8851 | `{"role":"router","n_ctx":0,…}` — the router has no context; the child does |
-| `nix-store --realise …-llama-chat-models.ini` (new, from eval) | FAILED: "no substituter that can build it" — new INI bytes unproven |
-| `/run/current-system` | `…-nixos-system-evo-x2-27.05.20261201.c555305` (generation 1042) |
+| Probe                                                              | Result                                                                                                                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nix-instantiate --parse modules/nixos/services/llama-chat.nix`    | ok                                                                                                                                                               |
+| `bash -n scripts/test-llama-chat-catalogue.sh`                     | ok                                                                                                                                                               |
+| `nix eval --json …config.services.llama-chat.ctxSize`              | `131072` (eval guards green)                                                                                                                                     |
+| `nix fmt -- <3 paths> --fail-on-change`                            | `formatted 3 files (0 changed)`                                                                                                                                  |
+| `cat /nix/store/ifaarng7…-llama-chat-models.ini` (deployed preset) | `c = 65536`, `chat-template-kwargs = {"enable_thinking":false}`                                                                                                  |
+| `pgrep -af llama-server` (redacted)                                | router `3860064` (`--models-max 1 --sleep-idle-seconds 3600 --port 8851`), child `3863345` (`--ctx-size 65536 --chat-template-kwargs {"enable_thinking":false}`) |
+| `GET /props` on 8851                                               | `{"role":"router","n_ctx":0,…}` — the router has no context; the child does                                                                                      |
+| `nix-store --realise …-llama-chat-models.ini` (new, from eval)     | FAILED: "no substituter that can build it" — new INI bytes unproven                                                                                              |
+| `/run/current-system`                                              | `…-nixos-system-evo-x2-27.05.20261201.c555305` (generation 1042)                                                                                                 |
 
 **Bottom line:** a two-line config change, correctly swept across four surfaces, correctly formatted and correctly
 evaluated — and still unproven where it matters (no deploy, no rendered INI byte, no residency measurement), on top of one

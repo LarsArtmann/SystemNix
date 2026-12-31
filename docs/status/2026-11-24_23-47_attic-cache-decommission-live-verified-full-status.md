@@ -48,6 +48,7 @@
 ## f) NEXT ITEMS (grouped, most concrete first)
 
 **Attic tail (mine):**
+
 1. Delete the attic residue at the next root window: `/mnt/pool/services/atticd` subvol + its orphaned `/mnt/pool/.snapshots/*atticd*` snapshots + `/var/lib/atticd` (queued [blocked:root]).
 2. Spot-check the Gatus UI: "Attic Binary Cache" + "Attic Storage Size" checks gone, no orphaned red alert episodes lingering in PapDashboard/Discord history.
 3. Verify the removal commit + report rode clean daemon sweeps (my integration-registry paste landed; TODO rows formatted so `check-todo-system.sh` passes at commit time).

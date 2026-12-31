@@ -32,21 +32,21 @@ _Point-in-time snapshot. When superseded, annotate, do not rewrite._
 
 ## 1. a) FULLY DONE (in tree)
 
-| # | What | Where | Evidence |
-|---|---|---|---|
-| 1 | Monthly cycle takes the daemon binary from `VISIONREVIEWD_BIN`; the source-mtime freshness check runs only for a checkout binary | `scripts/review-fleet.sh` | `c193958`, read by me |
-| 2 | Canary and stack-up port derived from the config's `baseUrl` (fallback 8390); `jq` looked up on PATH with the NixOS path as fallback | `scripts/review-fleet.sh` | `c193958`, `c14cf64`, `5556057` |
-| 3 | Endpoint wait moved before the canary; `--no-spawn` passed when `VISION_STACK_MANAGED=1` | `scripts/review-fleet.sh` | `5556057`, read by me |
-| 4 | `--no-spawn` mode: polls `/health`, exits 1 after `--wait`, never starts a server; the spawn path is unchanged | `scripts/vision-stack-up.sh` | `0c55d7c`, diff shows additions only; live healthy path re-run by me |
-| 5 | Monthly config points at the socket-activated server: `baseUrl` `:8128`, model id `nsfwcaption-qwen3-vl-8b-v3` | `~/.config/visionreviewd/websites.json` | diff against backup, two fields |
-| 6 | The user timer passes the Nix-built daemon binary, `VISION_STACK_MANAGED=1`, and lists `findutils gnugrep gawk jq python3` as runtime inputs | `platforms/nixos/users/home.nix` | `0d0ab2930`, `f5edaf31f`, `3c0756e64`; eval rc 0 |
-| 7 | Daemon health gate off for this host | `platforms/nixos/system/configuration.nix` | `b46fb8bc1`, `d9fdc1f42`; eval renders `enabled: false` |
-| 8 | Four stale comments corrected (CPU to iGPU, the false "reads them through its sandbox" line) | `configuration.nix` | `b46fb8bc1`, `d9fdc1f42` |
-| 9 | The module comment that claimed `/home` stays readable | `nixos/visionreviewd.nix` (upstream repo) | `c630af1`, parse OK |
-| 10 | README, FEATURES and the llama-vlm runbook no longer say CPU or "deploy pending" | `README.md:124`, `FEATURES.md:127`, `docs/services/llama-rag.md:39` | `958d1e3f3`, `9b6f4f73b`, `b35621de3`; `rg` hits re-run by me |
-| 11 | `docs/services/visionreviewd.md` gained a Traps section (no views, unreadable reviews, probe keeps the model) | same | `1115d549c` plus my uncommitted addition (gate switched off in tree) |
-| 12 | Three library rows carry the new facts; one library-only `[blocked:deploy]` row holds the post-deploy verification | `docs/todo/services.md:759`, `docs/todo/stability.md:61`, `docs/todo/ai-stack.md` (row 139 and the new last row) | `d7e245cdc`, `910f756d3`, `203f4ff01`, my later additions uncommitted; gate exit 0, 5 WARN |
-| 13 | Upstream activation doc corrected in four places (iGPU, gate off, globs are not reachable, reviews unreadable) | `docs/visionreviewd-systemnix.md` (upstream repo) | `f7175c0`, read by me |
+| #  | What                                                                                                                                         | Where                                                                                                            | Evidence                                                                                   |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 1  | Monthly cycle takes the daemon binary from `VISIONREVIEWD_BIN`; the source-mtime freshness check runs only for a checkout binary             | `scripts/review-fleet.sh`                                                                                        | `c193958`, read by me                                                                      |
+| 2  | Canary and stack-up port derived from the config's `baseUrl` (fallback 8390); `jq` looked up on PATH with the NixOS path as fallback         | `scripts/review-fleet.sh`                                                                                        | `c193958`, `c14cf64`, `5556057`                                                            |
+| 3  | Endpoint wait moved before the canary; `--no-spawn` passed when `VISION_STACK_MANAGED=1`                                                     | `scripts/review-fleet.sh`                                                                                        | `5556057`, read by me                                                                      |
+| 4  | `--no-spawn` mode: polls `/health`, exits 1 after `--wait`, never starts a server; the spawn path is unchanged                               | `scripts/vision-stack-up.sh`                                                                                     | `0c55d7c`, diff shows additions only; live healthy path re-run by me                       |
+| 5  | Monthly config points at the socket-activated server: `baseUrl` `:8128`, model id `nsfwcaption-qwen3-vl-8b-v3`                               | `~/.config/visionreviewd/websites.json`                                                                          | diff against backup, two fields                                                            |
+| 6  | The user timer passes the Nix-built daemon binary, `VISION_STACK_MANAGED=1`, and lists `findutils gnugrep gawk jq python3` as runtime inputs | `platforms/nixos/users/home.nix`                                                                                 | `0d0ab2930`, `f5edaf31f`, `3c0756e64`; eval rc 0                                           |
+| 7  | Daemon health gate off for this host                                                                                                         | `platforms/nixos/system/configuration.nix`                                                                       | `b46fb8bc1`, `d9fdc1f42`; eval renders `enabled: false`                                    |
+| 8  | Four stale comments corrected (CPU to iGPU, the false "reads them through its sandbox" line)                                                 | `configuration.nix`                                                                                              | `b46fb8bc1`, `d9fdc1f42`                                                                   |
+| 9  | The module comment that claimed `/home` stays readable                                                                                       | `nixos/visionreviewd.nix` (upstream repo)                                                                        | `c630af1`, parse OK                                                                        |
+| 10 | README, FEATURES and the llama-vlm runbook no longer say CPU or "deploy pending"                                                             | `README.md:124`, `FEATURES.md:127`, `docs/services/llama-rag.md:39`                                              | `958d1e3f3`, `9b6f4f73b`, `b35621de3`; `rg` hits re-run by me                              |
+| 11 | `docs/services/visionreviewd.md` gained a Traps section (no views, unreadable reviews, probe keeps the model)                                | same                                                                                                             | `1115d549c` plus my uncommitted addition (gate switched off in tree)                       |
+| 12 | Three library rows carry the new facts; one library-only `[blocked:deploy]` row holds the post-deploy verification                           | `docs/todo/services.md:759`, `docs/todo/stability.md:61`, `docs/todo/ai-stack.md` (row 139 and the new last row) | `d7e245cdc`, `910f756d3`, `203f4ff01`, my later additions uncommitted; gate exit 0, 5 WARN |
+| 13 | Upstream activation doc corrected in four places (iGPU, gate off, globs are not reachable, reviews unreadable)                               | `docs/visionreviewd-systemnix.md` (upstream repo)                                                                | `f7175c0`, read by me                                                                      |
 
 ## 2. b) PARTIALLY DONE
 
@@ -91,45 +91,45 @@ _Point-in-time snapshot. When superseded, annotate, do not rewrite._
 
 Impact: Critical / High / Medium / Low. Effort: S (under 30 min), M (30 min to 2 h), L (over 2 h). State: in tree = landed, not deployed.
 
-| # | Task | Repo | Impact | Effort | Category | State |
-|---|---|---|---|---|---|---|
-| 1 | Decide the daemon's access model (question 1) and implement it with a one-project pilot pass | SystemNix, vision-review-agent | Critical | M | Bug | not started |
-| 2 | Full evo-x2 toplevel eval of this wave (watcher in flight), then deploy or hand over | SystemNix | Critical | S | Quality | in flight |
-| 3 | After the deploy: confirm the caption backend idle-stops (`inactive` within 2 h) | SystemNix | High | S | Bug | in tree |
-| 4 | After the deploy: start `fleet-review.service` once by hand, read `~/.local/state/site-monitor/fleet-review.log` | SystemNix | High | S | Bug | in tree |
-| 5 | Prove the wrapper derivation's runtime inputs (`nix build` of the unit or a derivation inspect) | SystemNix | Medium | S | Quality | open |
-| 6 | Run the reviewer comparison on three sections (current, Qwen3.6-35B-A3B with projector, Gemma-4-E4B) in a calm window with about 40 GB free | SystemNix | High | M | Decision | blocked on memory |
-| 7 | Swap the reviewer to the winner; keep `cap` only if the NSFW-caption role is wanted (question 2) | SystemNix | High | M | Feature | not started |
-| 8 | Harvest: one queue row for item 1 once the owner answers; no `[ready]` row before that | SystemNix | Medium | S | Documentation | not started |
-| 9 | Addendum for both reports in `docs/status/README.md` | SystemNix | Low | S | Documentation | not started |
-| 10 | One line on the home-manager eval path in `docs/agents/nix-flakes.md` | SystemNix | Medium | S | Documentation | not started |
-| 11 | Capture per section from the DOM, section name in the file name | vision-review-agent | High | M | Feature | not started |
-| 12 | Re-capture the fleet (shots are from 2026-09-19 and 20) | vision-review-agent | High | M | Feature | not started |
-| 13 | Typed review output and a JSON sidecar per view (ROADMAP question 6) | vision-review-agent | High | M | Feature | not started |
-| 14 | Fixed issue-tag list; score per section, never per full page | vision-review-agent | High | S | Design | not started |
-| 15 | Freshness stamp for the review pipeline plus a check | SystemNix | High | S | Feature | not started |
-| 16 | Capture-quality gate (blank regions, scroll-reveal sections) | vision-review-agent | Medium | M | Feature | not started |
-| 17 | Capture one site after its deploy (hook in `family-redeploy.sh`) | vision-review-agent | Medium | M | Feature | not started |
-| 18 | Hand the reviewer the axe facts of the same page as text | vision-review-agent | Medium | M | Feature | not started |
-| 19 | One fleet manifest for five site lists and two configs | vision-review-agent, SystemNix | High | M | Quality | not started |
-| 20 | Fleet section leaderboard (site x section x score x tags) | vision-review-agent | High | M | Feature | not started |
-| 21 | Improvement trigger: section score jump between two captures | vision-review-agent | High | M | Feature | not started |
-| 22 | Routing rule written down: shared sections become guard rule plus sweep, the hero stays local | vision-review-agent | High | S | Design | not started |
-| 23 | Each confirmed shared-section fix becomes a `family-a11y-guard.sh` rule; `--check` in one pilot repo's CI | vision-review-agent | High | M | Quality | not started |
-| 24 | Token completeness: 9 of 14 repos lack `--color-on-accent` | 14 site repos | High | S | Bug | not started |
-| 25 | Shared improvements land in `website-template` | website-template | Medium | S | Feature | not started |
-| 26 | Decision model (Sing VL S1 4B or Jev) for A/B verdicts | vision-review-agent | Medium | M | Feature | not started |
-| 27 | Align the daemon interval with the capture cadence | SystemNix | Medium | S | Quality | not started |
-| 28 | Retention policy for the blob store and journal | vision-review-agent | Medium | M | Quality | not started |
-| 29 | `visionreviewd doctor` as `ExecStartPre` | SystemNix | Medium | S | Quality | not started |
-| 30 | Upstream: scan first, probe only with work (other hosts) | vision-review-agent | Medium | M | Bug | not started |
-| 31 | Tick the three stale vision-review-agent TODO rows | vision-review-agent | Low | S | Documentation | not started |
-| 32 | Run the vision-review-agent flake lint on the two changed scripts | vision-review-agent | Low | S | Quality | not started |
-| 33 | Measure the resident footprint of the caption backend | SystemNix | Low | S | Documentation | not started |
-| 34 | Explain the 19-minute model load of 2026-12-07 | SystemNix | Low | M | Bug | not started |
-| 35 | Keep or retire `llama-vlm-e4b` together with item 7 | SystemNix | Medium | S | Decision | not started |
-| 36 | Case-duplicate HF cache directories for one model | local disk | Low | S | Cleanup | not started |
-| 37 | Host IO at report time (some avg10 83): attribute | SystemNix | High | M | Bug | not started |
+| #  | Task                                                                                                                                        | Repo                           | Impact   | Effort | Category      | State             |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ | -------- | ------ | ------------- | ----------------- |
+| 1  | Decide the daemon's access model (question 1) and implement it with a one-project pilot pass                                                | SystemNix, vision-review-agent | Critical | M      | Bug           | not started       |
+| 2  | Full evo-x2 toplevel eval of this wave (watcher in flight), then deploy or hand over                                                        | SystemNix                      | Critical | S      | Quality       | in flight         |
+| 3  | After the deploy: confirm the caption backend idle-stops (`inactive` within 2 h)                                                            | SystemNix                      | High     | S      | Bug           | in tree           |
+| 4  | After the deploy: start `fleet-review.service` once by hand, read `~/.local/state/site-monitor/fleet-review.log`                            | SystemNix                      | High     | S      | Bug           | in tree           |
+| 5  | Prove the wrapper derivation's runtime inputs (`nix build` of the unit or a derivation inspect)                                             | SystemNix                      | Medium   | S      | Quality       | open              |
+| 6  | Run the reviewer comparison on three sections (current, Qwen3.6-35B-A3B with projector, Gemma-4-E4B) in a calm window with about 40 GB free | SystemNix                      | High     | M      | Decision      | blocked on memory |
+| 7  | Swap the reviewer to the winner; keep `cap` only if the NSFW-caption role is wanted (question 2)                                            | SystemNix                      | High     | M      | Feature       | not started       |
+| 8  | Harvest: one queue row for item 1 once the owner answers; no `[ready]` row before that                                                      | SystemNix                      | Medium   | S      | Documentation | not started       |
+| 9  | Addendum for both reports in `docs/status/README.md`                                                                                        | SystemNix                      | Low      | S      | Documentation | not started       |
+| 10 | One line on the home-manager eval path in `docs/agents/nix-flakes.md`                                                                       | SystemNix                      | Medium   | S      | Documentation | not started       |
+| 11 | Capture per section from the DOM, section name in the file name                                                                             | vision-review-agent            | High     | M      | Feature       | not started       |
+| 12 | Re-capture the fleet (shots are from 2026-09-19 and 20)                                                                                     | vision-review-agent            | High     | M      | Feature       | not started       |
+| 13 | Typed review output and a JSON sidecar per view (ROADMAP question 6)                                                                        | vision-review-agent            | High     | M      | Feature       | not started       |
+| 14 | Fixed issue-tag list; score per section, never per full page                                                                                | vision-review-agent            | High     | S      | Design        | not started       |
+| 15 | Freshness stamp for the review pipeline plus a check                                                                                        | SystemNix                      | High     | S      | Feature       | not started       |
+| 16 | Capture-quality gate (blank regions, scroll-reveal sections)                                                                                | vision-review-agent            | Medium   | M      | Feature       | not started       |
+| 17 | Capture one site after its deploy (hook in `family-redeploy.sh`)                                                                            | vision-review-agent            | Medium   | M      | Feature       | not started       |
+| 18 | Hand the reviewer the axe facts of the same page as text                                                                                    | vision-review-agent            | Medium   | M      | Feature       | not started       |
+| 19 | One fleet manifest for five site lists and two configs                                                                                      | vision-review-agent, SystemNix | High     | M      | Quality       | not started       |
+| 20 | Fleet section leaderboard (site x section x score x tags)                                                                                   | vision-review-agent            | High     | M      | Feature       | not started       |
+| 21 | Improvement trigger: section score jump between two captures                                                                                | vision-review-agent            | High     | M      | Feature       | not started       |
+| 22 | Routing rule written down: shared sections become guard rule plus sweep, the hero stays local                                               | vision-review-agent            | High     | S      | Design        | not started       |
+| 23 | Each confirmed shared-section fix becomes a `family-a11y-guard.sh` rule; `--check` in one pilot repo's CI                                   | vision-review-agent            | High     | M      | Quality       | not started       |
+| 24 | Token completeness: 9 of 14 repos lack `--color-on-accent`                                                                                  | 14 site repos                  | High     | S      | Bug           | not started       |
+| 25 | Shared improvements land in `website-template`                                                                                              | website-template               | Medium   | S      | Feature       | not started       |
+| 26 | Decision model (Sing VL S1 4B or Jev) for A/B verdicts                                                                                      | vision-review-agent            | Medium   | M      | Feature       | not started       |
+| 27 | Align the daemon interval with the capture cadence                                                                                          | SystemNix                      | Medium   | S      | Quality       | not started       |
+| 28 | Retention policy for the blob store and journal                                                                                             | vision-review-agent            | Medium   | M      | Quality       | not started       |
+| 29 | `visionreviewd doctor` as `ExecStartPre`                                                                                                    | SystemNix                      | Medium   | S      | Quality       | not started       |
+| 30 | Upstream: scan first, probe only with work (other hosts)                                                                                    | vision-review-agent            | Medium   | M      | Bug           | not started       |
+| 31 | Tick the three stale vision-review-agent TODO rows                                                                                          | vision-review-agent            | Low      | S      | Documentation | not started       |
+| 32 | Run the vision-review-agent flake lint on the two changed scripts                                                                           | vision-review-agent            | Low      | S      | Quality       | not started       |
+| 33 | Measure the resident footprint of the caption backend                                                                                       | SystemNix                      | Low      | S      | Documentation | not started       |
+| 34 | Explain the 19-minute model load of 2026-12-07                                                                                              | SystemNix                      | Low      | M      | Bug           | not started       |
+| 35 | Keep or retire `llama-vlm-e4b` together with item 7                                                                                         | SystemNix                      | Medium   | S      | Decision      | not started       |
+| 36 | Case-duplicate HF cache directories for one model                                                                                           | local disk                     | Low      | S      | Cleanup       | not started       |
+| 37 | Host IO at report time (some avg10 83): attribute                                                                                           | SystemNix                      | High     | M      | Bug           | not started       |
 
 ## 7. g) Questions only the owner can answer
 
@@ -146,24 +146,24 @@ Impact: Critical / High / Medium / Low. Effort: S (under 30 min), M (30 min to 2
 
 ## 9. Commits of this wave
 
-| Repo | Commit | File | Author of the edit |
-|---|---|---|---|
-| SystemNix | `0d0ab2930` | `platforms/nixos/users/home.nix` | me |
-| SystemNix | `b46fb8bc1` | `platforms/nixos/system/configuration.nix` (gate off, comments) | me |
-| SystemNix | `958d1e3f3` | `README.md` | docs agent |
-| SystemNix | `9b6f4f73b` | `FEATURES.md` | docs agent |
-| SystemNix | `b35621de3` | `docs/services/llama-rag.md` | docs agent |
-| SystemNix | `1115d549c` | `docs/services/visionreviewd.md` | docs agent |
-| SystemNix | `f5edaf31f` | `home.nix` (managed endpoint, jq) | me |
-| SystemNix | `d7e245cdc`, `910f756d3`, `203f4ff01` | three library rows | docs agent |
-| SystemNix | `d9fdc1f42` | `configuration.nix` (comment reflow) | me |
-| SystemNix | `3c0756e64` | `home.nix` (formatter) | `nix fmt` |
-| SystemNix | uncommitted | four doc files (my additions and the new row) | me |
-| vision-review-agent | `c193958` | `scripts/review-fleet.sh` | scripts agent |
-| vision-review-agent | `c630af1` | `nixos/visionreviewd.nix` (comment) | me |
-| vision-review-agent | `c14cf64`, `5556057` | `scripts/review-fleet.sh` | scripts agent |
-| vision-review-agent | `0c55d7c` | `scripts/vision-stack-up.sh` | scripts agent |
-| vision-review-agent | `f7175c0` | `docs/visionreviewd-systemnix.md` | activation-doc agent |
+| Repo                | Commit                                | File                                                            | Author of the edit   |
+| ------------------- | ------------------------------------- | --------------------------------------------------------------- | -------------------- |
+| SystemNix           | `0d0ab2930`                           | `platforms/nixos/users/home.nix`                                | me                   |
+| SystemNix           | `b46fb8bc1`                           | `platforms/nixos/system/configuration.nix` (gate off, comments) | me                   |
+| SystemNix           | `958d1e3f3`                           | `README.md`                                                     | docs agent           |
+| SystemNix           | `9b6f4f73b`                           | `FEATURES.md`                                                   | docs agent           |
+| SystemNix           | `b35621de3`                           | `docs/services/llama-rag.md`                                    | docs agent           |
+| SystemNix           | `1115d549c`                           | `docs/services/visionreviewd.md`                                | docs agent           |
+| SystemNix           | `f5edaf31f`                           | `home.nix` (managed endpoint, jq)                               | me                   |
+| SystemNix           | `d7e245cdc`, `910f756d3`, `203f4ff01` | three library rows                                              | docs agent           |
+| SystemNix           | `d9fdc1f42`                           | `configuration.nix` (comment reflow)                            | me                   |
+| SystemNix           | `3c0756e64`                           | `home.nix` (formatter)                                          | `nix fmt`            |
+| SystemNix           | uncommitted                           | four doc files (my additions and the new row)                   | me                   |
+| vision-review-agent | `c193958`                             | `scripts/review-fleet.sh`                                       | scripts agent        |
+| vision-review-agent | `c630af1`                             | `nixos/visionreviewd.nix` (comment)                             | me                   |
+| vision-review-agent | `c14cf64`, `5556057`                  | `scripts/review-fleet.sh`                                       | scripts agent        |
+| vision-review-agent | `0c55d7c`                             | `scripts/vision-stack-up.sh`                                    | scripts agent        |
+| vision-review-agent | `f7175c0`                             | `docs/visionreviewd-systemnix.md`                               | activation-doc agent |
 
 All three agents ran on `zai/glm-5.3-flash`, one item each, with the forbidden-file lists and verification commands from the prompts; all three reported inside their scope.
 

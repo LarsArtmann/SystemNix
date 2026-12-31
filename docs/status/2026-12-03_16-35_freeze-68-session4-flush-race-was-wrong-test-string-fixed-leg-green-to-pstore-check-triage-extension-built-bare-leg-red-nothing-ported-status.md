@@ -9,22 +9,22 @@
 
 ## Verdict table
 
-| # | Item | State | Evidence |
-| - | ---- | ----- | -------- |
-| 1 | `kernel.hung_task_panic = 0` durable in tree | DONE, not deployed | commit `ff494b600`; `/proc/sys/kernel/hung_task_panic` read 0 at 13:16 |
-| 2 | Journal barrier in the capture units (`--sync` before each journal read, every call bounded) | DONE in `wt`, uncommitted | `nix-instantiate --parse` OK; runs 12 and 13 built the unit |
-| 3 | Deadman census hardened (every call bounded, grace 20 s to 45 s) | DONE in `wt`, uncommitted | same; the `unsavable` leg that proves it has NOT run yet |
-| 4 | Test assertion `"Starting kdump-save"` | WRONG since authoring, FIXED in `wt` | run 11 journal copy: save's own line present, no such start string anywhere, serial console included |
-| 5 | Test path bug (`/var/crash/%s` on an absolute path) | FIXED in `wt` | run 12 failure text; run 13 passes that point |
-| 6 | VM test `kdump-capture-boot` | RED, 0 of 13 runs | run 13: `fixed` dump saved at uptime 17.49 s, then `grep -rq 'sysrq triggered crash' /var/lib/systemd-pstore/` exit 2 (see d1) |
-| 7 | Triage extension for the journal-less capture boot | BUILT in `wt-triage`, selftests green, 1 leg of mine red | `bash scripts/lib/pstore-records.sh selftest` rc 0; `bash scripts/test-crash-triage.sh` rc 0; `boot-evidence-pull.sh selftest` rc 1 (2 checks, `bare:`) |
-| 8 | Live triage run, runbook token table | NOT STARTED | - |
-| 9 | `CASES=kdumpcapture` negative legs | NOT STARTED | - |
-| 10 | Port into the shared tree | NOT STARTED | - |
-| 11 | Shared-tree verification, `nix fmt` | NOT STARTED | - |
-| 12 | Evidence pulls (`9fa2b09d`, `d9dee340`) | NOT STARTED, both boots still UNEVIDENCED | - |
-| 13 | Deploy, reboot | NOT STARTED | - |
-| 14 | Records (rows 557/559/569, queue mirror, CHANGELOG, STATE passages) | NOT STARTED | - |
+| #  | Item                                                                                         | State                                                    | Evidence                                                                                                                                                |
+| -- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | `kernel.hung_task_panic = 0` durable in tree                                                 | DONE, not deployed                                       | commit `ff494b600`; `/proc/sys/kernel/hung_task_panic` read 0 at 13:16                                                                                  |
+| 2  | Journal barrier in the capture units (`--sync` before each journal read, every call bounded) | DONE in `wt`, uncommitted                                | `nix-instantiate --parse` OK; runs 12 and 13 built the unit                                                                                             |
+| 3  | Deadman census hardened (every call bounded, grace 20 s to 45 s)                             | DONE in `wt`, uncommitted                                | same; the `unsavable` leg that proves it has NOT run yet                                                                                                |
+| 4  | Test assertion `"Starting kdump-save"`                                                       | WRONG since authoring, FIXED in `wt`                     | run 11 journal copy: save's own line present, no such start string anywhere, serial console included                                                    |
+| 5  | Test path bug (`/var/crash/%s` on an absolute path)                                          | FIXED in `wt`                                            | run 12 failure text; run 13 passes that point                                                                                                           |
+| 6  | VM test `kdump-capture-boot`                                                                 | RED, 0 of 13 runs                                        | run 13: `fixed` dump saved at uptime 17.49 s, then `grep -rq 'sysrq triggered crash' /var/lib/systemd-pstore/` exit 2 (see d1)                          |
+| 7  | Triage extension for the journal-less capture boot                                           | BUILT in `wt-triage`, selftests green, 1 leg of mine red | `bash scripts/lib/pstore-records.sh selftest` rc 0; `bash scripts/test-crash-triage.sh` rc 0; `boot-evidence-pull.sh selftest` rc 1 (2 checks, `bare:`) |
+| 8  | Live triage run, runbook token table                                                         | NOT STARTED                                              | -                                                                                                                                                       |
+| 9  | `CASES=kdumpcapture` negative legs                                                           | NOT STARTED                                              | -                                                                                                                                                       |
+| 10 | Port into the shared tree                                                                    | NOT STARTED                                              | -                                                                                                                                                       |
+| 11 | Shared-tree verification, `nix fmt`                                                          | NOT STARTED                                              | -                                                                                                                                                       |
+| 12 | Evidence pulls (`9fa2b09d`, `d9dee340`)                                                      | NOT STARTED, both boots still UNEVIDENCED                | -                                                                                                                                                       |
+| 13 | Deploy, reboot                                                                               | NOT STARTED                                              | -                                                                                                                                                       |
+| 14 | Records (rows 557/559/569, queue mirror, CHANGELOG, STATE passages)                          | NOT STARTED                                              | -                                                                                                                                                       |
 
 ## a) Fully done
 

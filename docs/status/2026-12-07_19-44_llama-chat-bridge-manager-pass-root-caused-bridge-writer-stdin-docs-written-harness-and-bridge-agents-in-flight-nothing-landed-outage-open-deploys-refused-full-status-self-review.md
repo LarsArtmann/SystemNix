@@ -8,16 +8,16 @@
 
 ## 0. Where things stand
 
-| Item | State at 19:44 | Where |
-| --- | --- | --- |
-| Request-aware bridge helper `_llama-chat-bridge.nix` | 499 lines; written before this session; three further fixes specified, subagent `andre-bridge` running since 18:10 (1 h 34 min, 17 tool calls, no report) | worktree, staged |
-| Module splice `llama-chat.nix` | done before this session (976 → 916 lines), parses | worktree, modified |
-| Behavior harness `tests/llama-chat-bridge-gate-harness.sh` | rewritten by subagent `francis-harness` (515 → 822 lines), running since 18:10 (1 h 34 min, 21 tool calls, no report) | worktree, untracked |
-| Mutation script, check extension | not started | nowhere |
-| Runbook `docs/services/llama-chat.md` | new section written (+166 −11), not formatted, not ported | worktree, modified |
-| `docs/agents/systemd.md` | one bullet written and reviewed by me (+1) | worktree, modified |
-| Shared tree | untouched by this session except the 16:17 report | HEAD `746f8f019` |
-| Host | gen 1041, old bridge live, outage open | `readlink /nix/var/nix/profiles/system` |
+| Item                                                       | State at 19:44                                                                                                                                            | Where                                   |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| Request-aware bridge helper `_llama-chat-bridge.nix`       | 499 lines; written before this session; three further fixes specified, subagent `andre-bridge` running since 18:10 (1 h 34 min, 17 tool calls, no report) | worktree, staged                        |
+| Module splice `llama-chat.nix`                             | done before this session (976 → 916 lines), parses                                                                                                        | worktree, modified                      |
+| Behavior harness `tests/llama-chat-bridge-gate-harness.sh` | rewritten by subagent `francis-harness` (515 → 822 lines), running since 18:10 (1 h 34 min, 21 tool calls, no report)                                     | worktree, untracked                     |
+| Mutation script, check extension                           | not started                                                                                                                                               | nowhere                                 |
+| Runbook `docs/services/llama-chat.md`                      | new section written (+166 −11), not formatted, not ported                                                                                                 | worktree, modified                      |
+| `docs/agents/systemd.md`                                   | one bullet written and reviewed by me (+1)                                                                                                                | worktree, modified                      |
+| Shared tree                                                | untouched by this session except the 16:17 report                                                                                                         | HEAD `746f8f019`                        |
+| Host                                                       | gen 1041, old bridge live, outage open                                                                                                                    | `readlink /nix/var/nix/profiles/system` |
 
 ## a) FULLY DONE
 
@@ -39,17 +39,17 @@
 
 ## c) NOT STARTED
 
-| Planned | Why not | Still wanted |
-| --- | --- | --- |
-| `tests/llama-chat-bridge-gate-mutations.sh` | needs the final harness and bridge text | yes |
-| Extension of `tests/test-llama-chat-accelerator.nix` (ExecStart pin, harness and mutations in the check, `router.enable = false` cases) | needs the mutations script | yes |
-| Build of `checks.x86_64-linux.llama-chat-accelerator` with the new tests | needs both files above | yes |
-| Independent review of the classifier as an HTTP parser (gate bypass by an odd request shape) | planned for wave 2, not dispatched | yes |
-| `nix fmt -- <paths>`, statix, deadnix, nix-import-lint | needs final files | yes |
-| Atomic port to the shared tree with `git add` of the three new files, then a frozen-worktree toplevel eval | needs everything above | yes |
-| `AGENTS.md` llama-chat router bullet | deliberately last: a shared, daemon-swept file | yes |
-| Deploy and live verification | deploys are failing for reasons outside this work (§d.4); your answer to §g.1 | yes |
-| Cleanup: worktree, scratch (147 MB plus this session's), `stash@{0}` | end of chain | yes |
+| Planned                                                                                                                                 | Why not                                                                       | Still wanted |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------ |
+| `tests/llama-chat-bridge-gate-mutations.sh`                                                                                             | needs the final harness and bridge text                                       | yes          |
+| Extension of `tests/test-llama-chat-accelerator.nix` (ExecStart pin, harness and mutations in the check, `router.enable = false` cases) | needs the mutations script                                                    | yes          |
+| Build of `checks.x86_64-linux.llama-chat-accelerator` with the new tests                                                                | needs both files above                                                        | yes          |
+| Independent review of the classifier as an HTTP parser (gate bypass by an odd request shape)                                            | planned for wave 2, not dispatched                                            | yes          |
+| `nix fmt -- <paths>`, statix, deadnix, nix-import-lint                                                                                  | needs final files                                                             | yes          |
+| Atomic port to the shared tree with `git add` of the three new files, then a frozen-worktree toplevel eval                              | needs everything above                                                        | yes          |
+| `AGENTS.md` llama-chat router bullet                                                                                                    | deliberately last: a shared, daemon-swept file                                | yes          |
+| Deploy and live verification                                                                                                            | deploys are failing for reasons outside this work (§d.4); your answer to §g.1 | yes          |
+| Cleanup: worktree, scratch (147 MB plus this session's), `stash@{0}`                                                                    | end of chain                                                                  | yes          |
 
 ## d) TOTALLY FUCKED UP
 
@@ -72,38 +72,38 @@
 
 ## f) Next (ranked; 1 to 12 close this chain, 13 to 30 are the brainstorm tail)
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Collect the two subagent reports; rebuild the instance map; run the full harness on the host twice, 0 FAIL | Critical | S | Test |
-| 2 | Write `tests/llama-chat-bridge-gate-mutations.sh` (gate-everything, `if true`, `refuse`, `loading` dropped, `sleeping` admitted, `nop` arm renamed, rest-of-socket dropped, `Connection: close` sites, verdict on stdout, body not replayed, `unknown` → `nop`, `drop` arm, 100-continue removed, redial window, comment-only control) | Critical | M | Test |
-| 3 | Extend `tests/test-llama-chat-accelerator.nix`: `llama-chat@` ExecStart equals the helper built with production parameters; no bridge gate in the `router = false` posture; harness and mutations run in the check | Critical | M | Test |
-| 4 | Build `checks.x86_64-linux.llama-chat-accelerator` in the worktree, green | Critical | M | Quality |
-| 5 | Independent adversarial review of the classifier; fix or pin every finding | High | M | Bug |
-| 6 | `nix fmt -- <paths>`; statix, deadnix, nix-import-lint | High | S | Quality |
-| 7 | Atomic port to the shared tree in one command (with `git add` of the three new files); frozen-worktree toplevel eval; deploy-anchor read after any switch | Critical | M | Feature |
-| 8 | `AGENTS.md` llama-chat router bullet (request-aware bridge, `Connection: close`, the writer-stdin fact) | High | S | Documentation |
-| 9 | Tick `docs/todo/ai-stack.md:212` and `TODO_LIST.md:4150`; re-word or close `ai-stack.md:166` | High | S | Documentation |
-| 10 | Deploy (per §g.1), then verify live: first line `HTTP/1.1 200 OK` on `:8850`, `GET /v1/models` under PSI ≥ 30 without a wait, one cold completion waits for calm | Critical | M | Feature |
-| 11 | Cleanup: `git worktree remove --force ~/.cache/llama-fix/wt`, trash `~/.cache/llama-fix/`, drop `stash@{0}` after checking it is mine | Medium | S | Cleanup |
-| 12 | Add the negative-test group for the new mutation suite to `scripts/negative-test-lints.sh` | Medium | S | Quality |
-| 13 | Eval assertion: an `Accept = true` unit with `StandardInput`/`StandardOutput = socket` must set `StandardError` | High | S | Quality |
-| 14 | Stress evidence: 200 fast legs against the fixed bridge, 0 failures; record it in the runbook | High | S | Test |
-| 15 | Read the new runbook section line by line against the final helper; correct the two numbers the doc agent flagged | Medium | S | Documentation |
-| 16 | `FEATURES.md` / `CHANGELOG.md` entry when deployed | Medium | S | Documentation |
-| 17 | VM or host leg for the real cpp-httplib server: does it honour the rewritten `Connection: close`? | Medium | M | Test |
-| 18 | Pin the wait budget (`--max-wait-sec 180`, `--psi-max 30`) in the check, not only by grep | Medium | S | Test |
-| 19 | Make the harness a `checks` attribute of its own so `llama-chat-accelerator` stays a pure-eval check | Low | S | Quality |
-| 20 | Bound a client that ignores `Connection: close` (unit `RuntimeMaxSec` or socat idle timeout) | Medium | S | Bug |
-| 21 | After deploy: one journal census with stderr in the journal, to settle the EINTR question with data | Low | S | Observability |
-| 22 | Document the `/dev/tcp` probe pattern (`exec 3<>` fails in the agent tool shell; script file works) in `docs/agents/shell-devtools.md` | Low | S | Documentation |
-| 23 | Retire `llama-fix/bridge-instances.nix` pattern by moving the three harness instances into the check (no scratch Nix left) | Low | S | Cleanup |
-| 24 | Re-read `docs/todo/ai-stack.md:166` after deploy: do failed instances stop piling up? | Medium | S | Bug |
-| 25 | Add "time box" and "report what you have" to the project's subagent prompt rules in `AGENTS.md` | Medium | S | Documentation |
-| 26 | `deploy-when-quiescent.sh`: model the guard-recency gate and the flock holder (two other sessions asked for it today) | High | M | Pipeline |
-| 27 | §11 "tree mutated" aborts: a deploy that survives a moving tree (queue the re-run instead of aborting after 85 minutes) | High | M | Pipeline |
-| 28 | Decide the USB buildcache's future (`docs/todo/stability.md:27`, `[decision]`): it is what trips the guard all day | Critical | L | Stability |
-| 29 | Ask the router upstream for a `loaded`-only admission endpoint so the bridge can drop its own catalogue query | Low | L | Upstream |
-| 30 | Consider moving the bridge from bash to a small Go program once the behaviour is pinned by this harness | Low | L | Architecture |
+| #  | Task                                                                                                                                                                                                                                                                                                                                   | Impact   | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Collect the two subagent reports; rebuild the instance map; run the full harness on the host twice, 0 FAIL                                                                                                                                                                                                                             | Critical | S      | Test          |
+| 2  | Write `tests/llama-chat-bridge-gate-mutations.sh` (gate-everything, `if true`, `refuse`, `loading` dropped, `sleeping` admitted, `nop` arm renamed, rest-of-socket dropped, `Connection: close` sites, verdict on stdout, body not replayed, `unknown` → `nop`, `drop` arm, 100-continue removed, redial window, comment-only control) | Critical | M      | Test          |
+| 3  | Extend `tests/test-llama-chat-accelerator.nix`: `llama-chat@` ExecStart equals the helper built with production parameters; no bridge gate in the `router = false` posture; harness and mutations run in the check                                                                                                                     | Critical | M      | Test          |
+| 4  | Build `checks.x86_64-linux.llama-chat-accelerator` in the worktree, green                                                                                                                                                                                                                                                              | Critical | M      | Quality       |
+| 5  | Independent adversarial review of the classifier; fix or pin every finding                                                                                                                                                                                                                                                             | High     | M      | Bug           |
+| 6  | `nix fmt -- <paths>`; statix, deadnix, nix-import-lint                                                                                                                                                                                                                                                                                 | High     | S      | Quality       |
+| 7  | Atomic port to the shared tree in one command (with `git add` of the three new files); frozen-worktree toplevel eval; deploy-anchor read after any switch                                                                                                                                                                              | Critical | M      | Feature       |
+| 8  | `AGENTS.md` llama-chat router bullet (request-aware bridge, `Connection: close`, the writer-stdin fact)                                                                                                                                                                                                                                | High     | S      | Documentation |
+| 9  | Tick `docs/todo/ai-stack.md:212` and `TODO_LIST.md:4150`; re-word or close `ai-stack.md:166`                                                                                                                                                                                                                                           | High     | S      | Documentation |
+| 10 | Deploy (per §g.1), then verify live: first line `HTTP/1.1 200 OK` on `:8850`, `GET /v1/models` under PSI ≥ 30 without a wait, one cold completion waits for calm                                                                                                                                                                       | Critical | M      | Feature       |
+| 11 | Cleanup: `git worktree remove --force ~/.cache/llama-fix/wt`, trash `~/.cache/llama-fix/`, drop `stash@{0}` after checking it is mine                                                                                                                                                                                                  | Medium   | S      | Cleanup       |
+| 12 | Add the negative-test group for the new mutation suite to `scripts/negative-test-lints.sh`                                                                                                                                                                                                                                             | Medium   | S      | Quality       |
+| 13 | Eval assertion: an `Accept = true` unit with `StandardInput`/`StandardOutput = socket` must set `StandardError`                                                                                                                                                                                                                        | High     | S      | Quality       |
+| 14 | Stress evidence: 200 fast legs against the fixed bridge, 0 failures; record it in the runbook                                                                                                                                                                                                                                          | High     | S      | Test          |
+| 15 | Read the new runbook section line by line against the final helper; correct the two numbers the doc agent flagged                                                                                                                                                                                                                      | Medium   | S      | Documentation |
+| 16 | `FEATURES.md` / `CHANGELOG.md` entry when deployed                                                                                                                                                                                                                                                                                     | Medium   | S      | Documentation |
+| 17 | VM or host leg for the real cpp-httplib server: does it honour the rewritten `Connection: close`?                                                                                                                                                                                                                                      | Medium   | M      | Test          |
+| 18 | Pin the wait budget (`--max-wait-sec 180`, `--psi-max 30`) in the check, not only by grep                                                                                                                                                                                                                                              | Medium   | S      | Test          |
+| 19 | Make the harness a `checks` attribute of its own so `llama-chat-accelerator` stays a pure-eval check                                                                                                                                                                                                                                   | Low      | S      | Quality       |
+| 20 | Bound a client that ignores `Connection: close` (unit `RuntimeMaxSec` or socat idle timeout)                                                                                                                                                                                                                                           | Medium   | S      | Bug           |
+| 21 | After deploy: one journal census with stderr in the journal, to settle the EINTR question with data                                                                                                                                                                                                                                    | Low      | S      | Observability |
+| 22 | Document the `/dev/tcp` probe pattern (`exec 3<>` fails in the agent tool shell; script file works) in `docs/agents/shell-devtools.md`                                                                                                                                                                                                 | Low      | S      | Documentation |
+| 23 | Retire `llama-fix/bridge-instances.nix` pattern by moving the three harness instances into the check (no scratch Nix left)                                                                                                                                                                                                             | Low      | S      | Cleanup       |
+| 24 | Re-read `docs/todo/ai-stack.md:166` after deploy: do failed instances stop piling up?                                                                                                                                                                                                                                                  | Medium   | S      | Bug           |
+| 25 | Add "time box" and "report what you have" to the project's subagent prompt rules in `AGENTS.md`                                                                                                                                                                                                                                        | Medium   | S      | Documentation |
+| 26 | `deploy-when-quiescent.sh`: model the guard-recency gate and the flock holder (two other sessions asked for it today)                                                                                                                                                                                                                  | High     | M      | Pipeline      |
+| 27 | §11 "tree mutated" aborts: a deploy that survives a moving tree (queue the re-run instead of aborting after 85 minutes)                                                                                                                                                                                                                | High     | M      | Pipeline      |
+| 28 | Decide the USB buildcache's future (`docs/todo/stability.md:27`, `[decision]`): it is what trips the guard all day                                                                                                                                                                                                                     | Critical | L      | Stability     |
+| 29 | Ask the router upstream for a `loaded`-only admission endpoint so the bridge can drop its own catalogue query                                                                                                                                                                                                                          | Low      | L      | Upstream      |
+| 30 | Consider moving the bridge from bash to a small Go program once the behaviour is pinned by this harness                                                                                                                                                                                                                                | Low      | L      | Architecture  |
 
 ## g) Questions I cannot answer myself
 

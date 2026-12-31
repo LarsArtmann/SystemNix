@@ -17,16 +17,16 @@ The 15:3x deploy died because the lock wave moved `signoz-otel-collector` to rev
 1. **Root-caused the deploy failure in `patchPhase`.** `nix log` of `…-signoz-otel-collector-92583fe-patched.drv`: hunk #2 of the `go.sum` half failed at line 2773. Cause: the collector source floated `74b9fc53 → 92583fe`, moving the sonic block `go.sum:1141 → 1150` and the testify block `v1.11.1 → v1.12.1`.
 2. **Regenerated `modules/nixos/services/patches/signoz-collector-sonic-go126.patch`** from the real source instead of hand-editing: clean copy of `/nix/store/xvplzagl…-source` into `~/.cache/signoz-patch-fix/src`, `sonic v1.14.1 → v1.15.4` + `sonic/loader v0.3.0 → v0.5.2` in `go.mod`, `GOFLAGS=-mod=mod go mod download` (+ explicit module download for both h1 hashes), `git diff` → patch. Proven both ways: old patch `patch -p1 --dry-run` = `rc=1` (hunk #2 FAILED), new patch = `rc=0`.
 3. **Re-stamped `collectorVendorHash`** `R0nm9HFa… → 7hR35BnA…` (first-hand `nix build .#signoz-otel-collector`, evidence stamped into the file comment). `modules/nixos/services/_signoz-packages.nix:111-114`.
-4. **Removed the dead `signoz-schema-migrator` output.** At `92583fe`, `cmd/signozschemamigrator` is a **library package** (`schema_migrator/` only, no Go files in the dir) and the tool is now `signozotelcollector migrate …` (`cmd/signozotelcollector/migrate/cmd.go`), which the module *already* invoked in the collector preStart (`signoz.nix:1129,1133`). Deleted the `schemaMigrator` derivation + `inherit` (`_signoz-packages.nix`) and the `signoz-schema-migrator` flake output (`signoz.nix:30`). Repo-wide grep found no other consumer; `signoz-migrator-guard.nix:209` still reads the *library* dir, which still exists.
+4. **Removed the dead `signoz-schema-migrator` output.** At `92583fe`, `cmd/signozschemamigrator` is a **library package** (`schema_migrator/` only, no Go files in the dir) and the tool is now `signozotelcollector migrate …` (`cmd/signozotelcollector/migrate/cmd.go`), which the module _already_ invoked in the collector preStart (`signoz.nix:1129,1133`). Deleted the `schemaMigrator` derivation + `inherit` (`_signoz-packages.nix`) and the `signoz-schema-migrator` flake output (`signoz.nix:30`). Repo-wide grep found no other consumer; `signoz-migrator-guard.nix:209` still reads the _library_ dir, which still exists.
 5. **Re-pinned `signoz-frontend` `pnpmDeps.hash`** `rYGPHPNb… → VA/pHhxy…` via the documented empty-hash probe (`ERR_PNPM_NO_OFFLINE_TARBALL` for `@signozhq/ui 0.4.1-rc.2` in the b1f271a lockfile).
 6. **Re-stamped five in-repo stale go-modules FODs** from the `--keep-going` enumeration with `scripts/fod-hash-diff.sh --apply` (the tool built for exactly this):
 
-   | FOD | specified → got | site |
-   |---|---|---|
+   | FOD                                                   | specified → got         | site                                                                           |
+   | ----------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------ |
    | project-discovery admin **and** daemon (same literal) | `kEd17MIY` → `FzTrkHOx` | `lib/lars-packages.nix`, `modules/nixos/services/project-discovery-daemon.nix` |
-   | md-go-validator | `vUoNAHNv` → `CG9ImrlP` | `lib/lars-packages.nix` |
-   | go-structure-linter | `GhFzV7WG` → `GN8OK2Ze` | `lib/lars-packages.nix` |
-   | discordsync | `f4RkGQip` → `CviRIXQn` | `modules/nixos/services/discordsync.nix` |
+   | md-go-validator                                       | `vUoNAHNv` → `CG9ImrlP` | `lib/lars-packages.nix`                                                        |
+   | go-structure-linter                                   | `GhFzV7WG` → `GN8OK2Ze` | `lib/lars-packages.nix`                                                        |
+   | discordsync                                           | `f4RkGQip` → `CviRIXQn` | `modules/nixos/services/discordsync.nix`                                       |
 
 7. **Re-added the two upstream-baked shims** (hashes live in CV/CRM's own flakes, so the in-repo fix is `overrideAttrs`; verified in the pinned nixpkgs that the FOD is keyed off `finalAttrs.vendorHash`, `pkgs/build-support/go/module.nix:201`):
    - CV `9WzfoRd+ → ujduA/qF` — the **14th** re-stale of this shim (`cv.nix`).
@@ -74,7 +74,7 @@ The 15:3x deploy died because the lock wave moved `signoz-otel-collector` to rev
 1. **I nearly rewrote another session's commit.** My first squash used `git reset --soft origin/master`, and `origin/master` was `d91d46815` while local HEAD carried an **unpushed foreign commit** (`5d342093a`, the §11 cached-FOD work). That staged their changes into my index. I caught it (CHANGELOG showed `MM`, and the stat included `scripts/lib/vendor-freshness.sh`) and re-reset to `5d342093a`, but a commit one keystroke earlier would have absorbed/re-written work I did not author — exactly the class AGENTS.md warns about ("verify HEAD's IDENTITY, not just its content"). Correct procedure: reset to the recorded session-start HEAD (`git rev-parse HEAD` at session start), never to `origin/master`.
 2. **I fired a 7-minute deploy battery after changing the package surface, without first running the 20-second gate that a package-surface change trips.** `nix build .#checks.x86_64-linux.doc-counts` would have caught the 55→54 count before the deploy ever started. That single omission is why the request ("make deploy work now") did not complete at 16:52.
 3. **I deployed into a trip-recent window.** 59 guard trips in 80 min and PSI 43% at fire time; I inherited the user's `DEPLOY_FORCE_PRESSURE=2` token and did not weigh it out loud. AGENTS' freeze-#40 entry says that exact combination (force past a trip-recent hour) ended in a WDT death 9 minutes later. The battery refusal saved us; that is luck, not judgement.
-4. **I asserted the fix from a *dry-run* of one patch and a *package build*, not from the real derivation chain for both patches.** `signoz-sonic-go126.patch` (the app, not the collector) I only `--dry-run`-ed against a source copy (applies clean, with offsets). The collector patch I proved through `nix build .#signoz-otel-collector`. The toplevel build then covered both — but the ordering means my "patch fixed" claim was early.
+4. **I asserted the fix from a _dry-run_ of one patch and a _package build_, not from the real derivation chain for both patches.** `signoz-sonic-go126.patch` (the app, not the collector) I only `--dry-run`-ed against a source copy (applies clean, with offsets). The collector patch I proved through `nix build .#signoz-otel-collector`. The toplevel build then covered both — but the ordering means my "patch fixed" claim was early.
 5. **Deleting the migrator output was decided from upstream source, not from a gate run.** The reasoning is sound (no Go files, preStart already uses `migrate`), but `nix flake check --no-build --all-systems` (the documented eval gate for a package-list change) was never run — I relied on the toplevel eval, which does not evaluate every `checks.*` output (proof: doc-counts is a `checks.*` output, and it was red while my toplevel eval was green).
 6. **My report-worthy evidence almost lived in a truncated terminal buffer.** The first enumeration ran `| tail -60`, so the failure list was cut; I re-ran it into `~/.cache/deploy-fix/toplevel.log` only afterwards. The repo's own rule ("capture-once-then-grep") exists for this.
 7. **The CHANGELOG claim "deploy in flight at writing" is now false**, and I did not correct it before stopping.
@@ -83,16 +83,16 @@ The 15:3x deploy died because the lock wave moved `signoz-otel-collector` to rev
 
 ## e) WHAT WE SHOULD IMPROVE
 
-| Improvement | Why (this session's evidence) |
-|---|---|
-| Preflight the **doc-counts** check before any deploy triggered by a package/flake-output change | One 20 s check vs. a 403 s refused battery; this was the sole hard failure |
-| Make §11 (or a new §1d) realise every `*-patched` / `applyPatches` derivation | The patchPhase failure was invisible to a gate that only understands FODs — twice today |
-| Standardize the "session-start HEAD" reset in the daemon-race runbook | My near-miss (d.1); `reset --soft origin/master` is unsafe when origin lags |
-| Script the **upstream** half of `fod-hash-diff.sh` (paste + push for CV/CRM) | CV is at its 14th re-stale; the ritual costs a full deploy cycle each time |
-| Treat "package output removed/added" as a documented, gated change class | It silently re-staled FEATURES counts, and it removed a flake output other docs may still name |
-| Record the deploy-refusal code vocabulary in one place (`rc=1` battery / `rc=13` flock / `rc=14` anchor) | I had to reconstruct which of my two attempts was which from the log dir |
-| Prove "stale hash" claims from a single log file with `--keep-going`, always | The full 7-pair table came only from the re-run; the first read was truncated |
-| Keep an explicit "in tree ≠ live" marker in every CHANGELOG line | My own entry is stale in one word because the deploy did not land |
+| Improvement                                                                                              | Why (this session's evidence)                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Preflight the **doc-counts** check before any deploy triggered by a package/flake-output change          | One 20 s check vs. a 403 s refused battery; this was the sole hard failure                     |
+| Make §11 (or a new §1d) realise every `*-patched` / `applyPatches` derivation                            | The patchPhase failure was invisible to a gate that only understands FODs — twice today        |
+| Standardize the "session-start HEAD" reset in the daemon-race runbook                                    | My near-miss (d.1); `reset --soft origin/master` is unsafe when origin lags                    |
+| Script the **upstream** half of `fod-hash-diff.sh` (paste + push for CV/CRM)                             | CV is at its 14th re-stale; the ritual costs a full deploy cycle each time                     |
+| Treat "package output removed/added" as a documented, gated change class                                 | It silently re-staled FEATURES counts, and it removed a flake output other docs may still name |
+| Record the deploy-refusal code vocabulary in one place (`rc=1` battery / `rc=13` flock / `rc=14` anchor) | I had to reconstruct which of my two attempts was which from the log dir                       |
+| Prove "stale hash" claims from a single log file with `--keep-going`, always                             | The full 7-pair table came only from the re-run; the first read was truncated                  |
+| Keep an explicit "in tree ≠ live" marker in every CHANGELOG line                                         | My own entry is stale in one word because the deploy did not land                              |
 
 ---
 

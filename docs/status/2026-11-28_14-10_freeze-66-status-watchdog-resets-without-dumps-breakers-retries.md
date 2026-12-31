@@ -21,18 +21,18 @@ Session status + self-review for the question "Why did we crash ~20 minutes ago?
 
 Live values read at 14:05 (`/proc/sys/kernel/*`, `watchdogd.conf`, `watchdog0`):
 
-| Setting                                   | Live value                        |
-| ----------------------------------------- | --------------------------------- |
-| Hardware watchdog (`watchdog0`)           | SP5100 TCO timer, timeout 90 s, `watchdogd` pats every 10 s |
-| `kernel.panic`                            | 10                                |
-| `kernel.hung_task_timeout_secs` / `hung_task_panic` | 120 / 1                |
-| `kernel.watchdog_thresh` / `softlockup_panic` / `hardlockup_panic` | 20 / 1 / 1 |
-| `kexec_crash_size` / `kexec_crash_loaded` | 512 MiB / 1                       |
+| Setting                                                            | Live value                                                  |
+| ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| Hardware watchdog (`watchdog0`)                                    | SP5100 TCO timer, timeout 90 s, `watchdogd` pats every 10 s |
+| `kernel.panic`                                                     | 10                                                          |
+| `kernel.hung_task_timeout_secs` / `hung_task_panic`                | 120 / 1                                                     |
+| `kernel.watchdog_thresh` / `softlockup_panic` / `hardlockup_panic` | 20 / 1 / 1                                                  |
+| `kexec_crash_size` / `kexec_crash_loaded`                          | 512 MiB / 1                                                 |
 
 Three independent reasons, in order of importance:
 
 1. **Hang-class cuts have nothing to dump.** The ledger's WDT cuts (`0x02000800`, pstore empty: #34-#51, #53, #60, #63) end with the journal cut mid-traffic and no panic. kdump only runs on a panic. The watchdog fires at 90 s without a pat; the hung-task detector needs 120 s and the soft-lockup detector 40 s (2 x `watchdog_thresh`, by the kernel's rule) of a CPU stuck in one kernel loop. A box that is thrashing (every CPU busy, every task slow, nothing stuck for 40 s in one place) trips neither, and the docs record that the detector threads get starved too. Result: reset by hardware, zero kernel evidence. The watchdog is the fastest actor on the stage, so it always wins.
-2. **Panic-class cuts panic, and the dump dies in the capture kernel.** #52, #55, #56, #59, #61, #62, #64, #65 (ledger) and #66: the main kernel panics, kexec jumps into the capture kernel, and that kernel boots the same initrd and the same systemd into 512 MiB. In #66 it had 509 free pages at 7.3 s, killed `mount`, then journald, and panicked `System is deadlocked on memory` at 9.477 s. No vmcore. In #66 it also never applied its own auto-reboot sysctl, so the watchdog, not software, reset the box. This cut is the first one that shows the capture boot failing at a *default* watermark (`min:2432kB`, not the inherited 2 GiB one): about 370 MiB were simply in use (shmem 129 + slab 102 + btrfs 67 + iommu 44 + execmem 29 MiB). The sysctl fix that is live for the first time in this boot addresses the watermark, not the size.
+2. **Panic-class cuts panic, and the dump dies in the capture kernel.** #52, #55, #56, #59, #61, #62, #64, #65 (ledger) and #66: the main kernel panics, kexec jumps into the capture kernel, and that kernel boots the same initrd and the same systemd into 512 MiB. In #66 it had 509 free pages at 7.3 s, killed `mount`, then journald, and panicked `System is deadlocked on memory` at 9.477 s. No vmcore. In #66 it also never applied its own auto-reboot sysctl, so the watchdog, not software, reset the box. This cut is the first one that shows the capture boot failing at a _default_ watermark (`min:2432kB`, not the inherited 2 GiB one): about 370 MiB were simply in use (shmem 129 + slab 102 + btrfs 67 + iommu 44 + execmem 29 MiB). The sysctl fix that is live for the first time in this boot addresses the watermark, not the size.
 3. **The main kernel's panic text never reached pstore** on any of them, because the pre-fix kernels kexec before the kmsg dump. The dying boot (booted 2026-11-25 11:06:51) had no `crash_kexec_post_notifiers`. This boot has it. Untested.
 
 What is not the cause: RAM. 123 GiB, 49-54 % free while it died. And not "modern Linux crashes": every retained cut of the ledger is our own load (this one: a broken idle check; earlier ones: scrubs, agent build batteries, CI, cold-load re-arms) on a board that sits at its thermal ceiling under that load.
@@ -64,28 +64,28 @@ Ranked by effect per effort. Basis in brackets.
 
 Yes, four times in this one cut:
 
-| Killed / stopped                 | When                                  | Verdict                                                     |
-| -------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
-| llama-chat backend (idle check)  | 11-15 min after each load, 4 clients polling | wrong thing, wrong time: probe error treated as "idle" |
-| llama-chat load (start contract, curl 400 retries) | about 13.3 min into a load | wrong time: 3 of 5 loads were 60-100 % read, then remapped |
-| `system-health-metrics` (IO-PAUSE) | 4 of 7 trips                         | wrong thing: the monitoring, not the engine; llama-chat's page-in was skipped as "not I/O-stalled" |
-| 12 paused process groups (IO-RESUME at the 3600 s cap) | 10:12:15, into io PSI avg60 43 % | wrong time: time-based resume |
+| Killed / stopped                                       | When                                         | Verdict                                                                                            |
+| ------------------------------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| llama-chat backend (idle check)                        | 11-15 min after each load, 4 clients polling | wrong thing, wrong time: probe error treated as "idle"                                             |
+| llama-chat load (start contract, curl 400 retries)     | about 13.3 min into a load                   | wrong time: 3 of 5 loads were 60-100 % read, then remapped                                         |
+| `system-health-metrics` (IO-PAUSE)                     | 4 of 7 trips                                 | wrong thing: the monitoring, not the engine; llama-chat's page-in was skipped as "not I/O-stalled" |
+| 12 paused process groups (IO-RESUME at the 3600 s cap) | 10:12:15, into io PSI avg60 43 %             | wrong time: time-based resume                                                                      |
 
 Not killed when it mattered: nothing. Zero OOM kills in the window, 49-54 % of RAM free. The system spent IO, the scarce resource, to save memory, the abundant one.
 
 ## Q5: Do we have circuit breakers?
 
-| Breaker                                    | State (this session)                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Deploy pressure gate, 2 tiers + trip recency | WORKS: exit 12 twice today                                                           |
-| `psi-wait-gate` (refuse after 900 s)       | WORKS as admission control; entry-sample only; a refuse is followed by a restart 10 s later |
-| memory-emergency-guard IO-PAUSE            | TRIPS BUT OPENS NOTHING: 576 trip lines in the boot, 516 of them without a pausable target, 60 with a SIGSTOP; the engine was never pausable |
-| thermal-pstate-guard                       | CYCLES: 354 deep-caps and 315 guided episodes in the boot; cannot close a standing deficit |
-| llama-chat start contract + `Restart=on-failure` | KILLS a slow load, retries with backoff on paper (see Q6)                         |
-| Idle TTL                                   | NO BREAKER on unload/reload frequency; the 10-min floor is the only hysteresis     |
-| `llama-chat.socket` (4 connections)        | DROPS the fifth ("Too many incoming connections (4)")                                |
-| Host Forgejo runner                        | NONE in `forgejo.nix`                                                                |
-| `watchdogd` checks                        | `meminfo` enabled (warning 0.95, critical 0.98); `filenr` and `loadavg` disabled; no repair action configured |
+| Breaker                                          | State (this session)                                                                                                                         |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Deploy pressure gate, 2 tiers + trip recency     | WORKS: exit 12 twice today                                                                                                                   |
+| `psi-wait-gate` (refuse after 900 s)             | WORKS as admission control; entry-sample only; a refuse is followed by a restart 10 s later                                                  |
+| memory-emergency-guard IO-PAUSE                  | TRIPS BUT OPENS NOTHING: 576 trip lines in the boot, 516 of them without a pausable target, 60 with a SIGSTOP; the engine was never pausable |
+| thermal-pstate-guard                             | CYCLES: 354 deep-caps and 315 guided episodes in the boot; cannot close a standing deficit                                                   |
+| llama-chat start contract + `Restart=on-failure` | KILLS a slow load, retries with backoff on paper (see Q6)                                                                                    |
+| Idle TTL                                         | NO BREAKER on unload/reload frequency; the 10-min floor is the only hysteresis                                                               |
+| `llama-chat.socket` (4 connections)              | DROPS the fifth ("Too many incoming connections (4)")                                                                                        |
+| Host Forgejo runner                              | NONE in `forgejo.nix`                                                                                                                        |
+| `watchdogd` checks                               | `meminfo` enabled (warning 0.95, critical 0.98); `filenr` and `loadavg` disabled; no repair action configured                                |
 
 Missing: a reload budget, a condition-based resume, a CI and build-battery admission gate on this host, and a pre-reset action from `watchdogd` (its repair hook is installed and unused).
 
@@ -119,16 +119,16 @@ Missing: a reload budget, a condition-based resume, a CI and build-battery admis
 
 ## d) TOTALLY FUCKED UP
 
-| What | Severity | Root cause | Mitigation |
-| ---- | -------- | ---------- | ---------- |
-| llama-chat idle check stops a backend under live traffic | HIGH: the storm behind a kernel panic, still live (13 loads on this boot) | `templateActivity` spliced as a store directory; probe error falls through to `systemctl stop` | in-tree fix `2818c0751`; undeployed; deploy refused by gates |
-| Every panic since 2026-11-17 lost its vmcore and panic text | HIGH: no vmcore on record for any cut through #66 | capture boot = full NixOS boot in 512 MiB; kexec before kmsg dump | fix live and unproven; cage size unaddressed |
-| Hang-class cuts can never leave a dump | HIGH | watchdog 90 s < hung-task 120 s; thrash trips no lockup detector | decision row added |
-| IO-PAUSE trips mostly without a target (516 of 576) | MEDIUM | pausable set excludes the real engines (page-ins, CI, collectors) | existing IO-PAUSE DISARMED alert; no fix here |
-| The fix for the storm was refused at the deploy gate while the storm ran | MEDIUM | gates protect against deploy load; no "fix under storm" path | owner: calm window or socket stop |
-| My interim answer came 31 min after the question | LOW (process) | census run before the five class probes; three broken awk one-liners | nothing to mitigate now |
-| Ledger row #66 first draft carried two false statements and was auto-committed | LOW | I trusted a memory (#52) and mislabeled counters | corrected in place at 14:1x |
-| Stability text says watchdog "30 s"; live is 90 s | LOW (doc drift) | config changed, docs not | flagged, not edited |
+| What                                                                           | Severity                                                                  | Root cause                                                                                     | Mitigation                                                   |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| llama-chat idle check stops a backend under live traffic                       | HIGH: the storm behind a kernel panic, still live (13 loads on this boot) | `templateActivity` spliced as a store directory; probe error falls through to `systemctl stop` | in-tree fix `2818c0751`; undeployed; deploy refused by gates |
+| Every panic since 2026-11-17 lost its vmcore and panic text                    | HIGH: no vmcore on record for any cut through #66                         | capture boot = full NixOS boot in 512 MiB; kexec before kmsg dump                              | fix live and unproven; cage size unaddressed                 |
+| Hang-class cuts can never leave a dump                                         | HIGH                                                                      | watchdog 90 s < hung-task 120 s; thrash trips no lockup detector                               | decision row added                                           |
+| IO-PAUSE trips mostly without a target (516 of 576)                            | MEDIUM                                                                    | pausable set excludes the real engines (page-ins, CI, collectors)                              | existing IO-PAUSE DISARMED alert; no fix here                |
+| The fix for the storm was refused at the deploy gate while the storm ran       | MEDIUM                                                                    | gates protect against deploy load; no "fix under storm" path                                   | owner: calm window or socket stop                            |
+| My interim answer came 31 min after the question                               | LOW (process)                                                             | census run before the five class probes; three broken awk one-liners                           | nothing to mitigate now                                      |
+| Ledger row #66 first draft carried two false statements and was auto-committed | LOW                                                                       | I trusted a memory (#52) and mislabeled counters                                               | corrected in place at 14:1x                                  |
+| Stability text says watchdog "30 s"; live is 90 s                              | LOW (doc drift)                                                           | config changed, docs not                                                                       | flagged, not edited                                          |
 
 ## Self-review (the twelve questions, short)
 

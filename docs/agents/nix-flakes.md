@@ -60,7 +60,7 @@
 
 ### Identity duplicates: one lock node per source (2026-12-17)
 
-**Why:** nix writes one lock node per input-graph PATH. Two nodes with one `locked` block (same rev, same narHash, same store path) are an *identity twin*: nothing is stored twice, but every path is listed, and each follow-through path multiplies the listing. The census of 2026-12-17 found **647 nodes for 353 distinct contents** (1293 input paths over 341 store paths): 294 redundant lines around the few pins that matter.
+**Why:** nix writes one lock node per input-graph PATH. Two nodes with one `locked` block (same rev, same narHash, same store path) are an _identity twin_: nothing is stored twice, but every path is listed, and each follow-through path multiplies the listing. The census of 2026-12-17 found **647 nodes for 353 distinct contents** (1293 input paths over 341 store paths): 294 redundant lines around the few pins that matter.
 
 **Result:** the `identity follows` block at the end of the `inputs` attrset in `flake.nix` — **647 → 461 nodes, 353 → 344 distinct contents**. 120 lines: 115 identity merges (both sides one store path) and 5 forward moves; 15 nested infra lines that the new lock made dead were removed in the same change. The audit below lists 149 violations on the old lock and none on the new one.
 
@@ -80,19 +80,22 @@
 - **A `deliberate` row in `lib/lock-audit.nix` excuses the rest** (9 nodes: hermes-agent's graph and the FOD-validated set above).
 - **A stale float is not a twin.** A consumer's copy of a floating source at an OLDER rev than root's moves that consumer's build when followed; it converges at a blanket lock wave and nowhere else. 42 such revs, among 54 sources at more than one rev, were stale on 2026-12-17 (the census counts a rev only when no pinned edge holds it too). List them with the real jq (crush's builtin cannot run this; it marks the stale floating revs):
   ```bash
+  ```
+
 /run/current-system/sw/bin/jq -r '
-  .nodes | [ to_entries[] | select(.value.locked.rev != null) | .value as $v
-    | { repo: (($v.locked.owner // "") + "/" + ($v.locked.repo // "") | if . == "/" then $v.locked.url else . end),
-        rev: $v.locked.rev, lm: $v.locked.lastModified,
-        kind: (if $v.original.rev then "rev"
+.nodes | [ to_entries[] | select(.value.locked.rev != null) | .value as $v
+| { repo: (($v.locked.owner // "") + "/" + ($v.locked.repo // "") | if . == "/" then $v.locked.url else . end),
+rev: $v.locked.rev, lm: $v.locked.lastModified,
+kind: (if $v.original.rev then "rev"
                elif ($v.original.ref // "" | . == "" or startswith("refs/heads/")) then "float"
-               elif ($v.original.ref | IN("master", "main", "nixos-unstable", "fork")) then "float"
-               else "tag" end) } ]
-  | group_by(.repo) | map(select((map(.rev) | unique | length) > 1 and any(.kind == "float")))
-  | .[] | (map(.lm) | max) as $new
+elif ($v.original.ref | IN("master", "main", "nixos-unstable", "fork")) then "float"
+else "tag" end) } ]
+| group_by(.repo) | map(select((map(.rev) | unique | length) > 1 and any(.kind == "float")))
+| .[] | (map(.lm) | max) as $new
       | (.[0].repo + ": " + (unique_by([.rev, .kind]) | map("\(.rev[0:8])[\(.kind)]" + (if .kind == "float" and ($new - .lm) >= 86400 then " stale \(((($new - .lm) / 86400) | floor))d" else "" end)) | join(" ")))
 ' flake.lock
-  ```
+
+````
 - A nested line whose consumer path became a follow is dead: nix accepts it silently at `nix flake metadata` and warns only at the next `nix flake lock` (`… has an override for a non-existent input …`). Remove it in the same change.
 - What remains duplicated is meant to: 55 classes, 172 nodes — pins the consumers declare themselves (106), `deliberate` rows (9), two root names over one source (2).
 
@@ -121,13 +124,15 @@
 Both were found by the same `nix flake update && nix run .#deploy` proof, and both share a shape: **the failure never announces itself at the layer you are looking at.**
 
 - **A fixed-output derivation's store path is keyed by the hash you SPECIFY, not by the content it produces.** A leftover build of an OLDER module cache therefore satisfies the new requirement silently — the FOD "builds" (cache hit), and the stale content only surfaces later as a COMPILE error with no hash mismatch anywhere: `go: …/go-health@v0.8.1: reading …/@v/v0.8.1.mod: no such file or directory` because the cached module tree predates that tag. Consequence: `nix build` on a consumer can be green while its prepared source is wrong, and pasting the FIRST plausible `got:` hash propagates the lie. The only truth is a **fresh probe** that forces a rebuild under a deliberately wrong hash:
-  ```bash
-  nix build --no-link --impure --expr 'let f = builtins.getFlake (toString ./.);
-    p = f.inputs.<input>.packages.x86_64-linux.default;
-    in (p.overrideAttrs { vendorHash = "sha256-AAAA…"; }).goModules'
-  ```
-  The `got:` in that failure is the hash the _locked rev_ really needs. Never copy a hash from a neighbouring module, a previous report, or the same file's neighbouring shim.
-  - **When the FOD's output path is ALREADY valid, the oracle is `nix-store --realise --check <drv>` (2026-11-27; stated now in the shim doctrine in `lib/lars-packages.nix`, and it had sat in the tq shim's own comments from 2026-10-28 until the 2026-12-07 pruning of that file's comment archaeology).** Check mode rebuilds the derivation and re-checks `outputHash` although the path is valid, so a stale vendorHash surfaces as the usual `specified … got …` block (go-taskqueue: 15 s). `nix-store -q --deriver <out>` names the derivation that actually built a valid path: deriver == current drv is proof; anything else is reuse. That is the audit pre-deploy §11 now runs over every cached go-modules FOD of the toplevel closure whenever the preview builds anything (`scripts/lib/vendor-freshness.sh`) — until then the gate read "cached" as "proven by prior builds", printed "20 uncached FODs built clean", and the 12:0x deploy died 17 min in on `reading file://…/go-codec/@v/v0.3.4.mod: no such file`. The first audited run found BOTH stale FODs of the wave (go-taskqueue, journal) while 18 reused FODs reproduced. The "20 uncached FODs built clean" in that same verdict line was hollow too: the next trap.
+```bash
+nix build --no-link --impure --expr 'let f = builtins.getFlake (toString ./.);
+  p = f.inputs.<input>.packages.x86_64-linux.default;
+  in (p.overrideAttrs { vendorHash = "sha256-AAAA…"; }).goModules'
+````
+
+The `got:` in that failure is the hash the _locked rev_ really needs. Never copy a hash from a neighbouring module, a previous report, or the same file's neighbouring shim.
+
+- **When the FOD's output path is ALREADY valid, the oracle is `nix-store --realise --check <drv>` (2026-11-27; stated now in the shim doctrine in `lib/lars-packages.nix`, and it had sat in the tq shim's own comments from 2026-10-28 until the 2026-12-07 pruning of that file's comment archaeology).** Check mode rebuilds the derivation and re-checks `outputHash` although the path is valid, so a stale vendorHash surfaces as the usual `specified … got …` block (go-taskqueue: 15 s). `nix-store -q --deriver <out>` names the derivation that actually built a valid path: deriver == current drv is proof; anything else is reuse. That is the audit pre-deploy §11 now runs over every cached go-modules FOD of the toplevel closure whenever the preview builds anything (`scripts/lib/vendor-freshness.sh`) — until then the gate read "cached" as "proven by prior builds", printed "20 uncached FODs built clean", and the 12:0x deploy died 17 min in on `reading file://…/go-codec/@v/v0.3.4.mod: no such file`. The first audited run found BOTH stale FODs of the wave (go-taskqueue, journal) while 18 reused FODs reproduced. The "20 uncached FODs built clean" in that same verdict line was hollow too: the next trap.
 - **Verify placeholder-hash claims by EVALUATING `lib.fakeHash` — comments lie (2026-11-19 quotaboard lesson).** quotaboard's `nix/templ-vendorHash.nix` comment labeled the REAL hash of templ v0.3.1100's go-modules (`sha256-MMAoHofe…`) as `lib.fakeHash`, which fed a wrong paste into the MAIN vendorHash.nix and cost a deploy cycle; trusting it also triggered a hand-rolled b64 conversion of what was actually a nix-base32 string. `lib.fakeHash` evaluates to the all-A SRI value — check it in 5s: `nix eval --raw --expr '(builtins.getFlake "github:NixOS/nixpkgs/<rev>").lib.fakeHash'` → `sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`. Any comment calling a non-all-A hash "fakeHash" is mislabeled, and nix32→SRI conversion goes through `nix hash convert --from nix32 --to sri`, never hand-rolled base64 math (different alphabets).
 - **`ATTR = { … } // (lib.mkIf cond { … })` makes the WHOLE attribute conditional.** `//` is shallow, and `lib.mkIf` returns a conditional attrset; the module system sees one conditional definition and drops the UNCONDITIONAL operand whenever `cond` is false. Eval stays green, every build succeeds, and the damage shows up only in the rendered artefact — 2026-10-28 `systemd = { …resolver units… } // (lib.mkIf cfg.allowlistBackup.enable { … })` in `dns-blocker.nix` produced a `dnsblockd.service` with **no ExecStart** on evo-x2 and **no unit at all** on rpi3, i.e. a deploy that would have deleted the LAN's only DNS resolver. Sanctioned form: `ATTR = lib.mkMerge [ { … } (lib.mkIf cond { … }) ];`. Enforced by `scripts/audit-serviceconfig-merge.sh` (rules: `serviceConfig = X // Y` and mkIf-inside-`//` on any attribute) at pre-commit and in CI, with an in-script selftest plus `CASES=shallowmerge` in `scripts/negative-test-lints.sh`. **Corollary for reviewers: a green eval is not evidence that a unit RENDERS — read the built `…/etc/systemd/system/<unit>.service`.**
 

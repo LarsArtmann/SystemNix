@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 69ee350d —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Nov 22 19:53:18 evo-x2 kernel: Linux version 7.3.5 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1794910461
 Nov 22 19:53:18 evo-x2 kernel: Command line: initrd=\EFI\nixos\zw52sl67fam8mzql38b1lg7078p0113f-initrd-linux-7.3.5-initrd.efi init=/nix/store/pwwl6n66p1j34kb7rpmazndxyp41ijff-nixos-system-evo-x2-26.11.20261119.0bb8272/init iommu.passthrough=0 tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on pstore.record_console=true pstore.max_reason=3 module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Nov 22 19:53:18 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Nov 22 20:48:33 evo-x2 hermes[164235]: 2026-11-22 20:48:33,252 INFO cron.scheduler: Cron job 'a995833f3592' handed to restart-safe worker pid=3396700 execution=462d8a7615a1469faf9d849559809058 dispatch=scoped
 Nov 22 20:48:33 evo-x2 hermes[164235]: 2026-11-22 20:48:33,558 INFO tui_gateway.ws: ws accepted peer=127.0.0.1:52324
@@ -30,6 +32,7 @@ Nov 22 20:48:35 evo-x2 server[1768]: INFO request method=GET path=/api/health st
 ```
 
 ## Census
+
 - oom-lines: 0
 - oom kill-pass join: 0 killed process(es) — 0 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 193
@@ -37,14 +40,17 @@ Nov 22 20:48:35 evo-x2 server[1768]: INFO request method=GET path=/api/health st
 - kernel panic/BUG/oops lines: 4
 
 ## Kernel OOM lines (all)
+
 ```
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 Nov 22 19:53:35 evo-x2 post-crash-calm-gate[1750]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 2 min ago (window 60 min).
 Nov 22 19:57:05 evo-x2 memory-emergency-guard-check[24412]: MEMORY EMERGENCY IO-PAUSE (trip #12483, zone 6): NO eligible headless tree matched the attribution (patterns: nix-daemon.service tq-agent-pool.service session- monitor365-server.service app.slice/run- llama-chat.service llama-vlm-cap.service system-health-metrics.service crm-server.service) — pressure persists but nothing pausable
@@ -242,22 +248,26 @@ Nov 22 20:48:21 evo-x2 systemd[1978]: Started [systemd-run] /nix/store/jrbrr93d8
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 Nov 22 19:57:30 evo-x2 thermal-pstate-guard-check[98802]: thermal-pstate-guard: THERMAL THROTTLE ENTER: amd_pstate -> guided after 2x hot ticks: k10temp=96C(hi:95/lo:80)
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 Nov 22 19:53:18 evo-x2 kernel: Command line: initrd=\EFI\nixos\zw52sl67fam8mzql38b1lg7078p0113f-initrd-linux-7.3.5-initrd.efi init=/nix/store/pwwl6n66p1j34kb7rpmazndxyp41ijff-nixos-system-evo-x2-26.11.20261119.0bb8272/init iommu.passthrough=0 tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on pstore.record_console=true pstore.max_reason=3 module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
 Nov 22 19:53:18 evo-x2 kernel: Kernel command line: initrd=\EFI\nixos\zw52sl67fam8mzql38b1lg7078p0113f-initrd-linux-7.3.5-initrd.efi init=/nix/store/pwwl6n66p1j34kb7rpmazndxyp41ijff-nixos-system-evo-x2-26.11.20261119.0bb8272/init iommu.passthrough=0 tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on pstore.record_console=true pstore.max_reason=3 module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
 Nov 22 19:53:18 evo-x2 kernel: simple-framebuffer simple-framebuffer.0: [drm] Registered 1 planes with drm panic
 Nov 22 19:53:20 evo-x2 kernel: amdgpu 0000:c6:00.0: [drm] Registered 4 planes with drm panic
 ```
+
 ## Remote log tail — ClickHouse death window (signoz_logs.distributed_logs_v2)
 
 Death window per M22: [journal cut -> next boot], epoch-ns UTC. At a watchdog death the local journal loses its final ~30-90s to flush lag; when the OTel->ClickHouse pipeline is alive the remote tail is FRESHER than the journal cut (#36: newest row 5s before the cut), and when the collector died pre-death the pipeline is silently DARK (#37: 4h19m outage).
 Window: 1795376915000000000 -> 1795377071000000000 epoch-ns UTC (2026-11-22 19:48:35 -> 2026-11-22 19:51:11 UTC)
 PIPELINE DARK FOR THIS WINDOW — 0 rows in the window.
 Per M22: ClickHouse absence is NOT evidence of absence — the collector has a fatal-at-startup failure mode that silences the whole log pipeline (proven #37). Cross-check signoz-collector liveness across this boot BEFORE trusting the gap.
+
 ```
 ```

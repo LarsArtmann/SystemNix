@@ -11,10 +11,10 @@
 
 **Repos and pins at report time**
 
-| Repo                   | HEAD (short) | Tree  | Note                                                                         |
-| ---------------------- | ------------ | ----- | ---------------------------------------------------------------------------- |
+| Repo                   | HEAD (short) | Tree  | Note                                                                                                     |
+| ---------------------- | ------------ | ----- | -------------------------------------------------------------------------------------------------------- |
 | `~/projects/invoices`  | `ede43fe9`   | clean | **13 commits ahead of `origin/master`** (daemon commits, unpushed; last origin push 04:33 at `681c1332`) |
-| `~/projects/SystemNix` | `ff84ab102`  | clean | **this session wrote nothing here** except this report                        |
+| `~/projects/SystemNix` | `ff84ab102`  | clean | **this session wrote nothing here** except this report                                                   |
 
 **Verified this session, by command**
 
@@ -47,34 +47,34 @@
 
 ## a) FULLY DONE — all in `~/projects/invoices`, local only (daemon commits `d0d87cfa` … `ede43fe9`)
 
-| # | What landed                                                                                                   | Where                                                     | Proof                                                   |
-| - | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------- |
-| 1 | Portable NixOS module `services.invoices-dashboard`: options, dashboard unit, backup unit, timer, tmpfiles, optional system user, portable hardening | `nix/module.nix` (305 lines)                              | eval check rc=0                                         |
-| 2 | The nightly backup script moved out of SystemNix as a tracked, shellcheck-clean template (placeholders for db, data dir, backup dir, retention, sqlite, gzip) | `nix/backup-db.sh`, `nix/backup-script.nix`               | shellcheck rc=0; positive harness rc=0                  |
-| 3 | Flake output `nixosModules.default` (imports the module; `package` defaulted to the flake's own build, lazily) | `flake.nix`                                               | eval check renders it                                   |
-| 4 | Check `module-eval`: renders the shipped defaults and a layered config under a real `nixosSystem`, expects and rejects unit lines | `nix/checks.nix`                                          | rc=0; negative leg catches a dropped `ConditionPathExists` |
-| 5 | Checks `backup-script` + `backup-script-negative`: fixture store run (clean skip without DB, dump, config snapshot, restore, `quick_check`, retention, idempotent rerun) and a mutated script that must fail at the snapshot step | `nix/check-backup-script.nix`, `nix/checks.nix`           | both rc=0                                               |
-| 6 | VM test: boot with defaults, `/health` `"status":"healthy"`, `<title>Invoice Ledger</title>`, css and js asset links, loopback-only bind, state dir ownership, backup dump + snapshot + `quick_check`, idempotent rerun, restart | `nix/vm-test.nix`                                         | written, **unproven** (see scope line)                 |
-| 7 | Shared defaults for module and checks                                                                         | `nix/constants.nix`                                       | used by both                                            |
+| # | What landed                                                                                                                                                                                                                       | Where                                           | Proof                                                      |
+| - | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
+| 1 | Portable NixOS module `services.invoices-dashboard`: options, dashboard unit, backup unit, timer, tmpfiles, optional system user, portable hardening                                                                              | `nix/module.nix` (305 lines)                    | eval check rc=0                                            |
+| 2 | The nightly backup script moved out of SystemNix as a tracked, shellcheck-clean template (placeholders for db, data dir, backup dir, retention, sqlite, gzip)                                                                     | `nix/backup-db.sh`, `nix/backup-script.nix`     | shellcheck rc=0; positive harness rc=0                     |
+| 3 | Flake output `nixosModules.default` (imports the module; `package` defaulted to the flake's own build, lazily)                                                                                                                    | `flake.nix`                                     | eval check renders it                                      |
+| 4 | Check `module-eval`: renders the shipped defaults and a layered config under a real `nixosSystem`, expects and rejects unit lines                                                                                                 | `nix/checks.nix`                                | rc=0; negative leg catches a dropped `ConditionPathExists` |
+| 5 | Checks `backup-script` + `backup-script-negative`: fixture store run (clean skip without DB, dump, config snapshot, restore, `quick_check`, retention, idempotent rerun) and a mutated script that must fail at the snapshot step | `nix/check-backup-script.nix`, `nix/checks.nix` | both rc=0                                                  |
+| 6 | VM test: boot with defaults, `/health` `"status":"healthy"`, `<title>Invoice Ledger</title>`, css and js asset links, loopback-only bind, state dir ownership, backup dump + snapshot + `quick_check`, idempotent rerun, restart  | `nix/vm-test.nix`                               | written, **unproven** (see scope line)                     |
+| 7 | Shared defaults for module and checks                                                                                                                                                                                             | `nix/constants.nix`                             | used by both                                               |
 
 **Options the module declares** (the contract the SystemNix layer will use): `enable`, `package` (no default in a bare import), `port`, `dataDir`, `user`, `group`, `createUser`, `home`, `extraArgs`, `onFailureUnits`, and `backup.{enable, directory, createDirectory, calendar, randomizedDelaySec, retainDays, timeout, serviceDeps, timerAfter, onFailureUnits}`.
 
 **Inventory (recipe step 1), the design the SystemNix layer must follow**
 
-| Baseline element (live unit)                 | Owner after delegation                                   | SystemNix supplies it through                                  |
-| -------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- |
-| Description, After=network.target, StartLimit*, ConditionPathExists, User, Group, WorkingDirectory, Environment=HOME, ExecStart, Restart/RestartSec | upstream                                        | the options `user`, `group`, `home`, `dataDir`, `port`, `package`, `extraArgs` |
-| harden{} MemoryMax=1G, ProtectHome=read-only, CPUQuota, ProtectKernel*, SystemCallArchitectures, CapabilityBoundingSet | SystemNix                                    | `harden { MemoryMax = "1G"; ProtectHome = "read-only"; }` + `serviceDefaults {}` + `ioTier.background` |
-| ReadWritePaths=dataDir                       | upstream (mkDefault, derived from `dataDir`)              | nothing: the wrapper must pass NO ReadWritePaths into harden{} (two mkDefault lists concat and duplicate the line) |
-| OnFailure                                    | upstream renders, SystemNix names the units              | `onFailureUnits = onFailure`                                   |
-| Backup unit: Type, TimeoutStartSec=10min (plain, on purpose), script, RequiresMountsFor, ReadWritePaths=backup dir | upstream                                        | `backup.directory`, `backup.timeout`                            |
-| Backup After/Wants = dashboard + backup-dir  | upstream renders                                          | `backup.serviceDeps`                                            |
-| Backup harden incl. CapabilityBoundingSet=CAP_DAC_READ_SEARCH, serviceOneshotDefaults, ioTier | SystemNix                                  | `harden { … CapabilityBoundingSet = "CAP_DAC_READ_SEARCH"; }`  |
-| Timer OnCalendar, RandomizedDelaySec, Persistent | upstream                                               | defaults                                                       |
-| Timer After=mnt-pool.mount                   | upstream renders                                          | `backup.timerAfter`                                            |
-| `invoices-dashboard-backup-dir` (mkPoolDirUnit, deploy.sh provisioner list, io-tier allowlist `io-tier-coverage-audit.nix:125`) | SystemNix, unchanged (unit name kept)     | `backup.createDirectory = false`                               |
-| Registry entry (vHost, gatus, tile, backup freshness, monitored) | SystemNix, unchanged except the page-title condition |                                                                |
-| tmpfiles `d <dataDir> 0755 lars users`       | upstream                                                  | mode becomes 0750 (delta, see f.37)                            |
+| Baseline element (live unit)                                                                                                                        | Owner after delegation                               | SystemNix supplies it through                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Description, After=network.target, StartLimit*, ConditionPathExists, User, Group, WorkingDirectory, Environment=HOME, ExecStart, Restart/RestartSec | upstream                                             | the options `user`, `group`, `home`, `dataDir`, `port`, `package`, `extraArgs`                                     |
+| harden{} MemoryMax=1G, ProtectHome=read-only, CPUQuota, ProtectKernel*, SystemCallArchitectures, CapabilityBoundingSet                              | SystemNix                                            | `harden { MemoryMax = "1G"; ProtectHome = "read-only"; }` + `serviceDefaults {}` + `ioTier.background`             |
+| ReadWritePaths=dataDir                                                                                                                              | upstream (mkDefault, derived from `dataDir`)         | nothing: the wrapper must pass NO ReadWritePaths into harden{} (two mkDefault lists concat and duplicate the line) |
+| OnFailure                                                                                                                                           | upstream renders, SystemNix names the units          | `onFailureUnits = onFailure`                                                                                       |
+| Backup unit: Type, TimeoutStartSec=10min (plain, on purpose), script, RequiresMountsFor, ReadWritePaths=backup dir                                  | upstream                                             | `backup.directory`, `backup.timeout`                                                                               |
+| Backup After/Wants = dashboard + backup-dir                                                                                                         | upstream renders                                     | `backup.serviceDeps`                                                                                               |
+| Backup harden incl. CapabilityBoundingSet=CAP_DAC_READ_SEARCH, serviceOneshotDefaults, ioTier                                                       | SystemNix                                            | `harden { … CapabilityBoundingSet = "CAP_DAC_READ_SEARCH"; }`                                                      |
+| Timer OnCalendar, RandomizedDelaySec, Persistent                                                                                                    | upstream                                             | defaults                                                                                                           |
+| Timer After=mnt-pool.mount                                                                                                                          | upstream renders                                     | `backup.timerAfter`                                                                                                |
+| `invoices-dashboard-backup-dir` (mkPoolDirUnit, deploy.sh provisioner list, io-tier allowlist `io-tier-coverage-audit.nix:125`)                     | SystemNix, unchanged (unit name kept)                | `backup.createDirectory = false`                                                                                   |
+| Registry entry (vHost, gatus, tile, backup freshness, monitored)                                                                                    | SystemNix, unchanged except the page-title condition |                                                                                                                    |
+| tmpfiles `d <dataDir> 0755 lars users`                                                                                                              | upstream                                             | mode becomes 0750 (delta, see f.37)                                                                                |
 
 **Expected deltas at parity:** the dashboard unit's `Description=` line (the vHost mention moves out), the tmpfiles mode 0755 → 0750, the package path in `ExecStart=` (new rev). The backup script should render to the same store path it has today when the inputs are unchanged.
 
@@ -92,19 +92,19 @@
 
 Zero edits in `~/projects/SystemNix`.
 
-| Surface                                                        | Planned content                                                                                                                                                                                                                                     | State        |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `modules/nixos/services/invoices-dashboard.nix`                | `imports = [ inputs.invoices.nixosModules.default ]` + the site facts through the options (port from `lib/ports.nix`, `dataDir`/`home`/`user` = primary user, `group = "users"`, `createUser = false`, backup dir on the pool, deps, timer after, onFailure) + harden/serviceDefaults/ioTier layers + `mkPoolDirUnit` + registry entry | not written  |
-| same file, gatus "Invoices dashboard page"                     | condition → `pat(*Invoice Ledger</title>*)` in the same wave as the float                                                                                                                                                                           | not written  |
-| `flake.lock`                                                   | `nix flake update invoices --refresh` in a worktree, rev and narHash verified against a `--refresh` prefetch                                                                                                                                 | not done     |
-| `lib/lars-packages.nix:391-401`                                | shim drop (after the upstream bake is fixed) and a corrected comment                                                                                                                                                                                 | not done     |
-| Parity baseline                                                | rendered units + timer + tmpfiles + script text from a worktree at the pre-change commit                                                                                                                                                            | not captured |
-| Probe-before-lock                                              | realise the go-modules FOD and the full package through SystemNix's graph at the floated rev                                                                                                                                                         | not done     |
-| `docs/services/invoices-dashboard.md`, `CHANGELOG.md`, `docs/todo/upstream.md`, `TODO_LIST.md`, `docs/agents/integration-registry.md` | owning-module line, surface table (the "no consumer shim needed" package row is wrong today), vendorHash paragraph, reference-implementation list, queue row + library entry                                                                                          | not written  |
-| Deploy + smoke                                                 | quiescent window, anchors, `/health`, page title, ExecStart rev equals the floated rev                                                                                                                                                              | not done     |
-| Upstream docs (`AGENTS.md` Deployment section, `CHANGELOG.md`, `FEATURES.md`) | module now lives in-repo; SystemNix is a layer                                                                                                                                                                                                      | not written  |
-| Upstream vendorHash                                             | `buildflow -s nix-hash-fix --fix`                                                                                                                                                                                                                     | not done     |
-| Sibling `timesheets.nix` (same class, same date)               | identical extraction                                                                                                                                                                                                                                 | not touched  |
+| Surface                                                                                                                               | Planned content                                                                                                                                                                                                                                                                                                                        | State        |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `modules/nixos/services/invoices-dashboard.nix`                                                                                       | `imports = [ inputs.invoices.nixosModules.default ]` + the site facts through the options (port from `lib/ports.nix`, `dataDir`/`home`/`user` = primary user, `group = "users"`, `createUser = false`, backup dir on the pool, deps, timer after, onFailure) + harden/serviceDefaults/ioTier layers + `mkPoolDirUnit` + registry entry | not written  |
+| same file, gatus "Invoices dashboard page"                                                                                            | condition → `pat(*Invoice Ledger</title>*)` in the same wave as the float                                                                                                                                                                                                                                                              | not written  |
+| `flake.lock`                                                                                                                          | `nix flake update invoices --refresh` in a worktree, rev and narHash verified against a `--refresh` prefetch                                                                                                                                                                                                                           | not done     |
+| `lib/lars-packages.nix:391-401`                                                                                                       | shim drop (after the upstream bake is fixed) and a corrected comment                                                                                                                                                                                                                                                                   | not done     |
+| Parity baseline                                                                                                                       | rendered units + timer + tmpfiles + script text from a worktree at the pre-change commit                                                                                                                                                                                                                                               | not captured |
+| Probe-before-lock                                                                                                                     | realise the go-modules FOD and the full package through SystemNix's graph at the floated rev                                                                                                                                                                                                                                           | not done     |
+| `docs/services/invoices-dashboard.md`, `CHANGELOG.md`, `docs/todo/upstream.md`, `TODO_LIST.md`, `docs/agents/integration-registry.md` | owning-module line, surface table (the "no consumer shim needed" package row is wrong today), vendorHash paragraph, reference-implementation list, queue row + library entry                                                                                                                                                           | not written  |
+| Deploy + smoke                                                                                                                        | quiescent window, anchors, `/health`, page title, ExecStart rev equals the floated rev                                                                                                                                                                                                                                                 | not done     |
+| Upstream docs (`AGENTS.md` Deployment section, `CHANGELOG.md`, `FEATURES.md`)                                                         | module now lives in-repo; SystemNix is a layer                                                                                                                                                                                                                                                                                         | not written  |
+| Upstream vendorHash                                                                                                                   | `buildflow -s nix-hash-fix --fix`                                                                                                                                                                                                                                                                                                      | not done     |
+| Sibling `timesheets.nix` (same class, same date)                                                                                      | identical extraction                                                                                                                                                                                                                                                                                                                   | not touched  |
 
 **TODO harvest:** the follow-ups in §f are deliberately NOT harvested into `TODO_LIST.md` and the domain libraries at authoring time, because the owner ordered report-then-wait. Harvest is step 0 of the resume (≤ 3 new rows; check for an existing row first).
 
@@ -127,14 +127,17 @@ Zero edits in `~/projects/SystemNix`.
 ## e) WHAT WE SHOULD IMPROVE! — self-review
 
 **1. What did you forget?**
+
 - The retry on the root allowlist; the upstream docs; the push dependency; the stale upstream hash; the gatus title contract until I stumbled on it; the parity baseline; every SystemNix line; the TODO harvest; re-running the round trip with the real gzip path.
 
 **2. What is something stupid that we do anyway?**
+
 - A consumer-side shim comment that attributes a stale hash to a root-nixpkgs float without ever building the upstream flake at tip. The proof cost one build.
 - SystemNix pins upstream page titles in gatus conditions that no upstream test owns. The title check is a coupling with no contract; `/health` (`"status":"healthy"`, pinned by `server_health_test.go`) is the shape that works.
 - Intermediate daemon commits of half-written files become history within a minute.
 
 **3. What could you have done better?**
+
 - Probe first: live ExecStart rev, upstream build at tip, title contract. Then write.
 - Develop multi-file additions in a worktree under `~/.cache/<topic>/` and copy them in when green, so the daemon never commits a non-building intermediate.
 - Read the tool result of every edit before the next command.
@@ -142,33 +145,41 @@ Zero edits in `~/projects/SystemNix`.
 **4. What could you still improve?** — see §f.
 
 **5. Did you lie to you?**
+
 - Not knowingly. One correction: I planned the backup-script harness as `if harness` believing errexit would abort the body. It would not have.
 
 **6. How can we be less stupid?**
+
 - Treat every "shim because upstream is stale under our graph" claim as unproven until the upstream flake has been built at the tip under its own lock.
 - Keep SystemNix functional checks on contracts an upstream test pins.
 
 **7. Ghost systems?**
+
 - The SystemNix shim comments (two surfaces) describe a mechanism that is not the real one.
 - The "Invoices dashboard page" check asserts a title that no longer exists at the tip: green today, false at the next deploy.
 
 **8. Scope creep trap?**
+
 - `backup.retainDays`, `backup.timeout` and `extraArgs` have no consumer today. They are small and documented; a YAGNI review belongs to the first second consumer.
 - I planned to allowlist `.gitleaksignore` (pre-existing red, in SystemNix's queue already) while editing the same script. Not done; it is a one-line fix in a file I must touch anyway.
 
 **9. Did we remove something useful?**
+
 - No SystemNix code was removed. The removal targets are named in §f.9 (shim on two surfaces, ~190 lines of module body).
 
 **10. Split brains created?**
+
 - `nix/constants.nix` (defaults) and the module share one source by construction.
 - The dashboard page title is asserted in three places now (upstream tests, my VM test, and SystemNix's gatus condition once fixed). All three name the string upstream pins.
 - Until the SystemNix module delegates, the old hand-rolled module and the new upstream module describe the same units: two sources of truth for a few more hours. This is why the delegation should land in one wave.
 
 **11. Tests?**
+
 - Upstream: 3 check derivations green, 1 negative leg proven, 1 VM test written and unproven. No `-race` relevance (no Go changed). The negative leg for the eval check mutated one line only.
 - SystemNix: nothing run.
 
 **12. Inherited claims re-verified?**
+
 - Two, both corrected: the vendorHash attribution (finding 3) and the page-title contract (finding 2). One confirmed: the backup script's bytes (49 of 50 lines by diff).
 
 ---

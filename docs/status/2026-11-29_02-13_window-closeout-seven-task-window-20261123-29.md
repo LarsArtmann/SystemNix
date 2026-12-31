@@ -17,15 +17,15 @@
 
 ## The window's tasks at a glance
 
-| # | Task | Kind | Created | Completed | Wall | Claims / requeues | Footer commits |
-| - | ---- | ---- | ------- | --------- | ---- | ----------------- | -------------- |
-| 1 | 000001a209237 | review fix, 1 finding | 11-23 17:00:50 | 11-23 18:09:04 | 1 h 08 m (held until `notBefore` 18:09:03) | 4 / 3 | 1 (`bac9d435b`) |
-| 2 | 000001a2091a59 | monitoring batch, 5 items | 11-23 16:50:51 | 11-23 19:07:57 | 2 h 17 m | 5 / 4 | 6 |
-| 3 | 000001a2099a87 | services batch, 5 items | 11-23 19:10:51 | 11-24 01:26:23 | 6 h 16 m | 5 / 3 (+1 verify failure) | 5 |
-| 4 | 000001a20af6a2 | services batch, 5 items | 11-24 01:31:05 | 11-24 02:54:54 | 1 h 24 m | 2 / 1 | **0** |
-| 5 | 000001a20b447 | services batch, 5 items | 11-24 02:56:05 | 11-24 06:42:19 | 3 h 46 m | 14 / 13 | 5 |
-| 6 | 000001a20c17 | services batch, 5 items | 11-24 06:46:05 | 11-24 16:35:39 | 9 h 49 m | 16 / 15 | 5 |
-| 7 | 000001a21b854 | incident regression, prio 150 | 11-27 06:40:48 | 11-29 01:38:10 | 43 h (2 attempts dead, 1 dead-letter, rescued 11-29 00:39:44) | 19 / 16 (+2 failed, 1 dead-lettered) | 2 |
+| # | Task           | Kind                          | Created        | Completed      | Wall                                                          | Claims / requeues                    | Footer commits  |
+| - | -------------- | ----------------------------- | -------------- | -------------- | ------------------------------------------------------------- | ------------------------------------ | --------------- |
+| 1 | 000001a209237  | review fix, 1 finding         | 11-23 17:00:50 | 11-23 18:09:04 | 1 h 08 m (held until `notBefore` 18:09:03)                    | 4 / 3                                | 1 (`bac9d435b`) |
+| 2 | 000001a2091a59 | monitoring batch, 5 items     | 11-23 16:50:51 | 11-23 19:07:57 | 2 h 17 m                                                      | 5 / 4                                | 6               |
+| 3 | 000001a2099a87 | services batch, 5 items       | 11-23 19:10:51 | 11-24 01:26:23 | 6 h 16 m                                                      | 5 / 3 (+1 verify failure)            | 5               |
+| 4 | 000001a20af6a2 | services batch, 5 items       | 11-24 01:31:05 | 11-24 02:54:54 | 1 h 24 m                                                      | 2 / 1                                | **0**           |
+| 5 | 000001a20b447  | services batch, 5 items       | 11-24 02:56:05 | 11-24 06:42:19 | 3 h 46 m                                                      | 14 / 13                              | 5               |
+| 6 | 000001a20c17   | services batch, 5 items       | 11-24 06:46:05 | 11-24 16:35:39 | 9 h 49 m                                                      | 16 / 15                              | 5               |
+| 7 | 000001a21b854  | incident regression, prio 150 | 11-27 06:40:48 | 11-29 01:38:10 | 43 h (2 attempts dead, 1 dead-letter, rescued 11-29 00:39:44) | 19 / 16 (+2 failed, 1 dead-lettered) | 2               |
 
 All seven reached `completed`. The dispatch listing shows only each batch's item 1; every batch task was a FIVE-ITEM batch, so the window holds 27 dispatched items (1 review finding + 5 × 5 + 1 incident).
 
@@ -37,52 +37,52 @@ Verified in this session against HEAD and, where stated, the live system. Row nu
 
 **2. Monitoring batch 000001a2091a59 (completed 11-23 19:07:57) — 4 of 5 landed, 1 blocked by design.**
 
-- *Mutation-test fixture legs* — DONE. `tests/test-gatus-patterns.nix` carries the three fired-state bodies (`/metrics-fs-90`, `/metrics-fs-100`, `/metrics-chronic-10`, lines 170-212); the closeout reports mutation sanity (a regressed `9[5-9]` reject fails the run naming the vacuous leg). Two real findings came out of it: the harness could never fail (`machine.fail` takes a shell command; a paren-bearing message died in bash and the suite false-greened), and Gatus trims `[BODY]` before matching, so a trailing-`\n` anchor can never match a line that ends the body. q413 ticked, lib `monitoring.md:401` ticked.
-- *Chronic-red SQL fixture as a flake check* — DONE. `checks.x86_64-linux.gatus-chronic-red-sql-selftest` (`flake/parts/checks/selftests.nix:1667`) drives `scripts/test-gatus-chronic-red-sql.sh` (10 legs per the closeout); the fixture was corrected to the real sqlite write shape (`… +0000 UTC`). q414 ticked, lib `monitoring.md:402` ticked.
-- *Conventions note* — DONE. `docs/agents/monitoring.md:28` (the harness-must-be-able-to-fail rule) and `:55` (the `(X > N) or absent(X)` pattern). q437 ticked, lib `monitoring.md:109` ticked.
-- *Post-deploy verification battery for the 2026-10-12 batch* — DONE as a battery, with an honest 4-green-1-red result: Leg E is a condition replay against the live body, not a recorded verdict (the sanctioned verdict surface is still an open library row). The battery minted three follow-ups: q409 (CPU thermal flap absorption, open), q410 (unanchored running system, ticked by this pass, see below), q411 (corpse-boot semantics, `[decision]`, open). q438 ticked, lib `monitoring.md:114` ticked.
-- *Confirm one live gatus Discord trigger* — `[blocked:user]`, correctly left open on both surfaces (q415, lib `monitoring.md:403`).
+- _Mutation-test fixture legs_ — DONE. `tests/test-gatus-patterns.nix` carries the three fired-state bodies (`/metrics-fs-90`, `/metrics-fs-100`, `/metrics-chronic-10`, lines 170-212); the closeout reports mutation sanity (a regressed `9[5-9]` reject fails the run naming the vacuous leg). Two real findings came out of it: the harness could never fail (`machine.fail` takes a shell command; a paren-bearing message died in bash and the suite false-greened), and Gatus trims `[BODY]` before matching, so a trailing-`\n` anchor can never match a line that ends the body. q413 ticked, lib `monitoring.md:401` ticked.
+- _Chronic-red SQL fixture as a flake check_ — DONE. `checks.x86_64-linux.gatus-chronic-red-sql-selftest` (`flake/parts/checks/selftests.nix:1667`) drives `scripts/test-gatus-chronic-red-sql.sh` (10 legs per the closeout); the fixture was corrected to the real sqlite write shape (`… +0000 UTC`). q414 ticked, lib `monitoring.md:402` ticked.
+- _Conventions note_ — DONE. `docs/agents/monitoring.md:28` (the harness-must-be-able-to-fail rule) and `:55` (the `(X > N) or absent(X)` pattern). q437 ticked, lib `monitoring.md:109` ticked.
+- _Post-deploy verification battery for the 2026-10-12 batch_ — DONE as a battery, with an honest 4-green-1-red result: Leg E is a condition replay against the live body, not a recorded verdict (the sanctioned verdict surface is still an open library row). The battery minted three follow-ups: q409 (CPU thermal flap absorption, open), q410 (unanchored running system, ticked by this pass, see below), q411 (corpse-boot semantics, `[decision]`, open). q438 ticked, lib `monitoring.md:114` ticked.
+- _Confirm one live gatus Discord trigger_ — `[blocked:user]`, correctly left open on both surfaces (q415, lib `monitoring.md:403`).
 
 **3. Services batch 000001a2099a87, the polkit batch (completed 11-24 01:26:23) — 5 of 5 DONE.**
 
-- *Smoke baseline adjudication* — `scripts/adjudicate-smoke-baseline.sh` exists (`cb40cdb05`); q591 and lib `pipeline.md:339` ticked.
-- *Session-bus note* — `docs/agents/shell-devtools.md:61` (`66fdc4ad5`); q592, lib `pipeline.md:340` ticked. The row's premise was corrected on the way: bare `gdbus` fails too, not only `busctl --user`.
-- *reset-failed sweep after the unit removal* — negative result, correctly recorded in the tick (q593, lib `pipeline.md:341`): `niri-flake-polkit.service` is the `-disabled` symlink (still in `/etc/systemd/user/`), so it cannot fail again and no converger step was added.
-- *DMS upstream no-retry registration* — source verification moved the locus from DMS to quickshell; filed as `quickshell-mirror/quickshell#1546`, still OPEN at 02:22 (`gh issue view`); draft in `docs/drafts/2026-11-24_quickshell-polkit-registration-no-retry.md`. q594, lib `upstream.md:135` ticked.
-- *nixpkgs polkit-kde-agent-1 fusion defect* — closed as NOT reproducible at current nixpkgs (the verify-before-filing gate failed to reproduce, so nothing was filed). q595, lib `upstream.md:136` ticked.
+- _Smoke baseline adjudication_ — `scripts/adjudicate-smoke-baseline.sh` exists (`cb40cdb05`); q591 and lib `pipeline.md:339` ticked.
+- _Session-bus note_ — `docs/agents/shell-devtools.md:61` (`66fdc4ad5`); q592, lib `pipeline.md:340` ticked. The row's premise was corrected on the way: bare `gdbus` fails too, not only `busctl --user`.
+- _reset-failed sweep after the unit removal_ — negative result, correctly recorded in the tick (q593, lib `pipeline.md:341`): `niri-flake-polkit.service` is the `-disabled` symlink (still in `/etc/systemd/user/`), so it cannot fail again and no converger step was added.
+- _DMS upstream no-retry registration_ — source verification moved the locus from DMS to quickshell; filed as `quickshell-mirror/quickshell#1546`, still OPEN at 02:22 (`gh issue view`); draft in `docs/drafts/2026-11-24_quickshell-polkit-registration-no-retry.md`. q594, lib `upstream.md:135` ticked.
+- _nixpkgs polkit-kde-agent-1 fusion defect_ — closed as NOT reproducible at current nixpkgs (the verify-before-filing gate failed to reproduce, so nothing was filed). q595, lib `upstream.md:136` ticked.
 
 **4. Services batch 000001a20af6a2, the watch batch (completed 11-24 02:54:54) — 3 of 5 landed, 2 blocked by design; see (d.1) for the defect in item 1.**
 
-- *Gatus polkit agent slot-ownership check* — code landed in daemon commit `a3f85c733` (03:11:55, 147 files, no footer): `modules/nixos/desktop/niri-config.nix:509-609` and the check at `modules/nixos/services/gatus-config.nix:1391-1414`. Live: the system timer `polkit-agent-metrics.timer` is active (journal runs at 02:13:28 and 02:18:28), the deploy battery of 2026-11-28 16:01 lists the three metrics present, and the check sits at line 790 of the live `gatus.yaml` (store `adhn9vm8…`). q596 and lib `monitoring.md:88` ticked. The tick said "deploy pending"; that part no longer holds. The check itself cannot fail — (d.1).
-- *Nightly dns-blocklist drift automation* — landed in the same daemon commit: `.github/workflows/dns-blocklist-drift.yml` and `checks.dns-update-selftest` (`selftests.nix:109`). First drift commit by the workflow: `a2926bed6` (11-24 04:36:52 UTC, github-actions bot). Scheduled runs green on 11-26, 11-27 and 11-28 (`gh run list`). q599 ticked on 11-24; its library twin (`docs/todo/services.md:88`) was left open and is ticked by this pass.
-- *Root-cause `nix-build-cleanup.service` failure* — ROOT-CAUSED in q601: every admitted fire dies on the btrfs-gc-guard space leg (`device-unallocated 1048576 bytes (0%) < 5 GiB floor`), which pages by design; the fix is the storage balance row. The unit is still in the failed list of `scripts/session-start-probe.sh` (02:25), consistent with that verdict.
-- *hermes config.yaml duplicate key* and *InboxClean post-re-consent close-out* — `[blocked:user]`, unchanged (q597, q600).
+- _Gatus polkit agent slot-ownership check_ — code landed in daemon commit `a3f85c733` (03:11:55, 147 files, no footer): `modules/nixos/desktop/niri-config.nix:509-609` and the check at `modules/nixos/services/gatus-config.nix:1391-1414`. Live: the system timer `polkit-agent-metrics.timer` is active (journal runs at 02:13:28 and 02:18:28), the deploy battery of 2026-11-28 16:01 lists the three metrics present, and the check sits at line 790 of the live `gatus.yaml` (store `adhn9vm8…`). q596 and lib `monitoring.md:88` ticked. The tick said "deploy pending"; that part no longer holds. The check itself cannot fail — (d.1).
+- _Nightly dns-blocklist drift automation_ — landed in the same daemon commit: `.github/workflows/dns-blocklist-drift.yml` and `checks.dns-update-selftest` (`selftests.nix:109`). First drift commit by the workflow: `a2926bed6` (11-24 04:36:52 UTC, github-actions bot). Scheduled runs green on 11-26, 11-27 and 11-28 (`gh run list`). q599 ticked on 11-24; its library twin (`docs/todo/services.md:88`) was left open and is ticked by this pass.
+- _Root-cause `nix-build-cleanup.service` failure_ — ROOT-CAUSED in q601: every admitted fire dies on the btrfs-gc-guard space leg (`device-unallocated 1048576 bytes (0%) < 5 GiB floor`), which pages by design; the fix is the storage balance row. The unit is still in the failed list of `scripts/session-start-probe.sh` (02:25), consistent with that verdict.
+- _hermes config.yaml duplicate key_ and _InboxClean post-re-consent close-out_ — `[blocked:user]`, unchanged (q597, q600).
 
 **5. Services batch 000001a20b447 (completed 11-24 06:42:19) — 4 of 5 landed, 1 mechanics-only by design.**
 
-- *CV TODO_LIST unstick* — verified moot (CV tree clean, `TODO_LIST.md` committed); q603, lib `services.md:222` ticked.
-- *Paperless encrypted-tag consistency alert* — collector metrics at `modules/nixos/services/paperless.nix:1527-1539`; the Gatus check "Paperless Encrypted Tag Consistency" is in the live `gatus.yaml`. q604 ticked on 11-24; its library twin (`docs/todo/services.md:61`) was left open and is ticked by this pass. Not verified by me: the metric line itself (the textfile directory is not listable from this shell, and the deploy battery does not probe it).
-- *Attic-class follow-ups* — three legs landed: `ConditionPathIsDirectory` on `tq-bootstrap` (`tq-agent-pool.nix:403`), `bank-sync-fresh-start` (`bank-sync.nix:281`) and `media-atlas-archive-perms` (`media-atlas.nix:336`); the post-deploy root-cause line at `scripts/post-deploy-check.sh:479`; the VM wedge leg. q605, lib `services.md:76` ticked. The VM leg's file `tests/test-attic.nix` is gone at HEAD (removed with the attic decommission, daemon commit `cc4adb1e5`, 11-24 22:08), so that proof no longer exists as a test; nothing is owed, attic itself is decommissioned.
-- *InboxClean gmail-verdict-cache regression test* — InboxClean `37f56e44` is on `origin/master` (the "rides next push" clause is satisfied); q606, lib `services.md:324` ticked.
-- *Per-account `auth_expired` check* — mechanics landed: `services.inboxclean.perAccountAuthAlerts.enable` (`modules/nixos/services/inboxclean.nix:196`, default `false`); the live `gatus.yaml` has 0 "Gmail Auth" endpoints, as the default says. The paging call is the owner's; q602 stays open with a BLOCKED note (see (g.2)).
+- _CV TODO_LIST unstick_ — verified moot (CV tree clean, `TODO_LIST.md` committed); q603, lib `services.md:222` ticked.
+- _Paperless encrypted-tag consistency alert_ — collector metrics at `modules/nixos/services/paperless.nix:1527-1539`; the Gatus check "Paperless Encrypted Tag Consistency" is in the live `gatus.yaml`. q604 ticked on 11-24; its library twin (`docs/todo/services.md:61`) was left open and is ticked by this pass. Not verified by me: the metric line itself (the textfile directory is not listable from this shell, and the deploy battery does not probe it).
+- _Attic-class follow-ups_ — three legs landed: `ConditionPathIsDirectory` on `tq-bootstrap` (`tq-agent-pool.nix:403`), `bank-sync-fresh-start` (`bank-sync.nix:281`) and `media-atlas-archive-perms` (`media-atlas.nix:336`); the post-deploy root-cause line at `scripts/post-deploy-check.sh:479`; the VM wedge leg. q605, lib `services.md:76` ticked. The VM leg's file `tests/test-attic.nix` is gone at HEAD (removed with the attic decommission, daemon commit `cc4adb1e5`, 11-24 22:08), so that proof no longer exists as a test; nothing is owed, attic itself is decommissioned.
+- _InboxClean gmail-verdict-cache regression test_ — InboxClean `37f56e44` is on `origin/master` (the "rides next push" clause is satisfied); q606, lib `services.md:324` ticked.
+- _Per-account `auth_expired` check_ — mechanics landed: `services.inboxclean.perAccountAuthAlerts.enable` (`modules/nixos/services/inboxclean.nix:196`, default `false`); the live `gatus.yaml` has 0 "Gmail Auth" endpoints, as the default says. The paging call is the owner's; q602 stays open with a BLOCKED note (see (g.2)).
 
 **6. Services batch 000001a20c17 (completed 11-24 16:35:39) — 5 of 5 DONE.**
 
-- *30s /health poller on :8099* — a re-fire of work landed under task 000001a1f5d5 on 11-19/20 (the PapDashboard services tile probing the InboxClean tile's href); this dispatch only ticked the two surfaces and confirmed the client timeout (5 s) already sits inside the 8 s budget. q607, lib `services.md:325` ticked. Its report is unreferenced and is archived by this pass.
-- *templ CLI/library pin* — closed; q608, lib `services.md:326` ticked.
-- *Pocket ID SQLITE_BUSY restart bursts* — investigated with a verdict, no fix owed: 17 request-level BUSY lines in 30 days, none before a restart; the crash-loop class was fixed upstream in 2.12.0 and 2.19.1 runs. q609, lib `services.md:93` ticked.
-- *Caddy reload root-cause fix* — `c12b8cc3f` pins `enableReload = false` (`modules/nixos/services/caddy.nix:821`) and drops deploy.sh's extra restart. Live at 02:31: `systemctl show -p ExecReload caddy` is empty and the unit is active, so the pin is deployed. q610, lib `services.md:94` ticked.
-- *Hermes periodic bump workflow* — `.github/workflows/hermes-bump.yml` (`3e8b9b857`) and `docs/services/hermes.md` "Bump cadence & pin policy" (line 219). q611, lib `services.md:95` ticked. The workflow has never run; see (b).
+- _30s /health poller on :8099_ — a re-fire of work landed under task 000001a1f5d5 on 11-19/20 (the PapDashboard services tile probing the InboxClean tile's href); this dispatch only ticked the two surfaces and confirmed the client timeout (5 s) already sits inside the 8 s budget. q607, lib `services.md:325` ticked. Its report is unreferenced and is archived by this pass.
+- _templ CLI/library pin_ — closed; q608, lib `services.md:326` ticked.
+- _Pocket ID SQLITE_BUSY restart bursts_ — investigated with a verdict, no fix owed: 17 request-level BUSY lines in 30 days, none before a restart; the crash-loop class was fixed upstream in 2.12.0 and 2.19.1 runs. q609, lib `services.md:93` ticked.
+- _Caddy reload root-cause fix_ — `c12b8cc3f` pins `enableReload = false` (`modules/nixos/services/caddy.nix:821`) and drops deploy.sh's extra restart. Live at 02:31: `systemctl show -p ExecReload caddy` is empty and the unit is active, so the pin is deployed. q610, lib `services.md:94` ticked.
+- _Hermes periodic bump workflow_ — `.github/workflows/hermes-bump.yml` (`3e8b9b857`) and `docs/services/hermes.md` "Bump cadence & pin policy" (line 219). q611, lib `services.md:95` ticked. The workflow has never run; see (b).
 
 **7. Incident regression 000001a21b854 (completed 11-29 01:38:10) — RESOLVED, re-proven in this session.** The original fix (task 000001a21671: `inboxclean-web` moves from the guard's churn list to `ioPause.cgroupPatterns`) was in the tree but not on the machine when Gatus re-alerted on 11-27 06:37:51. I re-ran the autopsy's three commands at 02:31:55 on gen-1034: `CHURN_UNITS` mentions `inboxclean-web` 0 times (`IO_PAUSE_PATTERNS` 1), `Stopping InboxClean` since 11-28 16:25 = 0, Gatus `TRIGGERED` for the check since 11-27 06:38 = 0, with a known-positive control (2 TRIGGERED lines inside the 06:30-06:40 window on 11-27). No config change was made by the task.
 
 **Ticks made by this pass (4 rows, one tool call, `scripts/tick-todo-rows.sh`):**
 
-| Row | Surfaces flipped | Evidence |
-| --- | --- | --- |
-| "Repair the UNANCHORED running system (System Profile Anchor gatus alert LIVE since ≥18:28 2026-11-23)" | q410 + `docs/todo/stability.md:534` | Both recorded instances are superseded by later deploys: at 02:20 `readlink -f /run/current-system` = `readlink -f /nix/var/nix/profiles/system` = `system-1034-link` → `c25v4icr…-nixos-system-evo-x2-26.11.20261124.58d0d3e`, also the newest generation by number. The alert still firing is the gauge race of q4040, not an unanchored system. |
-| "Nightly dns-blocklist drift automation" | `docs/todo/services.md:88` (queue row was already ticked) | Scheduled runs green 11-26, 27, 28. |
-| "Paperless encrypted-tag consistency alert (companion; …)" | `docs/todo/services.md:61` (queue row was already ticked) | Metrics in tree, check in the live `gatus.yaml`. |
+| Row                                                                                                     | Surfaces flipped                                          | Evidence                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Repair the UNANCHORED running system (System Profile Anchor gatus alert LIVE since ≥18:28 2026-11-23)" | q410 + `docs/todo/stability.md:534`                       | Both recorded instances are superseded by later deploys: at 02:20 `readlink -f /run/current-system` = `readlink -f /nix/var/nix/profiles/system` = `system-1034-link` → `c25v4icr…-nixos-system-evo-x2-26.11.20261124.58d0d3e`, also the newest generation by number. The alert still firing is the gauge race of q4040, not an unanchored system. |
+| "Nightly dns-blocklist drift automation"                                                                | `docs/todo/services.md:88` (queue row was already ticked) | Scheduled runs green 11-26, 27, 28.                                                                                                                                                                                                                                                                                                                |
+| "Paperless encrypted-tag consistency alert (companion; …)"                                              | `docs/todo/services.md:61` (queue row was already ticked) | Metrics in tree, check in the live `gatus.yaml`.                                                                                                                                                                                                                                                                                                   |
 
 The two library-only flips close two of the gate's pairing drifts that this window's own batches left behind.
 
@@ -129,22 +129,22 @@ Backlog the window skipped, in queue order:
 
 **d.8 Queue mechanics over the window's span (all repos; seq 22511 → 28549, 2026-11-23 16:50:51 → 2026-11-29 01:38:10).**
 
-| Fact | Count |
-| --- | --- |
-| `task.claimed` | 2,628 |
-| `task.requeued` | 2,543 (97 % of claims) |
-| of which dirty-tree preflight ("repo … has uncommitted changes") | 1,845 (73 %) |
-| of which rate-limit gate | 597 (23 %); deferrals of about six hours were observed on this window's tasks |
-| of which daily-budget gate | 88 |
-| `task.enqueued` | 166 |
-| `task.completed` | 49 |
-| `task.cancelled` | 74 |
-| `task.failed` | 35 (23 "context deadline exceeded", 6 env-streak burnouts) |
-| `task.dead-lettered` | 7 |
+| Fact                                                             | Count                                                                         |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `task.claimed`                                                   | 2,628                                                                         |
+| `task.requeued`                                                  | 2,543 (97 % of claims)                                                        |
+| of which dirty-tree preflight ("repo … has uncommitted changes") | 1,845 (73 %)                                                                  |
+| of which rate-limit gate                                         | 597 (23 %); deferrals of about six hours were observed on this window's tasks |
+| of which daily-budget gate                                       | 88                                                                            |
+| `task.enqueued`                                                  | 166                                                                           |
+| `task.completed`                                                 | 49                                                                            |
+| `task.cancelled`                                                 | 74                                                                            |
+| `task.failed`                                                    | 35 (23 "context deadline exceeded", 6 env-streak burnouts)                    |
+| `task.dead-lettered`                                             | 7                                                                             |
 
 Command: `tq facts --db /mnt/pool/services/tq/tq.db --after 22510`, record lines with a 36-hex task id, seq ≤ 28549. The seven tasks of this window account for 65 claims and 55 requeues. The dirty-tree class is rowed (q518) but unstarted; with 5+ parallel sessions and a daemon committing every few minutes, the preflight refuses most claims before any agent starts.
 
-**d.9 Stale claims found and corrected in the living docs.** README said "Gatus (298 health checks)" in one place and "(323 health checks)" in another, and listed Gatus on port 9110; FEATURES said "133 health check endpoints". The live generation-1034 `gatus.yaml` holds 327 endpoints (three independent counts: `^  conditions:`, `^  name: `, `^- `), and Gatus listens on `*:9410` (`lib/ports.nix:88`). Fixed in README and FEATURES. `docs/DOMAIN_LANGUAGE.md` still says "320 endpoints (2026-11-25)" (outside this pass's file set).
+**d.9 Stale claims found and corrected in the living docs.** README said "Gatus (298 health checks)" in one place and "(323 health checks)" in another, and listed Gatus on port 9110; FEATURES said "133 health check endpoints". The live generation-1034 `gatus.yaml` holds 327 endpoints (three independent counts: `^  conditions:`, `^  name:`, `^-`), and Gatus listens on `*:9410` (`lib/ports.nix:88`). Fixed in README and FEATURES. `docs/DOMAIN_LANGUAGE.md` still says "320 endpoints (2026-11-25)" (outside this pass's file set).
 
 **d.10 Gate state at 02:25 (`scripts/session-start-probe.sh --gate`).** 3,561 open queue rows (2,431 `[ready]`), +95 in 7 days; the 2026-11-07 block is 1,498 open rows (42.1 %); WARNs: 97 unharvested section-f reports, 133 queue/library pairing drifts (two of them were this window's, closed above). Pool: budget spent today 13 of 30; the read model trails the journal by 17,977 facts (`tq stats` counters are empty until it catches up); SystemNix pool tasks over 7 days: 136, of which 74 cancelled and 25 completed. Nine failed units on the host, including `nix-build-cleanup.service` (expected, see a.4) and `inboxclean-sync.service`.
 
@@ -210,6 +210,6 @@ Ranked. "new" = row appended by this pass; otherwise the existing queue row.
 
 ## Archive manifest (single file, this pass)
 
-| File | Decision | Reason |
-| --- | --- | --- |
-| `docs/status/2026-11-24_07-51_task-000001a20c17-redispatch-verify-8099-poller.md` → `docs/status/archived/` | ARCHIVE | Zero open boxes, item closed on both surfaces, zero references (full and partial name); `docs-gates rows` and `rows --bare` clean before the move |
+| File                                                                                                        | Decision | Reason                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/status/2026-11-24_07-51_task-000001a20c17-redispatch-verify-8099-poller.md` → `docs/status/archived/` | ARCHIVE  | Zero open boxes, item closed on both surfaces, zero references (full and partial name); `docs-gates rows` and `rows --bare` clean before the move |

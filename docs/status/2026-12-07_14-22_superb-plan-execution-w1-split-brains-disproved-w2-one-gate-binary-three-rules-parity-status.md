@@ -14,16 +14,16 @@
 
 ## b. Executed
 
-| Task | Result |
-| --- | --- |
-| Tombstone | Written, after `scripts/plan-marker.sh` was fixed (see §d) |
-| **T01** | `scripts/doc-freshness-check.sh` trashed. No caller since `flake/parts/checks/doc-counts.nix` (`flake.nix:1903`) replaced it; its `grep -c 'name ='` had already drifted from `builtins.length …endpoints` |
-| **T04** | `pkgs/systemnix-lint/README.md`: 10-row inventory with verified file:line callers, severity model, exit contract and the negative fixture each rule needs |
-| **T05** | Module (`go 1.26`, stdlib only), exit contract 0/1/2, rule registry, staged scoping, `-selftest` harness. `nix build .#systemnix-lint` green |
-| **T07** | Rule `todo-bulk`, 13 test legs |
-| **T08** | Rule `doc-links`, 6 tests / 21 subtests, plus an opt-in shell-parity test |
-| **T10 (part)** | Rule `pin-row-replacement`, WARN-only, 4 shape legs |
-| **T11 (part)** | `checks.systemnix-lint` created **and realized**: the hook builds it on eval-relevant commits, CI's build list names it |
+| Task           | Result                                                                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tombstone      | Written, after `scripts/plan-marker.sh` was fixed (see §d)                                                                                                                                                 |
+| **T01**        | `scripts/doc-freshness-check.sh` trashed. No caller since `flake/parts/checks/doc-counts.nix` (`flake.nix:1903`) replaced it; its `grep -c 'name ='` had already drifted from `builtins.length …endpoints` |
+| **T04**        | `pkgs/systemnix-lint/README.md`: 10-row inventory with verified file:line callers, severity model, exit contract and the negative fixture each rule needs                                                  |
+| **T05**        | Module (`go 1.26`, stdlib only), exit contract 0/1/2, rule registry, staged scoping, `-selftest` harness. `nix build .#systemnix-lint` green                                                               |
+| **T07**        | Rule `todo-bulk`, 13 test legs                                                                                                                                                                             |
+| **T08**        | Rule `doc-links`, 6 tests / 21 subtests, plus an opt-in shell-parity test                                                                                                                                  |
+| **T10 (part)** | Rule `pin-row-replacement`, WARN-only, 4 shape legs                                                                                                                                                        |
+| **T11 (part)** | `checks.systemnix-lint` created **and realized**: the hook builds it on eval-relevant commits, CI's build list names it                                                                                    |
 
 ## c. Disproved — and what replaced them
 
@@ -53,11 +53,11 @@ Re-shaped onto the manifest bridge in the plan; not executed, because deleting t
 
 ## e. Parity evidence, first-hand
 
-| Rule | Evidence |
-| --- | --- |
-| `todo-bulk` | Shell and binary agree on 0 / 50 / 51 / owner override / two batches of 30 / 40 ticked / no git (7 cases). Staged scope: 51 staged rows fail, an unrelated staged file passes while the queue is dirty |
-| `doc-links` | `SYSTEMNIX_LINT_DOCLINKS_GATE=. go test -run TestShellGateParity`: 132 living docs, 4,124 links, 0 findings, shell exit 0. On a scratch copy with three injected breaks both report the same three file-target pairs and both exit 1 |
-| `pin-row-replacement` | 4 shape legs including the 24-hour window; WARN-only, so the run's exit code stays 0 |
+| Rule                  | Evidence                                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `todo-bulk`           | Shell and binary agree on 0 / 50 / 51 / owner override / two batches of 30 / 40 ticked / no git (7 cases). Staged scope: 51 staged rows fail, an unrelated staged file passes while the queue is dirty                               |
+| `doc-links`           | `SYSTEMNIX_LINT_DOCLINKS_GATE=. go test -run TestShellGateParity`: 132 living docs, 4,124 links, 0 findings, shell exit 0. On a scratch copy with three injected breaks both report the same three file-target pairs and both exit 1 |
+| `pin-row-replacement` | 4 shape legs including the 24-hour window; WARN-only, so the run's exit code stays 0                                                                                                                                                 |
 
 Deliberate difference: an unreadable living doc ends the run (exit 2) where the shell produced a false `BROKEN-ANCHOR`.
 

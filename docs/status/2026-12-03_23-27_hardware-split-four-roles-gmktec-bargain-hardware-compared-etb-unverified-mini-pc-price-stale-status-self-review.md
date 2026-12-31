@@ -6,14 +6,14 @@
 
 ## a) Fully done
 
-| Item | Evidence |
-| --- | --- |
-| EPYC/Xeon/Threadripper report, second pass | `reports/2026-12-02_used-epyc-vs-ryzen-ai-max-395.md`, 753 lines, committed by the daemon in `6180bcc`/`c062a3c`; tree clean at 23:27 |
-| GMKtec prices for all 8 linked products | Shopify product JSON read first-hand, 8 files in `~/.cache/gmktec/*.json` |
-| Benchmarks for 8 CPUs on one source (cputronic) | `~/.cache/gmktec/ct-*.html`, extracted with `bench-grep.sh` |
-| NEO-X1 Pro storage and RAM facts | product page HTML: 2× M.2 PCIe 5.0 x4 (one 22110), shipped SSD PCIe 4.0, 2× SO-DIMM DDR5-5600 up to 96 GB, 2.5GbE, 500 W PSU, 160 W performance mode |
-| Bargain Hardware EPYC inventory | agent-read, 35 listings, in-stock and out-of-stock prices with VAT columns |
-| Recommendation for a four-role split | desktop NEO-X1 Pro, server EVO-X2, build second NEO-X1 Pro, cache used EPYC |
+| Item                                            | Evidence                                                                                                                                             |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EPYC/Xeon/Threadripper report, second pass      | `reports/2026-12-02_used-epyc-vs-ryzen-ai-max-395.md`, 753 lines, committed by the daemon in `6180bcc`/`c062a3c`; tree clean at 23:27                |
+| GMKtec prices for all 8 linked products         | Shopify product JSON read first-hand, 8 files in `~/.cache/gmktec/*.json`                                                                            |
+| Benchmarks for 8 CPUs on one source (cputronic) | `~/.cache/gmktec/ct-*.html`, extracted with `bench-grep.sh`                                                                                          |
+| NEO-X1 Pro storage and RAM facts                | product page HTML: 2× M.2 PCIe 5.0 x4 (one 22110), shipped SSD PCIe 4.0, 2× SO-DIMM DDR5-5600 up to 96 GB, 2.5GbE, 500 W PSU, 160 W performance mode |
+| Bargain Hardware EPYC inventory                 | agent-read, 35 listings, in-stock and out-of-stock prices with VAT columns                                                                           |
+| Recommendation for a four-role split            | desktop NEO-X1 Pro, server EVO-X2, build second NEO-X1 Pro, cache used EPYC                                                                          |
 
 ## b) Partially done
 
@@ -38,15 +38,15 @@
 
 ## e) Claims in this session that were NOT read from a page (treat as unverified)
 
-| Claim | Status |
-| --- | --- |
-| Dell R7525 has up to 24 front bays | from memory, not read |
-| H11SSL-i has IPMI | from memory, not read |
-| EVO-X1 Pro RAM is capped at 64 GB | not read; only its largest listed variant is 64 GB |
-| "96 GB is tight for a browser build such as Helium" | inference, no measurement |
-| The build cache sits on the USB-attached DAS at 68–247 IOPS | taken from AGENTS.md (freeze #68), not probed this session |
-| EPYC at 70–100 W idle | forum reports, as labelled in the report; no measurement |
-| NEO-X1 idle and load power | not measured; only its 160/170 W performance mode is on the page |
+| Claim                                                       | Status                                                           |
+| ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| Dell R7525 has up to 24 front bays                          | from memory, not read                                            |
+| H11SSL-i has IPMI                                           | from memory, not read                                            |
+| EVO-X1 Pro RAM is capped at 64 GB                           | not read; only its largest listed variant is 64 GB               |
+| "96 GB is tight for a browser build such as Helium"         | inference, no measurement                                        |
+| The build cache sits on the USB-attached DAS at 68–247 IOPS | taken from AGENTS.md (freeze #68), not probed this session       |
+| EPYC at 70–100 W idle                                       | forum reports, as labelled in the report; no measurement         |
+| NEO-X1 idle and load power                                  | not measured; only its 160/170 W performance mode is on the page |
 
 Read first-hand this session: all GMKtec prices, the NEO-X1 storage/RAM/NIC/PSU facts, the cputronic benchmark rows, the Bargain Hardware list (agent-read with URLs).
 

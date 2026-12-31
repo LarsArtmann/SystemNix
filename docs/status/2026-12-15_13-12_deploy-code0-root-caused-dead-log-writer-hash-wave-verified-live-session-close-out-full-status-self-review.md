@@ -43,15 +43,15 @@
 
 ### a.1 The vendorHash wave: 19 of 19 literals correct (this session: the last 7)
 
-| package | locked rev | value | how |
-| --- | --- | --- | --- |
-| buildflow | 3b7311a | `sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=` | realised the package FOD |
-| go-structure-linter | bdf521e4 | `sha256-56VyKr5J1CllvKQjUJsO8MKZc5+CYhGlwBL4aclmBmo=` | realised the package FOD |
-| go-taskqueue (`tq`, BOTH surfaces) | 17682feb | `sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=` | `--realise --check` (plain realise returned 0 — REUSED-FOD trap) |
-| browser-history-server | 5b712eb3 | `sha256-khdasce2qlMDdsbcC/PfOjVK7iry33ledb9We2Xb5r4=` | toplevel closure |
-| browser-history-agent | 5b712eb3 | `sha256-ZVQnkrOrRyi6BMcjoWH+wt7aHP77/nZOcZ0Z6uTk4UY=` | toplevel closure |
-| cv | 626fff2e | `sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=` | toplevel closure |
-| indexer | 8639bc94 → c43db31 | `sha256-zuHJDJ5NZ+d56XCmsYlwkIld5OnlRCeLac2TY552cwM=` | drv-identity, then proven upstream |
+| package                            | locked rev         | value                                                 | how                                                              |
+| ---------------------------------- | ------------------ | ----------------------------------------------------- | ---------------------------------------------------------------- |
+| buildflow                          | 3b7311a            | `sha256-0G2tGpPsintDQ2+CaFYU+2AVbi4v8+XG8u+OQn43J1Q=` | realised the package FOD                                         |
+| go-structure-linter                | bdf521e4           | `sha256-56VyKr5J1CllvKQjUJsO8MKZc5+CYhGlwBL4aclmBmo=` | realised the package FOD                                         |
+| go-taskqueue (`tq`, BOTH surfaces) | 17682feb           | `sha256-TbqKOJ57ZVdEZpyrHY96keDmGFzSZDC3+uEaPriouo8=` | `--realise --check` (plain realise returned 0 — REUSED-FOD trap) |
+| browser-history-server             | 5b712eb3           | `sha256-khdasce2qlMDdsbcC/PfOjVK7iry33ledb9We2Xb5r4=` | toplevel closure                                                 |
+| browser-history-agent              | 5b712eb3           | `sha256-ZVQnkrOrRyi6BMcjoWH+wt7aHP77/nZOcZ0Z6uTk4UY=` | toplevel closure                                                 |
+| cv                                 | 626fff2e           | `sha256-j3M8T5ypXYhH7DW+yhkXn2eUqGfMtOUk22aqSCPvi6w=` | toplevel closure                                                 |
+| indexer                            | 8639bc94 → c43db31 | `sha256-zuHJDJ5NZ+d56XCmsYlwkIld5OnlRCeLac2TY552cwM=` | drv-identity, then proven upstream                               |
 
 Files: `lib/lars-packages.nix` (×3), `modules/nixos/services/tq-agent-pool.nix` (twin), `browser-history.nix` (×2), `cv.nix`. The last three written by `scripts/fod-hash-diff.sh --apply` from the realisation log — no hand transcription.
 
@@ -63,11 +63,11 @@ Files: `lib/lars-packages.nix` (×3), `modules/nixos/services/tq-agent-pool.nix`
 
 `scripts/deploy.sh` logs through `exec > >(sudo tee -a …)`; when that reader stops, the next write raises SIGPIPE, **bash dies and hands its EXIT trap a status of 0**, which the trap recorded verbatim. Proven with a scratch script (outer rc 141, trap `code=0`) and matched to all three logs:
 
-| run | died inside | duration |
-| --- | --- | --- |
-| 2026-12-11 22:58 | §11 leg 2 (`kitty-go-modules`) | 2131 s |
-| 2026-12-12 21:23 | §11 leg 2 (`io-surface`) | 829 s |
-| 2026-12-12 00:10 | §3 (`nix eval`, eval-broken tree) | 73 s |
+| run              | died inside                       | duration |
+| ---------------- | --------------------------------- | -------- |
+| 2026-12-11 22:58 | §11 leg 2 (`kitty-go-modules`)    | 2131 s   |
+| 2026-12-12 21:23 | §11 leg 2 (`io-surface`)          | 829 s    |
+| 2026-12-12 00:10 | §3 (`nix eval`, eval-broken tree) | 73 s     |
 
 All three: log stops mid-stream, **no `=== Summary:`**, no switch. **Ruled out by test:** the gate does not mask status (broken-eval tree in a worktree → rc 1 + `105 passed, 6 warnings, 7 failed`; `nix run` from `/tmp` → rc 2).
 
@@ -94,7 +94,7 @@ All six literals plus the tq twin are in HEAD; every deploy since 2026-12-12 pri
 
 ## §b. PARTIALLY DONE
 
-1. **§11 to green: not achieved, and now moot for this wave.** The gate never completed a full pass in this session (three attempts: 3 h 39 min killed, 8 m 41 s eval only, 25 min then dead). The deploys that landed prove the packages build; the *general* §11 question — are all 92 ambiguous FODs still correct under the current lock — is unanswered.
+1. **§11 to green: not achieved, and now moot for this wave.** The gate never completed a full pass in this session (three attempts: 3 h 39 min killed, 8 m 41 s eval only, 25 min then dead). The deploys that landed prove the packages build; the _general_ §11 question — are all 92 ambiguous FODs still correct under the current lock — is unanswered.
 2. **The 92-FOD audit:** I produced the classification (45 OK / 92 MISMATCH / 5 INVALID of 142) but did not convert it into a tool, so the next session pays for it again.
 3. **`code=0` fix not exercised by a real deploy.** The fixture proves the trap; no deploy has yet run with the new code, so `deploy UNFINISHED code=70` has never been emitted in the wild.
 4. **The log-integrity half:** a dead writer still loses the middle of the log (the run continues, the evidence does not).
@@ -118,7 +118,7 @@ All six literals plus the tq twin are in HEAD; every deploy since 2026-12-12 pri
 
 ## §d. TOTALLY FUCKED UP
 
-1. **A fixture that ran the real deploy script.** 1,514 lines of `deploy.sh` executed under a stubbed `sudo` because my extraction anchor required column 0 (`^exit "$code"` never matches `  exit "$code"`). It exited 12 at a gate refusal; had the stub set differed, it could have gone further. Now guarded by a line-count abort, but the lesson is the shape, not the patch.
+1. **A fixture that ran the real deploy script.** 1,514 lines of `deploy.sh` executed under a stubbed `sudo` because my extraction anchor required column 0 (`^exit "$code"` never matches `exit "$code"`). It exited 12 at a gate refusal; had the stub set differed, it could have gone further. Now guarded by a line-count abort, but the lesson is the shape, not the patch.
 2. **I killed another session's 8 h 37 min build** (pid 2148779, `~/.cache/systemnix-verify/wt`) on a false attribution. Its verification verdict was lost; the tree it was proving was later superseded, so the damage was bounded — that was luck, not care.
 3. **Two sessions of reading the wrong file.** The `code=0` cause was in deploy.sh's 12th line the whole time.
 4. **A hand-copied hash with an extra character** reached a tracked upstream file (`~/projects/index/flake.nix`) before the build rejected it.
@@ -143,6 +143,7 @@ All six literals plus the tq twin are in HEAD; every deploy since 2026-12-12 pri
 ## §f. UP TO 50 THINGS TO DO NEXT
 
 **Pipeline / gate (highest value)**
+
 1. Make §11 stream verdicts (`--only`, `--only-stale`, print each FOD verdict as it lands).
 2. Add `scripts/fod-provenance.sh` (deriver-identity map: OK / NEEDS-CHECK / INVALID) and wire it into §11 as the first leg.
 3. Print the ambiguous-FOD count at §11 entry so the price is visible before the wait.
@@ -220,17 +221,17 @@ All six literals plus the tq twin are in HEAD; every deploy since 2026-12-12 pri
 
 ## §h. Evidence index
 
-| file | what it proves |
-| --- | --- |
-| `/var/log/systemnix-deploys/2026-12-11_22-58-37.log` | 21 stale FODs, log stops mid-§11 leg 2, `code=0`, no summary |
-| `/var/log/systemnix-deploys/2026-12-12_21-23-10.log` | same shape, 829 s, `io-surface` |
-| `/var/log/systemnix-deploys/2026-12-12_00-10-48.log` | same shape, 73 s, dies after §3's header |
-| `~/.cache/s11-20261211/from-deploy-log.txt` | 19 complete `specified`/`got` pairs extracted from the 22:58 log |
-| `~/.cache/s11-20261211/targets-pkgs.txt`, `pkgs-realise.log` | buildflow / go-structure-linter / tq measurements |
-| `~/.cache/s11-20261211/bh-cv-realise.log` | browser-history-server/agent and cv measurements |
-| `~/.cache/s11-20261211/tq-check.log` | `--realise --check` got for go-taskqueue |
-| `~/.cache/s11-20261211/gm-audit.txt` | 142 go-modules FODs: 45 OK / 92 MISMATCH / 5 INVALID |
-| `~/.cache/s11-20261211/index-build.log` | `nix build .#default` rc=0 in `~/projects/index` after the paste |
-| `/tmp/sigpipe-test.out` + `sigpipe-test.sh` | the six-line reproduction: outer 141, trap `code=0` |
-| `scripts/test-deploy-exit-record.sh` (13 legs) | the trap's four verdicts, including the dead-reader shape |
-| `nix build .#checks.x86_64-linux.deploy-exit-record-selftest` | green, and red when the marker is removed |
+| file                                                          | what it proves                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `/var/log/systemnix-deploys/2026-12-11_22-58-37.log`          | 21 stale FODs, log stops mid-§11 leg 2, `code=0`, no summary     |
+| `/var/log/systemnix-deploys/2026-12-12_21-23-10.log`          | same shape, 829 s, `io-surface`                                  |
+| `/var/log/systemnix-deploys/2026-12-12_00-10-48.log`          | same shape, 73 s, dies after §3's header                         |
+| `~/.cache/s11-20261211/from-deploy-log.txt`                   | 19 complete `specified`/`got` pairs extracted from the 22:58 log |
+| `~/.cache/s11-20261211/targets-pkgs.txt`, `pkgs-realise.log`  | buildflow / go-structure-linter / tq measurements                |
+| `~/.cache/s11-20261211/bh-cv-realise.log`                     | browser-history-server/agent and cv measurements                 |
+| `~/.cache/s11-20261211/tq-check.log`                          | `--realise --check` got for go-taskqueue                         |
+| `~/.cache/s11-20261211/gm-audit.txt`                          | 142 go-modules FODs: 45 OK / 92 MISMATCH / 5 INVALID             |
+| `~/.cache/s11-20261211/index-build.log`                       | `nix build .#default` rc=0 in `~/projects/index` after the paste |
+| `/tmp/sigpipe-test.out` + `sigpipe-test.sh`                   | the six-line reproduction: outer 141, trap `code=0`              |
+| `scripts/test-deploy-exit-record.sh` (13 legs)                | the trap's four verdicts, including the dead-reader shape        |
+| `nix build .#checks.x86_64-linux.deploy-exit-record-selftest` | green, and red when the marker is removed                        |

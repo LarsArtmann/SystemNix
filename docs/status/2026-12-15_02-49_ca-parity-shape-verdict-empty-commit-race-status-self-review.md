@@ -15,7 +15,7 @@
 3. **A latent bug fixed in the same pass:** the certificate split behind the fingerprint scan only cut `BEGIN CERTIFICATE` lines, so TRUSTED blocks were being appended to the previous plain block's file. The split is now `/-----BEGIN (TRUSTED )?CERTIFICATE-----/`.
 4. **Fixtures 9 → 10 legs** (`scripts/test-ca-parity-smoke.sh`), against the SAME sourced lib and REAL openssl output. New: a genuine p11-kit TRUSTED fixture (`openssl x509 -addtrust serverAuth -trustout`, openssl 3.5.9) generated beside a plain one, with an explicit guard that FATALs if a future openssl stops emitting the wrapper. Leg 7 changed from `WARN` (2x) to `PASS` (pair); leg 9 stays `WARN` (3 copies); **leg 10 is new: two PLAIN copies → WARN**, the exact shape the old count read as benign.
 5. **Mutation-proof that the suite bites.** Mutation A (the pair branch flipped to WARN — the old verdict) → suite rc=1, 5 legs red. Mutation B (any-shape branch flipped to PASS) → legs 9 and 10 red. The lib was restored and `cmp` proves it byte-identical to the pre-mutation copy.
-6. **Static gates:** `bash -n` clean; `shellcheck` clean at DEFAULT severity on the lib and clean at the repo's `--severity=warning` gate on both scripts (the only findings are the pre-existing SC2329 *info* lines on the harness's indirectly-invoked callbacks, documented in the 2026-11-06 report).
+6. **Static gates:** `bash -n` clean; `shellcheck` clean at DEFAULT severity on the lib and clean at the repo's `--severity=warning` gate on both scripts (the only findings are the pre-existing SC2329 _info_ lines on the harness's indirectly-invoked callbacks, documented in the 2026-11-06 report).
 7. **`checks.x86_64-linux.dnsblockd-ca-parity-selftest` built green twice** — once before the doc edits, once again from the committed tree (`/nix/store/0l8rjd4ay2gg6ry8iri74gd24v6rrgdq-dnsblockd-ca-parity-selftest`), i.e. the sandbox runs the production lib, not a copy.
 8. **Live proof:** the driver over the real bundle and the real sops CA prints `PASS dnsblockd CA parity - trust anchor == serving CA (EE:A9:E1:BE:59:2B…, valid >90d): one plain + one p11-kit TRUSTED copy, the documented buildcatrust steady state`. Cost: 7.4 s (was 5.7 s) — the extra `openssl x509 -outform DER` call; acceptable for a post-deploy smoke.
 9. **Runbook** `docs/services/dnsblockd.md`: the §22 verdict table rewritten (shape, not count, with the reason), a shape-counting recipe added next to the duplicate-counter grep (the awk was run live: `plain=1 trusted=1`), the harness leg count 9 → 10, and the 2026-10-30 resolution paragraph now records the 2026-12-15 re-verification and the new PASS wording (the old "the duplicate-WARN remains the durable tripwire" sentence was false after this change and is replaced).
@@ -62,6 +62,7 @@
 ## f) UP TO 50 THINGS WE SHOULD GET DONE NEXT
 
 **Immediate (this change)**
+
 1. Run `nix run .#post-deploy-check` and paste the §22 PASS line into the deploy log / next report (no deploy needed).
 2. Watch the first real deploy battery for the §22 line; confirm it does not appear in the WARN tally.
 3. Drop the `base64` dependency for the sops PEM body (one fewer tool; same token).

@@ -16,26 +16,26 @@ Three findings the owner did not have when saying yes:
 
 ## What was run
 
-| Step | Command / evidence | Result |
-| ---- | ------------------ | ------ |
-| HIP build already present | `llama-server-rocm` → `/nix/store/1qgjmvkrsp11003m9k0wsvkj6lrszshv-llama-cpp-1.0.0`; `libggml-hip.so` in `bin/`; rocblas/hipblas 7.2.4; drv targets include `gfx1151` | no build needed |
-| GPU identity | `gfx_target_version 110501`, `STRXLGEN`, 80 SIMDs, card `1002:1586` | native gfx1151 |
-| Small model, unit-shaped sandbox | `sudo ./scripts/llama-rag-soak.sh --server <hip> --model bge-m3.gguf --minutes 1 --port 18849 --force --as-user lars` | **PASS VERDICT** (23 samples, 0-1 ticks/sample, health 200) |
-| Chat model, same sandbox | harness `--mode chat`, `--as-user lars --memory-max 48G`, flags `--jinja -ngl all -lv 4` on the default 4 slots | loaded in **2m29s**: `load_mode = none`, `offloaded 41/41 layers`, `ROCm0 model buffer size = 22056.09 MiB`, `KV 160 MiB`; 125 samples health=200, idle CPU between probes |
-| Inference probes against the soak server | `/completion` + `/v1/chat/completions`, 1.2k and 6.1k-token prompts | table below |
-| Host-level eval | `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` at `98a16648` + this change | rc=0, no new llama-chat warning |
-| Rendered production unit | targeted `nix eval` of `systemd.services.llama-chat` | ExecStart = HIP build + `--gpu-layers all --load-mode none --parallel 1`, `SupplementaryGroups = ["render"]`, `DevicePolicy = strict`, HSA env |
-| New regression test | `nix build .#checks.x86_64-linux.llama-chat-accelerator` | green; red-proof: neutering `rocm.deviceCgroup` fails exactly the 3 device cases, restored byte-identical |
+| Step                                     | Command / evidence                                                                                                                                                    | Result                                                                                                                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| HIP build already present                | `llama-server-rocm` → `/nix/store/1qgjmvkrsp11003m9k0wsvkj6lrszshv-llama-cpp-1.0.0`; `libggml-hip.so` in `bin/`; rocblas/hipblas 7.2.4; drv targets include `gfx1151` | no build needed                                                                                                                                                            |
+| GPU identity                             | `gfx_target_version 110501`, `STRXLGEN`, 80 SIMDs, card `1002:1586`                                                                                                   | native gfx1151                                                                                                                                                             |
+| Small model, unit-shaped sandbox         | `sudo ./scripts/llama-rag-soak.sh --server <hip> --model bge-m3.gguf --minutes 1 --port 18849 --force --as-user lars`                                                 | **PASS VERDICT** (23 samples, 0-1 ticks/sample, health 200)                                                                                                                |
+| Chat model, same sandbox                 | harness `--mode chat`, `--as-user lars --memory-max 48G`, flags `--jinja -ngl all -lv 4` on the default 4 slots                                                       | loaded in **2m29s**: `load_mode = none`, `offloaded 41/41 layers`, `ROCm0 model buffer size = 22056.09 MiB`, `KV 160 MiB`; 125 samples health=200, idle CPU between probes |
+| Inference probes against the soak server | `/completion` + `/v1/chat/completions`, 1.2k and 6.1k-token prompts                                                                                                   | table below                                                                                                                                                                |
+| Host-level eval                          | `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` at `98a16648` + this change                                                        | rc=0, no new llama-chat warning                                                                                                                                            |
+| Rendered production unit                 | targeted `nix eval` of `systemd.services.llama-chat`                                                                                                                  | ExecStart = HIP build + `--gpu-layers all --load-mode none --parallel 1`, `SupplementaryGroups = ["render"]`, `DevicePolicy = strict`, HSA env                             |
+| New regression test                      | `nix build .#checks.x86_64-linux.llama-chat-accelerator`                                                                                                              | green; red-proof: neutering `rocm.deviceCgroup` fails exactly the 3 device cases, restored byte-identical                                                                  |
 
 ## Measured (io PSI some 28-60% throughout — storm-window numbers)
 
-| Probe | CPU (before) | iGPU (after) |
-| ----- | ------------ | ------------ |
-| Prompt processing | 5-18 tok/s under IO pressure (the 2026-11-27 incident); calm-box figure never measured | **831 → 1,230 tok/s** (1,213 tokens, warm-up then steady), **1,245 tok/s** (6,120 tokens in 4.9 s) |
-| Generation | ~17 tok/s (2026-10-08, calm) | **53-56 tok/s** |
-| 6k-prompt chat request, 200 output tokens | did not finish in 10 min on 2026-11-27 | **8.8 s** wall, no `<think>` block |
-| 4 parallel chat requests (1.2k prompts, 160 output tokens) | interleaved on 12 threads | all 4 done in **9.4 s**, default 4 slots — no request-time wedge |
-| Cold load, 23.4 GB | ~8 min (02:37→02:44 the same night, storm) | **2m29s** |
+| Probe                                                      | CPU (before)                                                                           | iGPU (after)                                                                                       |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Prompt processing                                          | 5-18 tok/s under IO pressure (the 2026-11-27 incident); calm-box figure never measured | **831 → 1,230 tok/s** (1,213 tokens, warm-up then steady), **1,245 tok/s** (6,120 tokens in 4.9 s) |
+| Generation                                                 | ~17 tok/s (2026-10-08, calm)                                                           | **53-56 tok/s**                                                                                    |
+| 6k-prompt chat request, 200 output tokens                  | did not finish in 10 min on 2026-11-27                                                 | **8.8 s** wall, no `<think>` block                                                                 |
+| 4 parallel chat requests (1.2k prompts, 160 output tokens) | interleaved on 12 threads                                                              | all 4 done in **9.4 s**, default 4 slots — no request-time wedge                                   |
+| Cold load, 23.4 GB                                         | ~8 min (02:37→02:44 the same night, storm)                                             | **2m29s**                                                                                          |
 
 A CPU baseline on the live unit the same night was attempted and **failed for a reason that is itself a finding**: the idle check killed the backend mid-request (§Findings 3), so the "before" column rests on the 2026-10-08 and 2026-11-27 records, not on a paired measurement.
 
@@ -50,15 +50,15 @@ A CPU baseline on the live unit the same night was attempted and **failed for a 
 
 ## Changes (all swept into daemon heuristic commits; none committed by hand)
 
-| File | Change |
-| ---- | ------ |
-| `modules/nixos/services/llama-chat.nix` | `accelerator` (`cpu` \| `igpu`, default `cpu`), `gpuLayers`; package default follows the accelerator; iGPU unit = render group + `rocm.deviceCgroup` + HSA/LD_LIBRARY_PATH env + `--gpu-layers all --load-mode none --parallel 1`; header narrative rewritten; `memoryMax` description states the GTT blind spot |
-| `modules/nixos/services/_llama-idle-activity.nix` | export the executable path (Findings 3) |
-| `lib/rocm.nix`, `modules/nixos/services/ai-stack.nix` | `llamaCppHip` single-sourced (one derivation for the system wrapper and the unit) |
-| `platforms/nixos/system/configuration.nix` | `llama-chat.accelerator = "igpu"` + rationale |
-| `scripts/llama-rag-soak.sh` | harness fix + chat mode (Findings 4) |
-| `tests/test-llama-chat-accelerator.nix`, `tests/default.nix` | new render test (18 cases) |
-| `docs/services/llama-chat.md`, `AGENTS.md`, `docs/todo/ai-stack.md`, `CHANGELOG.md` | runbook, GPU-section correction, queue rows, entry |
+| File                                                                                | Change                                                                                                                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/llama-chat.nix`                                             | `accelerator` (`cpu` \| `igpu`, default `cpu`), `gpuLayers`; package default follows the accelerator; iGPU unit = render group + `rocm.deviceCgroup` + HSA/LD_LIBRARY_PATH env + `--gpu-layers all --load-mode none --parallel 1`; header narrative rewritten; `memoryMax` description states the GTT blind spot |
+| `modules/nixos/services/_llama-idle-activity.nix`                                   | export the executable path (Findings 3)                                                                                                                                                                                                                                                                          |
+| `lib/rocm.nix`, `modules/nixos/services/ai-stack.nix`                               | `llamaCppHip` single-sourced (one derivation for the system wrapper and the unit)                                                                                                                                                                                                                                |
+| `platforms/nixos/system/configuration.nix`                                          | `llama-chat.accelerator = "igpu"` + rationale                                                                                                                                                                                                                                                                    |
+| `scripts/llama-rag-soak.sh`                                                         | harness fix + chat mode (Findings 4)                                                                                                                                                                                                                                                                             |
+| `tests/test-llama-chat-accelerator.nix`, `tests/default.nix`                        | new render test (18 cases)                                                                                                                                                                                                                                                                                       |
+| `docs/services/llama-chat.md`, `AGENTS.md`, `docs/todo/ai-stack.md`, `CHANGELOG.md` | runbook, GPU-section correction, queue rows, entry                                                                                                                                                                                                                                                               |
 
 ## Not done (deliberate)
 

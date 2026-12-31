@@ -19,11 +19,11 @@
 
 **Repos at report time**
 
-| Repo                   | HEAD (short) | Tree                                                                                                          |
-| ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------- |
+| Repo                   | HEAD (short) | Tree                                                                                                                            |
+| ---------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `~/projects/SystemNix` | `bbff692f9`  | dirty from other sessions: `modules/nixos/services/signoz.nix`, `scripts/deploy.sh` (both 16:54), two untracked sibling reports |
-| `~/projects/testing`   | `d3305c7`    | clean, equal to `origin/master`                                                                               |
-| `~/projects/invoices`  | `1da590c5`  | ahead 2, `internal/paylinks/token.go` edited 16:51 (that line is active)                                     |
+| `~/projects/testing`   | `d3305c7`    | clean, equal to `origin/master`                                                                                                 |
+| `~/projects/invoices`  | `1da590c5`   | ahead 2, `internal/paylinks/token.go` edited 16:51 (that line is active)                                                        |
 
 **Labels used below**
 
@@ -69,47 +69,47 @@
 
 ### Upstream (`~/projects/testing`, all on `origin/master` = `d3305c7` [L])
 
-| # | What                                                                                                      | Where                                                          | Proof                                                                                                                                                                                          | Label      |
-| - | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1 | Both secrets are read from the environment (`BindEnv` for `security.session.secret` and `security.jwt.secret`) | `internal/config/config.go`, test `TestLoadReadsTheSecretsFromTheEnvironment` | `fix-bindenv-test.log` (05:04): binding removed, then "RESTORED identical", `ok reports-system/internal/config`. Live: the unit starts from an `EnvironmentFile` and refuses empty secrets         | A, L       |
-| 2 | Memory CQRS driver refused outside development; production and staging YAML carry `cqrs.driver: sqlite`   | `internal/config/config.go`, `configs/config.{production,staging}.yaml` | Live journal 16:24: `CQRS composition root built driver=sqlite dsn=/var/lib/reports-system/cqrs.db`                                                                                            | L          |
-| 3 | Composition-root log line in key=value form                                                               | `internal/container/cqrs.go`                                   | the same journal line                                                                                                                                                                          | L          |
-| 4 | VM test follows the auth contract: one cookie jar per client, CSRF on logout, `303` once registration closed | `nix/vm-test.nix`                                              | `flake-check.log` (09:26): "all checks passed!", rc=0; `local-flow3.log` (09:17): `live=200 ready=200 version=200`, `register2=403`, `logout no token=403`, `logout with token=200`             | A          |
-| 5 | Lint 519 findings (baseline 531); the two `wsl_v5` findings fixed                                          | `cmd/server/main.go`, `internal/handlers/auth_handler_identity_test.go` | `lint.log` (09:26, rc=1 from the standing findings), `lint-targeted.log` (10:40, empty, rc=0)                                                                                                 | A          |
-| 6 | Docs: CHANGELOG, ROADMAP, TODO_LIST, AGENTS, FEATURES, README                                             | commits `958f457` to `d3305c7`                                 | written, not re-read line by line, not formatted                                                                                                                                                | I          |
+| # | What                                                                                                           | Where                                                                         | Proof                                                                                                                                                                                      | Label |
+| - | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- |
+| 1 | Both secrets are read from the environment (`BindEnv` for `security.session.secret` and `security.jwt.secret`) | `internal/config/config.go`, test `TestLoadReadsTheSecretsFromTheEnvironment` | `fix-bindenv-test.log` (05:04): binding removed, then "RESTORED identical", `ok reports-system/internal/config`. Live: the unit starts from an `EnvironmentFile` and refuses empty secrets | A, L  |
+| 2 | Memory CQRS driver refused outside development; production and staging YAML carry `cqrs.driver: sqlite`        | `internal/config/config.go`, `configs/config.{production,staging}.yaml`       | Live journal 16:24: `CQRS composition root built driver=sqlite dsn=/var/lib/reports-system/cqrs.db`                                                                                        | L     |
+| 3 | Composition-root log line in key=value form                                                                    | `internal/container/cqrs.go`                                                  | the same journal line                                                                                                                                                                      | L     |
+| 4 | VM test follows the auth contract: one cookie jar per client, CSRF on logout, `303` once registration closed   | `nix/vm-test.nix`                                                             | `flake-check.log` (09:26): "all checks passed!", rc=0; `local-flow3.log` (09:17): `live=200 ready=200 version=200`, `register2=403`, `logout no token=403`, `logout with token=200`        | A     |
+| 5 | Lint 519 findings (baseline 531); the two `wsl_v5` findings fixed                                              | `cmd/server/main.go`, `internal/handlers/auth_handler_identity_test.go`       | `lint.log` (09:26, rc=1 from the standing findings), `lint-targeted.log` (10:40, empty, rc=0)                                                                                              | A     |
+| 6 | Docs: CHANGELOG, ROADMAP, TODO_LIST, AGENTS, FEATURES, README                                                  | commits `958f457` to `d3305c7`                                                | written, not re-read line by line, not formatted                                                                                                                                           | I     |
 
 **Commit map [L] and what the SystemNix lock contains.** `git diff --stat ce4abf1..d3305c7` is 4 files, +11/−6.
 
-| Commit    | Time   | Files                                              | In the lock `ce4abf1`? |
-| --------- | ------ | -------------------------------------------------- | ---------------------- |
-| before 05:27 |      | Go fixes, YAML, tests (not listed individually)   | yes                    |
-| `958f457` | 05:27  | `CHANGELOG.md`                                     | yes                    |
-| `b81dc05` | 05:31  | `ROADMAP.md`, `TODO_LIST.md`                       | yes                    |
-| `54e3e0f` | 05:34  | `AGENTS.md`, `FEATURES.md`                         | yes                    |
-| `0f38948` | 05:39  | `AGENTS.md`, `README.md`                           | yes                    |
-| `c9c3100` | 05:49  | `nix/vm-test.nix`                                  | yes                    |
-| `ce4abf1` | 07:14  | `AGENTS.md`, `FEATURES.md`                         | this is the lock        |
-| `6dbcda8` | 09:19  | `nix/vm-test.nix` (the fix)                        | **no**                 |
-| `53be7cd` | 10:18  | `cmd/server/main.go`, `auth_handler_identity_test.go` (one blank line each) | **no**  |
-| `d3305c7` | 11:31  | `ROADMAP.md`                                        | **no**                 |
+| Commit       | Time  | Files                                                                       | In the lock `ce4abf1`? |
+| ------------ | ----- | --------------------------------------------------------------------------- | ---------------------- |
+| before 05:27 |       | Go fixes, YAML, tests (not listed individually)                             | yes                    |
+| `958f457`    | 05:27 | `CHANGELOG.md`                                                              | yes                    |
+| `b81dc05`    | 05:31 | `ROADMAP.md`, `TODO_LIST.md`                                                | yes                    |
+| `54e3e0f`    | 05:34 | `AGENTS.md`, `FEATURES.md`                                                  | yes                    |
+| `0f38948`    | 05:39 | `AGENTS.md`, `README.md`                                                    | yes                    |
+| `c9c3100`    | 05:49 | `nix/vm-test.nix`                                                           | yes                    |
+| `ce4abf1`    | 07:14 | `AGENTS.md`, `FEATURES.md`                                                  | this is the lock       |
+| `6dbcda8`    | 09:19 | `nix/vm-test.nix` (the fix)                                                 | **no**                 |
+| `53be7cd`    | 10:18 | `cmd/server/main.go`, `auth_handler_identity_test.go` (one blank line each) | **no**                 |
+| `d3305c7`    | 11:31 | `ROADMAP.md`                                                                | **no**                 |
 
 So the live build has every Go fix. What the lock lacks is the VM-test fix, two blank lines and one ROADMAP line.
 
 ### SystemNix
 
-| #  | What                                                                                                              | Proof                                                                                                                                                                                                                             | Label |
-| -- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| 1  | Port 8113, DNS name `reports`, flake input + lock + lock-audit row, module, secrets file, enabled, matrix row, runbook, data-ownership row, CHANGELOG entry, two todo rows, sops recipe | 11:33 report [I]. [L]: lock rev `ce4abf1`; all files tracked (`git ls-files`); `reports-system` found in `TODO_LIST.md` (1 line), `docs/todo/services.md` (lines 13 and 14), `CHANGELOG.md`, `FEATURES.md`, the runbook (26 lines)         | I, L  |
-| 2  | Service live                                                                                                      | PID 952010 since 16:24:33; `/version` = `{"service":"reports-system","version":"0.26.0","git_commit":"ce4abf1cd9ad537df65390a31d458c685d75989b","build_time":"2026-11-28T06:14:06Z","go_version":"go1.27.3"}`                           | L     |
-| 3  | Health                                                                                                            | loopback: `/live` `/ready` `/version` `/` all `200`; `https://reports.home.lan/ready` and `/auth/register` `200` via 192.168.1.150:443                                                                                         | L     |
-| 4  | DNS                                                                                                               | `getent hosts reports.home.lan` → `192.168.1.150`                                                                                                                                                                                | L     |
-| 5  | Unit rendered as designed                                                                                         | `EnvironmentFile=/run/secrets/rendered/reports-system-env`, `MemoryMax=1G`, `ProtectSystem=strict`, `StateDirectory=reports-system`, `User=reports-system`, `REPORTS_SERVER_HOST=127.0.0.1`, `REPORTS_SERVER_PORT=8113`; listener on `127.0.0.1:8113` only | L     |
-| 6  | Secrets rendered                                                                                                  | deploy log 16-01-45 line 793: `adding rendered secrets: pim-sync-dav-env, reports-system-env`; the server starts, which it refuses with empty secrets                                                                                              | L     |
-| 7  | Journal clean                                                                                                     | 83 lines, 2,149 bytes since 16:20; 8 INFO, 0 WARN, 0 ERROR; systemd: `Started reports-system web server` 16:24:34                                                                                                                 | L     |
-| 8  | Backup wiring                                                                                                     | `reports-system-backup-dir.service` ran 16:24:35 to 16:24:36; `/mnt/pool/backups/reports-system` is `reports-system:reports-system`, mode 750; timer `OnCalendar=*-*-* 03:25:00`, `Persistent=true`                                | L     |
-| 9  | Memory                                                                                                            | cgroup `memory.current` 40,058,880 bytes; `memory.events` all zero                                                                                                                                                               | L     |
-| 10 | Fixed on sight: `session-boot-audit.nix` `splitTokens` kept the separators that `lib.split` interleaves           | `bootaudit-check.log` (10:40) rc=0; the test is wired through `tests/default.nix:83` into `checks.<system>.session-boot-audit` [L]                                                                                                 | A, L  |
-| 11 | No em dash left in my module                                                                                      | `grep -c '—' modules/nixos/services/reports-system.nix` → 0                                                                                                                                                                       | L     |
+| #  | What                                                                                                                                                                                    | Proof                                                                                                                                                                                                                                                      | Label |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1  | Port 8113, DNS name `reports`, flake input + lock + lock-audit row, module, secrets file, enabled, matrix row, runbook, data-ownership row, CHANGELOG entry, two todo rows, sops recipe | 11:33 report [I]. [L]: lock rev `ce4abf1`; all files tracked (`git ls-files`); `reports-system` found in `TODO_LIST.md` (1 line), `docs/todo/services.md` (lines 13 and 14), `CHANGELOG.md`, `FEATURES.md`, the runbook (26 lines)                         | I, L  |
+| 2  | Service live                                                                                                                                                                            | PID 952010 since 16:24:33; `/version` = `{"service":"reports-system","version":"0.26.0","git_commit":"ce4abf1cd9ad537df65390a31d458c685d75989b","build_time":"2026-11-28T06:14:06Z","go_version":"go1.27.3"}`                                              | L     |
+| 3  | Health                                                                                                                                                                                  | loopback: `/live` `/ready` `/version` `/` all `200`; `https://reports.home.lan/ready` and `/auth/register` `200` via 192.168.1.150:443                                                                                                                     | L     |
+| 4  | DNS                                                                                                                                                                                     | `getent hosts reports.home.lan` → `192.168.1.150`                                                                                                                                                                                                          | L     |
+| 5  | Unit rendered as designed                                                                                                                                                               | `EnvironmentFile=/run/secrets/rendered/reports-system-env`, `MemoryMax=1G`, `ProtectSystem=strict`, `StateDirectory=reports-system`, `User=reports-system`, `REPORTS_SERVER_HOST=127.0.0.1`, `REPORTS_SERVER_PORT=8113`; listener on `127.0.0.1:8113` only | L     |
+| 6  | Secrets rendered                                                                                                                                                                        | deploy log 16-01-45 line 793: `adding rendered secrets: pim-sync-dav-env, reports-system-env`; the server starts, which it refuses with empty secrets                                                                                                      | L     |
+| 7  | Journal clean                                                                                                                                                                           | 83 lines, 2,149 bytes since 16:20; 8 INFO, 0 WARN, 0 ERROR; systemd: `Started reports-system web server` 16:24:34                                                                                                                                          | L     |
+| 8  | Backup wiring                                                                                                                                                                           | `reports-system-backup-dir.service` ran 16:24:35 to 16:24:36; `/mnt/pool/backups/reports-system` is `reports-system:reports-system`, mode 750; timer `OnCalendar=*-*-* 03:25:00`, `Persistent=true`                                                        | L     |
+| 9  | Memory                                                                                                                                                                                  | cgroup `memory.current` 40,058,880 bytes; `memory.events` all zero                                                                                                                                                                                         | L     |
+| 10 | Fixed on sight: `session-boot-audit.nix` `splitTokens` kept the separators that `lib.split` interleaves                                                                                 | `bootaudit-check.log` (10:40) rc=0; the test is wired through `tests/default.nix:83` into `checks.<system>.session-boot-audit` [L]                                                                                                                         | A, L  |
+| 11 | No em dash left in my module                                                                                                                                                            | `grep -c '—' modules/nixos/services/reports-system.nix` → 0                                                                                                                                                                                                | L     |
 
 ## b) PARTIALLY DONE
 
@@ -154,6 +154,7 @@ So the live build has every Go fix. What the lock lacks is the VM-test fix, two 
 ## Self-review (the three questions, answered straight)
 
 **What did you forget?**
+
 - That any deploy on the shared tree carries my module, so the admin warning could not wait for "my" deploy.
 - That a backup without a restore drill is a claim, not a capability.
 - The gates at write time: format, lint, `--all-systems` check. Still not done.
@@ -163,6 +164,7 @@ So the live build has every Go fix. What the lock lacks is the VM-test fix, two 
 - That `.crush/skills` is not in git; I reported the recipe as done.
 
 **What could you have done better?**
+
 - Order: input, lock, eval proof, then the module file. The reverse cost 50 minutes of fleet-wide eval outage and two deploys.
 - One read and one edit in a single step on shared files, with `git rev-parse HEAD` in between.
 - Fewer questions: of the three I put at 14:2x, two dissolved on their own (the deploy happened; the invoices session finished its SystemNix half at 14:27). The one that matters is "is this for you alone, and register now".
@@ -170,6 +172,7 @@ So the live build has every Go fix. What the lock lacks is the VM-test fix, two 
 - One cookie jar per client in the VM test; a known-value control before any busctl path.
 
 **What could you still improve?**
+
 - The module, so that an unclaimed install cannot be claimed silently (e.1).
 - My gate discipline at write time (e.2, e.3).
 - The lock, the backup location, the docs and the lessons (section f).
@@ -205,68 +208,68 @@ So the live build has every Go fix. What the lock lacks is the VM-test fix, two 
 
 **Now**
 
-| #  | Item                                                                                                     | Who        | Effort |
-| -- | -------------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| 1  | Register the administrator at `https://reports.home.lan/auth/register`                                    | owner      | 1 min  |
-| 2  | Confirm registration closed: `GET /auth/register` answers `303`                                          | me         | S      |
-| 3  | Read the end of deploy log 16-01-45: exit code, `✓ Boot-entry anchored`; profile by number equals running | me         | S      |
-| 4  | Gatus: the three Reports checks green, no false alert; Reports tile renders                               | me         | S      |
-| 5  | First backup by hand, then read both dumps as a privileged user                                           | me or owner | S      |
-| 6  | Restore drill: gunzip into scratch, `PRAGMA quick_check`, compare table lists                             | me         | S      |
+| # | Item                                                                                                      | Who         | Effort |
+| - | --------------------------------------------------------------------------------------------------------- | ----------- | ------ |
+| 1 | Register the administrator at `https://reports.home.lan/auth/register`                                    | owner       | 1 min  |
+| 2 | Confirm registration closed: `GET /auth/register` answers `303`                                           | me          | S      |
+| 3 | Read the end of deploy log 16-01-45: exit code, `✓ Boot-entry anchored`; profile by number equals running | me          | S      |
+| 4 | Gatus: the three Reports checks green, no false alert; Reports tile renders                               | me          | S      |
+| 5 | First backup by hand, then read both dumps as a privileged user                                           | me or owner | S      |
+| 6 | Restore drill: gunzip into scratch, `PRAGMA quick_check`, compare table lists                             | me          | S      |
 
 **This line, next session**
 
-| #   | Item                                                                                                                   | Effort |
-| --- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
-| 7   | Lock bump to `d3305c7` (`nix flake update reports-system`, verify the rev moved, re-word the lock-audit row); rides the next deploy | S      |
-| 8   | Upstream `nix flake check -L` and lint at `d3305c7` at a calm time; record the counts                                    | M      |
-| 9   | `nix fmt -- <my files> --fail-on-change`; deadnix, statix, lint-static over the same files                              | S      |
-| 10  | `nix flake check --no-build --all-systems` from a worktree                                                              | M      |
-| 11  | Two lessons into `AGENTS.md` and `docs/agents/nix-flakes.md` (e.2, plus the multi-token fixture rule)                   | S      |
-| 12  | New-module checklist (e.2)                                                                                              | S      |
-| 13  | Read the generated docs line by line: CHANGELOG entry, todo rows, data-ownership row, matrix row, FEATURES line        | S      |
-| 14  | Runbook: live facts (store path, generation, lock rev, registration mode), first-account procedure, secret rotation, restore procedure | S      |
-| 15  | Gatus guard: `/auth/register` must answer `303` (e.1a)                                                                   | S      |
-| 16  | Unit start log line when no administrator exists (e.1b)                                                                  | M      |
-| 17  | Check that `/metrics` is scraped; if not, wire it or switch metrics off                                                 | S      |
-| 18  | Read the whole manifest entry, not only the port                                                                        | S      |
-| 19  | Check backup retention and pruning in my backup unit; compare with the pool's conventions                              | S      |
-| 20  | Watch journal growth under real use: the startup log carries multi-line OTel attribute dumps (83 lines in 33 minutes) | S      |
-| 21  | `reports-system` term in `docs/DOMAIN_LANGUAGE.md`, or a written reason it needs none                                   | S      |
-| 22  | Decide where the sops skill is version-controlled and commit the new-file recipe there (d.8)                            | M      |
-| 23  | Annotate the 11:33 report without rewriting it (push landed, service live, invoices question closed)                    | S      |
-| 24  | SystemNix CHANGELOG: add the go-live with its generation number                                                          | S      |
-| 25  | Thin-layer test from `probe-units.nix` (e.9)                                                                             | M      |
-| 26  | After the next reboot: unit active, `/ready` 200, account still the only one                                             | S      |
-| 27  | After real use: `memory.events high` still zero; both database files present in the state directory                       | S      |
-| 28  | Fan out items 9, 13 and 23 to zai `glm-5.3-flash`, at most three at a time                                               | S      |
-| 29  | Harvest this section into `TODO_LIST.md` and `docs/todo/services.md` once you answer (see harvest note)                  | S      |
+| #  | Item                                                                                                                                   | Effort |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 7  | Lock bump to `d3305c7` (`nix flake update reports-system`, verify the rev moved, re-word the lock-audit row); rides the next deploy    | S      |
+| 8  | Upstream `nix flake check -L` and lint at `d3305c7` at a calm time; record the counts                                                  | M      |
+| 9  | `nix fmt -- <my files> --fail-on-change`; deadnix, statix, lint-static over the same files                                             | S      |
+| 10 | `nix flake check --no-build --all-systems` from a worktree                                                                             | M      |
+| 11 | Two lessons into `AGENTS.md` and `docs/agents/nix-flakes.md` (e.2, plus the multi-token fixture rule)                                  | S      |
+| 12 | New-module checklist (e.2)                                                                                                             | S      |
+| 13 | Read the generated docs line by line: CHANGELOG entry, todo rows, data-ownership row, matrix row, FEATURES line                        | S      |
+| 14 | Runbook: live facts (store path, generation, lock rev, registration mode), first-account procedure, secret rotation, restore procedure | S      |
+| 15 | Gatus guard: `/auth/register` must answer `303` (e.1a)                                                                                 | S      |
+| 16 | Unit start log line when no administrator exists (e.1b)                                                                                | M      |
+| 17 | Check that `/metrics` is scraped; if not, wire it or switch metrics off                                                                | S      |
+| 18 | Read the whole manifest entry, not only the port                                                                                       | S      |
+| 19 | Check backup retention and pruning in my backup unit; compare with the pool's conventions                                              | S      |
+| 20 | Watch journal growth under real use: the startup log carries multi-line OTel attribute dumps (83 lines in 33 minutes)                  | S      |
+| 21 | `reports-system` term in `docs/DOMAIN_LANGUAGE.md`, or a written reason it needs none                                                  | S      |
+| 22 | Decide where the sops skill is version-controlled and commit the new-file recipe there (d.8)                                           | M      |
+| 23 | Annotate the 11:33 report without rewriting it (push landed, service live, invoices question closed)                                   | S      |
+| 24 | SystemNix CHANGELOG: add the go-live with its generation number                                                                        | S      |
+| 25 | Thin-layer test from `probe-units.nix` (e.9)                                                                                           | M      |
+| 26 | After the next reboot: unit active, `/ready` 200, account still the only one                                                           | S      |
+| 27 | After real use: `memory.events high` still zero; both database files present in the state directory                                    | S      |
+| 28 | Fan out items 9, 13 and 23 to zai `glm-5.3-flash`, at most three at a time                                                             | S      |
+| 29 | Harvest this section into `TODO_LIST.md` and `docs/todo/services.md` once you answer (see harvest note)                                | S      |
 
 **Upstream (`~/projects/testing`)**
 
-| #   | Item                                                                                                                     | Effort |
-| --- | ------------------------------------------------------------------------------------------------------------------------ | ------ |
-| 30  | Viper defaults for `database.max_open_conns`, `max_idle_conns`, `conn_max_lifetime`; the live log shows zeros (queue row `docs/todo/services.md:14`) | S      |
-| 31  | README and module option docs: the first-account window in plain words (c.8)                                               | S      |
-| 32  | Admin-provisioning command or invite tokens (e.1c), ROADMAP row                                                           | L      |
-| 33  | Format the doc edits with the repo's formatter                                                                             | S      |
-| 34  | `local-flow2.sh` as a fast pre-check next to the VM test (e.8)                                                            | M      |
-| 35  | VM leg for an environment-only deployment (secrets as unit environment, no `EnvironmentFile`)                               | M      |
-| 36  | Own the memory ceiling, or expose it as an option (e.6)                                                                   | S      |
-| 37  | Backup script and timer in the portable module (e.5)                                                                      | M      |
-| 38  | Startup log: one line per event instead of the OTel attribute dump (item 20)                                              | S      |
-| 39  | OIDC login through Pocket ID, if you want one IdP for the system (question 2)                                              | L      |
+| #  | Item                                                                                                                                                 | Effort |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 30 | Viper defaults for `database.max_open_conns`, `max_idle_conns`, `conn_max_lifetime`; the live log shows zeros (queue row `docs/todo/services.md:14`) | S      |
+| 31 | README and module option docs: the first-account window in plain words (c.8)                                                                         | S      |
+| 32 | Admin-provisioning command or invite tokens (e.1c), ROADMAP row                                                                                      | L      |
+| 33 | Format the doc edits with the repo's formatter                                                                                                       | S      |
+| 34 | `local-flow2.sh` as a fast pre-check next to the VM test (e.8)                                                                                       | M      |
+| 35 | VM leg for an environment-only deployment (secrets as unit environment, no `EnvironmentFile`)                                                        | M      |
+| 36 | Own the memory ceiling, or expose it as an option (e.6)                                                                                              | S      |
+| 37 | Backup script and timer in the portable module (e.5)                                                                                                 | M      |
+| 38 | Startup log: one line per event instead of the OTel attribute dump (item 20)                                                                         | S      |
+| 39 | OIDC login through Pocket ID, if you want one IdP for the system (question 2)                                                                        | L      |
 
 **Noticed, not mine (route, do not do unasked)**
 
-| #   | Item                                                                                                                      | Route                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| 40  | Calm gate inside the switch transaction (e.11)                                                                             | `docs/todo/stability.md`   |
-| 41  | `deploy-when-quiescent.sh`: bounded wait on rc=12 (e.12)                                                                   | pipeline                   |
-| 42  | CI deploy key for the private input, already queued as `[blocked:user]` at `docs/todo/services.md:13`                      | owner                      |
-| 43  | Storm and freeze #66: load 137 at 16:40, guard trips #13914 to #13916, deploy crawling (16:40 sibling report)                | sibling reports            |
-| 44  | Boot mirror divergent until one re-sync (16:40 sibling report)                                                              | sibling reports            |
-| 45  | 95 reports with an unharvested §f section (`todo-gate.log` 10:1x; standing backlog)                                         | `docs-health` HARVEST      |
+| #  | Item                                                                                                          | Route                    |
+| -- | ------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 40 | Calm gate inside the switch transaction (e.11)                                                                | `docs/todo/stability.md` |
+| 41 | `deploy-when-quiescent.sh`: bounded wait on rc=12 (e.12)                                                      | pipeline                 |
+| 42 | CI deploy key for the private input, already queued as `[blocked:user]` at `docs/todo/services.md:13`         | owner                    |
+| 43 | Storm and freeze #66: load 137 at 16:40, guard trips #13914 to #13916, deploy crawling (16:40 sibling report) | sibling reports          |
+| 44 | Boot mirror divergent until one re-sync (16:40 sibling report)                                                | sibling reports          |
+| 45 | 95 reports with an unharvested §f section (`todo-gate.log` 10:1x; standing backlog)                           | `docs-health` HARVEST    |
 
 A larger list than 25 is a brainstorm, not a commitment list; items 1 to 6 and 7 to 12 are the commitment.
 
@@ -283,13 +286,13 @@ Section f is **deliberately not harvested at authoring time**: you ordered repor
 
 ## Timeline of this session
 
-| Time   | Event                                                                                          |
-| ------ | ---------------------------------------------------------------------------------------------- |
-| 14:11  | Session-start probe; state pinned: SystemNix `575daf79d`, generation 1033, no listener on 8113 |
-| 14:12  | Found: upstream pushed (`origin/master` = `d3305c7`); lock still `ce4abf1`                       |
-| 14:15  | Found: the invoices Gatus check would go red at the next deploy (then still unfixed)             |
-| 14:21  | Answered "Any questions?" with three questions                                                   |
-| 16:01  | Another session starts the deploy that carries my module (log 16-01-45)                          |
-| 16:24  | reports-system starts (PID 952010); backup directory created                                      |
-| 16:54  | Report ordered; found the service live and the registration page open                            |
-| 17:03  | This report                                                                                     |
+| Time  | Event                                                                                          |
+| ----- | ---------------------------------------------------------------------------------------------- |
+| 14:11 | Session-start probe; state pinned: SystemNix `575daf79d`, generation 1033, no listener on 8113 |
+| 14:12 | Found: upstream pushed (`origin/master` = `d3305c7`); lock still `ce4abf1`                     |
+| 14:15 | Found: the invoices Gatus check would go red at the next deploy (then still unfixed)           |
+| 14:21 | Answered "Any questions?" with three questions                                                 |
+| 16:01 | Another session starts the deploy that carries my module (log 16-01-45)                        |
+| 16:24 | reports-system starts (PID 952010); backup directory created                                   |
+| 16:54 | Report ordered; found the service live and the registration page open                          |
+| 17:03 | This report                                                                                    |

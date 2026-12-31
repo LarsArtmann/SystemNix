@@ -28,11 +28,11 @@ echo start; sleep 4; echo "written after the reader left"
 
 The three affected runs, all with the same signature — log stops mid-stream, **no `=== Summary:` line, no switch**:
 
-| run | died inside | duration |
-| --- | --- | --- |
-| 2026-12-11 22:58 | §11 leg 2 (`kitty-go-modules` re-verify) | 2131 s |
-| 2026-12-12 21:23 | §11 leg 2 (`io-surface` re-verify) | 829 s |
-| 2026-12-12 00:10 | §3 (`nix eval` on an eval-broken tree) | 73 s |
+| run              | died inside                              | duration |
+| ---------------- | ---------------------------------------- | -------- |
+| 2026-12-11 22:58 | §11 leg 2 (`kitty-go-modules` re-verify) | 2131 s   |
+| 2026-12-12 21:23 | §11 leg 2 (`io-surface` re-verify)       | 829 s    |
+| 2026-12-12 00:10 | §3 (`nix eval` on an eval-broken tree)   | 73 s     |
 
 **Ruled out by test:** the gate does not mask anything — an eval-broken tree in a worktree exits 1 with a full summary (`105 passed, 6 warnings, 7 failed`), and `nix run .#pre-deploy-check` propagates a gate exit code (rc 2 through `nix run` from `/tmp`).
 

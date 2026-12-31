@@ -36,49 +36,49 @@ Tree at report time: `de738beae` (`git rev-parse --short HEAD`, 2026-11-27 09:47
 
 ## 1. What the live guard did after the last report
 
-| Time | Trip | Paused |
-| ---- | ---- | ------ |
-| 01:33:55 | #13585 | 13 groups |
+| Time     | Trip   | Paused                                                  |
+| -------- | ------ | ------------------------------------------------------- |
+| 01:33:55 | #13585 | 13 groups                                               |
 | 01:40:04 | #13587 | 4 groups, among them pgid 2970, the nix-daemon listener |
-| 01:44:43 | #13589 | 1 group in `system-health-metrics.service` |
-| 01:49:39 | #13591 | 12 groups |
-| 01:54:40 | #13593 | 1 group in `system-health-metrics.service` |
-| 02:07:40 | #13598 | pgid 21131 `session-2525.scope` |
-| 02:31:41 | #13606 | pgid 2886729 `session-3806.scope` |
-| 05:49:43 | #13651 | 3 groups in `system-health-metrics.service` |
-| 06:19:02 | #13659 | pgid 3738951 `session-4617.scope` |
-| 06:23:00 | #13660 | 3 groups in `system-health-metrics.service` |
-| 09:24:42 | #13684 | 3 groups in `nix-daemon.service` |
+| 01:44:43 | #13589 | 1 group in `system-health-metrics.service`              |
+| 01:49:39 | #13591 | 12 groups                                               |
+| 01:54:40 | #13593 | 1 group in `system-health-metrics.service`              |
+| 02:07:40 | #13598 | pgid 21131 `session-2525.scope`                         |
+| 02:31:41 | #13606 | pgid 2886729 `session-3806.scope`                       |
+| 05:49:43 | #13651 | 3 groups in `system-health-metrics.service`             |
+| 06:19:02 | #13659 | pgid 3738951 `session-4617.scope`                       |
+| 06:23:00 | #13660 | 3 groups in `system-health-metrics.service`             |
+| 09:24:42 | #13684 | 3 groups in `nix-daemon.service`                        |
 
 Resume lines: 01:28:54 (12 groups), 02:33:36 (6), 06:50:05 (0). Most paused groups were short-lived build processes that had exited before the cap. Pressure at 09:47: io PSI some avg10 43.5 %, avg60 43.3 %.
 
 ## a) FULLY DONE
 
-| Item | Evidence |
-| ---- | -------- |
+| Item                                                                                                                                     | Evidence                                                                                                                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Guard round 3: per-group stall evidence, robust readers, per-group cap, fsync-only persistence, churn-stop hold window, boot-id identity | VM suite (last night 115 s, this morning 3 min 15 s on HEAD), `guard-sim` 14 of 14 and 4 of 4 on both shapes, eight guard checks |
-| Port into the shared tree; everything committed (last of it at 03:24) | `git log` per file; tree clean at 09:47 |
-| deploy gate and crash census count zone-6 trips | `deploy-pipeline-selftest` (83 assertions), `crash-triage-selftest`, controls |
-| crash-triage: `kdump=` per boot, `throttle_episodes`, default window 6, library in the sandbox | selftest, live run |
-| Evidence pull: control window and three verdicts, pstore section, panic census, `gaps`, scratch leak; library selftest | both selftests green; live pull of boot -1 |
-| Both 2026-11-25 evidence files annotated with measured controls | appended sections |
-| `guard-sim` app with 14 IO-PAUSE scenarios and 4 unit-call legs | app runs on both shapes and against the live script |
-| Docs: runbook, stability lessons, AGENTS routing, kdump doc, FEATURES, CHANGELOG | committed |
-| Harvest of the 00:36, 07:12, 17:13 and 01:10 lists, plus this report's | `TODO_LIST.md`, `docs/todo/{stability,pipeline,storage}.md`; gate clean |
-| Host proof on the candidate tree | toplevel build exit 0, all-systems flake check passed (last night, `708573735` plus my files) |
-| Re-verification on HEAD after a sibling's change | section "Verified this morning" |
+| Port into the shared tree; everything committed (last of it at 03:24)                                                                    | `git log` per file; tree clean at 09:47                                                                                          |
+| deploy gate and crash census count zone-6 trips                                                                                          | `deploy-pipeline-selftest` (83 assertions), `crash-triage-selftest`, controls                                                    |
+| crash-triage: `kdump=` per boot, `throttle_episodes`, default window 6, library in the sandbox                                           | selftest, live run                                                                                                               |
+| Evidence pull: control window and three verdicts, pstore section, panic census, `gaps`, scratch leak; library selftest                   | both selftests green; live pull of boot -1                                                                                       |
+| Both 2026-11-25 evidence files annotated with measured controls                                                                          | appended sections                                                                                                                |
+| `guard-sim` app with 14 IO-PAUSE scenarios and 4 unit-call legs                                                                          | app runs on both shapes and against the live script                                                                              |
+| Docs: runbook, stability lessons, AGENTS routing, kdump doc, FEATURES, CHANGELOG                                                         | committed                                                                                                                        |
+| Harvest of the 00:36, 07:12, 17:13 and 01:10 lists, plus this report's                                                                   | `TODO_LIST.md`, `docs/todo/{stability,pipeline,storage}.md`; gate clean                                                          |
+| Host proof on the candidate tree                                                                                                         | toplevel build exit 0, all-systems flake check passed (last night, `708573735` plus my files)                                    |
+| Re-verification on HEAD after a sibling's change                                                                                         | section "Verified this morning"                                                                                                  |
 
 ## b) PARTIALLY DONE
 
-| Item | Works now | Open |
-| ---- | --------- | ---- |
-| Live hazard | fix in tree, verified on HEAD | not deployed; the listener froze again at 01:40 |
-| Deploy gate | counts every trip-line shape, fixture-tested | derives state from log wording; the class fix (state file) is rowed, not done |
-| Guard VM coverage | five new legs | no evo-x2 shape, no real cgroup filesystem, never through the unit's limits |
-| Per-boot trip count | identity fixed | the running boot's baseline will read 0 after the deploy |
-| Pause state | per-group evidence | one epoch per storm; no pgid check before SIGCONT |
-| Evidence scripts | verdicts, pstore section, census | section 26 fixture test; `kdump-save` identifier unobserved |
-| Reports of this arc | four written, all harvested by rows | their §f tables are not struck inline; the dispositions sit in appended logs |
+| Item                | Works now                                    | Open                                                                          |
+| ------------------- | -------------------------------------------- | ----------------------------------------------------------------------------- |
+| Live hazard         | fix in tree, verified on HEAD                | not deployed; the listener froze again at 01:40                               |
+| Deploy gate         | counts every trip-line shape, fixture-tested | derives state from log wording; the class fix (state file) is rowed, not done |
+| Guard VM coverage   | five new legs                                | no evo-x2 shape, no real cgroup filesystem, never through the unit's limits   |
+| Per-boot trip count | identity fixed                               | the running boot's baseline will read 0 after the deploy                      |
+| Pause state         | per-group evidence                           | one epoch per storm; no pgid check before SIGCONT                             |
+| Evidence scripts    | verdicts, pstore section, census             | section 26 fixture test; `kdump-save` identifier unobserved                   |
+| Reports of this arc | four written, all harvested by rows          | their §f tables are not struck inline; the dispositions sit in appended logs  |
 
 ## c) NOT STARTED
 
@@ -91,28 +91,28 @@ Resume lines: 01:28:54 (12 groups), 02:33:36 (6), 06:50:05 (0). Most paused grou
 
 System level:
 
-| # | What | Severity | State |
-| - | ---- | -------- | ----- |
-| 1 | The pre-fix guard is still live; it froze the nix-daemon listener at 18:52, 23:39, 01:40 and took groups in `nix-daemon.service` again at 09:24 | High: every nix command on the box hangs for up to an hour each time | fixed in tree since 19:04 on 2026-11-26, undeployed for 14 hours |
-| 2 | The deploy gate refuses the deploy that would end the phantom pressure, because of the phantom pressure | Structural | question 1 |
-| 3 | A sibling session force-deployed with `DEPLOY_FORCE_PRESSURE=1` at 23:28 into what the gate itself labelled "REAL I/O storm" (io PSI 43 %, disk busy 100 %); the run died after 68 minutes at "evo-x2 evaluation failed" | Medium: the token ladder exists for exactly this sample | noticed, not diagnosed |
-| 4 | `flake/parts/checks/selftests.nix` did not parse between 17:20 and 18:02 on 2026-11-26; every session's eval failed | High while it lasted | fixed by a sibling (`982934d0a`) |
-| 5 | 92 status reports carry unharvested follow-up sections | Medium: work that exists only in timestamped files | down from 107 overnight; a sibling session is on it |
+| # | What                                                                                                                                                                                                                     | Severity                                                             | State                                                            |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| 1 | The pre-fix guard is still live; it froze the nix-daemon listener at 18:52, 23:39, 01:40 and took groups in `nix-daemon.service` again at 09:24                                                                          | High: every nix command on the box hangs for up to an hour each time | fixed in tree since 19:04 on 2026-11-26, undeployed for 14 hours |
+| 2 | The deploy gate refuses the deploy that would end the phantom pressure, because of the phantom pressure                                                                                                                  | Structural                                                           | question 1                                                       |
+| 3 | A sibling session force-deployed with `DEPLOY_FORCE_PRESSURE=1` at 23:28 into what the gate itself labelled "REAL I/O storm" (io PSI 43 %, disk busy 100 %); the run died after 68 minutes at "evo-x2 evaluation failed" | Medium: the token ladder exists for exactly this sample              | noticed, not diagnosed                                           |
+| 4 | `flake/parts/checks/selftests.nix` did not parse between 17:20 and 18:02 on 2026-11-26; every session's eval failed                                                                                                      | High while it lasted                                                 | fixed by a sibling (`982934d0a`)                                 |
+| 5 | 92 status reports carry unharvested follow-up sections                                                                                                                                                                   | Medium: work that exists only in timestamped files                   | down from 107 overnight; a sibling session is on it              |
 
 My own errors, in order of cost:
 
-| # | Error | Cost | Fix forward |
-| - | ----- | ---- | ----------- |
-| 1 | I never told you at 19:05 that the fix was in the tree and the deploy needed your token. My turn ended on the port's tool result | the hazard ran on for 14 hours; you could have deployed in the evening | when a fix is verified, say so and ask for the token before anything else |
-| 2 | At 23:40 the first line of my build job was `TNsl`: the daemon was stopped under me. I read the line 48 minutes later | 48 minutes of wall time; every session's nix hung until 00:27 | read the first line of every job output before waiting on the job |
-| 3 | I released the frozen listener by hand once (17:45) and then let the same event pass four times without acting (18:52 while I was off, 23:39, 01:40, 09:24) | inconsistent handling of one hazard | question 2 asks for the rule |
-| 4 | I fixed the deploy gate's grep and tested it, but the root cause is a gate that reads log wording while the guard writes a state file for exactly this purpose | the next wording change blinds the gate again | row "deploy.sh trip-recency: read the guard's last-trip state file" |
-| 5 | I wired a flake app to a script before the script was tracked, while a sibling's commit hook was evaluating the same tree | about 6 minutes in which any eval forcing `apps` failed for everyone | track first, wire second |
-| 6 | My first vanish control passed on the broken build because every vanisher was dead before the guard read | about an hour | write the control against the broken build first |
-| 7 | Harnesses ran before they were sound (missing function, unbound variables, no exit trap): failed runs left stopped sleepers and writers behind | about 20 minutes | trap the cleanup; run once against a known answer before trusting a verdict |
-| 8 | Shell one-liners: a mis-indented loop overwrote a worktree file with the patch's own source; a `''` inside a Nix string; an orphan `sleep 300`; `$!` returned `g1` | minutes each, all contained | harness code goes into script files; two quotes never inside a Nix indented string |
-| 9 | I wrote four reports with append-only harvest logs and struck none of their §f rows inline | a reader scanning those tables sees about 110 open-looking rows | inline pass with the annotate tool, dry-run first |
-| 10 | I did not re-verify after a sibling changed the guard module at 02:42; I found it at report time because a store path differed | none this time: the re-run passed | re-run the sim when the module's last commit is not mine |
+| #  | Error                                                                                                                                                              | Cost                                                                   | Fix forward                                                                        |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1  | I never told you at 19:05 that the fix was in the tree and the deploy needed your token. My turn ended on the port's tool result                                   | the hazard ran on for 14 hours; you could have deployed in the evening | when a fix is verified, say so and ask for the token before anything else          |
+| 2  | At 23:40 the first line of my build job was `TNsl`: the daemon was stopped under me. I read the line 48 minutes later                                              | 48 minutes of wall time; every session's nix hung until 00:27          | read the first line of every job output before waiting on the job                  |
+| 3  | I released the frozen listener by hand once (17:45) and then let the same event pass four times without acting (18:52 while I was off, 23:39, 01:40, 09:24)        | inconsistent handling of one hazard                                    | question 2 asks for the rule                                                       |
+| 4  | I fixed the deploy gate's grep and tested it, but the root cause is a gate that reads log wording while the guard writes a state file for exactly this purpose     | the next wording change blinds the gate again                          | row "deploy.sh trip-recency: read the guard's last-trip state file"                |
+| 5  | I wired a flake app to a script before the script was tracked, while a sibling's commit hook was evaluating the same tree                                          | about 6 minutes in which any eval forcing `apps` failed for everyone   | track first, wire second                                                           |
+| 6  | My first vanish control passed on the broken build because every vanisher was dead before the guard read                                                           | about an hour                                                          | write the control against the broken build first                                   |
+| 7  | Harnesses ran before they were sound (missing function, unbound variables, no exit trap): failed runs left stopped sleepers and writers behind                     | about 20 minutes                                                       | trap the cleanup; run once against a known answer before trusting a verdict        |
+| 8  | Shell one-liners: a mis-indented loop overwrote a worktree file with the patch's own source; a `''` inside a Nix string; an orphan `sleep 300`; `$!` returned `g1` | minutes each, all contained                                            | harness code goes into script files; two quotes never inside a Nix indented string |
+| 9  | I wrote four reports with append-only harvest logs and struck none of their §f rows inline                                                                         | a reader scanning those tables sees about 110 open-looking rows        | inline pass with the annotate tool, dry-run first                                  |
+| 10 | I did not re-verify after a sibling changed the guard module at 02:42; I found it at report time because a store path differed                                     | none this time: the re-run passed                                      | re-run the sim when the module's last commit is not mine                           |
 
 ## Self-review
 
@@ -177,59 +177,59 @@ My own errors, in order of cost:
 
 ## e) WHAT WE SHOULD IMPROVE
 
-| Pattern | Impact | Fix |
-| ------- | ------ | --- |
-| A gate that infers state from log text | four weeks of blind gating | read the producer's state file; keep the log as a cross-check |
-| One fact, three definitions | the next wording change blinds two consumers | one shared census function or fixture; the producer's runbook names its consumers |
-| A report that ends a turn without the one sentence the owner needs | 14 hours of a known hazard | when a fix is verified, the next output is the ask |
-| Tests that never meet the real constraints | limits and thresholds unproven | a VM leg through the unit; an `IO-STALL` line to calibrate from |
-| Selftests nobody builds | a red check for half a day | a CI path for the script-fixture selftests (existing row) |
-| Follow-up lists without inline verdicts | about 110 open-looking rows in four reports | strike inline with the annotate tool at harvest time |
+| Pattern                                                            | Impact                                       | Fix                                                                               |
+| ------------------------------------------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------- |
+| A gate that infers state from log text                             | four weeks of blind gating                   | read the producer's state file; keep the log as a cross-check                     |
+| One fact, three definitions                                        | the next wording change blinds two consumers | one shared census function or fixture; the producer's runbook names its consumers |
+| A report that ends a turn without the one sentence the owner needs | 14 hours of a known hazard                   | when a fix is verified, the next output is the ask                                |
+| Tests that never meet the real constraints                         | limits and thresholds unproven               | a VM leg through the unit; an `IO-STALL` line to calibrate from                   |
+| Selftests nobody builds                                            | a red check for half a day                   | a CI path for the script-fixture selftests (existing row)                         |
+| Follow-up lists without inline verdicts                            | about 110 open-looking rows in four reports  | strike inline with the annotate tool at harvest time                              |
 
 ## f) Up to 50 things to get done next (ranked; "row" names where it lives)
 
-| # | Task | Impact | Effort | Tag | Row |
-| - | ---- | ------ | ------ | --- | --- |
-| 1 | Deploy the tree with the explicit token, restart every ghostty window, verify the storm ends | Critical | M | [blocked:user] | library "Deploy the guard round-3 tree..." |
-| 2 | Reboot after pre-reboot-check section 12, then one deliberate crash | Critical | M | [blocked:user] | "Make kdump capture one cut" |
-| 3 | Decide whether the phantom-pressure class passes the gates with a documented `=1` | High | S | [decision] | "Pressure-gate phantom auto-classification" |
-| 4 | deploy.sh trip-recency from the guard's `last-trip` state file | High | S | [ready] | new queue row |
-| 5 | Calibrate the stall bar: `IO-STALL` line with the movers' `D k/n` and the walk duration at every trip | High | S | [ready] | new queue row |
-| 6 | Rule for agents releasing a frozen bystander by hand, plus a `guard-release` script that checks the pause file and the cgroup | High | S | [decision] | none until answered (question 2) |
-| 7 | Guard VM leg for the evo-x2 shape, a real-cgroup pause, and a run through the unit's limits | Medium | M | [ready] | queue row, leg appended today |
-| 8 | Pause state: one epoch per group, pgid and cgroup check before SIGCONT | Medium | S | [ready] | new queue row |
-| 9 | Reconstruct `trips_this_boot` for the running boot from `trip-history` at the first run after the deploy | Low | S | [ready] | idea, no row |
-| 10 | Metrics for the pause selection (skipped for TTY, skipped as unstalled, capped, stall-hit histogram) | Medium | S | [ready] | idea, no row |
-| 11 | Zone-6 corroboration: discount S-state io_uring waiters or rank by `io.pressure` | Medium | M | [decision] | library row |
-| 12 | `llama-embeddings.service` in `ioPause.cgroupPatterns` | Medium | - | [decision] | library row |
-| 13 | Policy for raw `nh os switch` outside `deploy.sh` | High | S | [decision] | existing row |
-| 14 | `kernel.hung_task_panic`: keep 1 or relax | Medium | - | [decision] | library row |
-| 15 | Extreme-band veto on disk saturation alone (23:28 sample: PSI 43 %, disk 100 %, forced with `=1`) | Medium | S | [decision] | idea, no row |
-| 16 | `system-health-metrics` in the patterns: after the deploy confirm it is paused only when its reader is really stalled | Low | S | [watch] | idea, no row |
-| 17 | Post-deploy section 26: fixture test and a failing exit code | Medium | S | [ready] | queue row |
-| 18 | crash-triage: one journal read per boot, label the running boot RUNNING | Medium | S | [ready] | new queue row |
-| 19 | Guard round-3 doc tail (NOW bullet, domain terms, option description, `$!` trap, formatter pass) | Low | S | [ready] | new queue row |
-| 20 | Inline verdicts for the §f tables of the four reports of this arc | Medium | M | [ready] | idea, no row (docs-health ANNOTATE, dry-run first) |
-| 21 | Run the docs-gates battery once over the corpus | Low | S | [ready] | covered by "106 follow-up reports are harvested by nobody" |
-| 22 | Guard VM-test scenarios for the IO-PAUSE DISARMED counter | Medium | M | [ready] | existing queue row |
-| 23 | sev1-escalation VM leg for the DISARMED title | Medium | M | [ready] | existing queue row |
-| 24 | CI execution path for the script-fixture selftests (now including `pstore-records-selftest` and `guard-sim`) | Medium | M | [ready] | existing queue row |
-| 25 | First execution of the sev1 VM leg and the script selftests through `nix flake check` | Low | S | [ready] | existing queue row |
-| 26 | Boot-census line in `boot-evidence-pull.sh` (whole-boot SIGSEGV count) | Low | S | [ready] | existing queue row |
-| 27 | `part_range=0..0` printed for zero records in `pstore-records.sh` | Low | S | [ready] | idea, no row |
-| 28 | The library's `\uXXXX` decoding needs a UTF-8 locale | Low | S | [ready] | idea, no row |
-| 29 | Verify the `kdump-save` journal identifier after the first real capture boot | Low | S | [blocked:user] | kdump row |
-| 30 | Delegate kdump-capture-path to nixos-modules once it booted once on the host | Low | S | [blocked:user] | library row |
-| 31 | Three cross-project lessons for crush-config | Low | S | [blocked:user] | library row |
-| 32 | Root btrfs fully chunked: inventory, then `balance -dusage=10`, or accept | Medium | M | [blocked:user] | storage row |
-| 33 | The 10:56 compile burst of cut 2: owner input, then close | Low | S | [blocked:user] | library row |
-| 34 | Remove the stale `boot-epoch` state file on the new guard's first run | Low | S | [ready] | fold into row 5 or 8 |
-| 35 | Session-start probe: one line "live guard fails N of 14 scenarios" (0 after the deploy) | Medium | S | [ready] | idea, no row |
-| 36 | One shared line-shape fixture for the guard's tests and both journal consumers | Medium | S | [ready] | fold into row 4 |
-| 37 | The sibling deploy of 23:28 to 00:36 (exit 1, "evo-x2 evaluation failed" after 68 minutes): find the real error | Medium | S | [ready] | noticed, not mine, no row |
-| 38 | Make "parse in the same command as the edit" mechanical for eval-forced files | Medium | S | [ready] | idea, no row |
-| 39 | Trash the session cache's uncited bulk (`boot-2.log` 197 MB, `metrics-boot1.tsv` 157 MB) once no report cites it | Low | S | [ready] | idea, no row |
-| 40 | After the deploy `load_bearing` works for the first time: decide the notify tier for a real load-bearing boot | Low | - | [decision] | "Gatus mid-band per-boot guard-trip early-warning flip" |
+| #  | Task                                                                                                                          | Impact   | Effort | Tag            | Row                                                        |
+| -- | ----------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | -------------- | ---------------------------------------------------------- |
+| 1  | Deploy the tree with the explicit token, restart every ghostty window, verify the storm ends                                  | Critical | M      | [blocked:user] | library "Deploy the guard round-3 tree..."                 |
+| 2  | Reboot after pre-reboot-check section 12, then one deliberate crash                                                           | Critical | M      | [blocked:user] | "Make kdump capture one cut"                               |
+| 3  | Decide whether the phantom-pressure class passes the gates with a documented `=1`                                             | High     | S      | [decision]     | "Pressure-gate phantom auto-classification"                |
+| 4  | deploy.sh trip-recency from the guard's `last-trip` state file                                                                | High     | S      | [ready]        | new queue row                                              |
+| 5  | Calibrate the stall bar: `IO-STALL` line with the movers' `D k/n` and the walk duration at every trip                         | High     | S      | [ready]        | new queue row                                              |
+| 6  | Rule for agents releasing a frozen bystander by hand, plus a `guard-release` script that checks the pause file and the cgroup | High     | S      | [decision]     | none until answered (question 2)                           |
+| 7  | Guard VM leg for the evo-x2 shape, a real-cgroup pause, and a run through the unit's limits                                   | Medium   | M      | [ready]        | queue row, leg appended today                              |
+| 8  | Pause state: one epoch per group, pgid and cgroup check before SIGCONT                                                        | Medium   | S      | [ready]        | new queue row                                              |
+| 9  | Reconstruct `trips_this_boot` for the running boot from `trip-history` at the first run after the deploy                      | Low      | S      | [ready]        | idea, no row                                               |
+| 10 | Metrics for the pause selection (skipped for TTY, skipped as unstalled, capped, stall-hit histogram)                          | Medium   | S      | [ready]        | idea, no row                                               |
+| 11 | Zone-6 corroboration: discount S-state io_uring waiters or rank by `io.pressure`                                              | Medium   | M      | [decision]     | library row                                                |
+| 12 | `llama-embeddings.service` in `ioPause.cgroupPatterns`                                                                        | Medium   | -      | [decision]     | library row                                                |
+| 13 | Policy for raw `nh os switch` outside `deploy.sh`                                                                             | High     | S      | [decision]     | existing row                                               |
+| 14 | `kernel.hung_task_panic`: keep 1 or relax                                                                                     | Medium   | -      | [decision]     | library row                                                |
+| 15 | Extreme-band veto on disk saturation alone (23:28 sample: PSI 43 %, disk 100 %, forced with `=1`)                             | Medium   | S      | [decision]     | idea, no row                                               |
+| 16 | `system-health-metrics` in the patterns: after the deploy confirm it is paused only when its reader is really stalled         | Low      | S      | [watch]        | idea, no row                                               |
+| 17 | Post-deploy section 26: fixture test and a failing exit code                                                                  | Medium   | S      | [ready]        | queue row                                                  |
+| 18 | crash-triage: one journal read per boot, label the running boot RUNNING                                                       | Medium   | S      | [ready]        | new queue row                                              |
+| 19 | Guard round-3 doc tail (NOW bullet, domain terms, option description, `$!` trap, formatter pass)                              | Low      | S      | [ready]        | new queue row                                              |
+| 20 | Inline verdicts for the §f tables of the four reports of this arc                                                             | Medium   | M      | [ready]        | idea, no row (docs-health ANNOTATE, dry-run first)         |
+| 21 | Run the docs-gates battery once over the corpus                                                                               | Low      | S      | [ready]        | covered by "106 follow-up reports are harvested by nobody" |
+| 22 | Guard VM-test scenarios for the IO-PAUSE DISARMED counter                                                                     | Medium   | M      | [ready]        | existing queue row                                         |
+| 23 | sev1-escalation VM leg for the DISARMED title                                                                                 | Medium   | M      | [ready]        | existing queue row                                         |
+| 24 | CI execution path for the script-fixture selftests (now including `pstore-records-selftest` and `guard-sim`)                  | Medium   | M      | [ready]        | existing queue row                                         |
+| 25 | First execution of the sev1 VM leg and the script selftests through `nix flake check`                                         | Low      | S      | [ready]        | existing queue row                                         |
+| 26 | Boot-census line in `boot-evidence-pull.sh` (whole-boot SIGSEGV count)                                                        | Low      | S      | [ready]        | existing queue row                                         |
+| 27 | `part_range=0..0` printed for zero records in `pstore-records.sh`                                                             | Low      | S      | [ready]        | idea, no row                                               |
+| 28 | The library's `\uXXXX` decoding needs a UTF-8 locale                                                                          | Low      | S      | [ready]        | idea, no row                                               |
+| 29 | Verify the `kdump-save` journal identifier after the first real capture boot                                                  | Low      | S      | [blocked:user] | kdump row                                                  |
+| 30 | Delegate kdump-capture-path to nixos-modules once it booted once on the host                                                  | Low      | S      | [blocked:user] | library row                                                |
+| 31 | Three cross-project lessons for crush-config                                                                                  | Low      | S      | [blocked:user] | library row                                                |
+| 32 | Root btrfs fully chunked: inventory, then `balance -dusage=10`, or accept                                                     | Medium   | M      | [blocked:user] | storage row                                                |
+| 33 | The 10:56 compile burst of cut 2: owner input, then close                                                                     | Low      | S      | [blocked:user] | library row                                                |
+| 34 | Remove the stale `boot-epoch` state file on the new guard's first run                                                         | Low      | S      | [ready]        | fold into row 5 or 8                                       |
+| 35 | Session-start probe: one line "live guard fails N of 14 scenarios" (0 after the deploy)                                       | Medium   | S      | [ready]        | idea, no row                                               |
+| 36 | One shared line-shape fixture for the guard's tests and both journal consumers                                                | Medium   | S      | [ready]        | fold into row 4                                            |
+| 37 | The sibling deploy of 23:28 to 00:36 (exit 1, "evo-x2 evaluation failed" after 68 minutes): find the real error               | Medium   | S      | [ready]        | noticed, not mine, no row                                  |
+| 38 | Make "parse in the same command as the edit" mechanical for eval-forced files                                                 | Medium   | S      | [ready]        | idea, no row                                               |
+| 39 | Trash the session cache's uncited bulk (`boot-2.log` 197 MB, `metrics-boot1.tsv` 157 MB) once no report cites it              | Low      | S      | [ready]        | idea, no row                                               |
+| 40 | After the deploy `load_bearing` works for the first time: decide the notify tier for a real load-bearing boot                 | Low      | -      | [decision]     | "Gatus mid-band per-boot guard-trip early-warning flip"    |
 
 ## g) Questions I can not answer myself
 

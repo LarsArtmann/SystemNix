@@ -27,13 +27,13 @@
 
 **The window, from its task records** (all times CET):
 
-| Task | What it was | Completed | Closed with |
-| --- | --- | --- | --- |
-| `000001a26af0d945b16e0883891a00000000` | the five-row services batch of 2026-12-12 to 12-14, titled by its first row, the rpi3-dns .53 failover drill | 2026-12-14 18:17:05 | a preflight pass, zero cost |
-| `000001a29396a275fac9fc10c7b100000000` | the five-item services batch of 2026-12-20, titled "PMA: commit-failure + journald-staleness Gatus checks" | 2026-12-22 04:18:31 | a finished run, 27.12 dollars, 234,211 prompt tokens, 929 messages |
-| `000001a2981f1f66e3d6b87839ea00000000` | the Gatus page "Productivity/Overview vHost" (a regression task, priority 150) | 2026-12-22 05:30:12 | a finished run, 11.23 dollars, 261,033 prompt tokens, 389 messages |
-| `000001a29c0509d6896b3c1d61a800000000` | review finding on the batch of 2026-12-20: the postfix bounce-metric row | 2026-12-22 06:01:50 | a preflight pass, zero cost |
-| `000001a29c050a38b0fa19982eb200000000` | review finding on the same batch: the journald-staleness runbook | 2026-12-22 06:34:08 | a preflight pass, zero cost |
+| Task                                   | What it was                                                                                                  | Completed           | Closed with                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------ |
+| `000001a26af0d945b16e0883891a00000000` | the five-row services batch of 2026-12-12 to 12-14, titled by its first row, the rpi3-dns .53 failover drill | 2026-12-14 18:17:05 | a preflight pass, zero cost                                        |
+| `000001a29396a275fac9fc10c7b100000000` | the five-item services batch of 2026-12-20, titled "PMA: commit-failure + journald-staleness Gatus checks"   | 2026-12-22 04:18:31 | a finished run, 27.12 dollars, 234,211 prompt tokens, 929 messages |
+| `000001a2981f1f66e3d6b87839ea00000000` | the Gatus page "Productivity/Overview vHost" (a regression task, priority 150)                               | 2026-12-22 05:30:12 | a finished run, 11.23 dollars, 261,033 prompt tokens, 389 messages |
+| `000001a29c0509d6896b3c1d61a800000000` | review finding on the batch of 2026-12-20: the postfix bounce-metric row                                     | 2026-12-22 06:01:50 | a preflight pass, zero cost                                        |
+| `000001a29c050a38b0fa19982eb200000000` | review finding on the same batch: the journald-staleness runbook                                             | 2026-12-22 06:34:08 | a preflight pass, zero cost                                        |
 
 The window's span by these dates is 2026-12-14 18:17:05 to 2026-12-22 06:34:08.
 

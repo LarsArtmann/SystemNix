@@ -6,12 +6,12 @@ Daily collector over the user's crush session DBs (`~/.local/share/crush/.crush`
 
 ## What it serves
 
-| Route          | Auth                    | What                                                                                  |
-| -------------- | ----------------------- | ------------------------------------------------------------------------------------- |
-| `/`            | forward-auth / open LAN | Report dashboard                                                                      |
+| Route          | Auth                    | What                                                                                                              |
+| -------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `/`            | forward-auth / open LAN | Report dashboard                                                                                                  |
 | `/chat`        | forward-auth / open LAN | Conversational assistant grounded in the collected days (needs the LLM key; 404 when chat is disabled or unkeyed) |
-| `/api/health`  | none (loopback)         | Gatus "Crush Daily" (5m, 200 + <1s)                                                   |
-| `/api/reports` | forward-auth / open LAN | JSON report list (deploy smoke probes it — pass `--compressed`, the API answers gzip) |
+| `/api/health`  | none (loopback)         | Gatus "Crush Daily" (5m, 200 + <1s)                                                                               |
+| `/api/reports` | forward-auth / open LAN | JSON report list (deploy smoke probes it — pass `--compressed`, the API answers gzip)                             |
 
 ## Ops
 

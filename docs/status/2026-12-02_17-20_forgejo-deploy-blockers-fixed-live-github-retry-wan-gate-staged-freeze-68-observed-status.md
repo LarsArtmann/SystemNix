@@ -6,13 +6,13 @@
 
 ## Verdict
 
-| Question | Answer | Evidence |
-| -------- | ------ | -------- |
-| Why was the deploy blocked? | Two causes, both fixed: (1) pre-deploy §16 read a healthy icon pack as "not wired" because its second `nix eval` failed and was swallowed as `[]`; (2) `forgejo-back-pull` failed shellcheck in the toplevel build | §16: `nix eval` of the unit shows `PAP_ICONS_DIR=/nix/store/prcnk58l…-papdashboard-icons`; shellcheck: 2× SC2155, 1× SC2295, 2× SC2261 in the owner's paste |
-| Is it deployed? | Yes, by another session: `2026-12-02_13-20-20.log` deployed `ad2a54592` (exit 0 at 13:48:22) → gen-1039. The new units are live and working | `/etc/systemd/system` lists `forgejo-back-pull.*` and `forgejo-commit-graph-lock-clean.*`; profile anchor YES |
-| Does Forgejo sync both ways now? | Yes for the repos that have a GitHub twin: the 3 repos that had no push mirror got one and synced; back-pull reports 44/44 in sync every 10 min | API: push mirrors with `last_update` 13:42–13:59, `last_error` empty; journal 14:58, 15:08, 15:18, 15:29 |
-| What still fails? | `forgejo-github-sync` dies on every transient GitHub blip (exit 6 at 12:35, exit 35 at 14:47 and 16:47) | journal: `Main process exited … status=35` 29 s after the first listing call |
-| What did I stage? | A retrying GitHub GET (8 call sites, 4 scripts) and a table-driven gate audit with a new `-wait-wan` floor — in the worktree `~/.cache/deploy-fix/wt` only | `git -C ~/.cache/deploy-fix/wt status --short` shows 2 modified files |
+| Question                         | Answer                                                                                                                                                                                                             | Evidence                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Why was the deploy blocked?      | Two causes, both fixed: (1) pre-deploy §16 read a healthy icon pack as "not wired" because its second `nix eval` failed and was swallowed as `[]`; (2) `forgejo-back-pull` failed shellcheck in the toplevel build | §16: `nix eval` of the unit shows `PAP_ICONS_DIR=/nix/store/prcnk58l…-papdashboard-icons`; shellcheck: 2× SC2155, 1× SC2295, 2× SC2261 in the owner's paste |
+| Is it deployed?                  | Yes, by another session: `2026-12-02_13-20-20.log` deployed `ad2a54592` (exit 0 at 13:48:22) → gen-1039. The new units are live and working                                                                        | `/etc/systemd/system` lists `forgejo-back-pull.*` and `forgejo-commit-graph-lock-clean.*`; profile anchor YES                                               |
+| Does Forgejo sync both ways now? | Yes for the repos that have a GitHub twin: the 3 repos that had no push mirror got one and synced; back-pull reports 44/44 in sync every 10 min                                                                    | API: push mirrors with `last_update` 13:42–13:59, `last_error` empty; journal 14:58, 15:08, 15:18, 15:29                                                    |
+| What still fails?                | `forgejo-github-sync` dies on every transient GitHub blip (exit 6 at 12:35, exit 35 at 14:47 and 16:47)                                                                                                            | journal: `Main process exited … status=35` 29 s after the first listing call                                                                                |
+| What did I stage?                | A retrying GitHub GET (8 call sites, 4 scripts) and a table-driven gate audit with a new `-wait-wan` floor — in the worktree `~/.cache/deploy-fix/wt` only                                                         | `git -C ~/.cache/deploy-fix/wt status --short` shows 2 modified files                                                                                       |
 
 ## a) Fully done
 
@@ -26,12 +26,12 @@
    - `forgejo-github-sync` 11:34 run: `480 repos processed (419 user + 61 org), 0 failed` — the 10:46 prediction ("Already mirrored: lars/nixpkgs, goes green") is verified.
 4. **Root cause of the recurring `forgejo-github-sync` failures** (error class 1 of the 10:46 report, now mechanism-level): `writeShellApplication` sets `errexit`, and `response=$(curl -s …)` on the FIRST GitHub listing propagates curl's exit code out of the script, skipping every later phase and paging. Timeline from `journalctl -u forgejo-github-sync --since 10:40` (captured once to `~/.cache/forgejo-fix/sync-full.txt`, 2589 lines):
 
-   | run | outcome |
-   | --- | --- |
-   | 10:45 | `✗ Failed (HTTP 500): lars/nixpkgs` → 1 failed (my 10:4x re-migrate backfire) |
-   | 11:34, 13:34, 13:46, 15:47 | green, 0 failed |
-   | 12:35 | `status=6` (curl: could not resolve host) |
-   | 14:47, 16:47 | `status=35` (curl: SSL connect error) |
+   | run                        | outcome                                                                       |
+   | -------------------------- | ----------------------------------------------------------------------------- |
+   | 10:45                      | `✗ Failed (HTTP 500): lars/nixpkgs` → 1 failed (my 10:4x re-migrate backfire) |
+   | 11:34, 13:34, 13:46, 15:47 | green, 0 failed                                                               |
+   | 12:35                      | `status=6` (curl: could not resolve host)                                     |
+   | 14:47, 16:47               | `status=35` (curl: SSL connect error)                                         |
 
    The 14:47 case is the boot window: dnsblockd needed **272 s** to listen after the 14:41:43 boot (`DNS server initialized` at 14:46:28, `All authoritative servers failed` at 14:46:30, DoT forwarder `dial tcp 1.1.1.1:853: i/o timeout`); the sync started 13 s later at 14:46:42. The unit has no start gate at all (the `forgejoDnsGate` at `forgejo.nix:1207` belongs to `forgejo-oidc-setup`).
 5. **Staged E1 — retrying GitHub GET** (worktree only, `modules/nixos/services/_forgejo-scripts.nix`, parses OK, shellcheck clean): a `ghFetchPrelude` binding in the `let` block defining `gh_fetch <url>` (5 tries, backoff 5→10→20→40→60 s, `--connect-timeout 15 --max-time 120`, env `FORGEJO_NET_TRIES` / `FORGEJO_NET_BACKOFF`), prepended to `forgejo-mirror-github`, `forgejo-reconcile-mirrors`, `forgejo-avatar-sync`, `forgejo-mirror-starred`; 8 listing call sites switched. Left alone on purpose: the avatar script's `/user` call, which is warn-only by design. Behaviour-tested with a stub curl: 2 failures then success → body returned, rc 0; unrelenting failure → `Error: GitHub API GET failed 2 time(s) (curl exit 6)`, rc 1.

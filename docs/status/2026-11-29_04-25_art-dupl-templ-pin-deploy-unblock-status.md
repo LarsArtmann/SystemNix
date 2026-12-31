@@ -55,7 +55,7 @@ Everything else in the 19-failure tree was cascade.
 
 1. **Two wasted FOD probe cycles on an invisible file.** I created `tools.go` and probed the vendorHash BEFORE `git add` — untracked files are invisible to flake eval of a git tree, so the probes evaluated a source without tools.go, "got" a hash that described the wrong graph, and one of those kept hollow outputs that later read as a green check. The repo's AGENTS.md documents the untracked-file-makes-eval-lie class in the very file I was working under. **Staging before the first probe would have saved ~20 minutes and a whole confounded diagnosis branch.**
 2. **The hollow-FOD trap bit me twice before I recognized it.** (a) A failed FOD probe's output stayed valid in the store and the next check "passed" without building; (b) two drvs differing only in the specified vendorHash share the same FOD output path, so baking the hash without `nix-store --delete` first verifies nothing. I deleted-and-rebuilt only after the package build failed against a zip-less cache; the delete-first-then-verify discipline should have been reflexive (it is in AGENTS.md §11/2026-11-28 doctrine).
-3. **Ran a gated commit that builds the toplevel in the churning shared tree.** The lock-build gate's rc=102 death was the *predictable* outcome — AGENTS.md's 2026-11-28 entry says exactly this and prescribes the detached-worktree proof, which I had queued for AFTER the commit instead of BEFORE. The right order: prove in a frozen worktree at HEAD, then commit, then deploy.
+3. **Ran a gated commit that builds the toplevel in the churning shared tree.** The lock-build gate's rc=102 death was the _predictable_ outcome — AGENTS.md's 2026-11-28 entry says exactly this and prescribes the detached-worktree proof, which I had queued for AFTER the commit instead of BEFORE. The right order: prove in a frozen worktree at HEAD, then commit, then deploy.
 4. **Started editing another session's file (llama-chat.nix) without an upfront flag.** The decision was defensible (shared gate, 13 h stable, mechanical fix) and I documented intent in the commit message — but the user-facing flag came only in this report. Discipline says flag immediately when touching work I didn't author. Also, the fix was subsequently reworked by the owning session anyway (`1cc243a18` touches llama-chat.nix; line 387 is now entirely different code), so the edit's lifetime was ~2 h.
 5. **`rg -rn` hook trips ×2** (the replace-vs-recursive trap, third strike documented repo-wide) and **one wrong python lock-parse twice** (`root['inputs']` traversal) — small, but each cost a round trip; the lock-parse bug repeated after I'd already hit it once in-session.
 
@@ -71,6 +71,7 @@ Everything else in the 19-failure tree was cascade.
 ## f) NEXT (up to 50, grounded in what this session touched and saw)
 
 **Deploy chain (the actual ask, highest priority):**
+
 1. Re-run `scripts/session-start-probe.sh`; confirm `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` is green at current HEAD (04:25 tree) — if eval is red, fix THAT first (CI's 18:57 flake-check failure is unexplained).
 2. Frozen detached worktree at HEAD → `nix build …toplevel --keep-going` → enumerate ALL stale FODs in one pass (the 47-min run's survivors may hold more than art-dupl; the 44-node blanket wave re-exposed three of five repairs once already).
 3. Check for a live deploy flock holder before anything (`pgrep -f 'bin/deploy'`, newest deploy log without an exit line).
@@ -115,7 +116,7 @@ Everything else in the 19-failure tree was cascade.
 ## g) QUESTIONS (cannot self-answer)
 
 1. **Is the deploy mine to finish, or is a parallel session already driving it?** Four attempts landed after mine (16:01–17:40) and a `docs/status/tasks/` file is being actively edited right now (03:59 task). If someone else is on it, I'd duplicate a 47-minute build cycle; if not, I'd run the frozen-worktree proof + quiescent deploy at current HEAD immediately.
-2. **Was the 17:40 memory-emergency-guard storm (6 trips/60 min) an expected workload** (e.g. the llama-chat iGPU soak or a parallel session's big builds), or an incident to classify per the stability runbook before any re-deploy? Actor attribution is researchable, but whether it was *expected* is owner knowledge.
+2. **Was the 17:40 memory-emergency-guard storm (6 trips/60 min) an expected workload** (e.g. the llama-chat iGPU soak or a parallel session's big builds), or an incident to classify per the stability runbook before any re-deploy? Actor attribution is researchable, but whether it was _expected_ is owner knowledge.
 3. **Should the `go run github.com/a-h/templ/cmd/templ generate` pattern be promoted as the fleet standard** for all LarsArtmann Go+templ repos (dnsblockd, templ-components consumers), or do you want per-repo judgment calls? I can draft the upstream rows either way — but the standard-vs-case-by-case call is yours.
 
 ---

@@ -29,8 +29,8 @@ VERIFIED this run, with the command:
   seeded from the host cache, proxies blocked), all exit 0: glm-5.4 large with
   no flag and with `--think` = enabled + max, `--reasoning-effort high` /
   `low` = high / low, glm-5.4 small = absent / absent, glm-5.3 large = enabled
-  + max, glm-5.2 large = enabled + xhigh, glm-5.3-flash large = enabled + max
-  and small = absent / absent (logs `~/.cache/glm54-catwalk/w3-*.log`).
+  - max, glm-5.2 large = enabled + xhigh, glm-5.3-flash large = enabled + max
+    and small = absent / absent (logs `~/.cache/glm54-catwalk/w3-*.log`).
 - Harness legs m9, m10, m11 (`CRUSH_WIRE_CAPTURE_CATALOG_SEED` = none / a cache
   without z.ai glm-5.4 / the host cache): m9 exit 1 with "no provider cache in
   the scratch data dir", m10 exit 1 with "provider zai has no glm-5.4 (it is
@@ -75,7 +75,7 @@ and `scripts/post-deploy-check.sh` against the new record.
   asserted the line's text. Finish a doc batch without a throwaway pair: one
   junk no-op pair aborted the whole batch and cost a re-run.
 - **Still to improve.** The SystemNix index now holds my six files STAGED
-  (`M ` in `git status --short`, 18:33) alongside another session's pim-sync
+  (`M` in `git status --short`, 18:33) alongside another session's pim-sync
   report; I did not stage them, so a parallel session's `git add` swept them
   in, and that session's next plain `git commit` would carry my files under
   its message. I left the index alone because the staged state is not mine to
@@ -201,28 +201,28 @@ and `scripts/post-deploy-check.sh` against the new record.
 
 ## f) Next items (routed; the first five are the path to live)
 
-| # | Item | Where it lives | State |
-| - | ---- | -------------- | ----- |
-| 1 | Commit the eight crush-config files by pathspec | crush-config working tree | owner order |
-| 2 | Commit the six SystemNix files by pathspec (they are staged with a foreign report) | SystemNix index | owner order |
-| 3 | Run `tests/test-crush-config.nix` + `scripts/crush-rc-test.sh --override-input crush-config path:...` | crush-config `TODO_LIST.md` row "Run the SystemNix consumer test before any lock bump" | open |
-| 4 | Push crush-config; `nix flake update crush-config` in SystemNix (verify the lock rev moved) | SystemNix deploy row | open |
-| 5 | Deploy, then battery (a) to (f) | `docs/todo/services.md` "Deploy the crush GLM-5.4 + `--think` wave" | [blocked:deploy] |
-| 6 | Repeat the nine wire captures on the ported tree | `docs/testing.md` "Wire capture" | open |
-| 7 | Full `nix flake check` on the final crush-config tree | crush-config | open |
-| 8 | Read the `hook-fixtures` speed-leg exit 2; retry or downgrade it | crush-config `hooks/rm-recursive-guard.sh` matrix | open (this session's finding) |
-| 9 | crush-config status report + `docs/status/README.md` row; archive toward the 15 limit | crush-config `TODO_LIST.md` row "Archive live reports" | open |
-| 10 | ai-meter restatement check after the deploy (glm-5.4 spend history) | `docs/todo/services.md` price row | [blocked:deploy] |
-| 11 | Sweep `docs/services/tq.md`, the pool pin and go-taskqueue slot lines for "no `--think` = thinking off" | SystemNix | open |
-| 12 | `scripts/post-deploy-check.sh` glm-5.4 leg against the new record | SystemNix | open |
-| 13 | Owner: cap scope for `zhipu-coding` and `aihubmix` | crush-config `TODO_LIST.md` row "Owner: scope of the cap" | [blocked:user] |
-| 14 | Owner: 400K vs the 200K/120K trial | crush-config row "Owner: 400K for GLM-5.4 and GLM-5.3-flash" | [blocked:user] |
-| 15 | Live-prove the 380K compaction point | crush-config row "Live-prove the 380K compaction point" | open |
-| 16 | Mutation matrix on `module-render-defaults` (now four mutants) | crush-config row "Run the mutation matrix" | open |
-| 17 | Trash `~/.cache/glm54-catwalk/` once the commit exists | this session | open |
-| 18 | The `--think` on SystemNix's slot line is now redundant: keep or drop with the wave | SystemNix `.crushrc:22` | decision at deploy |
-| 19 | CV and go-taskqueue large slots (thinking cannot be switched there today; the new record switches glm-5.4 on, glm-5.3-flash stays toggleable) | `docs/todo/services.md` row "Decide whether CV + go-taskqueue's large slot should think" | [blocked:user] |
-| 20 | `scripts/crush-thinking-probe.sh` + eval-pinned repo default | `docs/todo/services.md` row "Extract the crush wire probe" | [ready] |
+| #  | Item                                                                                                                                          | Where it lives                                                                           | State                         |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ----------------------------- |
+| 1  | Commit the eight crush-config files by pathspec                                                                                               | crush-config working tree                                                                | owner order                   |
+| 2  | Commit the six SystemNix files by pathspec (they are staged with a foreign report)                                                            | SystemNix index                                                                          | owner order                   |
+| 3  | Run `tests/test-crush-config.nix` + `scripts/crush-rc-test.sh --override-input crush-config path:...`                                         | crush-config `TODO_LIST.md` row "Run the SystemNix consumer test before any lock bump"   | open                          |
+| 4  | Push crush-config; `nix flake update crush-config` in SystemNix (verify the lock rev moved)                                                   | SystemNix deploy row                                                                     | open                          |
+| 5  | Deploy, then battery (a) to (f)                                                                                                               | `docs/todo/services.md` "Deploy the crush GLM-5.4 + `--think` wave"                      | [blocked:deploy]              |
+| 6  | Repeat the nine wire captures on the ported tree                                                                                              | `docs/testing.md` "Wire capture"                                                         | open                          |
+| 7  | Full `nix flake check` on the final crush-config tree                                                                                         | crush-config                                                                             | open                          |
+| 8  | Read the `hook-fixtures` speed-leg exit 2; retry or downgrade it                                                                              | crush-config `hooks/rm-recursive-guard.sh` matrix                                        | open (this session's finding) |
+| 9  | crush-config status report + `docs/status/README.md` row; archive toward the 15 limit                                                         | crush-config `TODO_LIST.md` row "Archive live reports"                                   | open                          |
+| 10 | ai-meter restatement check after the deploy (glm-5.4 spend history)                                                                           | `docs/todo/services.md` price row                                                        | [blocked:deploy]              |
+| 11 | Sweep `docs/services/tq.md`, the pool pin and go-taskqueue slot lines for "no `--think` = thinking off"                                       | SystemNix                                                                                | open                          |
+| 12 | `scripts/post-deploy-check.sh` glm-5.4 leg against the new record                                                                             | SystemNix                                                                                | open                          |
+| 13 | Owner: cap scope for `zhipu-coding` and `aihubmix`                                                                                            | crush-config `TODO_LIST.md` row "Owner: scope of the cap"                                | [blocked:user]                |
+| 14 | Owner: 400K vs the 200K/120K trial                                                                                                            | crush-config row "Owner: 400K for GLM-5.4 and GLM-5.3-flash"                             | [blocked:user]                |
+| 15 | Live-prove the 380K compaction point                                                                                                          | crush-config row "Live-prove the 380K compaction point"                                  | open                          |
+| 16 | Mutation matrix on `module-render-defaults` (now four mutants)                                                                                | crush-config row "Run the mutation matrix"                                               | open                          |
+| 17 | Trash `~/.cache/glm54-catwalk/` once the commit exists                                                                                        | this session                                                                             | open                          |
+| 18 | The `--think` on SystemNix's slot line is now redundant: keep or drop with the wave                                                           | SystemNix `.crushrc:22`                                                                  | decision at deploy            |
+| 19 | CV and go-taskqueue large slots (thinking cannot be switched there today; the new record switches glm-5.4 on, glm-5.3-flash stays toggleable) | `docs/todo/services.md` row "Decide whether CV + go-taskqueue's large slot should think" | [blocked:user]                |
+| 20 | `scripts/crush-thinking-probe.sh` + eval-pinned repo default                                                                                  | `docs/todo/services.md` row "Extract the crush wire probe"                               | [ready]                       |
 
 Items beyond these belong to other sessions' work and were not researched.
 

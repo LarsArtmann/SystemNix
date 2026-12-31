@@ -37,7 +37,7 @@
 
 ## TL;DR
 
-1. **The check was wrong, not the service.** `/version` answered 200 with JSON the whole time; the condition `pat(reports-system *)` can only match a body that starts with `reports-system `.
+1. **The check was wrong, not the service.** `/version` answered 200 with JSON the whole time; the condition `pat(reports-system *)` can only match a body that starts with `reports-system`.
 2. **The fix is in tree:** commits `313f1ccaa` and `5e4f82cd9`, with the runbook row and one lesson bullet (`bfeec4dc4`). The verify gate passes at `5e4f82cd9`.
 3. **Not live.** evo-x2 still runs generation 1034. The check stays red until a deploy carries the fix.
 4. **The verify gate was red before I started,** on another session's unit. I hoisted its `script` (`2b78d9483`) so the gate could pass. That is outside the dispatch and is flagged as such.
@@ -47,22 +47,22 @@
 
 ## a) FULLY DONE
 
-| #  | What | Where | Proof | Label |
-| -- | ---- | ----- | ----- | ----- |
-| 1 | Root cause named at source level: whole-body glob against a negotiated JSON body | gatus `pattern/pattern.go:9-20`, `endpoint.go:581-586`; reports-system `negotiate.go:8-21` | reads quoted in the scope line; the harness agrees (rows 4 and 5) | L |
-| 2 | Check fixed: the body must name `reports-system` and carry `git_commit` (absent only on an unstamped build); comment and alert text corrected | `modules/nixos/services/reports-system.nix` | `313f1ccaa` (00:07), refined `5e4f82cd9` (05:00); content read back at HEAD | L |
-| 3 | Runbook check table no longer cites the text pattern | `docs/services/reports-system.md` | same two commits | L |
-| 4 | Old pattern fails the live body | harness, 00:05 | `success=false` on `[BODY] … == pat(reports-system *)` | L |
-| 5 | Old pattern fits only the browser text form | harness, 00:05 | `success=true` on `reports-system 0.26.0, commit …` | L |
-| 6 | Final conditions pass the live body and can fail | harness, 05:02, conditions read from the eval output | live `success=true`; `other-system` `success=false`; unstamped `success=false` | L |
-| 7 | Rendered conditions and alert text verified after each edit | eval at 00:07 and 05:02 | verbatim strings; no quote or backslash in the description | L |
-| 8 | Pattern lint and formatting | `gatus-pattern-lint` legs, `nix fmt` | all three legs pass; 0 changed per file | L |
-| 9 | Verify gate | worktrees at `9a90225c1` and `5e4f82cd9` | rc=0, `all checks passed!`, both runs | L |
-| 10 | Eval outage removed: `script` hoisted to the unit top level in `btrbk-forgejo-clean` | `modules/nixos/services/forgejo.nix` | `2b78d9483`; rendered keys `ExecStart, IOSchedulingClass, IOSchedulingPriority, Restart, RestartSec, TimeoutStartSec, Type, User`, no `script` | L |
-| 11 | Lesson written once | `docs/agents/monitoring.md` | `bfeec4dc4`: `pat()` matches the whole body, a substring check must open with `*` | L |
-| 12 | Fix record report, gate clean | the 04-51 report | `02b569434`, update `f3daab5df`; `check-todo-system.sh` rc=0, report not flagged | L |
-| 13 | Verdict recorded on the named channel | `/tmp/tq-verdict-4180285638.json` | rc=0, 2273 bytes, `status: fixed_in_tree_not_live` | L |
-| 14 | No residue | host | harness ports closed, no harness process, my two worktrees removed | L |
+| #  | What                                                                                                                                          | Where                                                                                      | Proof                                                                                                                                          | Label |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 1  | Root cause named at source level: whole-body glob against a negotiated JSON body                                                              | gatus `pattern/pattern.go:9-20`, `endpoint.go:581-586`; reports-system `negotiate.go:8-21` | reads quoted in the scope line; the harness agrees (rows 4 and 5)                                                                              | L     |
+| 2  | Check fixed: the body must name `reports-system` and carry `git_commit` (absent only on an unstamped build); comment and alert text corrected | `modules/nixos/services/reports-system.nix`                                                | `313f1ccaa` (00:07), refined `5e4f82cd9` (05:00); content read back at HEAD                                                                    | L     |
+| 3  | Runbook check table no longer cites the text pattern                                                                                          | `docs/services/reports-system.md`                                                          | same two commits                                                                                                                               | L     |
+| 4  | Old pattern fails the live body                                                                                                               | harness, 00:05                                                                             | `success=false` on `[BODY] … == pat(reports-system *)`                                                                                         | L     |
+| 5  | Old pattern fits only the browser text form                                                                                                   | harness, 00:05                                                                             | `success=true` on `reports-system 0.26.0, commit …`                                                                                            | L     |
+| 6  | Final conditions pass the live body and can fail                                                                                              | harness, 05:02, conditions read from the eval output                                       | live `success=true`; `other-system` `success=false`; unstamped `success=false`                                                                 | L     |
+| 7  | Rendered conditions and alert text verified after each edit                                                                                   | eval at 00:07 and 05:02                                                                    | verbatim strings; no quote or backslash in the description                                                                                     | L     |
+| 8  | Pattern lint and formatting                                                                                                                   | `gatus-pattern-lint` legs, `nix fmt`                                                       | all three legs pass; 0 changed per file                                                                                                        | L     |
+| 9  | Verify gate                                                                                                                                   | worktrees at `9a90225c1` and `5e4f82cd9`                                                   | rc=0, `all checks passed!`, both runs                                                                                                          | L     |
+| 10 | Eval outage removed: `script` hoisted to the unit top level in `btrbk-forgejo-clean`                                                          | `modules/nixos/services/forgejo.nix`                                                       | `2b78d9483`; rendered keys `ExecStart, IOSchedulingClass, IOSchedulingPriority, Restart, RestartSec, TimeoutStartSec, Type, User`, no `script` | L     |
+| 11 | Lesson written once                                                                                                                           | `docs/agents/monitoring.md`                                                                | `bfeec4dc4`: `pat()` matches the whole body, a substring check must open with `*`                                                              | L     |
+| 12 | Fix record report, gate clean                                                                                                                 | the 04-51 report                                                                           | `02b569434`, update `f3daab5df`; `check-todo-system.sh` rc=0, report not flagged                                                               | L     |
+| 13 | Verdict recorded on the named channel                                                                                                         | `/tmp/tq-verdict-4180285638.json`                                                          | rc=0, 2273 bytes, `status: fixed_in_tree_not_live`                                                                                             | L     |
+| 14 | No residue                                                                                                                                    | host                                                                                       | harness ports closed, no harness process, my two worktrees removed                                                                             | L     |
 
 ## b) PARTIALLY DONE
 
@@ -95,6 +95,7 @@
 ## Self-review (the three questions, answered straight)
 
 **What did you forget?**
+
 - To record a verdict before doing anything slow. The sibling reports say it in one line: verdict first, report second.
 - That a dispatched run has a 30-minute budget. I never read the executor's constant until after the cut.
 - That a presence check and an adjacency check are equally strict here, so the adjacency bought nothing.
@@ -102,6 +103,7 @@
 - A CHANGELOG line, and that the 17:03 report's "Act now" (the open administrator claim) was still unanswered when I read it at 00:0x. I noticed it and did not re-check until this report.
 
 **What could you have done better?**
+
 - Order: verdict at 00:10 (fix in tree, proof done), then the gate in the background, then amend the verdict.
 - Gate placement: a detached worktree from the start. The live-tree run at 00:14 gave a result with no exit code and cost 21 minutes.
 - The second condition: one key, no order, from the first draft.
@@ -109,6 +111,7 @@
 - Fewer blind commands: read `--help` or the source once before inventing a flag.
 
 **What could you still improve?**
+
 - Land the lint leg, the footer commit, and the deploy decision (section f).
 - Shorten the verify path for a one-line module change (section e).
 - Make the incident-fix prompt carry a budget that fits the gate (section e).
@@ -128,24 +131,24 @@
 
 Sixteen, ranked. The rest would be padding.
 
-| #  | Task | Impact | Effort | Category | Harvest |
-| -- | ---- | ------ | ------ | -------- | ------- |
-| 1 | Deploy so the fix goes live; read the resolved line for `endpoint=Reports version` (question 1) | Critical | L | Bug | Not harvested: owner decision; it rides the next deploy |
-| 2 | Register the reports-system administrator, or stop the unit until then (question 3) | Critical | S | Security | Not harvested by this session: owner hands; no row exists (grep at 05:4x) |
-| 3 | `gatus-pattern-lint`: reject a `pat(` pattern anchored at the body start, with a negative test | Medium | S | Quality | HARVESTED: new row, `TODO_LIST.md` + `docs/todo/pipeline.md` |
-| 4 | On the next clean-tree claim: verify against the 04-51 report, land a footer-bearing commit, record the run's own verdict | Medium | S | Quality | Not harvested: queue mechanics |
-| 5 | Footer-bearing commit for this session's evidence (question 2) | Low | S | Quality | Not harvested: needs the owner's word |
-| 6 | Locate the 30-minute wall: existing row "Locate the ~30-minute context deadline that cancels dispatched agent runs (pool task-timeout is 180m)" | High | S | Bug | HARVESTED: existing row, UPDATE stamp with the lead, no new row |
-| 7 | Give incident-fix dispatches a budget that fits the gate, and a Finish section in the prompt (go-taskqueue) | High | S | Feature | Not harvested: a design decision for the queue's owner |
-| 8 | A `gatus-pat-probe` one-liner: one pattern, one pasted body, the real binary, 15 seconds | Medium | S | Quality | Not harvested: optional; the lint leg is the smaller fix |
-| 9 | After the deploy: confirm `btrbk-forgejo-clean` runs green at 04:15 | Medium | S | Bug | HARVESTED: existing rows "Backups stale beyond audiblesync…" and "Triage the pre-battery failed-unit batch" |
-| 10 | Find out why commit `7d932e9bb` passed the pre-commit eval gate | Medium | M | Bug | Not harvested: observation only, cause not investigated |
-| 11 | A fast verify path for module-only changes | Medium | M | Quality | Not harvested: belongs with row 6 |
-| 12 | A regression leg for the check in `tests/test-gatus-patterns.nix` | Low | S | Quality | Deliberately not harvested: the lint leg covers the class; a literal cannot regress silently |
-| 13 | A CHANGELOG line once the fix is live | Low | S | Documentation | Deliberately not harvested: rides the deploy |
-| 14 | Incident pipeline: read the verdict's `deployed` flag before minting a REGRESSION task (go-taskqueue) | Low | M | Feature | Not harvested: design |
-| 15 | Confirm when "Gatus Chronic Red" pages for this endpoint; a deploy before about 17:00 today avoids it | Medium | S | Bug | Not harvested: folds into 1 |
-| 16 | Annotate both reports of this session when the deploy lands | Low | S | Documentation | Deliberately not harvested: housekeeping |
+| #  | Task                                                                                                                                            | Impact   | Effort | Category      | Harvest                                                                                                     |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----------------------------------------------------------------------------------------------------------- |
+| 1  | Deploy so the fix goes live; read the resolved line for `endpoint=Reports version` (question 1)                                                 | Critical | L      | Bug           | Not harvested: owner decision; it rides the next deploy                                                     |
+| 2  | Register the reports-system administrator, or stop the unit until then (question 3)                                                             | Critical | S      | Security      | Not harvested by this session: owner hands; no row exists (grep at 05:4x)                                   |
+| 3  | `gatus-pattern-lint`: reject a `pat(` pattern anchored at the body start, with a negative test                                                  | Medium   | S      | Quality       | HARVESTED: new row, `TODO_LIST.md` + `docs/todo/pipeline.md`                                                |
+| 4  | On the next clean-tree claim: verify against the 04-51 report, land a footer-bearing commit, record the run's own verdict                       | Medium   | S      | Quality       | Not harvested: queue mechanics                                                                              |
+| 5  | Footer-bearing commit for this session's evidence (question 2)                                                                                  | Low      | S      | Quality       | Not harvested: needs the owner's word                                                                       |
+| 6  | Locate the 30-minute wall: existing row "Locate the ~30-minute context deadline that cancels dispatched agent runs (pool task-timeout is 180m)" | High     | S      | Bug           | HARVESTED: existing row, UPDATE stamp with the lead, no new row                                             |
+| 7  | Give incident-fix dispatches a budget that fits the gate, and a Finish section in the prompt (go-taskqueue)                                     | High     | S      | Feature       | Not harvested: a design decision for the queue's owner                                                      |
+| 8  | A `gatus-pat-probe` one-liner: one pattern, one pasted body, the real binary, 15 seconds                                                        | Medium   | S      | Quality       | Not harvested: optional; the lint leg is the smaller fix                                                    |
+| 9  | After the deploy: confirm `btrbk-forgejo-clean` runs green at 04:15                                                                             | Medium   | S      | Bug           | HARVESTED: existing rows "Backups stale beyond audiblesync…" and "Triage the pre-battery failed-unit batch" |
+| 10 | Find out why commit `7d932e9bb` passed the pre-commit eval gate                                                                                 | Medium   | M      | Bug           | Not harvested: observation only, cause not investigated                                                     |
+| 11 | A fast verify path for module-only changes                                                                                                      | Medium   | M      | Quality       | Not harvested: belongs with row 6                                                                           |
+| 12 | A regression leg for the check in `tests/test-gatus-patterns.nix`                                                                               | Low      | S      | Quality       | Deliberately not harvested: the lint leg covers the class; a literal cannot regress silently                |
+| 13 | A CHANGELOG line once the fix is live                                                                                                           | Low      | S      | Documentation | Deliberately not harvested: rides the deploy                                                                |
+| 14 | Incident pipeline: read the verdict's `deployed` flag before minting a REGRESSION task (go-taskqueue)                                           | Low      | M      | Feature       | Not harvested: design                                                                                       |
+| 15 | Confirm when "Gatus Chronic Red" pages for this endpoint; a deploy before about 17:00 today avoids it                                           | Medium   | S      | Bug           | Not harvested: folds into 1                                                                                 |
+| 16 | Annotate both reports of this session when the deploy lands                                                                                     | Low      | S      | Documentation | Deliberately not harvested: housekeeping                                                                    |
 
 Intake note: one new queue row was minted (row 3) and no row was closed. The header's incident exception applies; it is stated here rather than assumed.
 

@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 56ba232e —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Nov 28 10:46:06 evo-x2 kernel: Linux version 7.3.5 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1794910461
 Nov 28 10:46:06 evo-x2 kernel: Command line: initrd=\EFI\nixos\zw52sl67fam8mzql38b1lg7078p0113f-initrd-linux-7.3.5-initrd.efi init=/nix/store/zp0384i8b7bqm7qrq7jaciz00cwz2mfk-nixos-system-evo-x2-26.11.20261121.2786a2a/init iommu.passthrough=0 crash_kexec_post_notifiers tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Nov 28 10:46:06 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Nov 29 14:16:32 evo-x2 vngsgnyvwmpmmzv39afy1vb1ap6aalvk-monitor365-server-start[1781878]: 2026-11-29T13:16:32.584499Z  WARN monitor365_server::handlers::event_upload: invalid collector_health payload — ignoring device_id="evo-x2"
 Nov 29 14:16:32 evo-x2 vngsgnyvwmpmmzv39afy1vb1ap6aalvk-monitor365-server-start[1781878]: 2026-11-29T13:16:32.587346Z  INFO monitor365_server::mw: Request completed method=POST path=/api/v1/events/upload/binary status=200 elapsed_ms=56 request_id=cefec5b8036a741b2d1286980a383f91
@@ -30,6 +32,7 @@ Nov 29 14:16:34 evo-x2 server[2964241]: INFO request method=GET path=/api/questi
 ```
 
 ## Census
+
 - oom-lines: 0
 - oom kill-pass join: 0 killed process(es) — 0 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 3677
@@ -37,14 +40,17 @@ Nov 29 14:16:34 evo-x2 server[2964241]: INFO request method=GET path=/api/questi
 - kernel panic/BUG/oops lines: 0 (real kernel crash signatures only: Oops:, Kernel panic, kernel BUG, BUG:, general protection fault, unable to handle kernel paging request; command-line echoes and [drm] lines are not counted)
 
 ## Kernel OOM lines (all)
+
 ```
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 Nov 28 10:47:31 evo-x2 post-crash-calm-gate[1667]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 4 min ago (window 60 min).
 Nov 28 10:48:07 evo-x2 memory-emergency-guard-check[13634]: MEMORY EMERGENCY IO-TOP (trip #13904, zone 6, 3s sample): system.slice @337MB/s [slice], system.slice/system-health-metrics.service @148MB/s [pattern], system.slice/overview.service @46MB/s [no pattern], system.slice/usb-flap-metrics.service @32MB/s [no pattern], system.slice/run-p14222-i123423.service @23MB/s [no pattern], system.slice/inboxclean-canary-metrics.service @20MB/s [no pattern]
@@ -3726,6 +3732,7 @@ Nov 29 14:16:20 evo-x2 systemd[1]: memory-emergency-guard.service: Deactivated s
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 Nov 28 10:54:14 evo-x2 thermal-pstate-guard-check[131579]: thermal-pstate-guard: THERMAL THROTTLE ENTER: amd_pstate -> guided after 2x hot ticks: k10temp=98C(hi:95/lo:80)
 Nov 28 11:04:01 evo-x2 thermal-pstate-guard-check[460564]: thermal-pstate-guard: THERMAL THROTTLE EXIT: amd_pstate restored to active + performance after 30x cool ticks: k10temp=65C(hi:95/lo:80)
@@ -3884,6 +3891,7 @@ Nov 29 14:16:21 evo-x2 thermal-pstate-guard-check[3886227]: thermal-pstate-guard
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 ```
 
@@ -3914,6 +3922,7 @@ archive_hits=0
 fetch=ok
 
 Records (15; dump order, highest part first: Part1 holds the newest lines):
+
 ```
 - record=Panic#1 Part15 archive=1795958206/001/dmesg-efi_pstore-179595820615001 bytes=1636 first-line: <30>[   85.967201] systemd[1]: Starting File System Check on /dev/disk/by-uuid/4F53-C156...
 - record=Panic#1 Part14 archive=1795958206/001/dmesg-efi_pstore-179595820614001 bytes=1631 first-line: <29>[   86.813464] systemd[1]: home-lars-.cache-go\x2dbuild.automount: Directory /home/lars/.cache/go-build to mount over is not empty, mounting anyway.
@@ -3933,6 +3942,7 @@ Records (15; dump order, highest part first: Part1 holds the newest lines):
 ```
 
 kdump: capture SAVED: kdump-save.service ran in the capture boot and wrote the dmesg of the crashed kernel under /var/crash (1 kdump-save journal line(s) in the 10 min after the cut, listed below; read the vmcore-dmesg.txt as root).
+
 ```
 2026-11-29T14:17:03+01:00 evo-x2 kdump-save-start[968]: kdump-save: wrote /var/crash/20261129-141702/vmcore-dmesg.txt
 ```
@@ -3943,5 +3953,6 @@ Death window per M22: [journal cut -> next boot], epoch-ns UTC. At a watchdog de
 Window: 1795958194000000000 -> 1795958207000000000 epoch-ns UTC (2026-11-29 13:16:34 -> 2026-11-29 13:16:47 UTC)
 Control window (positive control, 2026-11-26): 1795957594000000000 -> 1795958194000000000 epoch-ns UTC (2026-11-29 13:06:34 -> 2026-11-29 13:16:34 UTC), the 600 s before the cut; the verdict below rests on BOTH windows, so 0 rows after the cut alone are never read as a dead pipeline.
 Verdict: alive-behind. The pipeline was alive BEFORE the journal cut: the control window (the 600 s before the cut) holds 19172 row(s), newest 1795958182502491000 = 2026-11-29 13:16:22 UTC, 11 s before the cut. The death window holds 0 rows because the remote tail is BEHIND the journal cut, so the empty window is NOT evidence of a dead pipeline (until 2026-11-26 this state was reported as a dark pipeline). ClickHouse holds nothing newer than the cut: the final flush gap of the journal is NOT covered by the remote tail for this boot.
+
 ```
 ```

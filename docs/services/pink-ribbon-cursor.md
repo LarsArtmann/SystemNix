@@ -14,13 +14,13 @@ only). Enabled at `services.pink-ribbon-cursor.enable = true` in
 
 ## Shape
 
-| Part             | Where                                                                   |
-| ---------------- | ----------------------------------------------------------------------- |
-| Options          | `services.pink-ribbon-cursor` (upstream): `enable`, `style` (satin/plush), eleven `settings`, `package`, `allowMissingInputGroup`, `extraServiceConfig` |
-| User unit        | `pink-ribbon-cursor.service`, `wantedBy = graphical-session.target`, hardened upstream (NoNewPrivileges, PrivateTmp, kernel and cgroup protection, `RestrictAddressFamilies` AF_UNIX + AF_NETLINK, `MemoryMax = 256M`, `StartLimitBurst = 5`) |
-| Tracker          | Go, cgo against libinput; reads unaccelerated pointer deltas on `seat0`, integrates them the way niri does, prints one JSON line per change |
-| Overlay          | Quickshell (`WlrLayershell` on the overlay layer, namespace `pink-ribbon:cursor`, `ExclusionMode.Ignore`, no keyboard focus) |
-| Artwork          | Nix-generated SVG rendered by librsvg into 12 frames of 320x272 plus `meta.json`, two styles |
+| Part      | Where                                                                                                                                                                                                                                         |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Options   | `services.pink-ribbon-cursor` (upstream): `enable`, `style` (satin/plush), eleven `settings`, `package`, `allowMissingInputGroup`, `extraServiceConfig`                                                                                       |
+| User unit | `pink-ribbon-cursor.service`, `wantedBy = graphical-session.target`, hardened upstream (NoNewPrivileges, PrivateTmp, kernel and cgroup protection, `RestrictAddressFamilies` AF_UNIX + AF_NETLINK, `MemoryMax = 256M`, `StartLimitBurst = 5`) |
+| Tracker   | Go, cgo against libinput; reads unaccelerated pointer deltas on `seat0`, integrates them the way niri does, prints one JSON line per change                                                                                                   |
+| Overlay   | Quickshell (`WlrLayershell` on the overlay layer, namespace `pink-ribbon:cursor`, `ExclusionMode.Ignore`, no keyboard focus)                                                                                                                  |
+| Artwork   | Nix-generated SVG rendered by librsvg into 12 frames of 320x272 plus `meta.json`, two styles                                                                                                                                                  |
 
 ## Live state
 

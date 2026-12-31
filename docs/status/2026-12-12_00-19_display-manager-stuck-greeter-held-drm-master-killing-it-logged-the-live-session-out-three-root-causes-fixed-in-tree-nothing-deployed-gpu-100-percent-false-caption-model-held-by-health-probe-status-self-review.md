@@ -7,12 +7,14 @@
 ## Short answers to the three questions
 
 **What did I forget?**
+
 1. The pre-read rule. `docs/status/` and `docs/todo/desktop.md` already contained this exact class: the 2026-11-24 zombie-niri report named "why sddm restarted … and its greeter went orphaned (PPID 1; sddm logged 'Greeter stopped' … yet the greeter process lived — dead-UI state no layer watches)" and its follow-up row carries the recovery recipe (arm the env gate, stop `graphical-session.target` before `niri.service`, clear stale `wayland-*` sockets, and `sudo systemctl restart display-manager` when the greeter is an orphan). I re-derived all of it by breaking the box instead of reading one file I had a routing table for.
 2. That a greeter kill is not a local act. Nothing in the state check told me SDDM owns the transformation: the greeter's death makes SDDM stop and re-create its display, the new X takes the DRM master, and logind then ends the session that owns the seat.
 3. That `display-manager-heal`'s user-scoped stop path is broken as root (`XDG_RUNTIME_DIR=/run/user/1000 systemctl --user` → "Failed to connect to user scope bus via local transport: Operation not permitted"), so even after my PAM fix the healer could not stop a stale `niri.service` from the PAM context.
-4. A fallback: I never checked whether the *running* generation's `X` had clients or a session before signalling it.
+4. A fallback: I never checked whether the _running_ generation's `X` had clients or a session before signalling it.
 
 **What could I have done better?**
+
 1. Asked first. One `question` call before the SIGKILL would have avoided the whole incident; I asked only after the session was already lost.
 2. Used `systemctl restart display-manager` (which now runs the reap in `ExecStartPre`) instead of hand-signalling the greeter and its X. That path tears down SDDM's own children, so no orphan X survives and no ad-hoc master appears.
 3. Recorded pre-state: `loginctl show-seat seat0 -p ActiveSession`, the session list, `fgconsole`, and `/sys/kernel/debug/dri/1/clients` under `~/.cache/` before acting, so recovery would have been a replay instead of a guess.
@@ -21,6 +23,7 @@
 6. Never tested a new guard against the live seat. I ran `--reap-greeters` on the production display stack and reaped the greeter session I had just started; a stubbed `PATH` would have proven the function without touching the machine.
 
 **What could I still improve?**
+
 1. Make the reaper's scope a policy, not an accident (preStart-only is my recommendation; see question g.1).
 2. Add fixtures for `scripts/display-manager-heal.sh` (stub `loginctl`, `systemctl`, `wall`, `getent`, `jq`) and negative legs, so the reap is provable off-host.
 3. Pin the two regressions at eval time: the rendered PAM line must carry `stdout` before the module path, and `focus-new-windows` must not `Wants` `niri.service`. Both are one-line assertions and both would have caught tonight's causes.
@@ -29,23 +32,23 @@
 
 ## Evidence (live, this session)
 
-| Observation | Value |
-| --- | --- |
-| Load average / io PSI `some avg60` | 176.03 / 44.4 % (15 `rustc`, 9 `compile`, 5 `cargo`, 4 `nix build`, 2 `nixos-test-driver` VMs) |
-| `gpu_busy_percent`, `radeontop`, `amdgpu_pm_info` | 100 %, `cr 100 %` with every other block 0 %, 85 W ("average SoC including CPU"), 63 C, sclk 2 556 MHz, mclk 1 000 MHz |
-| Real engine time, 3 s `drm-engine-*` delta | niri 4.0 %, ghostty 0.95 / 0.24 / 0.14 %, llama-servers 0 %, total ≈ 5 % |
-| `amdgpu_fence_info` | every ring's last signalled fence equals the last emitted fence |
-| GTT 41.7 GiB / 128.8 GiB, VRAM 1.0 GiB | `llama-server` 3937103 24.3 GiB, 3055566 10.4 GiB, 2188667 0.9, 3517761 0.8, 3608440 0.8 |
-| Caption-model keep-alive | bridge units `llama-vlm-cap@…127.0.0.1:8128…` deactivated at 22:22:06, 22:32:25, 22:42:08, 22:52:07, 23:02:06, 23:12:06, 23:22:06, 23:32:07 (10-min cadence), 86 journal lines matching `llama-vlm-cap` in 2 h |
-| Idle check runs | 23:16:46, 23:21:46, 23:26:46, 23:31:46, 23:36:46: exit 0 every time, 1.2 to 5.4 s CPU, up to 1.6 GB peak |
-| Stuck greeter session | `c2` (sddm, seat0, tty1), `Since 2026-12-06 01:04:26`, `State: closing`, leader 1426538 gone, greeter 1426932 reparented to PID 1, X 1421917 root on tty1 |
-| Greeter stop | `2026-12-06 01:57:16 sddm-helper[1426538]: Signal received: SIGTERM`, `2026-12-06 01:57:16 sddm-greeter-qt6[1426932]: Signal received: SIGTERM`, then `Greeter stopped. SDDM::Auth::HelperExitStatus(9)` |
-| Cascade after my SIGKILL | `23:40:33 sddm`: "Display server stopped" → "Removing display" → "Adding new display" → "Using VT 1" → "Display server starting"; `23:40:33 systemd-logind`: "Session 11333 logged out … Removed session 11333"; `sddm-helper` 3607139 gone |
-| Frozen desktop proof | niri 2681830 from 23:41:47 to 23:43:54: `error queueing frame … Page flip commit failed on device Some("/dev/dri/card1") (Permission denied (os error 13))` at frame rate, then silence; niri absent from the DRM client table |
-| Resurrection loop | `focus-new-windows.service`: `Restart=always`, `Wants=niri.service`, `NRestarts=4`; niri came back as pid 3647847 at 23:53:08 and 3912730 at 23:57:29, each with `XDG_SESSION_ID=11333`, `XDG_VTNR=2` (dead session) and `error doing early import: Error::DeviceMissing` |
-| Login bounce | `23:51:30 sddm`: Login, `Session "niri.desktop" selected … for VT 3`, `pam_exec(sddm:auth): …/display-manager-heal … failed: exit code 2`, `Session started true`, then `Greeter stopping…`, `Error from greeter session: "Process crashed"`, `HelperExitStatus(9)` |
-| Live PAM line (deployed) | `auth optional …/pam_exec.so /nix/store/…-display-manager-heal/bin/display-manager-heal stdout --user lars …` |
-| Final live state | `session 29401` (lars, seat0, tty3, leader 4013649), niri 4017133 with `XDG_SESSION_ID=29401`, `fgconsole=3`, 0 `Page flip commit failed` lines since 00:00, `focus-new-windows` restarted |
+| Observation                                       | Value                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Load average / io PSI `some avg60`                | 176.03 / 44.4 % (15 `rustc`, 9 `compile`, 5 `cargo`, 4 `nix build`, 2 `nixos-test-driver` VMs)                                                                                                                                                                            |
+| `gpu_busy_percent`, `radeontop`, `amdgpu_pm_info` | 100 %, `cr 100 %` with every other block 0 %, 85 W ("average SoC including CPU"), 63 C, sclk 2 556 MHz, mclk 1 000 MHz                                                                                                                                                    |
+| Real engine time, 3 s `drm-engine-*` delta        | niri 4.0 %, ghostty 0.95 / 0.24 / 0.14 %, llama-servers 0 %, total ≈ 5 %                                                                                                                                                                                                  |
+| `amdgpu_fence_info`                               | every ring's last signalled fence equals the last emitted fence                                                                                                                                                                                                           |
+| GTT 41.7 GiB / 128.8 GiB, VRAM 1.0 GiB            | `llama-server` 3937103 24.3 GiB, 3055566 10.4 GiB, 2188667 0.9, 3517761 0.8, 3608440 0.8                                                                                                                                                                                  |
+| Caption-model keep-alive                          | bridge units `llama-vlm-cap@…127.0.0.1:8128…` deactivated at 22:22:06, 22:32:25, 22:42:08, 22:52:07, 23:02:06, 23:12:06, 23:22:06, 23:32:07 (10-min cadence), 86 journal lines matching `llama-vlm-cap` in 2 h                                                            |
+| Idle check runs                                   | 23:16:46, 23:21:46, 23:26:46, 23:31:46, 23:36:46: exit 0 every time, 1.2 to 5.4 s CPU, up to 1.6 GB peak                                                                                                                                                                  |
+| Stuck greeter session                             | `c2` (sddm, seat0, tty1), `Since 2026-12-06 01:04:26`, `State: closing`, leader 1426538 gone, greeter 1426932 reparented to PID 1, X 1421917 root on tty1                                                                                                                 |
+| Greeter stop                                      | `2026-12-06 01:57:16 sddm-helper[1426538]: Signal received: SIGTERM`, `2026-12-06 01:57:16 sddm-greeter-qt6[1426932]: Signal received: SIGTERM`, then `Greeter stopped. SDDM::Auth::HelperExitStatus(9)`                                                                  |
+| Cascade after my SIGKILL                          | `23:40:33 sddm`: "Display server stopped" → "Removing display" → "Adding new display" → "Using VT 1" → "Display server starting"; `23:40:33 systemd-logind`: "Session 11333 logged out … Removed session 11333"; `sddm-helper` 3607139 gone                               |
+| Frozen desktop proof                              | niri 2681830 from 23:41:47 to 23:43:54: `error queueing frame … Page flip commit failed on device Some("/dev/dri/card1") (Permission denied (os error 13))` at frame rate, then silence; niri absent from the DRM client table                                            |
+| Resurrection loop                                 | `focus-new-windows.service`: `Restart=always`, `Wants=niri.service`, `NRestarts=4`; niri came back as pid 3647847 at 23:53:08 and 3912730 at 23:57:29, each with `XDG_SESSION_ID=11333`, `XDG_VTNR=2` (dead session) and `error doing early import: Error::DeviceMissing` |
+| Login bounce                                      | `23:51:30 sddm`: Login, `Session "niri.desktop" selected … for VT 3`, `pam_exec(sddm:auth): …/display-manager-heal … failed: exit code 2`, `Session started true`, then `Greeter stopping…`, `Error from greeter session: "Process crashed"`, `HelperExitStatus(9)`       |
+| Live PAM line (deployed)                          | `auth optional …/pam_exec.so /nix/store/…-display-manager-heal/bin/display-manager-heal stdout --user lars …`                                                                                                                                                             |
+| Final live state                                  | `session 29401` (lars, seat0, tty3, leader 4013649), niri 4017133 with `XDG_SESSION_ID=29401`, `fgconsole=3`, 0 `Page flip commit failed` lines since 00:00, `focus-new-windows` restarted                                                                                |
 
 ## a) FULLY DONE
 
@@ -61,10 +64,10 @@
 
 ## b) PARTIALLY DONE
 
-1. **Recovery of the desktop.** The owner has a working session again, but it is a *new* session: nothing from session 11333 was preserved (its `sddm-helper` died, logind removed the session, and niri had to be stopped). App processes in user scopes survived (e.g. an `intellij-idea` scope), but the compositor state and the seat binding did not.
+1. **Recovery of the desktop.** The owner has a working session again, but it is a _new_ session: nothing from session 11333 was preserved (its `sddm-helper` died, logind removed the session, and niri had to be stopped). App processes in user scopes survived (e.g. an `intellij-idea` scope), but the compositor state and the seat binding did not.
 2. **The orphan-X cleanup.** The greeter I reaped left root `X` pid 3986237 (5 min old, `master=n`, no clients of consequence). I deliberately left it: killing it makes SDDM create a new display, and the last such cycle cost session 11333. It is inert but should be swept at the next display-manager restart or reboot.
-3. **The heal script's stop path.** `heal_user()` calls `XDG_RUNTIME_DIR=/run/user/$uid systemctl --user stop …`; I proved live that this fails with "Operation not permitted" when run as root without `sudo -u` / `--machine`. So the PAM hook can now *run*, but its stop action may still be a no-op. Not fixed, only found.
-4. **The new guard's test story.** No fixtures, no negative legs, and the only execution so far was on the live seat (which reaped greeter session `c6`). The function is proven to *run* and to *kill*, not proven to be safe in the login-adjacent window.
+3. **The heal script's stop path.** `heal_user()` calls `XDG_RUNTIME_DIR=/run/user/$uid systemctl --user stop …`; I proved live that this fails with "Operation not permitted" when run as root without `sudo -u` / `--machine`. So the PAM hook can now _run_, but its stop action may still be a no-op. Not fixed, only found.
+4. **The new guard's test story.** No fixtures, no negative legs, and the only execution so far was on the live seat (which reaped greeter session `c6`). The function is proven to _run_ and to _kill_, not proven to be safe in the login-adjacent window.
 5. **Attribution of why the greeter ignored SIGTERM.** The evidence is a log line (`Signal received: SIGTERM`, then silence, blocked event loop around a PipeWire source query at 01:57:11) and a Qt/SDDM hypothesis. No source read, no version check, no upstream report.
 6. **The six-day blast radius.** The orphan existed from 2026-12-06 01:57 to 2026-12-11 23:40 with two DRM masters on `card1`. I did not read niri logs from before 23:40 to see whether the owner had frame drops or VT weirdness during those days; the owner's report was only "GPU so much".
 7. **The five existing queue rows this incident touches** (sticky `XDG_SESSION_ID`, the healthcheck's stop-based recovery, the Gatus runbook update, and the two 2026-11-24 attribution rows in `docs/todo/desktop.md`) were read only after the damage; none was updated with tonight's corroboration beyond the three new rows below.
@@ -106,6 +109,7 @@
 ## f) WHAT WE SHOULD GET DONE NEXT (50)
 
 **Deploy and prove (1-8)**
+
 1. `nix run .#deploy` and read back `/etc/pam.d/sddm` (`stdout` before the module path).
 2. Read back `systemctl show display-manager -p ExecStartPre` for `--reap-greeters`.
 3. Read back `systemctl --user show focus-new-windows -p Wants` (no `niri.service`).

@@ -73,43 +73,43 @@
 
 ## f) Next (ranked; owner marks what only the owner can do)
 
-| # | What | Who |
-| --- | --- | --- |
-| 1 | Deploy: decide between waiting, closing the idle ghostty terminals, or `DEPLOY_FORCE_PRESSURE=1 nix run .#deploy` after reading `scripts/io-psi-crosscheck.sh full` | owner |
-| 2 | After the deploy: the four checks in the stability row (sub-second idle runs, no failed-bridge pile, keep-alive honored, PSI across three runs) | agent |
-| 3 | dnsblockd: push the 356 commits to Forgejo, then check that both twins equal the clone HEAD | owner (push) |
-| 4 | Until then: do not float the SystemNix `dnsblockd` input (GitHub is at 2026-11-10, the lock at 2026-11-24) | all sessions |
-| 5 | Block ruling for the 2026-11-07 rows (keep, re-park, re-park and stamp) | owner |
-| 6 | Offsite Borg key: re-store the original or generate a new pair | owner |
-| 7 | Root-cause and fix the hook's dirty-dashboard trap (`path '…-dashboards' is not valid`), with a negative case | agent |
-| 8 | Give every hook selftest a leg that runs with `GIT_INDEX_FILE`, `GIT_DIR` and `GIT_PREFIX` set, and smoke-test the hook itself after changes to it | agent |
-| 9 | Daemon: decide whether it runs the pre-commit hook, and whether its commit times are landing times | owner |
-| 10 | `psi-wait-gate`: gate on the crosscheck verdict instead of raw PSI | agent, design owner |
-| 11 | vlm-cap bridge deadline (300 s) against its start gate (900 s): align or document | owner |
-| 12 | Ghostty CQ-waiter and terminal-scope stall: the open decision rows (close terminals, file upstream) | owner |
-| 13 | f5: triage the root backup chain (three red units, ten days stale) | agent |
-| 14 | Identify the writer behind the device at 112 % util seen at 23:29 | agent |
-| 15 | Why no idle-check run logged `Consumed` in the 70 minutes before 23:29 | agent |
-| 16 | Read whether gen-1032 carried `rust-cache-projects-links` ordering and the health-dashboard remotes; tick or keep the two rows | agent |
-| 17 | T12 harness hardening (a sibling edits `scripts/negative-test-lints.sh` concurrently; coordinate) | agent |
-| 18 | T13 local gate path, T14 honest harness run | agent |
-| 19 | T15 unharvested report wave (107 reports) | agent |
-| 20 | T05 M32: strict harvest gate after T15 | agent |
-| 21 | T17, T19, T20, T22, T23 sweeps and the answer sheet | agent |
-| 22 | T26 owner one-pager with today's new asks (deploy, dnsblockd push, daemon, dependabot, macOS clone) | agent |
-| 23 | T21, T27 ROADMAP graduation, T24 upstream lane, T09 write-up, T02 remainder | agent |
-| 24 | T04 re-park skeleton once the ruling is in | agent |
-| 25 | Ratchet the queue cap down to the committed count (3554), then run the next prune cycle | agent |
-| 26 | `forgejo-github-sync failing (exit 1 @ 04:19) + 1 dead mirror candidate`: the gauge half is still open | agent |
-| 27 | audiblesync on macOS: switch the clone's origin before its next push | owner |
-| 28 | Dependabot on the audiblesync GitHub twin: remove `.github/dependabot.yml` there or accept the churn | owner |
-| 29 | Decide whether SystemNix consumes canonical repos from Forgejo directly (today every input still points at GitHub, kept current by the mirrors) | owner |
-| 30 | Move the two IO samplers from `~/.cache/psi/` into `scripts/io-psi-forensics.sh` | agent |
-| 31 | Twin audit as a WARN leg in the hourly Forgejo sync | agent |
-| 32 | Live generation in the session-start probe and in the session-start checklist | agent |
-| 33 | After the deploy: crash-capture path needs a reboot and `nix run .#pre-reboot-check` | owner |
-| 34 | InboxClean re-consent, nixpkgs zombie mirror, CI read-only token, T01 keys (unchanged from 05:37) | owner |
-| 35 | Plan v6 closeout: errata, marker flip when the plan ends, T25 probes from 2026-12-02 | agent |
+| #  | What                                                                                                                                                                | Who                 |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| 1  | Deploy: decide between waiting, closing the idle ghostty terminals, or `DEPLOY_FORCE_PRESSURE=1 nix run .#deploy` after reading `scripts/io-psi-crosscheck.sh full` | owner               |
+| 2  | After the deploy: the four checks in the stability row (sub-second idle runs, no failed-bridge pile, keep-alive honored, PSI across three runs)                     | agent               |
+| 3  | dnsblockd: push the 356 commits to Forgejo, then check that both twins equal the clone HEAD                                                                         | owner (push)        |
+| 4  | Until then: do not float the SystemNix `dnsblockd` input (GitHub is at 2026-11-10, the lock at 2026-11-24)                                                          | all sessions        |
+| 5  | Block ruling for the 2026-11-07 rows (keep, re-park, re-park and stamp)                                                                                             | owner               |
+| 6  | Offsite Borg key: re-store the original or generate a new pair                                                                                                      | owner               |
+| 7  | Root-cause and fix the hook's dirty-dashboard trap (`path '…-dashboards' is not valid`), with a negative case                                                       | agent               |
+| 8  | Give every hook selftest a leg that runs with `GIT_INDEX_FILE`, `GIT_DIR` and `GIT_PREFIX` set, and smoke-test the hook itself after changes to it                  | agent               |
+| 9  | Daemon: decide whether it runs the pre-commit hook, and whether its commit times are landing times                                                                  | owner               |
+| 10 | `psi-wait-gate`: gate on the crosscheck verdict instead of raw PSI                                                                                                  | agent, design owner |
+| 11 | vlm-cap bridge deadline (300 s) against its start gate (900 s): align or document                                                                                   | owner               |
+| 12 | Ghostty CQ-waiter and terminal-scope stall: the open decision rows (close terminals, file upstream)                                                                 | owner               |
+| 13 | f5: triage the root backup chain (three red units, ten days stale)                                                                                                  | agent               |
+| 14 | Identify the writer behind the device at 112 % util seen at 23:29                                                                                                   | agent               |
+| 15 | Why no idle-check run logged `Consumed` in the 70 minutes before 23:29                                                                                              | agent               |
+| 16 | Read whether gen-1032 carried `rust-cache-projects-links` ordering and the health-dashboard remotes; tick or keep the two rows                                      | agent               |
+| 17 | T12 harness hardening (a sibling edits `scripts/negative-test-lints.sh` concurrently; coordinate)                                                                   | agent               |
+| 18 | T13 local gate path, T14 honest harness run                                                                                                                         | agent               |
+| 19 | T15 unharvested report wave (107 reports)                                                                                                                           | agent               |
+| 20 | T05 M32: strict harvest gate after T15                                                                                                                              | agent               |
+| 21 | T17, T19, T20, T22, T23 sweeps and the answer sheet                                                                                                                 | agent               |
+| 22 | T26 owner one-pager with today's new asks (deploy, dnsblockd push, daemon, dependabot, macOS clone)                                                                 | agent               |
+| 23 | T21, T27 ROADMAP graduation, T24 upstream lane, T09 write-up, T02 remainder                                                                                         | agent               |
+| 24 | T04 re-park skeleton once the ruling is in                                                                                                                          | agent               |
+| 25 | Ratchet the queue cap down to the committed count (3554), then run the next prune cycle                                                                             | agent               |
+| 26 | `forgejo-github-sync failing (exit 1 @ 04:19) + 1 dead mirror candidate`: the gauge half is still open                                                              | agent               |
+| 27 | audiblesync on macOS: switch the clone's origin before its next push                                                                                                | owner               |
+| 28 | Dependabot on the audiblesync GitHub twin: remove `.github/dependabot.yml` there or accept the churn                                                                | owner               |
+| 29 | Decide whether SystemNix consumes canonical repos from Forgejo directly (today every input still points at GitHub, kept current by the mirrors)                     | owner               |
+| 30 | Move the two IO samplers from `~/.cache/psi/` into `scripts/io-psi-forensics.sh`                                                                                    | agent               |
+| 31 | Twin audit as a WARN leg in the hourly Forgejo sync                                                                                                                 | agent               |
+| 32 | Live generation in the session-start probe and in the session-start checklist                                                                                       | agent               |
+| 33 | After the deploy: crash-capture path needs a reboot and `nix run .#pre-reboot-check`                                                                                | owner               |
+| 34 | InboxClean re-consent, nixpkgs zombie mirror, CI read-only token, T01 keys (unchanged from 05:37)                                                                   | owner               |
+| 35 | Plan v6 closeout: errata, marker flip when the plan ends, T25 probes from 2026-12-02                                                                                | agent               |
 
 ## g) Questions I cannot answer myself
 

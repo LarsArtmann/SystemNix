@@ -114,4 +114,4 @@
 
 ---
 
-*Report ends. No queue rows were minted in this pass (two ticked/updated, see the self-harvest decision); the runbook State section and tonight's receipts own the operational state.*
+_Report ends. No queue rows were minted in this pass (two ticked/updated, see the self-harvest decision); the runbook State section and tonight's receipts own the operational state._

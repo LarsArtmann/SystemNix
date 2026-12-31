@@ -13,12 +13,12 @@ It replaces the two stopgaps that existed before it: Gatus's fallback `tcp://127
 
 ## Routes
 
-| Route | Probes | Healthy answer | Unhealthy answer |
-| ----- | ------ | -------------- | ---------------- |
-| `GET /postgres` | every PostgreSQL target | 200, body `ok` | 503, one line per failing target |
-| `GET /redis` | every Redis target | 200, body `ok` | 503, one line per failing target |
-| `GET /` | all targets of both protocols | 200, body `ok` | 503, one line per failing target |
-| `GET /healthz` | none (bridge liveness) | 200, body `ok` | never probes a target |
+| Route           | Probes                        | Healthy answer | Unhealthy answer                 |
+| --------------- | ----------------------------- | -------------- | -------------------------------- |
+| `GET /postgres` | every PostgreSQL target       | 200, body `ok` | 503, one line per failing target |
+| `GET /redis`    | every Redis target            | 200, body `ok` | 503, one line per failing target |
+| `GET /`         | all targets of both protocols | 200, body `ok` | 503, one line per failing target |
+| `GET /healthz`  | none (bridge liveness)        | 200, body `ok` | never probes a target            |
 
 Every route answers `Content-Type: text/plain; charset=utf-8` with `Cache-Control: no-store` (the next request must reflect the targets as they are now). Failure lines look like `postgres://127.0.0.1:5432: <error>` or `redis:///run/redis-paperless/redis.sock: <error>`, one per failing target in target order, newline-terminated; Gatus prints the body in the check result, which is how an alert names the exact instance that is down. A route with no targets configured answers 200: there is nothing behind it to fail.
 

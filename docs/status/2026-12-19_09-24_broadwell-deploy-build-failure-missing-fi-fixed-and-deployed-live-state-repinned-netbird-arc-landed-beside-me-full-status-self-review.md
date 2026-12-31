@@ -61,18 +61,18 @@ Brutally honest: nothing in this session lost data or broke a machine. Three thi
 
 You asked for up to 50; I am giving 28. The rest would be padding: everything else I know about the backlog lives in the todo libraries and the NOW block, which you told me not to research for this report. Impact/Effort/Category per the section guide. Items 1–2 are HARVESTED at authoring (queue + library); the rest are deliberately not harvested — you said report-and-wait, and the intake cap is 3 new rows per session (I used 2 under the incident exception).
 
-| #  | Task                                                                                                                                             | Impact | Effort | Category      |
-| -- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------ | ------ | ------------- |
-| 1  | Generalize `deploy-when-quiescent.sh` past evo-x2 (`--host` → `nix run .#deploy-<host>`, same rc classification) — **HARVESTED**                 | High   | M      | Feature       |
-| 2  | Commit-time `bash -n` gate for staged `scripts/*.sh` + tree-level `checks.*.bash-n-scripts` for the daemon's `--no-verify` sweeps — **HARVESTED** | High   | S      | Quality       |
-| 3  | Make the scenario harness's runner-inputs extraction anchor-based (reuse `runner_section`) so insertions between blocks cannot break it again     | Medium | S      | Quality       |
-| 4  | Fix `apps.nix` meta for deploy-broadwell ("build on this host" → "built on the laptop itself"), same drift class as the AGENTS.md row I fixed     | Low    | S      | Documentation |
+| #  | Task                                                                                                                                               | Impact | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- |
+| 1  | Generalize `deploy-when-quiescent.sh` past evo-x2 (`--host` → `nix run .#deploy-<host>`, same rc classification) — **HARVESTED**                   | High   | M      | Feature       |
+| 2  | Commit-time `bash -n` gate for staged `scripts/*.sh` + tree-level `checks.*.bash-n-scripts` for the daemon's `--no-verify` sweeps — **HARVESTED**  | High   | S      | Quality       |
+| 3  | Make the scenario harness's runner-inputs extraction anchor-based (reuse `runner_section`) so insertions between blocks cannot break it again      | Medium | S      | Quality       |
+| 4  | Fix `apps.nix` meta for deploy-broadwell ("build on this host" → "built on the laptop itself"), same drift class as the AGENTS.md row I fixed      | Low    | S      | Documentation |
 | 5  | Run `broadwell-boot` + `broadwell-runner` VM tests once over the netbird verify section (only the deploy gates covered it so far)                  | High   | M      | Quality       |
 | 6  | Verify the scenario fakes' `systemctl` stub answers `show -p ExecStart` for the new no-login check; add a leg if it silently returns empty         | Medium | S      | Quality       |
-| 7  | Root-cause the current local-vs-laptop drift (`0lyp3r57…` vs live `49s80a1j…`) at the next deploy decision — which commits are undeployed         | High   | S      | Bug           |
+| 7  | Root-cause the current local-vs-laptop drift (`0lyp3r57…` vs live `49s80a1j…`) at the next deploy decision — which commits are undeployed          | High   | S      | Bug           |
 | 8  | Single-source `netbird_declared` (env default on line 79 vs facts-block writer) or document why both exist                                         | Low    | S      | Cleanup       |
 | 9  | One `netbird status --json` read on the laptop recorded in the runbook: daemonStatus, peers, management, relays (runtime proof beyond unit-active) | Medium | S      | Documentation |
-| 10 | Check `docs/services/broadwell.md` covers the netbird facts feeding + verify's seventh section; update if the parallel session did not            | Medium | S      | Documentation |
+| 10 | Check `docs/services/broadwell.md` covers the netbird facts feeding + verify's seventh section; update if the parallel session did not             | Medium | S      | Documentation |
 | 11 | Confirm the new `broadwell-netbird` flake check exists and is green on HEAD (AGENTS.md names it; I only ran `broadwell-deploy`)                    | Medium | S      | Quality       |
 | 12 | Give the broadwell deploy app the `deploy exited code=` tail marker deploy.sh carries, so log-tail reads work uniformly                            | Medium | S      | Quality       |
 | 13 | Move broadwell deploy logs to `/var/log/systemnix-deploys/` (30-day retention + forensics conventions) instead of `~/.cache/broadwell/`            | Low    | S      | Quality       |
@@ -100,4 +100,4 @@ You asked for up to 50; I am giving 28. The rest would be padding: everything el
 
 ---
 
-*Report by the deploy-fix session. The auto-commit daemon owns the commit of this file (the harness forbids manual commits here); per the standing contract its §f direct follow-ups are already harvested (items 1–2).*
+_Report by the deploy-fix session. The auto-commit daemon owns the commit of this file (the harness forbids manual commits here); per the standing contract its §f direct follow-ups are already harvested (items 1–2)._

@@ -41,7 +41,6 @@ File and line references are at `c843f518d`.
 - With the WAN gone, does evo-x2 keep serving its free-running clock or report itself unsynced?
 
 Out of scope: DHCP option 42, a keepalived address for time, authenticated NTP (NTS), the router.
-
 ---
 
 ## Appendix (2026-12-12): GPS on the Pi
@@ -64,7 +63,7 @@ Parts, chosen 2026-12-12 (prices and stock as seen that night):
 - Timing-grade pick: Waveshare NEO-M8T GNSS TIMING HAT, USD 109.99 at [Waveshare](https://www.waveshare.com/neo-m8t-gnss-timing-hat.htm), in stock, freight quoted by hand and Polish import VAT on top. No shop in Poland or the EU was found for it. The timing chip keeps the pulse with a single satellite ("high availability even with one single satellite"), PPS on GPIO 18, NMEA over USB ([wiki](https://www.waveshare.com/wiki/NEO-M8T_GNSS_TIMING_HAT)).
 - Same accuracy while the receiver has a fix, a third of the price: Waveshare MAX-M8Q GNSS HAT. In stock at [Welectron](https://www.welectron.com/Waveshare-18233-MAX-M8Q-GNSS-HAT_1), €36.90 plus €9.90 UPS to Poland; listed at [Kamami](https://kamami.pl/moduly/1182345-waveshare-18233-max-m8q-gnss-hat-for-raspberry-pi-multi-constellation-receiver-support-gps-beidou-galileo-glona.html) in Poland, 134.64 zł, out of stock with a four-week lead. Its PPS pin sits on GPIO 18 and its NMEA can leave through the onboard CP2102, so the dead UARTs do not matter ([wiki](https://www.waveshare.com/wiki/MAX-M8Q_GNSS_HAT), [schematic](https://files.waveshare.com/upload/e/e0/MAX-M8Q_GNSS_HAT_Sch.pdf)); the wiki's own NTP guide uses `dtoverlay=pps-gpio,gpiopin=18`. Open on arrival: whether the 40-pin header comes soldered, the listing does not say.
 - Only if the Pi is too far from a window: an antenna with a longer cable, u.FL on the HAT.
-Steps on top of the list above:
+  Steps on top of the list above:
 
 - [ ] Overlay first, no hardware needed: `pps-gpio` for GPIO 18 through `hardware.raspberry-pi.configtxt.deviceTreeOverlays` (nixos-hardware `raspberry-pi/common/config-txt.nix`), `config.txt` on the card updated, `/dev/pps0` exists after the reboot.
 - [ ] gpsd on the Pi (`services.gpsd`, gpsd 3.28 in nixpkgs `c555305170`) on the HAT's USB-serial device; chrony takes the coarse time from gpsd over `SOCK` and the pulse from `/dev/pps0`, locked to the gpsd refclock. The exact lines follow gpsd's time-service how-to; not checked here.

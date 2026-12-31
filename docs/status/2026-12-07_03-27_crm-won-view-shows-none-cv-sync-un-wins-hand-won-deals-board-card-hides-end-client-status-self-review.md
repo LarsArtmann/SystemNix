@@ -68,10 +68,10 @@
 
 ## Root cause (two defects, both in crm)
 
-| Deal | Won by the owner | Undone by `bot:cv-pipeline` | State at 01:50 |
-| --- | --- | --- | --- |
-| `01M76ERVNJJ5DBY7PN4401FFWT` SOLCOM job 1085341, end client INNIO | 2026-11-26 08:41:30 (v15, from negotiation) | 2026-12-02 15:09:08 (v19 `deal.reopened` won -> negotiation, v20 -> `qualified`, reason `cv sync: evaluated`) | re-won by hand 2026-12-06 19:41:49 (v22, "Contract signed"): `won`, not archived |
-| `01M7XVJZ1JTYHZ3NPWPM04KX9K` "Lead Cloud Platform Architect für GCP", NTT DATA | 2026-12-03 13:27 (v22, "Contract signed") | 2026-12-06 13:38 (v23 `deal.reopened` won -> negotiation; no stage event followed, so the CV target equalled the reopen target) | `negotiation`, `closed: false` — STILL UN-WON |
+| Deal                                                                           | Won by the owner                            | Undone by `bot:cv-pipeline`                                                                                                     | State at 01:50                                                                   |
+| ------------------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `01M76ERVNJJ5DBY7PN4401FFWT` SOLCOM job 1085341, end client INNIO              | 2026-11-26 08:41:30 (v15, from negotiation) | 2026-12-02 15:09:08 (v19 `deal.reopened` won -> negotiation, v20 -> `qualified`, reason `cv sync: evaluated`)                   | re-won by hand 2026-12-06 19:41:49 (v22, "Contract signed"): `won`, not archived |
+| `01M7XVJZ1JTYHZ3NPWPM04KX9K` "Lead Cloud Platform Architect für GCP", NTT DATA | 2026-12-03 13:27 (v22, "Contract signed")   | 2026-12-06 13:38 (v23 `deal.reopened` won -> negotiation; no stage event followed, so the CV target equalled the reopen target) | `negotiation`, `closed: false` — STILL UN-WON                                    |
 
 1. **`twentyTransitionDeal` reopens any closed deal.** A `/rest` PATCH from the CV
    sync that maps to an open stage does reopen-then-change on a closed deal without
@@ -227,26 +227,26 @@ Housekeeping noticed on the way (not defects today):
 Eighteen real items came out of this session; the remaining 32 of the 50 would be
 padding and are left out on purpose. Impact / effort / category; owner repo in brackets.
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | [crm, owner] Decide the precedence rule: CV sync reopens only `cv sync:` closes, a person's won/lost stands | Critical | S | Decision |
-| 2 | [crm] Implement it in `twentyTransitionDeal` + update `CV-SYNC.md:156-160` | Critical | S | Bug |
-| 3 | [crm] BDD spec: a CV PATCH with an open stage leaves a user-won deal won | High | S | Quality |
-| 4 | [owner] NTT DATA deal `01M7XVJZ1JTYHZ3NPWPM04KX9K`: re-win or leave (it is in Negotiation since 12-06 13:38) | High | S | Data |
-| 5 | [crm] Board card shows the end client (`deals.templ` `dealCard`) + wire pin | High | S | UX |
-| 6 | [crm] A skipped stage leg leaves a deal note on the timeline | Medium | M | Feature |
-| 7 | [crm] `?stage=won` focus spec (today only `lead`/`proposal` are pinned) | Medium | S | Quality |
-| 8 | [crm] Request log prints the query string (`main.go:409`) | Medium | S | Quality |
-| 9 | [crm] Focus-view empty state names what is hidden (archived deals) | Medium | S | UX |
-| 10 | [crm] `warnIfStageOscillating` blocks bot-over-person overwrites | Medium | S | Bug |
-| 11 | [SystemNix] After 2 and 5 land: push, `nix flake update crm`, deploy, verify `X-Crm-Build` | High | M | Deploy (blocked) |
-| 12 | [crm] Harvest rows for 1-10 into crm `TODO_LIST.md` through its pinned dprint gate | Medium | S | Documentation |
-| 13 | [watch] Confirm INNIO is still `won` after the next CV sync that touches job 1085341 | Medium | S | Watch |
-| 14 | [crm] Carve the person-verdict exception out of the "CV owns pipeline truth" standing decision in `AGENTS.md` | Medium | S | Documentation |
-| 15 | [SystemNix] `nix fmt -- docs/services/crm.md docs/status/<this report> docs/status/README.md` once io PSI is calm | Low | S | Cleanup |
-| 16 | [crm] Rebuild `meta_planned_deal_views` with TEXT columns (fossil INTEGER `Stage`) | Low | M | Cleanup |
-| 17 | [owner] NTT DATA carries `value_cents` 0; price it if the contract sum is known | Low | S | Data |
-| 18 | [crm] Look at the six 409 PATCHes of the 00:23 CV batch | Low | S | Investigation |
+| #  | Task                                                                                                              | Impact   | Effort | Category         |
+| -- | ----------------------------------------------------------------------------------------------------------------- | -------- | ------ | ---------------- |
+| 1  | [crm, owner] Decide the precedence rule: CV sync reopens only `cv sync:` closes, a person's won/lost stands       | Critical | S      | Decision         |
+| 2  | [crm] Implement it in `twentyTransitionDeal` + update `CV-SYNC.md:156-160`                                        | Critical | S      | Bug              |
+| 3  | [crm] BDD spec: a CV PATCH with an open stage leaves a user-won deal won                                          | High     | S      | Quality          |
+| 4  | [owner] NTT DATA deal `01M7XVJZ1JTYHZ3NPWPM04KX9K`: re-win or leave (it is in Negotiation since 12-06 13:38)      | High     | S      | Data             |
+| 5  | [crm] Board card shows the end client (`deals.templ` `dealCard`) + wire pin                                       | High     | S      | UX               |
+| 6  | [crm] A skipped stage leg leaves a deal note on the timeline                                                      | Medium   | M      | Feature          |
+| 7  | [crm] `?stage=won` focus spec (today only `lead`/`proposal` are pinned)                                           | Medium   | S      | Quality          |
+| 8  | [crm] Request log prints the query string (`main.go:409`)                                                         | Medium   | S      | Quality          |
+| 9  | [crm] Focus-view empty state names what is hidden (archived deals)                                                | Medium   | S      | UX               |
+| 10 | [crm] `warnIfStageOscillating` blocks bot-over-person overwrites                                                  | Medium   | S      | Bug              |
+| 11 | [SystemNix] After 2 and 5 land: push, `nix flake update crm`, deploy, verify `X-Crm-Build`                        | High     | M      | Deploy (blocked) |
+| 12 | [crm] Harvest rows for 1-10 into crm `TODO_LIST.md` through its pinned dprint gate                                | Medium   | S      | Documentation    |
+| 13 | [watch] Confirm INNIO is still `won` after the next CV sync that touches job 1085341                              | Medium   | S      | Watch            |
+| 14 | [crm] Carve the person-verdict exception out of the "CV owns pipeline truth" standing decision in `AGENTS.md`     | Medium   | S      | Documentation    |
+| 15 | [SystemNix] `nix fmt -- docs/services/crm.md docs/status/<this report> docs/status/README.md` once io PSI is calm | Low      | S      | Cleanup          |
+| 16 | [crm] Rebuild `meta_planned_deal_views` with TEXT columns (fossil INTEGER `Stage`)                                | Low      | M      | Cleanup          |
+| 17 | [owner] NTT DATA carries `value_cents` 0; price it if the contract sum is known                                   | Low      | S      | Data             |
+| 18 | [crm] Look at the six 409 PATCHes of the 00:23 CV batch                                                           | Low      | S      | Investigation    |
 
 ## g) Questions I cannot answer myself
 

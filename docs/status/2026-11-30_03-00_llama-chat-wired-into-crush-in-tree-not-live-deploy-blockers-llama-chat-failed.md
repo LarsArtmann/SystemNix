@@ -19,23 +19,23 @@ The user asked why local AI models are not synced with Crush and said "make it w
 
 **Verified in this session (command named):**
 
-| Claim | Evidence |
-| --- | --- |
-| The live crushrc has no llama-chat provider | `grep -n "llama-chat" /home/lars/.config/crush/crushrc` → no match; symlink resolves to the `4didmi2…` store path |
-| The live provider situation before the change | `grep -n "llamacpp"` → renderer line `provider add llamacpp --type llamacpp --base-url "http://127.0.0.1:8899/v1"`; `ss -ltnp` showed **no** listener on 8899 |
-| llama-chat is on-demand, not resident | `ss -ltnp` showed only the socket on 8850; no 8851 backend until the probe; `llama-chat-idle.service` runs every 5 min (`journalctl`) |
-| The one local model actually resident at start | `pgrep -af llama-server` → pid 3428489, `nsfwcaption-qwen3-vl-8b-v3` on 8138 (llama-vlm cap) |
-| ai-meter already knows the local upstreams | `modules/nixos/services/ai-meter.nix:246-260` (llama-chat, fastflowlm, llama-embeddings) |
-| The crush client key exists | `stat /run/ai-meter-keys/crush` → `400 lars:users`, 49 bytes; `/health` on :8107 returns `{"status":"ok"}` |
-| The rendered rc after the change loads cleanly | `scripts/crush-rc-test.sh ~/.cache/crush-local-rc/crushrc --expect-model llama-chat/qwen3.6-35b-a3b-aggressive --expect-live llama-chat` → PASS ×5, 4 `provider add` statements, 1913 models |
-| The model answers through ai-meter | `usage.jsonl` line `2026-11-29T22:43:29Z` client `crush`, upstream `llama-chat`, model `qwen3.6-35b-a3b-aggressive`, status 200, prompt 36,654, completion 4, TTFT 59,916 ms, duration 67,217 ms |
-| Our edits were committed by the daemon | `git log -S 'crushLocalChatProvider'` → `772feac4a`; `git log -S 'gemma-4-12b-qat-uncensored'` → `edc77c065` |
-| The running system does not carry them | live rc store path unchanged; `crush models | grep '^llama-chat/'` → empty |
-| A deploy after the change did not carry it | generation 1036 (00:01) is `58d0d3e`; tree pins nixpkgs `78cc855`; the 00:10 deploy exited 0 but its toplevel is not the tree's |
-| The next shared-tree deploy failed to build | `/var/log/systemnix-deploys/2026-11-30_00-35-28.log` tail: `nh os switch FAILED (exit 1)`, `deploy exited code=1 … after 474s` |
-| The build failure is dnsblockd's stale generated templ file | same log lines 5829-5858: `dnsblockd-1bdb26e.drv` builder exit 1; `query_log_page_templ.go:15:2: templ redeclared` + unused import |
-| llama-chat is failed right now | `busctl get-property … llama_2dchat_2eservice …` → `failed` / `signal` / `ExecMainStatus=15` / `ExecMainCode=2`; socket → `inactive` / `dead`; `service-health-check` logged `llama-chat.service (failed)` at 02:49:53 |
-| The failure instant | `journalctl -u llama-chat… --since 02:00` → 02:06:29 start, psi-wait OK, then `llama-chat.socket: Deactivated successfully`, `Closed … socket`, backend `code=killed status=15/TERM`, `Failed with result 'signal'` |
+| Claim                                                       | Evidence                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The live crushrc has no llama-chat provider                 | `grep -n "llama-chat" /home/lars/.config/crush/crushrc` → no match; symlink resolves to the `4didmi2…` store path                                                                                                      |
+| The live provider situation before the change               | `grep -n "llamacpp"` → renderer line `provider add llamacpp --type llamacpp --base-url "http://127.0.0.1:8899/v1"`; `ss -ltnp` showed **no** listener on 8899                                                          |
+| llama-chat is on-demand, not resident                       | `ss -ltnp` showed only the socket on 8850; no 8851 backend until the probe; `llama-chat-idle.service` runs every 5 min (`journalctl`)                                                                                  |
+| The one local model actually resident at start              | `pgrep -af llama-server` → pid 3428489, `nsfwcaption-qwen3-vl-8b-v3` on 8138 (llama-vlm cap)                                                                                                                           |
+| ai-meter already knows the local upstreams                  | `modules/nixos/services/ai-meter.nix:246-260` (llama-chat, fastflowlm, llama-embeddings)                                                                                                                               |
+| The crush client key exists                                 | `stat /run/ai-meter-keys/crush` → `400 lars:users`, 49 bytes; `/health` on :8107 returns `{"status":"ok"}`                                                                                                             |
+| The rendered rc after the change loads cleanly              | `scripts/crush-rc-test.sh ~/.cache/crush-local-rc/crushrc --expect-model llama-chat/qwen3.6-35b-a3b-aggressive --expect-live llama-chat` → PASS ×5, 4 `provider add` statements, 1913 models                           |
+| The model answers through ai-meter                          | `usage.jsonl` line `2026-11-29T22:43:29Z` client `crush`, upstream `llama-chat`, model `qwen3.6-35b-a3b-aggressive`, status 200, prompt 36,654, completion 4, TTFT 59,916 ms, duration 67,217 ms                       |
+| Our edits were committed by the daemon                      | `git log -S 'crushLocalChatProvider'` → `772feac4a`; `git log -S 'gemma-4-12b-qat-uncensored'` → `edc77c065`                                                                                                           |
+| The running system does not carry them                      | live rc store path unchanged; `crush models                                                                                                                                                                            |
+| A deploy after the change did not carry it                  | generation 1036 (00:01) is `58d0d3e`; tree pins nixpkgs `78cc855`; the 00:10 deploy exited 0 but its toplevel is not the tree's                                                                                        |
+| The next shared-tree deploy failed to build                 | `/var/log/systemnix-deploys/2026-11-30_00-35-28.log` tail: `nh os switch FAILED (exit 1)`, `deploy exited code=1 … after 474s`                                                                                         |
+| The build failure is dnsblockd's stale generated templ file | same log lines 5829-5858: `dnsblockd-1bdb26e.drv` builder exit 1; `query_log_page_templ.go:15:2: templ redeclared` + unused import                                                                                     |
+| llama-chat is failed right now                              | `busctl get-property … llama_2dchat_2eservice …` → `failed` / `signal` / `ExecMainStatus=15` / `ExecMainCode=2`; socket → `inactive` / `dead`; `service-health-check` logged `llama-chat.service (failed)` at 02:49:53 |
+| The failure instant                                         | `journalctl -u llama-chat… --since 02:00` → 02:06:29 start, psi-wait OK, then `llama-chat.socket: Deactivated successfully`, `Closed … socket`, backend `code=killed status=15/TERM`, `Failed with result 'signal'`    |
 
 **Explicitly NOT verified in this session:**
 
@@ -43,7 +43,7 @@ The user asked why local AI models are not synced with Crush and said "make it w
 - No full `nix flake check`, no toplevel eval, no `drvPath` comparison. Only the single `nix eval` of the rc text and the rc harness.
 - The ai-stack.nix edit (alias + stale-comment fixes) was never evaluated or built.
 - The ad-hoc `llamacpp-server` was not launched; its new `--alias` is unproven.
-- The 8 stale vendorHash FODs from the 23:30 report were not touched; the 00:43 failure is a *different* blocker (dnsblockd templ), so the FOD set is still open.
+- The 8 stale vendorHash FODs from the 23:30 report were not touched; the 00:43 failure is a _different_ blocker (dnsblockd templ), so the FOD set is still open.
 - Agent-level behavior of the local model (tool calls, long context, streaming under the TUI) was not tested; the probe was a 4-token completion.
 - No docs were updated.
 
@@ -52,7 +52,7 @@ The user asked why local AI models are not synced with Crush and said "make it w
 ## a) FULLY DONE (honest count: the wiring + the end-to-end probe; the deploy is not done)
 
 1. **Premise correction, with live evidence.** The user's premise ("local AI models … preloaded at all times") is not what this host does. `llama-chat` is `wantedBy` nothing and socket-activated (`modules/nixos/services/llama-chat.nix:522-554`); the backend is stopped by `llama-chat-idle` after `keepAlive` (default `60min`). At session start only `nsfwcaption-qwen3-vl-8b-v3` (llama-vlm cap, pid 3428489) was resident.
-2. **Identified the real gap, not the assumed one.** Crush already had a local provider, but it is the *ad-hoc* `llamacpp` one at `http://127.0.0.1:8899/v1`, a server nobody had started. The Nix-managed brain (`services.llama-chat`, model `qwen3.6-35b-a3b-aggressive`, 65,536 ctx, native tool calls) was nowhere in the crushrc.
+2. **Identified the real gap, not the assumed one.** Crush already had a local provider, but it is the _ad-hoc_ `llamacpp` one at `http://127.0.0.1:8899/v1`, a server nobody had started. The Nix-managed brain (`services.llama-chat`, model `qwen3.6-35b-a3b-aggressive`, 65,536 ctx, native tool calls) was nowhere in the crushrc.
 3. **Host-coupled provider wiring in `platforms/nixos/users/home.nix`:**
    - let bindings `aiMeter`, `llamaChat`, `aiMeterEnabled`, `llamaChatEnabled` (`home.nix:25-29`),
    - `crushLocalChatProvider` (`home.nix:40-45`): `provider add llama-chat --type llamacpp --base-url "http://127.0.0.1:8850/v1" --discover-models false` + `model add llama-chat/<alias> --context-window <ctxSize> --default-max-tokens 8192`,
@@ -106,7 +106,7 @@ The user asked why local AI models are not synced with Crush and said "make it w
 ## e) WHAT WE SHOULD IMPROVE
 
 1. **Prove behavior from the binary/source, not from prose.** The `discover_models` "default true" claim had been copied across two repos; `internal/config/discovery.go` says discovery is on when the model list is empty or explicitly opted in. We got lucky that the model list made the choice explicit.
-2. **Treat the delivering layer as part of the change.** The audit (live rc → store path → `crush models` → generation → deploy log) should happen *before* saying a feature is done, and it should be habitual for every HM option.
+2. **Treat the delivering layer as part of the change.** The audit (live rc → store path → `crush models` → generation → deploy log) should happen _before_ saying a feature is done, and it should be habitual for every HM option.
 3. **A working model is a precondition, not an afterthought.** Before wiring a service into a UI, assert the service is healthy; here it was healthy during the probe and dead two hours later.
 4. **Pathspec commits with real messages before the daemon sweeps.** Both of this session's files were heuristic-committed while I was still working. A `git commit -m … -- <paths>` at the first green point would have preserved the rationale and avoided co-mingling with a status report (the 23:37 commit absorbed the 23:30 report).
 5. **Scope the eval to the change, but do eval.** `nix eval …drvPath` (or `nix flake check --no-build` on the touched Nix files) would have caught an `ai-stack.nix` mistake; I only eval'd the rc attribute.
@@ -179,13 +179,13 @@ The user asked why local AI models are not synced with Crush and said "make it w
 
 ## Premise corrections recorded this session
 
-| Assumed | Actual, with evidence |
-| --- | --- |
-| "Local AI models are preloaded at all times" | `llama-chat` is socket-activated and idle-unloads (`llama-chat.nix:522`, `keepAlive = 60min`); only `nsfwcaption-qwen3-vl-8b-v3` was resident at session start |
-| "Crush has no local model support" | It has an `llamacpp` provider, but pointed at the ad-hoc `:8899` server that was not running |
+| Assumed                                                   | Actual, with evidence                                                                                                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Local AI models are preloaded at all times"              | `llama-chat` is socket-activated and idle-unloads (`llama-chat.nix:522`, `keepAlive = 60min`); only `nsfwcaption-qwen3-vl-8b-v3` was resident at session start                        |
+| "Crush has no local model support"                        | It has an `llamacpp` provider, but pointed at the ad-hoc `:8899` server that was not running                                                                                          |
 | "`discover_models` defaults to true" (two docs, one repo) | crush runs discovery when a custom provider's model list is empty or `discover_models` is explicitly true (`internal/config/discovery.go`); the model list makes the opt-out explicit |
-| "The change is live after commit" | Live rc store path unchanged; `crush models` has no `llama-chat/`; gen 1036 predates/escapes the shared tree |
-| "The last deploy failure is the 18:28 stale-FOD batch" | The newest shared-tree deploy (00:43) failed on dnsblockd's committed generated templ file; the 8-FOD batch is still separately open |
+| "The change is live after commit"                         | Live rc store path unchanged; `crush models` has no `llama-chat/`; gen 1036 predates/escapes the shared tree                                                                          |
+| "The last deploy failure is the 18:28 stale-FOD batch"    | The newest shared-tree deploy (00:43) failed on dnsblockd's committed generated templ file; the 8-FOD batch is still separately open                                                  |
 
 ## Harvest disposition (AGENTS "status reports self-harvest" rule)
 

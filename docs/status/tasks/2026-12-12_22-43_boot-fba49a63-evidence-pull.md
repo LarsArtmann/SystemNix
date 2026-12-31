@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 fba49a63 —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Dec 12 06:51:58 evo-x2 kernel: Linux version 7.3.8 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1796516357
 Dec 12 06:51:58 evo-x2 kernel: Command line: initrd=\EFI\nixos\y5gnr4y4v7xh7pg5vyj3z596fyj7w9jq-initrd-linux-7.3.8-initrd.efi init=/nix/store/brsqjbad8016a1jpyfwvnvwpkgfhr3zl-nixos-system-evo-x2-27.05.20261206.f13cc22/init iommu.passthrough=0 crash_kexec_post_notifiers tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab splash loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Dec 12 06:51:58 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Dec 12 22:02:22 evo-x2 firewall-stop[2901054]: Warning: never matched protocol: ah. use extension match instead.
 Dec 12 22:02:22 evo-x2 systemd[1]: Unmounting /run/secrets.d...
@@ -30,6 +32,7 @@ Dec 12 22:02:22 evo-x2 systemd[1]: Unmounted /run/keys.
 ```
 
 ## Census
+
 - oom-lines: 0
 - oom kill-pass join: 0 killed process(es) — 0 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 2103
@@ -37,14 +40,17 @@ Dec 12 22:02:22 evo-x2 systemd[1]: Unmounted /run/keys.
 - kernel panic/BUG/oops lines: 0 (real kernel crash signatures only: Oops:, Kernel panic, kernel BUG, BUG:, general protection fault, unable to handle kernel paging request; command-line echoes and [drm] lines are not counted)
 
 ## Kernel OOM lines (all)
+
 ```
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 Dec 12 06:52:06 evo-x2 post-crash-calm-gate[1663]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 3 min ago (window 60 min).
 Dec 12 06:53:56 evo-x2 memory-emergency-guard-check[22063]: MEMORY EMERGENCY io escalation: 3 zone-6 trips with driver trees already paused — the writer is outside the pausable set, stopping churn units (sockets stay SERVING)
@@ -2152,6 +2158,7 @@ Dec 12 22:01:59 evo-x2 gatus[16934]: 2026/12/12 22:01:59 [watchdog.monitorEndpoi
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 Dec 12 17:28:22 evo-x2 thermal-pstate-guard-check[3852431]: thermal-pstate-guard: THERMAL THROTTLE ENTER: amd_pstate -> guided after 2x hot ticks: k10temp=98C(hi:95/lo:80)
 Dec 12 17:34:59 evo-x2 thermal-pstate-guard-check[4019073]: thermal-pstate-guard: THERMAL THROTTLE EXIT: amd_pstate restored to active + performance after 30x cool ticks: k10temp=49C(hi:95/lo:80)
@@ -2175,6 +2182,7 @@ Dec 12 21:18:32 evo-x2 thermal-pstate-guard-check[1455328]: thermal-pstate-guard
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 ```
 
@@ -2206,6 +2214,7 @@ archive_hits=0
 fetch=ok
 
 Records (0; dump order, highest part first: Part1 holds the newest lines):
+
 ```
 ```
 
@@ -2218,5 +2227,6 @@ Death window per M22: [journal cut -> next boot], epoch-ns UTC. At a watchdog de
 Window: 1797109342000000000 -> 1797109400000000000 epoch-ns UTC (2026-12-12 21:02:22 -> 2026-12-12 21:03:20 UTC)
 Control window (positive control, 2026-11-26): 1797108742000000000 -> 1797109342000000000 epoch-ns UTC (2026-12-12 20:52:22 -> 2026-12-12 21:02:22 UTC), the 600 s before the cut; the verdict below rests on BOTH windows, so 0 rows after the cut alone are never read as a dead pipeline.
 Verdict: alive-behind. The pipeline was alive BEFORE the journal cut: the control window (the 600 s before the cut) holds 21093 row(s), newest 1797109320053410619 = 2026-12-12 21:02:00 UTC, 21 s before the cut. The death window holds 0 rows because the remote tail is BEHIND the journal cut, so the empty window is NOT evidence of a dead pipeline (until 2026-11-26 this state was reported as a dark pipeline). ClickHouse holds nothing newer than the cut: the final flush gap of the journal is NOT covered by the remote tail for this boot.
+
 ```
 ```

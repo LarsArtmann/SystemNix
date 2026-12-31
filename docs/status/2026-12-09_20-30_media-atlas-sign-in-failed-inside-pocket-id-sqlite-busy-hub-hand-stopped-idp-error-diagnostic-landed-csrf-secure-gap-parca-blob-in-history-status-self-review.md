@@ -29,37 +29,37 @@ item per prompt, at most four in flight). This pass began with "Check again now!
 **OPEN.** The task is not done from the owner's view: his sign-in did not complete and the hub is stopped. The media-atlas wiring is not at
 fault in anything read here. What blocks a working sign-in is the identity provider under IO pressure, plus the hub being off.
 
-| Item | State | Read |
-| --- | --- | --- |
-| Hub `media-atlas.service` | `inactive` since 2026-12-09 03:07:20 (hand stop); `https://map.home.lan/health/ready` 502 | 19:53 |
-| Owner's sign-in | two attempts on 2026-12-08 21:48, both refused by Pocket ID (`database is locked (5) (SQLITE_BUSY)`); no attempt since | 14:05 |
-| Pocket ID | `active`, `healthz` 204; 0 authorize failures and 0 lock lines since 15:07; io PSI some avg10 12.6 % | 19:53 |
-| Pocket ID authorizations | none completed since 2026-12-08 11:56:45 (74 failed writes, 26 `invalid_client` rejections since 18:55:31) | 16:45 |
-| media-atlas client row | present: unauthenticated `/authorize` answered 302 to `/interaction` | 16:45 |
-| media-atlas master | diagnostic landed (`66b7995`), CSRF posture fixed since `0bc9c40`; push, lock float and deploy pending | 20:30 |
-| SystemNix lock | still media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06` (not re-read in this pass) | 12-09 13:05 |
-| SystemNix history | commit `e54163cf5` holds a 2147483646-byte blob; files removed at 19:13, commit still an ancestor of master, 51 ahead of origin at 19:53 | 19:54 |
-| Docs of this pass | report addendum, README, two runbooks, `sso-dns.md`, two row updates, one new row: all daemon-committed, TODO gate rc 0 | 19:53 |
+| Item                      | State                                                                                                                                    | Read        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Hub `media-atlas.service` | `inactive` since 2026-12-09 03:07:20 (hand stop); `https://map.home.lan/health/ready` 502                                                | 19:53       |
+| Owner's sign-in           | two attempts on 2026-12-08 21:48, both refused by Pocket ID (`database is locked (5) (SQLITE_BUSY)`); no attempt since                   | 14:05       |
+| Pocket ID                 | `active`, `healthz` 204; 0 authorize failures and 0 lock lines since 15:07; io PSI some avg10 12.6 %                                     | 19:53       |
+| Pocket ID authorizations  | none completed since 2026-12-08 11:56:45 (74 failed writes, 26 `invalid_client` rejections since 18:55:31)                               | 16:45       |
+| media-atlas client row    | present: unauthenticated `/authorize` answered 302 to `/interaction`                                                                     | 16:45       |
+| media-atlas master        | diagnostic landed (`66b7995`), CSRF posture fixed since `0bc9c40`; push, lock float and deploy pending                                   | 20:30       |
+| SystemNix lock            | still media-atlas `dda43cdc4`, cv `ad887fe65`, browser-history `e40814c06` (not re-read in this pass)                                    | 12-09 13:05 |
+| SystemNix history         | commit `e54163cf5` holds a 2147483646-byte blob; files removed at 19:13, commit still an ancestor of master, 51 ahead of origin at 19:53 | 19:54       |
+| Docs of this pass         | report addendum, README, two runbooks, `sso-dns.md`, two row updates, one new row: all daemon-committed, TODO gate rc 0                  | 19:53       |
 
 ## Timeline (CET)
 
-| Time | Event |
-| --- | --- |
-| 12-08 11:56:45 | Pocket ID's last completed authorization (the owner's Mac, 128 ms) |
-| 12-08 18:55:31 | first `SQLITE_BUSY` in Pocket ID, four minutes into the switch of generation 1043 (owned by the 02:43 review) |
-| 12-08 19:01:58 | the switch restarts the hub; boot WARN `httputil: CSRFConfig: Secure is false` |
+| Time                        | Event                                                                                                                                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 12-08 11:56:45              | Pocket ID's last completed authorization (the owner's Mac, 128 ms)                                                                                                                                          |
+| 12-08 18:55:31              | first `SQLITE_BUSY` in Pocket ID, four minutes into the switch of generation 1043 (owned by the 02:43 review)                                                                                               |
+| 12-08 19:01:58              | the switch restarts the hub; boot WARN `httputil: CSRFConfig: Secure is false`                                                                                                                              |
 | 12-08 21:48:48 and 21:48:58 | the owner's two sign-ins: Pocket ID logs `Failed to authorize request ... database is locked` and answers 303 (5.03 s, 6.32 s); the hub's callback answers 302 in 137 µs and 118 µs (journal time 21:50:32) |
-| 12-09 01:26:31 | last lock failure of the night (automated request for crm) |
-| 12-09 03:05 to 03:08 | the owner stops `overview`, `cv-agent`, `media-atlas` and `hermes` by hand (sudo journal, pts/82 and pts/74) |
-| 12-09 13:48 to 13:49 | another session's parca trial writes `data/metastore` into the repo root; the daemon commits it (`e54163cf5`) |
-| 12-09 13:55 | this pass starts (subagent check, state re-pin) |
-| 12-09 14:45 | addendum with the first census written (corrected twice afterwards, see self-review) |
-| 12-09 15:04:31 to 15:06:03 | three automated authorize requests (crm once, browser-history twice) fail with the lock after 13 quiet hours |
-| 12-09 15:27 to 15:57 | the diagnostic lands on media-atlas master (daemon commits `afd6b15`, `10771cc`, `b7447cf`, `66b7995`) |
-| 12-09 16:16 to 16:30 | my own verification run at `ee017f8` (build, vet, three tests PASS) |
-| 12-09 16:45 | live `/authorize` for `media-atlas` answers 302 to `/interaction` |
-| 12-09 19:13 | `data/metastore` leaves the tree (another session); the commit and its blob stay reachable |
-| 12-09 19:54 | last readings: hub `inactive`, 502; Pocket ID quiet since 15:07 |
+| 12-09 01:26:31              | last lock failure of the night (automated request for crm)                                                                                                                                                  |
+| 12-09 03:05 to 03:08        | the owner stops `overview`, `cv-agent`, `media-atlas` and `hermes` by hand (sudo journal, pts/82 and pts/74)                                                                                                |
+| 12-09 13:48 to 13:49        | another session's parca trial writes `data/metastore` into the repo root; the daemon commits it (`e54163cf5`)                                                                                               |
+| 12-09 13:55                 | this pass starts (subagent check, state re-pin)                                                                                                                                                             |
+| 12-09 14:45                 | addendum with the first census written (corrected twice afterwards, see self-review)                                                                                                                        |
+| 12-09 15:04:31 to 15:06:03  | three automated authorize requests (crm once, browser-history twice) fail with the lock after 13 quiet hours                                                                                                |
+| 12-09 15:27 to 15:57        | the diagnostic lands on media-atlas master (daemon commits `afd6b15`, `10771cc`, `b7447cf`, `66b7995`)                                                                                                      |
+| 12-09 16:16 to 16:30        | my own verification run at `ee017f8` (build, vet, three tests PASS)                                                                                                                                         |
+| 12-09 16:45                 | live `/authorize` for `media-atlas` answers 302 to `/interaction`                                                                                                                                           |
+| 12-09 19:13                 | `data/metastore` leaves the tree (another session); the commit and its blob stay reachable                                                                                                                  |
+| 12-09 19:54                 | last readings: hub `inactive`, 502; Pocket ID quiet since 15:07                                                                                                                                             |
 
 ## a) FULLY DONE
 
@@ -138,14 +138,14 @@ Every line below was a command run and read back in this pass (2026-12-09 13:55 
 
 ### d.1 The system
 
-| Item | What is broken | Severity | Root cause | Mitigation |
-| --- | --- | --- | --- | --- |
-| Hub down | `https://map.home.lan` answers 502 since 2026-12-09 03:07:20 (nearly 17 hours at the last reading) | blocks users | the owner's storm containment, by hand | `sudo systemctl start media-atlas.service` (owner) |
-| No SSO login completes | Pocket ID completed no authorization after 2026-12-08 11:56:45; 74 writes failed, 26 `invalid_client` | blocks every new sign-in of every client | SQLite lock timeouts under the IO storm (generation 1043 review owns the analysis) | retry in a calm window; real fix not started |
-| Silent bounce | an app on `cqrs-htmx/usermgmt` v4.21.1 returns the visitor to the login page with no reason and no log | user-facing: the owner saw his sign-in "do nothing" | the library reads only `code` and `state` | media-atlas master logs the IdP error (not deployed); library fix is a decision |
-| CSRF cookie without `Secure` | the deployed build issues it without the flag (boot WARN 2026-12-08 19:01:58) | hardening gap: `POST /logout` and the admin panel; the sign-in is untouched | rev `dda43cdc4` derives only the session cookie's flag | fixed on master since `0bc9c40`; rides the lock float |
-| 2 GB blob in history | `e54163cf5` holds a 2147483646-byte blob; master is at least 51 commits ahead of origin | the next push of SystemNix will be refused by GitHub's 100 MB limit | a parca trial with the repo as working directory, plus an auto-commit daemon with no size guard | rewrite the commit out before pushing (owner); guard not built |
-| Green through an outage | the `MediaAtlas Pocket ID sign-in` and `MediaAtlas login page` checks stayed green while every real sign-in failed | monitoring blind spot | no check signs in | none yet |
+| Item                         | What is broken                                                                                                     | Severity                                                                    | Root cause                                                                                      | Mitigation                                                                      |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Hub down                     | `https://map.home.lan` answers 502 since 2026-12-09 03:07:20 (nearly 17 hours at the last reading)                 | blocks users                                                                | the owner's storm containment, by hand                                                          | `sudo systemctl start media-atlas.service` (owner)                              |
+| No SSO login completes       | Pocket ID completed no authorization after 2026-12-08 11:56:45; 74 writes failed, 26 `invalid_client`              | blocks every new sign-in of every client                                    | SQLite lock timeouts under the IO storm (generation 1043 review owns the analysis)              | retry in a calm window; real fix not started                                    |
+| Silent bounce                | an app on `cqrs-htmx/usermgmt` v4.21.1 returns the visitor to the login page with no reason and no log             | user-facing: the owner saw his sign-in "do nothing"                         | the library reads only `code` and `state`                                                       | media-atlas master logs the IdP error (not deployed); library fix is a decision |
+| CSRF cookie without `Secure` | the deployed build issues it without the flag (boot WARN 2026-12-08 19:01:58)                                      | hardening gap: `POST /logout` and the admin panel; the sign-in is untouched | rev `dda43cdc4` derives only the session cookie's flag                                          | fixed on master since `0bc9c40`; rides the lock float                           |
+| 2 GB blob in history         | `e54163cf5` holds a 2147483646-byte blob; master is at least 51 commits ahead of origin                            | the next push of SystemNix will be refused by GitHub's 100 MB limit         | a parca trial with the repo as working directory, plus an auto-commit daemon with no size guard | rewrite the commit out before pushing (owner); guard not built                  |
+| Green through an outage      | the `MediaAtlas Pocket ID sign-in` and `MediaAtlas login page` checks stayed green while every real sign-in failed | monitoring blind spot                                                       | no check signs in                                                                               | none yet                                                                        |
 
 ### d.2 This session (my own)
 
@@ -154,7 +154,7 @@ Every line below was a command run and read back in this pass (2026-12-09 13:55 
    wrong: three automated requests had already failed at 15:04 to 15:06, and unauthenticated requests fail at the same write. I found it at
    16:37 in a routine last probe and corrected all five places before the final report. Cause: I wrote live counters 90 minutes after reading
    them and inferred "who sent it" without reading `user_agent` and `ip`.
-2. **I reported "0 ERROR/WARN lines in the hub's log" from a pattern that could not match.** I grepped `level=ERROR`; the hub writes ` ERROR `.
+2. **I reported "0 ERROR/WARN lines in the hub's log" from a pattern that could not match.** I grepped `level=ERROR`; the hub writes `ERROR`.
    The real count is 8. Caught while drafting the table, fixed in the report. This is the "validate one known value through the pipeline" rule
    I did not apply.
 3. **A security-relevant WARN sat unread for 21 hours.** `CSRFConfig: Secure is false` was in the hub's boot log since 2026-12-08 19:01:58;
@@ -196,28 +196,28 @@ Every line below was a command run and read back in this pass (2026-12-09 13:55 
 
 ## f) Up to 50 things to get done next (ranked by impact)
 
-| # | Task | Impact | Effort | Category | Harvest |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Owner: start the hub, sign in once at `https://map.home.lan`, confirm the map opens | Critical | S | Bug | `docs/todo/services.md` "media-atlas: first Pocket ID login ..." (updated 14:45 and 19:47) |
-| 2 | Pocket ID: find the write-lock holder and make authorize survive IO storms (placement, busy timeout) | Critical | M | Bug | generation 1043 review §f.1 and §f.34 (not minted here, would duplicate) |
-| 3 | Owner: rule library-wide or per app for the silent bounce | High | S | Decision | `docs/todo/upstream.md` decision row (new, 16:05) |
-| 4 | Owner: rewrite `e54163cf5` out of master history before the next push | High | S | Cleanup | not harvested: owner action on a shared tree |
-| 5 | Auto-commit path: maximum blob size guard and `data/` in `.gitignore` | High | S | Feature | not harvested: the daemon's code is in another repository; mint after item 4 |
-| 6 | Owner: push media-atlas, CV, browser-history; float the lock nodes; deploy | High | M | Bug | `docs/todo/services.md` "Float the SystemNix lock ..." (updated 14:55) |
-| 7 | After the float: force one bounce and read the new WARN line; read the CSRF cookie's `Secure` flag | Medium | S | Quality | inside item 6's row |
-| 8 | Pocket ID: alert on `Failed to authorize request` and `invalid_client` in its journal | High | S | Feature | generation 1043 review §f.26 and §f.27 (neighbors; not minted here) |
-| 9 | media-atlas: show the failure to the visitor (render the `error` query or a hub-owned failure page) | Medium | S | Feature | part of item 3's decision |
-| 10 | media-atlas: run the repository's golangci-lint when the buildcache answers | Medium | S | Quality | not harvested: the repository's own queue owns its lint runs |
-| 11 | Sign-in probe without a human passkey (virtual authenticator or test client) | Medium | L | Feature | ROADMAP fuel, not harvested |
-| 12 | Door probe: add an "IdP calm" leg (lock lines of the last 30 minutes) | Medium | S | Feature | not harvested: design choice belongs with item 8 |
-| 13 | Owner: decide on an allow-list before the single account slot is claimed | Medium | S | Decision | item 1's row |
-| 14 | CV: commit or discard the dependency wave, lift the daemon pause, then the go.sum tidy and the pins | Medium | M | Bug | item 6's row |
-| 15 | Owner: rule on IO-PAUSE versus a running deploy | Medium | S | Decision | `docs/todo/stability.md` decision row (2026-12-09 13:05) |
-| 16 | Identify the Go client that sent the three authorize requests of 15:04 to 15:06 | Low | S | Cleanup | not harvested: unknown owner |
-| 17 | media-atlas: squash or drop commit `10771cc` when pushing (the subagent reported it as a non-compiling intermediate of the test; not re-checked) | Low | S | Cleanup | not harvested: push hygiene, owner |
-| 18 | Repo rule candidates from section e items 1 to 4 into `AGENTS.md` | Medium | S | Documentation | not harvested: the owner's word |
-| 19 | Run `nix flake check --no-build` after the next Nix change (none in this pass) | Low | S | Quality | no row needed |
-| 20 | Owner: say whether agents may start a hand-stopped unit when asked to test it | Medium | S | Decision | question 1 below |
+| #  | Task                                                                                                                                             | Impact   | Effort | Category      | Harvest                                                                                    |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------- | ------------------------------------------------------------------------------------------ |
+| 1  | Owner: start the hub, sign in once at `https://map.home.lan`, confirm the map opens                                                              | Critical | S      | Bug           | `docs/todo/services.md` "media-atlas: first Pocket ID login ..." (updated 14:45 and 19:47) |
+| 2  | Pocket ID: find the write-lock holder and make authorize survive IO storms (placement, busy timeout)                                             | Critical | M      | Bug           | generation 1043 review §f.1 and §f.34 (not minted here, would duplicate)                   |
+| 3  | Owner: rule library-wide or per app for the silent bounce                                                                                        | High     | S      | Decision      | `docs/todo/upstream.md` decision row (new, 16:05)                                          |
+| 4  | Owner: rewrite `e54163cf5` out of master history before the next push                                                                            | High     | S      | Cleanup       | not harvested: owner action on a shared tree                                               |
+| 5  | Auto-commit path: maximum blob size guard and `data/` in `.gitignore`                                                                            | High     | S      | Feature       | not harvested: the daemon's code is in another repository; mint after item 4               |
+| 6  | Owner: push media-atlas, CV, browser-history; float the lock nodes; deploy                                                                       | High     | M      | Bug           | `docs/todo/services.md` "Float the SystemNix lock ..." (updated 14:55)                     |
+| 7  | After the float: force one bounce and read the new WARN line; read the CSRF cookie's `Secure` flag                                               | Medium   | S      | Quality       | inside item 6's row                                                                        |
+| 8  | Pocket ID: alert on `Failed to authorize request` and `invalid_client` in its journal                                                            | High     | S      | Feature       | generation 1043 review §f.26 and §f.27 (neighbors; not minted here)                        |
+| 9  | media-atlas: show the failure to the visitor (render the `error` query or a hub-owned failure page)                                              | Medium   | S      | Feature       | part of item 3's decision                                                                  |
+| 10 | media-atlas: run the repository's golangci-lint when the buildcache answers                                                                      | Medium   | S      | Quality       | not harvested: the repository's own queue owns its lint runs                               |
+| 11 | Sign-in probe without a human passkey (virtual authenticator or test client)                                                                     | Medium   | L      | Feature       | ROADMAP fuel, not harvested                                                                |
+| 12 | Door probe: add an "IdP calm" leg (lock lines of the last 30 minutes)                                                                            | Medium   | S      | Feature       | not harvested: design choice belongs with item 8                                           |
+| 13 | Owner: decide on an allow-list before the single account slot is claimed                                                                         | Medium   | S      | Decision      | item 1's row                                                                               |
+| 14 | CV: commit or discard the dependency wave, lift the daemon pause, then the go.sum tidy and the pins                                              | Medium   | M      | Bug           | item 6's row                                                                               |
+| 15 | Owner: rule on IO-PAUSE versus a running deploy                                                                                                  | Medium   | S      | Decision      | `docs/todo/stability.md` decision row (2026-12-09 13:05)                                   |
+| 16 | Identify the Go client that sent the three authorize requests of 15:04 to 15:06                                                                  | Low      | S      | Cleanup       | not harvested: unknown owner                                                               |
+| 17 | media-atlas: squash or drop commit `10771cc` when pushing (the subagent reported it as a non-compiling intermediate of the test; not re-checked) | Low      | S      | Cleanup       | not harvested: push hygiene, owner                                                         |
+| 18 | Repo rule candidates from section e items 1 to 4 into `AGENTS.md`                                                                                | Medium   | S      | Documentation | not harvested: the owner's word                                                            |
+| 19 | Run `nix flake check --no-build` after the next Nix change (none in this pass)                                                                   | Low      | S      | Quality       | no row needed                                                                              |
+| 20 | Owner: say whether agents may start a hand-stopped unit when asked to test it                                                                    | Medium   | S      | Decision      | question 1 below                                                                           |
 
 Nineteen rows: a larger list would be padding. Items 11 and 12 are design options, not commitments.
 

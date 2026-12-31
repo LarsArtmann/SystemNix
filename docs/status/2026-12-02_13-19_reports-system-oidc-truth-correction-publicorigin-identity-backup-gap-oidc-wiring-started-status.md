@@ -8,18 +8,18 @@ Everything below was read live in this session. Where a claim rests on an upstre
 
 ## 0. Live state at report time
 
-| Fact | Value |
-| --- | --- |
-| Host generation link | `system-1038-link` (profile) |
-| Running system | `/nix/store/ncic68k29lhd9c93i534wnpm8zvn185h-nixos-system-evo-x2-27.05.20261129.e713fda` |
-| Uptime | 1 day 9:26 (boot ≈ 2026-12-01 03:54, i.e. inside the nine-emergency-boots window) |
-| Load | 6.88 / 7.64 / 10.64, 57 users |
-| reports-system binary | `/nix/store/g76bgmwz3jwfwb77iisg5zfsfg3jx96q-reports-system-0.26.0/bin/server` (live, PID 4058857) |
-| reports-system unit | loopback `127.0.0.1:8113`, `Environment=REPORTS_IDENTITY_WEBAUTHN_RPID=reports.example.com` (the defect), `EnvironmentFile=/run/secrets/rendered/reports-system-env` |
-| reports-system HTTP | `/ready` 200, `/` 200, `/auth/register` 200 (registration still open ⇒ no admin account exists) |
-| State dir | `reports.db` 24 KB (2026-11-28), `cqrs.db` 151 KB, `identity.db` 4 KB + 206 KB WAL (activity 07:58 today) |
-| CI | 5 of the last 5 runs red; latest `Secret history scan` failure run `46857859816` (2026-12-02T10:07Z) |
-| My changes | committed by the auto-commit daemon `d6a3bfd56` (12:57, 4 files) and `db3dc5fb4` (13:00, 2 files); NOT deployed |
+| Fact                  | Value                                                                                                                                                                |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host generation link  | `system-1038-link` (profile)                                                                                                                                         |
+| Running system        | `/nix/store/ncic68k29lhd9c93i534wnpm8zvn185h-nixos-system-evo-x2-27.05.20261129.e713fda`                                                                             |
+| Uptime                | 1 day 9:26 (boot ≈ 2026-12-01 03:54, i.e. inside the nine-emergency-boots window)                                                                                    |
+| Load                  | 6.88 / 7.64 / 10.64, 57 users                                                                                                                                        |
+| reports-system binary | `/nix/store/g76bgmwz3jwfwb77iisg5zfsfg3jx96q-reports-system-0.26.0/bin/server` (live, PID 4058857)                                                                   |
+| reports-system unit   | loopback `127.0.0.1:8113`, `Environment=REPORTS_IDENTITY_WEBAUTHN_RPID=reports.example.com` (the defect), `EnvironmentFile=/run/secrets/rendered/reports-system-env` |
+| reports-system HTTP   | `/ready` 200, `/` 200, `/auth/register` 200 (registration still open ⇒ no admin account exists)                                                                      |
+| State dir             | `reports.db` 24 KB (2026-11-28), `cqrs.db` 151 KB, `identity.db` 4 KB + 206 KB WAL (activity 07:58 today)                                                            |
+| CI                    | 5 of the last 5 runs red; latest `Secret history scan` failure run `46857859816` (2026-12-02T10:07Z)                                                                 |
+| My changes            | committed by the auto-commit daemon `d6a3bfd56` (12:57, 4 files) and `db3dc5fb4` (13:00, 2 files); NOT deployed                                                      |
 
 ---
 
@@ -75,11 +75,11 @@ Everything below was read live in this session. Where a claim rests on an upstre
 
 ## d) TOTALLY FUCKED UP (mine, plainly)
 
-1. **I asserted a falsehood as fact.** My first answer ("It has no native OAuth") restated the repo's stale comment. I read the repo, not the upstream source, and I did not mark the claim as unverified. That is exactly the failure mode the tree's own rules warn about ("a value is only deployed if its module is imported on that platform — prove the delivering layer, not the source file"; here: prove the *upstream* capability, not the local comment). The user had to challenge me to get it right.
+1. **I asserted a falsehood as fact.** My first answer ("It has no native OAuth") restated the repo's stale comment. I read the repo, not the upstream source, and I did not mark the claim as unverified. That is exactly the failure mode the tree's own rules warn about ("a value is only deployed if its module is imported on that platform — prove the delivering layer, not the source file"; here: prove the _upstream_ capability, not the local comment). The user had to challenge me to get it right.
 2. **The docs have been lying since 2026-11-29** — `docs/services/reports-system.md:7`, the module header, `lib/ports.nix:338`, `configuration.nix:2238` and the data-ownership row all described a two-store, no-OIDC, secret-required app while the live binary was passkey-first, OIDC-capable, three-store. That is roughly three days of a wrong runbook on a service whose only sign-in path was misconfigured.
-3. **The `publicOrigin` gap is a latent production break that nobody gated.** The app's *only* sign-in method cannot work from the vHost the docs tell you to visit; it stayed latent only because registration is still open (no account enrolled yet). One owner visit would have produced a baffling WebAuthn error with no journal line.
+3. **The `publicOrigin` gap is a latent production break that nobody gated.** The app's _only_ sign-in method cannot work from the vHost the docs tell you to visit; it stayed latent only because registration is still open (no account enrolled yet). One owner visit would have produced a baffling WebAuthn error with no journal line.
 4. **`identity.db` has been unbacked for three days** (since the 11-29 migration) while the runbook promised "both stores". Accounts/passkeys were one bad restore away from being lost; the registry's backup-freshness check cannot see it because the files it watches are written every night.
-5. **My changes are in two `chore: auto-commit … (heuristic)` commits** (`d6a3bfd56`, `db3dc5fb4`). I verified their contents and did not amend them into a properly-messaged commit, because the operating rule here is "never commit unless asked"; the cost is a commit message that will not explain *why* the WebAuthn origin and the third store changed. Flagging it rather than silently repairing.
+5. **My changes are in two `chore: auto-commit … (heuristic)` commits** (`d6a3bfd56`, `db3dc5fb4`). I verified their contents and did not amend them into a properly-messaged commit, because the operating rule here is "never commit unless asked"; the cost is a commit message that will not explain _why_ the WebAuthn origin and the third store changed. Flagging it rather than silently repairing.
 6. **I nearly shipped a runbook recipe that could not work as written.** My first version of the Pocket ID section promised `/etc/reports-system/config.yaml` without the `extraArgs` or the file provider; that is fixed in the text now, but it is the same class of error as (1) — writing the comfortable version before the mechanism is proven.
 7. **I wrote "row in `docs/todo/services.md`" in a doc and then removed the promise instead of adding the row.** The honest end state is that the legacy-secret removal is unqueued; I chose that over minting a queue row I could not pair, but it means a future session can lose the item.
 
@@ -94,7 +94,7 @@ Everything below was read live in this session. Where a claim rests on an upstre
 5. **Pocket ID client wiring needs one documented shape for "app wants an env-var secret".** Right now the fleet has LoadCredential consumers and sops-copy consumers, and a rotation timer that only understands the first. Document the wrapper pattern once (or land an upstream `client_secret_file` option) so the next service does not re-derive it.
 6. **The `protected` vs native-OIDC decision is architectural and should be a registry lint**, not a prose paragraph: an entry with `oidc` set and `vHost.layer = "protected"` is a double-auth that nobody chose. Warn at eval.
 7. **`nix eval` alone is not a verification story.** For a service-config change the minimum should be: targeted `serviceConfig` eval + `nix flake check --no-build` on a quiescent tree + the deploy, and the report should say which of the three ran.
-8. **Daemon-commit hygiene:** my two docs/comment commits carry zero information. If the no-commit rule stays, at least leave the *why* in a file so the next reader can find it (this report, plus the module comment that names the migration date).
+8. **Daemon-commit hygiene:** my two docs/comment commits carry zero information. If the no-commit rule stays, at least leave the _why_ in a file so the next reader can find it (this report, plus the module comment that names the migration date).
 9. **Do not answer a factual question from repo comments.** Ten seconds of `gh api …/contents/…` would have prevented the whole first wrong answer.
 10. **Run the `docs/services/*` vs live-artifact check when touching a service**: `systemctl cat`-equivalent unit file, state dir listing, binary version — the three cheap probes that made the real defects visible here.
 
@@ -109,7 +109,7 @@ Everything below was read live in this session. Where a claim rests on an upstre
 3. Write the provider YAML (no secret in it) and pass it via `services.reports-system.extraArgs`.
 4. Choose the secret bridge: wrapper `ExecStart` reading `$CREDENTIALS_DIRECTORY` (recommended, rotation-safe) vs sops copy (rotation-desyncing).
 5. If wrapper: keep the upstream module's unit contract intact (do not drop its `ExecStartPre`/hardening), and prove the rendered `ExecStart` in eval.
-6. Wire `client_secret_env` to the exported variable name and prove the rendered `Environment` carries the *name*, not the value.
+6. Wire `client_secret_env` to the exported variable name and prove the rendered `Environment` carries the _name_, not the value.
 7. Add `restartUnits`/rotation mapping so a rotated secret restarts reports-system.
 8. Confirm Pocket ID client appears after the provisioner run (`/api/oidc/clients` listing or the provisioning unit journal).
 9. Verify callback string equality against what the app sends (`/auth/oauth/<key>/callback`) before any browser leg.
@@ -158,7 +158,7 @@ Everything below was read live in this session. Where a claim rests on an upstre
 **Documentation debt adjacent to this session**
 
 39. `docs/status/2026-12-02_12-58_…forgejo-back-pull-lint…` is untracked on disk (another session's report) — attribute and commit or leave, do not silently absorb.
-40. Grep for other runbooks claiming "no OIDC" where upstream now has it (`rg -n 'no OIDC' docs/ modules/`) — four hits seen this session (architecture-catalog, indexer-web, health-dashboard, mr-sync) are *claims of omission*, not staleness, but each needs one line of evidence.
+40. Grep for other runbooks claiming "no OIDC" where upstream now has it (`rg -n 'no OIDC' docs/ modules/`) — four hits seen this session (architecture-catalog, indexer-web, health-dashboard, mr-sync) are _claims of omission_, not staleness, but each needs one line of evidence.
 41. Add "upstream capability drift" to the integration-registry doc as a periodic check.
 42. The `docs/todo/services.md` reports-system row (CI deploy key) is still `[blocked:user]`; my changes add a second item to that service — pair them in one row if a queue slot opens.
 43. Record the `--config` + `extraArgs` recipe in the integration-registry doc too (it is the second consumer-facing lever after env).

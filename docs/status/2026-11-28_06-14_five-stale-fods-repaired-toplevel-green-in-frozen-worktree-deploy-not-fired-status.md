@@ -50,23 +50,23 @@
 
 ### a.1 Root cause: which lock waves staled which FOD (first-hand, lock history)
 
-| Wave (commit, time) | Inputs it moved |
-| --- | --- |
-| 02:28 `ba3437f5b` | buildflow, pma `52322091 → 71795cc9`, timesheets `2697de8b → f22a31a`, pdd `a3ba4ea2 → 6b97c2cb`, go-taskqueue `af5b6ec5 → bd360ad5` |
-| 03:33 `ec99c8956` | pdd `6b97c2cb → 5cbc99c`, go-taskqueue `bd360ad5 → c9f67c88`, four non-Go inputs |
-| 04:47 `0b2965058` | monitor365 `9040947c → 4bd78837` only (landed during this session; no Go FOD) |
+| Wave (commit, time) | Inputs it moved                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 02:28 `ba3437f5b`   | buildflow, pma `52322091 → 71795cc9`, timesheets `2697de8b → f22a31a`, pdd `a3ba4ea2 → 6b97c2cb`, go-taskqueue `af5b6ec5 → bd360ad5` |
+| 03:33 `ec99c8956`   | pdd `6b97c2cb → 5cbc99c`, go-taskqueue `bd360ad5 → c9f67c88`, four non-Go inputs                                                     |
+| 04:47 `0b2965058`   | monitor365 `9040947c → 4bd78837` only (landed during this session; no Go FOD)                                                        |
 
 The 02:58 and 03:47 deploys failed on the same four FODs plus (after 03:33) go-taskqueue. No lock wave landed between 04:47 and report time.
 
 ### a.2 Drop-safety classification (first-hand: `git show <locked rev>:flake.nix` in the local checkouts)
 
-| FOD | specified (before) | got (§11, two logs) | upstream bake at the locked rev | verdict | action |
-| --- | --- | --- | --- | --- | --- |
-| `project-discovery-daemon-5cbc99c-go-modules` | `FzTrkHOx…` (our shim) | `7VswA7CM…` | `7VswA7CM…` (flake.nix:76, "build: bump go-daemon to v0.5.0") | got == bake: drop-safe | shim **DROPPED** |
-| `admin-5cbc99c-go-modules` | `FzTrkHOx…` (our shim) | `7VswA7CM…` | same shared bake | drop-safe | shim **DROPPED** |
-| `projects-management-automation-71795cc9…-go-modules` | `IPEw5b8P…` (our shim) | `X0q2Dlin…` | `qofX4VUl…` (flake.nix:121) | got ≠ bake | **re-pinned** |
-| `go-taskqueue-0.4.2-go-modules` | `HqHkPDVQ…` (our shim, REUSED in cache) | `fneDiCvx…` | `+JIm293yLj…` (flake.nix:78) | got ≠ bake | **re-pinned** |
-| `timesheet-f22a31a-go-modules` | `5HuSKGky…` (upstream bake, no local site) | `VD4UNBfk…` | `5HuSKGky…` | bake stale upstream | consumer shim **ADDED** |
+| FOD                                                   | specified (before)                         | got (§11, two logs) | upstream bake at the locked rev                               | verdict                | action                  |
+| ----------------------------------------------------- | ------------------------------------------ | ------------------- | ------------------------------------------------------------- | ---------------------- | ----------------------- |
+| `project-discovery-daemon-5cbc99c-go-modules`         | `FzTrkHOx…` (our shim)                     | `7VswA7CM…`         | `7VswA7CM…` (flake.nix:76, "build: bump go-daemon to v0.5.0") | got == bake: drop-safe | shim **DROPPED**        |
+| `admin-5cbc99c-go-modules`                            | `FzTrkHOx…` (our shim)                     | `7VswA7CM…`         | same shared bake                                              | drop-safe              | shim **DROPPED**        |
+| `projects-management-automation-71795cc9…-go-modules` | `IPEw5b8P…` (our shim)                     | `X0q2Dlin…`         | `qofX4VUl…` (flake.nix:121)                                   | got ≠ bake             | **re-pinned**           |
+| `go-taskqueue-0.4.2-go-modules`                       | `HqHkPDVQ…` (our shim, REUSED in cache)    | `fneDiCvx…`         | `+JIm293yLj…` (flake.nix:78)                                  | got ≠ bake             | **re-pinned**           |
+| `timesheet-f22a31a-go-modules`                        | `5HuSKGky…` (upstream bake, no local site) | `VD4UNBfk…`         | `5HuSKGky…`                                                   | bake stale upstream    | consumer shim **ADDED** |
 
 The timesheets bake was introduced at `1819c6e` (2026-11-22 18:35:52); the only later `go.sum` change is `d3b759d` (2026-11-27 18:40:47). So the bake predates the module change it is supposed to cover. That the upstream repo's OWN build is red at tip is an inference (non-follower input, identical derivation inputs); an own-checkout build was not run.
 
@@ -89,12 +89,12 @@ The timesheets bake was introduced at `1819c6e` (2026-11-22 18:35:52); the only 
 
 ### a.5 The toplevel is green at `6ad1f8253` (frozen worktree)
 
-| Step | Time | Result |
-| --- | --- | --- |
-| shared-tree drvPath eval (`973487038`) | 05:04:18 → 05:07:40 | rc=102, "contents have changed during evaluation" (a parallel session committed `monitor365.nix` + `configuration.nix` at 05:06:58) |
-| worktree drvPath eval (`6ad1f8253`) | 05:14:01 → 05:17:01 | rc=0, `…-nixos-system-evo-x2-26.11.20261121.2786a2a.drv` |
-| worktree `nix build <toplevel> --keep-going --no-link --print-build-logs` | 05:19:02 → 05:54:05 | rc=0; plan "these 58 derivations will be built"; 48 `building` lines; 0 "hash mismatch"; 0 `^error` |
-| toplevel output in the store | 06:10 | VALID (`66871j6i…-nixos-system-evo-x2-26.11.20261121.2786a2a`) |
+| Step                                                                      | Time                | Result                                                                                                                              |
+| ------------------------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| shared-tree drvPath eval (`973487038`)                                    | 05:04:18 → 05:07:40 | rc=102, "contents have changed during evaluation" (a parallel session committed `monitor365.nix` + `configuration.nix` at 05:06:58) |
+| worktree drvPath eval (`6ad1f8253`)                                       | 05:14:01 → 05:17:01 | rc=0, `…-nixos-system-evo-x2-26.11.20261121.2786a2a.drv`                                                                            |
+| worktree `nix build <toplevel> --keep-going --no-link --print-build-logs` | 05:19:02 → 05:54:05 | rc=0; plan "these 58 derivations will be built"; 48 `building` lines; 0 "hash mismatch"; 0 `^error`                                 |
+| toplevel output in the store                                              | 06:10               | VALID (`66871j6i…-nixos-system-evo-x2-26.11.20261121.2786a2a`)                                                                      |
 
 The build included the four repaired Go packages compiling against their module trees (a stale-but-reused tree dies at compile time, the 2026-10-28 trap) and monitor365's cargo FOD after the 04:47 float. No eval warning names a repaired package.
 
@@ -231,14 +231,14 @@ Before my build, the FOD output paths keyed by the three got hashes (`X0q2Dlin�
 
 ## §h Harvest record (self-harvest at authoring time)
 
-| Follow-up | Where it landed |
-| --- | --- |
-| timesheets upstream re-measure, push, float, drop both shim lines | `docs/todo/upstream.md` `[blocked:push]` row (library-only per the routing rules) — minted this session; ticked 2026-11-29, all four steps landed (§j) |
-| FOD cluster rows (`TODO_LIST.md` + `docs/todo/pipeline.md`) | **Not ticked in this pass**, deliberately: the instruction was report-then-wait. The row's own ask is met (repair done, toplevel green at `6ad1f8253`); the deploy receipt is not. Tick both surfaces first thing. |
-| CHANGELOG "Five stale FODs behind the 2026-11-28 deploys" | **Not written**, and already cited by the upstream row. First action after this report. |
-| Deploy-origin doctrine, `fod-hash-diff.sh` no-site mode, shim-surface index, pma/tq upstream rows | Deliberately not harvested: intake (1 row minted, 0 closed until the tick) and each needs an owner ruling; carried in §e and §f. |
-| The two lessons (§e.6, §e.7) | Deliberately not harvested: they are one-line doc edits for the close-out pass, listed in §f items 19–20. Written 2026-11-28: `AGENTS.md` (Session Discipline) and `docs/agents/nix-flakes.md` (Misattributed FOD hashes and duplicate surfaces). |
-| BuildFlow `deadnix`/`statix` scan zero Nix files in this repo | `docs/todo/upstream.md` `[decision]` row plus the note in `AGENTS.md` (Build & Deploy) — minted 2026-11-29 (§j) |
+| Follow-up                                                                                         | Where it landed                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| timesheets upstream re-measure, push, float, drop both shim lines                                 | `docs/todo/upstream.md` `[blocked:push]` row (library-only per the routing rules) — minted this session; ticked 2026-11-29, all four steps landed (§j)                                                                                            |
+| FOD cluster rows (`TODO_LIST.md` + `docs/todo/pipeline.md`)                                       | **Not ticked in this pass**, deliberately: the instruction was report-then-wait. The row's own ask is met (repair done, toplevel green at `6ad1f8253`); the deploy receipt is not. Tick both surfaces first thing.                                |
+| CHANGELOG "Five stale FODs behind the 2026-11-28 deploys"                                         | **Not written**, and already cited by the upstream row. First action after this report.                                                                                                                                                           |
+| Deploy-origin doctrine, `fod-hash-diff.sh` no-site mode, shim-surface index, pma/tq upstream rows | Deliberately not harvested: intake (1 row minted, 0 closed until the tick) and each needs an owner ruling; carried in §e and §f.                                                                                                                  |
+| The two lessons (§e.6, §e.7)                                                                      | Deliberately not harvested: they are one-line doc edits for the close-out pass, listed in §f items 19–20. Written 2026-11-28: `AGENTS.md` (Session Discipline) and `docs/agents/nix-flakes.md` (Misattributed FOD hashes and duplicate surfaces). |
+| BuildFlow `deadnix`/`statix` scan zero Nix files in this repo                                     | `docs/todo/upstream.md` `[decision]` row plus the note in `AGENTS.md` (Build & Deploy) — minted 2026-11-29 (§j)                                                                                                                                   |
 
 ---
 

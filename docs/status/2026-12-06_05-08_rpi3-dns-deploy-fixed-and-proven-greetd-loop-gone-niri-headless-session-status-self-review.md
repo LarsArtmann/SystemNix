@@ -53,33 +53,33 @@ status report (00:16), "all fixed?", this report.
 
 ## Timeline (CET)
 
-| Time | Event |
-| ---- | ----- |
-| 12-05 19:20 | Generation 4 goes live with the first stage-1 wrapper. The `lars` user bus is poisoned at once. |
-| 19:35, 20:41 | Two `deploy-rpi3` runs fail with exit 4. |
-| 21:31 | Session starts. |
-| 00:16 | First report: root cause found, nothing edited. |
-| 02:03 | Second half starts ("all fixed?"). |
-| 02:13 (committed) | Fix `261997f4e`: wrapper without `dbus-run-session`, stderr into the journal. |
-| 02:15 | greetd stopped on the Pi; the `lars` user manager exits with the session. |
-| 02:39:32-02:39:49 | Deploy from the worktree, rc 0. greetd starts the fixed session at 02:39:48. |
-| 02:49:26-02:49:46 | Second switch from master, `lars` logged in, rc 0. |
-| 03:04 to 03:15 | Docs, CHANGELOG, queue rows, addendum. |
-| 05:08 to 05:21 | Report time: probe, last Pi reading, `printf --` trap in `AGENTS.md` (`a8580b2f9`). |
+| Time              | Event                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------- |
+| 12-05 19:20       | Generation 4 goes live with the first stage-1 wrapper. The `lars` user bus is poisoned at once. |
+| 19:35, 20:41      | Two `deploy-rpi3` runs fail with exit 4.                                                        |
+| 21:31             | Session starts.                                                                                 |
+| 00:16             | First report: root cause found, nothing edited.                                                 |
+| 02:03             | Second half starts ("all fixed?").                                                              |
+| 02:13 (committed) | Fix `261997f4e`: wrapper without `dbus-run-session`, stderr into the journal.                   |
+| 02:15             | greetd stopped on the Pi; the `lars` user manager exits with the session.                       |
+| 02:39:32-02:39:49 | Deploy from the worktree, rc 0. greetd starts the fixed session at 02:39:48.                    |
+| 02:49:26-02:49:46 | Second switch from master, `lars` logged in, rc 0.                                              |
+| 03:04 to 03:15    | Docs, CHANGELOG, queue rows, addendum.                                                          |
+| 05:08 to 05:21    | Report time: probe, last Pi reading, `printf --` trap in `AGENTS.md` (`a8580b2f9`).             |
 
 ## State at 05:08:28
 
-| Where | Reading |
-| ----- | ------- |
-| Pi system | generation 5, `nn02n4z5myyzjdymkn8rasjsf867bkn3`, `/proc/uptime` 49,824 s (booted 12-05 15:18:04) |
-| greetd | active, `NRestarts=0` |
-| niri | running, RSS 14,476 KiB (cgroup 80 MB at 03:04), zero "session ended" lines since 02:39 |
-| failed units (Pi) | none, system and `lars` |
-| DNS on the Pi | `dnsblockd` active, `keepalived` active; `home.lan` → 192.168.1.150, `example.com` → 104.20.23.154 |
-| Pi memory | `MemAvailable 266656 kB` |
-| Tree | `a8580b2f9`, clean; no commit since 03:15 touched the Pi config except the foreign lock float `37706ada2` |
-| CI (probe 05:10) | 4 of 9 workflows green; red: `nix-check.yml` (last green 2026-07-29, 100 of 100 runs failed), `negative-tests.yml`, `secret-history-scan.yml`, `flake-update.yml` (never green), `go-deps-audit.yml` (last green 2026-10-31) |
-| Backlog (probe) | 3584 open rows, 2457 ready; 2026-11-07 block 1491 open (41.6 %) |
+| Where                       | Reading                                                                                                                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pi system                   | generation 5, `nn02n4z5myyzjdymkn8rasjsf867bkn3`, `/proc/uptime` 49,824 s (booted 12-05 15:18:04)                                                                                                                                                                    |
+| greetd                      | active, `NRestarts=0`                                                                                                                                                                                                                                                |
+| niri                        | running, RSS 14,476 KiB (cgroup 80 MB at 03:04), zero "session ended" lines since 02:39                                                                                                                                                                              |
+| failed units (Pi)           | none, system and `lars`                                                                                                                                                                                                                                              |
+| DNS on the Pi               | `dnsblockd` active, `keepalived` active; `home.lan` → 192.168.1.150, `example.com` → 104.20.23.154                                                                                                                                                                   |
+| Pi memory                   | `MemAvailable 266656 kB`                                                                                                                                                                                                                                             |
+| Tree                        | `a8580b2f9`, clean; no commit since 03:15 touched the Pi config except the foreign lock float `37706ada2`                                                                                                                                                            |
+| CI (probe 05:10)            | 4 of 9 workflows green; red: `nix-check.yml` (last green 2026-07-29, 100 of 100 runs failed), `negative-tests.yml`, `secret-history-scan.yml`, `flake-update.yml` (never green), `go-deps-audit.yml` (last green 2026-10-31)                                         |
+| Backlog (probe)             | 3584 open rows, 2457 ready; 2026-11-07 block 1491 open (41.6 %)                                                                                                                                                                                                      |
 | evo-x2 failed units (probe) | 12, none from this session: `bank-sync-paperless`, `btrbk-data`, `crm-alarm-memory-budget`, `cv-scan`, `disk-growth-check`, `inboxclean-backup`, `inboxclean-sync`, `monitor365-pool-copy`, `nix-optimise`, `paperless-exporter`, `pim-sync`, `service-health-check` |
 
 ## a) FULLY DONE
@@ -123,18 +123,18 @@ status report (00:16), "all fixed?", this report.
 
 ## c) NOT STARTED
 
-| Item | Why not | Still wanted |
-| ---- | ------- | ------------ |
-| Why the EGL device is software (`vc4_dri.so` exists) | Needs the owner's direction first; a probe session of its own | Yes |
-| greetd on or off on the Pi until outputs work | Owner call (question 1) | Yes |
-| greetd start limit on the Pi | Moot while the session is stable | As insurance, low |
-| Post-switch probe prints greetd `NRestarts`, `loginctl list-users` | Only the runbook line was added | Yes |
-| Deploy from a worktree, written into the runbook's Deploy section | Not written | Yes |
-| CI failure classes (`--logs`) | Probe ran without it | Yes |
-| Pi reboot planning (booted generation 2, running 5) | Not touched | Yes |
-| Source-report sweep for the closed row (2026-11-07 §f) | Not done | Yes, low |
-| The 12 failed units on evo-x2 | Not this session's work; other sessions own them | Not mine |
-| Issues #148 #149 #150 (the 18-06 report) | Untouched; their design stands | Yes |
+| Item                                                               | Why not                                                       | Still wanted      |
+| ------------------------------------------------------------------ | ------------------------------------------------------------- | ----------------- |
+| Why the EGL device is software (`vc4_dri.so` exists)               | Needs the owner's direction first; a probe session of its own | Yes               |
+| greetd on or off on the Pi until outputs work                      | Owner call (question 1)                                       | Yes               |
+| greetd start limit on the Pi                                       | Moot while the session is stable                              | As insurance, low |
+| Post-switch probe prints greetd `NRestarts`, `loginctl list-users` | Only the runbook line was added                               | Yes               |
+| Deploy from a worktree, written into the runbook's Deploy section  | Not written                                                   | Yes               |
+| CI failure classes (`--logs`)                                      | Probe ran without it                                          | Yes               |
+| Pi reboot planning (booted generation 2, running 5)                | Not touched                                                   | Yes               |
+| Source-report sweep for the closed row (2026-11-07 §f)             | Not done                                                      | Yes, low          |
+| The 12 failed units on evo-x2                                      | Not this session's work; other sessions own them              | Not mine          |
+| Issues #148 #149 #150 (the 18-06 report)                           | Untouched; their design stands                                | Yes               |
 
 ## d) TOTALLY FUCKED UP
 
@@ -156,14 +156,14 @@ status report (00:16), "all fixed?", this report.
    that command reads a boot stamp written before the first NTP step. Caught by comparing three `/proc/uptime`
    readings against it, three probes later; the draft may already be in a daemon commit.
 9. **Observed, not caused:** evo-x2 has 12 failed units (list above). `nix-check.yml` has failed its last 100 runs.
-*What I forgot:* to read generated files before inserting them; the session-start probe; the CI failure classes; the
-source-report sweep behind the row I closed; that RSS and cgroup memory are different numbers (my 03:15 summary said
-"about 80 MB"; the process RSS is 14 MB, the cgroup 80 MB).
-*What I could have done better:* read the failing component's journal window first (it held the whole chain at probe
-2, after I had theorised about logind races); test the `systemctl --user` transport instead of reasoning about it;
-use `tick-todo-rows.sh`-style tooling for the row I inserted instead of a hand-rolled `sed r`.
-*Did I lie?* No claim in these reports rests on memory alone. Four wrong turns were dropped before they reached a
-conclusion: the logind-race theory, the "it would be ECONNREFUSED" doubt, the system-manager probe, the two empty diffs.
+   _What I forgot:_ to read generated files before inserting them; the session-start probe; the CI failure classes; the
+   source-report sweep behind the row I closed; that RSS and cgroup memory are different numbers (my 03:15 summary said
+   "about 80 MB"; the process RSS is 14 MB, the cgroup 80 MB).
+   _What I could have done better:_ read the failing component's journal window first (it held the whole chain at probe
+   2, after I had theorised about logind races); test the `systemctl --user` transport instead of reasoning about it;
+   use `tick-todo-rows.sh`-style tooling for the row I inserted instead of a hand-rolled `sed r`.
+   _Did I lie?_ No claim in these reports rests on memory alone. Four wrong turns were dropped before they reached a
+   conclusion: the logind-race theory, the "it would be ECONNREFUSED" doubt, the system-manager probe, the two empty diffs.
 
 ## e) WHAT WE SHOULD IMPROVE
 
@@ -189,32 +189,32 @@ conclusion: the logind-race theory, the "it would be ECONNREFUSED" doubt, the sy
 
 ## f) Next tasks (24; the rest of the 50 is not filled on purpose)
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Owner: pick the Pi desktop's direction (patched niri for software rendering, another compositor, or greetd off) | High | S | Decision |
-| 2 | If the desktop stays: find out why `card0`'s EGL device is software although `vc4_dri.so` exists (`EGL_LOG_LEVEL=debug`, `eglinfo`, `MESA_LOADER_DRIVER_OVERRIDE=vc4`) | High | M | Bug |
-| 3 | If greetd goes off until then: disable it for the Pi in `platforms/nixos/rpi3/desktop.nix` (frees the 80 MB cgroup) | Medium | S | Feature |
-| 4 | `scripts/rpi3-deploy.sh`: failure triage block and one log per attempt (queue row exists) | Medium | S | Quality |
-| 5 | Post-switch probe: greetd `NRestarts`, `loginctl list-users` | Medium | S | Monitoring |
-| 6 | Runbook Deploy section: the worktree form for deploys from a busy tree | Low | S | Documentation |
-| 7 | Run the two unread lines of the verify block once (`sops-install-secrets`, voltage grep) | Low | S | Operations |
-| 8 | greetd start limit on the Pi, as insurance | Low | S | Bug |
-| 9 | CI failure classes: `scripts/session-start-probe.sh --logs` | Medium | S | Quality |
-| 10 | Before the next Pi deploy: what `37706ada2` (lock float) changes for the Pi | Medium | S | Operations |
-| 11 | Plan the Pi's reboot (booted generation 2, running 5) | Medium | M | Operations |
-| 12 | Eval-time check against `dbus-run-session` in session commands, in a shared place | Low | S | Quality |
-| 13 | A row-insertion helper next to `tick-todo-rows.sh` | Low | M | Quality |
-| 14 | crush-config `references/lessons.md`: the `printf --` trap | Low | S | Documentation |
-| 15 | Owner ruling: commits and amends in the shared tree (question 2) | Medium | S | Decision |
-| 16 | Triage the 12 failed units on evo-x2 (other sessions' work, listed because noticed) | High | M | Bug |
-| 17 | Queue ratchet: 3584 open against a cap of 3555, close pass needed | Medium | M | Cleanup |
-| 18 | Unharvested §f reports (gate: 130, among them the two 2026-12-05 rpi3 reports); a queue row for the sweep exists | Medium | M | Documentation |
-| 19 | Upstream note to niri: software EGL rejected means no outputs on vc4 (only after `verify-before-filing`) | Low | M | Upstream |
-| 20 | Source-report sweep for the closed row (2026-11-07 §f) | Low | S | Documentation |
-| 21 | Identify the `login` PAM sessions for `lars` that closed at 19:06:51 and 21:44:48 | Low | S | Bug |
-| 22 | Rotate the Pi journal (the "truncated, ignoring file" warning on every read) | Low | S | Cleanup |
-| 23 | Issues #148 #149 #150: the 18-06 design, untouched here | Medium | M | Bug |
-| 24 | Check whether the evo-x2 session path journals its stderr (same gap as the Pi had) | Low | S | Quality |
+| #  | Task                                                                                                                                                                   | Impact | Effort | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ------------- |
+| 1  | Owner: pick the Pi desktop's direction (patched niri for software rendering, another compositor, or greetd off)                                                        | High   | S      | Decision      |
+| 2  | If the desktop stays: find out why `card0`'s EGL device is software although `vc4_dri.so` exists (`EGL_LOG_LEVEL=debug`, `eglinfo`, `MESA_LOADER_DRIVER_OVERRIDE=vc4`) | High   | M      | Bug           |
+| 3  | If greetd goes off until then: disable it for the Pi in `platforms/nixos/rpi3/desktop.nix` (frees the 80 MB cgroup)                                                    | Medium | S      | Feature       |
+| 4  | `scripts/rpi3-deploy.sh`: failure triage block and one log per attempt (queue row exists)                                                                              | Medium | S      | Quality       |
+| 5  | Post-switch probe: greetd `NRestarts`, `loginctl list-users`                                                                                                           | Medium | S      | Monitoring    |
+| 6  | Runbook Deploy section: the worktree form for deploys from a busy tree                                                                                                 | Low    | S      | Documentation |
+| 7  | Run the two unread lines of the verify block once (`sops-install-secrets`, voltage grep)                                                                               | Low    | S      | Operations    |
+| 8  | greetd start limit on the Pi, as insurance                                                                                                                             | Low    | S      | Bug           |
+| 9  | CI failure classes: `scripts/session-start-probe.sh --logs`                                                                                                            | Medium | S      | Quality       |
+| 10 | Before the next Pi deploy: what `37706ada2` (lock float) changes for the Pi                                                                                            | Medium | S      | Operations    |
+| 11 | Plan the Pi's reboot (booted generation 2, running 5)                                                                                                                  | Medium | M      | Operations    |
+| 12 | Eval-time check against `dbus-run-session` in session commands, in a shared place                                                                                      | Low    | S      | Quality       |
+| 13 | A row-insertion helper next to `tick-todo-rows.sh`                                                                                                                     | Low    | M      | Quality       |
+| 14 | crush-config `references/lessons.md`: the `printf --` trap                                                                                                             | Low    | S      | Documentation |
+| 15 | Owner ruling: commits and amends in the shared tree (question 2)                                                                                                       | Medium | S      | Decision      |
+| 16 | Triage the 12 failed units on evo-x2 (other sessions' work, listed because noticed)                                                                                    | High   | M      | Bug           |
+| 17 | Queue ratchet: 3584 open against a cap of 3555, close pass needed                                                                                                      | Medium | M      | Cleanup       |
+| 18 | Unharvested §f reports (gate: 130, among them the two 2026-12-05 rpi3 reports); a queue row for the sweep exists                                                       | Medium | M      | Documentation |
+| 19 | Upstream note to niri: software EGL rejected means no outputs on vc4 (only after `verify-before-filing`)                                                               | Low    | M      | Upstream      |
+| 20 | Source-report sweep for the closed row (2026-11-07 §f)                                                                                                                 | Low    | S      | Documentation |
+| 21 | Identify the `login` PAM sessions for `lars` that closed at 19:06:51 and 21:44:48                                                                                      | Low    | S      | Bug           |
+| 22 | Rotate the Pi journal (the "truncated, ignoring file" warning on every read)                                                                                           | Low    | S      | Cleanup       |
+| 23 | Issues #148 #149 #150: the 18-06 design, untouched here                                                                                                                | Medium | M      | Bug           |
+| 24 | Check whether the evo-x2 session path journals its stderr (same gap as the Pi had)                                                                                     | Low    | S      | Quality       |
 
 ## g) Questions I cannot answer myself
 

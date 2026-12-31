@@ -14,16 +14,16 @@
 
 ## Headline at report time (14:04 CET)
 
-| Question | Answer | Evidence |
-| -------- | ------ | -------- |
-| Did anything change in the repo, the running system or the database? | **No.** Research and reading only | `git status --short` empty at 12:52 and at 14:03; no deploy log written; all queries under the read-only guard |
-| What was the session asked to do? | Execute the paperless follow-up with subagents ("get shit done") | owner message 12:5x |
-| What is in flight? | Three read-only subagents on `zai`/`glm-5.3-flash` (S1 duplicate groups, S2 staging mechanics, S3 importer and loss correlation), 58 minutes each, `$0.01` each so far, read access only | `agent_status` at 14:00:08 |
-| What did the session establish? | The failed-task latch split by `error_type`; 25 ghost task rows that break any naive queue-age gauge; the measured consume wait times; where `PAPERLESS_*` settings reach the units; which path a durable staging directory can use | sections a.5 to a.12 |
-| Is HEAD deployable? | **No, for reasons outside paperless** (inherited) | `2026-12-03_07-25_forgejo-…` and `2026-12-03_12-05_forgejo-…` verdict tables: the 22:05 deploy attempt died in pre-deploy §11 on 1 stale vendorHash and 5 go-modules FODs "NOT REALISED"; `flake.lock` moved again at 12:16 (`a384c3eaf`) |
-| Box state | Load 162 / 154 / 119 at 14:04 (70 / 81 / 75 at 12:52), io PSI `some avg60=24.36`, `MemAvailable` 45.2 GB, `SwapFree` 39.2 GB, boot `9d597963` unchanged | `/proc/loadavg`, `/proc/pressure/io`, `/proc/meminfo` |
-| Unacknowledged failed tasks (recount 14:03) | **4,012**: 121 duplicate rejections + 1,921 lost staged uploads + 1,825 `bulk_update` + 125 other consume errors + 20 `llm_index`/`sanity_check` | one guarded query, section a.6 |
-| Live archive (recount 14:03) | 6,560 documents, **31 duplicate checksum groups, 62 copies, 31 extra** (6,559 documents at 10:45) | one guarded query |
+| Question                                                             | Answer                                                                                                                                                                                                                              | Evidence                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Did anything change in the repo, the running system or the database? | **No.** Research and reading only                                                                                                                                                                                                   | `git status --short` empty at 12:52 and at 14:03; no deploy log written; all queries under the read-only guard                                                                                                                            |
+| What was the session asked to do?                                    | Execute the paperless follow-up with subagents ("get shit done")                                                                                                                                                                    | owner message 12:5x                                                                                                                                                                                                                       |
+| What is in flight?                                                   | Three read-only subagents on `zai`/`glm-5.3-flash` (S1 duplicate groups, S2 staging mechanics, S3 importer and loss correlation), 58 minutes each, `$0.01` each so far, read access only                                            | `agent_status` at 14:00:08                                                                                                                                                                                                                |
+| What did the session establish?                                      | The failed-task latch split by `error_type`; 25 ghost task rows that break any naive queue-age gauge; the measured consume wait times; where `PAPERLESS_*` settings reach the units; which path a durable staging directory can use | sections a.5 to a.12                                                                                                                                                                                                                      |
+| Is HEAD deployable?                                                  | **No, for reasons outside paperless** (inherited)                                                                                                                                                                                   | `2026-12-03_07-25_forgejo-…` and `2026-12-03_12-05_forgejo-…` verdict tables: the 22:05 deploy attempt died in pre-deploy §11 on 1 stale vendorHash and 5 go-modules FODs "NOT REALISED"; `flake.lock` moved again at 12:16 (`a384c3eaf`) |
+| Box state                                                            | Load 162 / 154 / 119 at 14:04 (70 / 81 / 75 at 12:52), io PSI `some avg60=24.36`, `MemAvailable` 45.2 GB, `SwapFree` 39.2 GB, boot `9d597963` unchanged                                                                             | `/proc/loadavg`, `/proc/pressure/io`, `/proc/meminfo`                                                                                                                                                                                     |
+| Unacknowledged failed tasks (recount 14:03)                          | **4,012**: 121 duplicate rejections + 1,921 lost staged uploads + 1,825 `bulk_update` + 125 other consume errors + 20 `llm_index`/`sanity_check`                                                                                    | one guarded query, section a.6                                                                                                                                                                                                            |
+| Live archive (recount 14:03)                                         | 6,560 documents, **31 duplicate checksum groups, 62 copies, 31 extra** (6,559 documents at 10:45)                                                                                                                                   | one guarded query                                                                                                                                                                                                                         |
 
 ## a) Fully done
 
@@ -35,40 +35,40 @@ Nothing here is a change to the system. These are reads, counts and decisions, e
 4. **nextd worklist read** (`~/.local/state/nextd/NEXT.md`, generated 12:45): 2 external-human items, `LarsArtmann/emeet-pixyd#26` (issue, needs first response, @eagleusb) and `LarsArtmann/typespec-asyncapi#295` (pull request, needs review, @baywet), 0 days since activity. **Not claimed**: the owner's instruction for this session is the paperless work.
 5. **Failed tasks by `error_type` (first complete census; `~/.cache/paperless-dup-review/errortypes.txt`).** One guarded `GROUP BY task_type, result_data->>'error_type', (result_data ? 'duplicate_of'), message ~ 'File not found'`:
 
-   | task_type | `error_type` | class | total | unacknowledged | first seen | last seen |
-   | --------- | ------------ | ----- | ----- | -------------- | ---------- | --------- |
-   | consume_file | (none) | duplicate rejected (`duplicate_of`) | 230 | 121 | 2026-09-23 | 2026-12-03 |
-   | consume_file | ConsumerError | staged file lost (`File not found`) | 1,921 | 1,921 | 2026-10-30 | 2026-12-02 |
-   | consume_file | ConsumerError | other (office conversion, Ghostscript, …) | 150 | 123 | 2026-09-25 | 2026-12-02 |
-   | consume_file | WorkerLostError | | 6 | 2 | 2026-10-28 | 2026-11-06 |
-   | consume_file | OperationalError | | 1 | 0 | 2026-10-25 | 2026-10-25 |
-   | bulk_update | OpenAIError | embeddings endpoint down (06:01 report a.10) | 1,503 | 1,501 | 2026-10-02 | 2026-12-03 |
-   | bulk_update | ValueError | | 211 | 211 | 2026-10-31 | 2026-10-31 |
-   | bulk_update | TimeLimitExceeded | | 101 | 101 | 2026-10-31 | 2026-11-22 |
-   | bulk_update | WorkerLostError | | 11 | 11 | 2026-10-31 | 2026-12-02 |
-   | bulk_update | SearchIndexLockError | | 1 | 1 | 2026-11-22 | 2026-11-22 |
-   | llm_index | OpenAIError | | 44 | 12 | 2026-09-25 | 2026-11-30 |
-   | llm_index | TimeLimitExceeded | | 2 | 2 | 2026-10-31 | 2026-11-02 |
-   | llm_index | APITimeoutError | | 1 | 1 | 2026-10-30 | 2026-10-30 |
-   | mail_fetch | TimeoutError | | 1 | 0 | 2026-10-26 | 2026-10-26 |
-   | sanity_check | SanityCheckFailedException | | 8 | 4 | 2026-10-04 | 2026-11-29 |
-   | sanity_check | TimeLimitExceeded | | 1 | 1 | 2026-11-15 | 2026-11-15 |
-   | train_classifier | ValueError | | 30 | 0 | 2026-09-03 | 2026-09-04 |
-   | train_classifier | WorkerLostError | | 1 | 0 | 2026-10-07 | 2026-10-07 |
+   | task_type        | `error_type`               | class                                        | total | unacknowledged | first seen | last seen  |
+   | ---------------- | -------------------------- | -------------------------------------------- | ----- | -------------- | ---------- | ---------- |
+   | consume_file     | (none)                     | duplicate rejected (`duplicate_of`)          | 230   | 121            | 2026-09-23 | 2026-12-03 |
+   | consume_file     | ConsumerError              | staged file lost (`File not found`)          | 1,921 | 1,921          | 2026-10-30 | 2026-12-02 |
+   | consume_file     | ConsumerError              | other (office conversion, Ghostscript, …)    | 150   | 123            | 2026-09-25 | 2026-12-02 |
+   | consume_file     | WorkerLostError            |                                              | 6     | 2              | 2026-10-28 | 2026-11-06 |
+   | consume_file     | OperationalError           |                                              | 1     | 0              | 2026-10-25 | 2026-10-25 |
+   | bulk_update      | OpenAIError                | embeddings endpoint down (06:01 report a.10) | 1,503 | 1,501          | 2026-10-02 | 2026-12-03 |
+   | bulk_update      | ValueError                 |                                              | 211   | 211            | 2026-10-31 | 2026-10-31 |
+   | bulk_update      | TimeLimitExceeded          |                                              | 101   | 101            | 2026-10-31 | 2026-11-22 |
+   | bulk_update      | WorkerLostError            |                                              | 11    | 11             | 2026-10-31 | 2026-12-02 |
+   | bulk_update      | SearchIndexLockError       |                                              | 1     | 1              | 2026-11-22 | 2026-11-22 |
+   | llm_index        | OpenAIError                |                                              | 44    | 12             | 2026-09-25 | 2026-11-30 |
+   | llm_index        | TimeLimitExceeded          |                                              | 2     | 2              | 2026-10-31 | 2026-11-02 |
+   | llm_index        | APITimeoutError            |                                              | 1     | 1              | 2026-10-30 | 2026-10-30 |
+   | mail_fetch       | TimeoutError               |                                              | 1     | 0              | 2026-10-26 | 2026-10-26 |
+   | sanity_check     | SanityCheckFailedException |                                              | 8     | 4              | 2026-10-04 | 2026-11-29 |
+   | sanity_check     | TimeLimitExceeded          |                                              | 1     | 1              | 2026-11-15 | 2026-11-15 |
+   | train_classifier | ValueError                 |                                              | 30    | 0              | 2026-09-03 | 2026-09-04 |
+   | train_classifier | WorkerLostError            |                                              | 1     | 0              | 2026-10-07 | 2026-10-07 |
 
    Column sums: unacknowledged 4,012 (consume_file 2,167, bulk_update 1,825, llm_index 15, sanity_check 5), matching the 10:45 counts. The two classes the collector must split are stable in the data: a rejection has NO `error_type` and carries `duplicate_of`; a lost upload is `ConsumerError` with `File not found` in the message (1,921 of 1,921 unacknowledged, still arriving on 2026-12-02).
 6. **Recount at 14:03.** 4,012 unacknowledged = 121 + 1,921 + 1,825 + 125 + 20 (one guarded query with `FILTER` clauses). 31 checksum groups, 62 copies, 31 extra, 6,560 live documents.
 7. **Queue state: 25 rows read `pending` or `started`, and none of them is alive.** One guarded `GROUP BY status, task_type`:
 
-   | status | task_type | rows | created |
-   | ------ | --------- | ---- | ------- |
-   | pending | check_workflows | 1 | 2026-11-02 22:05 |
-   | pending | consume_file | 8 | 2026-10-25 13:44:19 |
-   | pending | mail_fetch | 8 | 2026-08-20 → 2026-11-05 |
-   | pending | train_classifier | 1 | 2026-11-02 22:05 |
-   | started | bulk_update | 5 | 2026-10-31 → 2026-11-22 |
-   | started | llm_index | 1 | 2026-10-30 03:30 |
-   | started | mail_fetch | 1 | 2026-08-21 |
+   | status  | task_type        | rows | created                 |
+   | ------- | ---------------- | ---- | ----------------------- |
+   | pending | check_workflows  | 1    | 2026-11-02 22:05        |
+   | pending | consume_file     | 8    | 2026-10-25 13:44:19     |
+   | pending | mail_fetch       | 8    | 2026-08-20 → 2026-11-05 |
+   | pending | train_classifier | 1    | 2026-11-02 22:05        |
+   | started | bulk_update      | 5    | 2026-10-31 → 2026-11-22 |
+   | started | llm_index        | 1    | 2026-10-30 03:30        |
+   | started | mail_fetch       | 1    | 2026-08-21              |
 
    Nothing recent sits in the queue (task rows of the last 6 hours are all `success`, 6 to 10 per hour). So `paperless_tasks_pending_total` has read 25 regardless of the real queue, and a queue-age gauge built on `MIN(date_created)` over these rows would read months and alarm forever. The workers have restarted many times since August, so these rows are tasks whose message is gone (inference from the dates; not traced per row).
 8. **Consume wait times measured (successful `consume_file` tasks, 30 days, n = 2,743):** p50 642 s, p90 3,492 s, p95 3,926 s, p99 4,403 s, max 13,192 s (`percentile_cont`). Per day: 11-20 12 tasks max 2 s; 11-21 457 tasks max 2,085 s; 11-23 3 / 13 s; 11-24 7 / 16 s; 11-27, 11-28, 11-29 1 each, under 0.1 s; 12-01 10 / 223 s; 12-02 1,169 / 13,192 s; 12-03 13 / 2,486 s. A busy day and a stalled day both produce hour-long waits, so a wait threshold alone cannot tell them apart (decision in e.1).
@@ -101,20 +101,20 @@ Nothing here is a change to the system. These are reads, counts and decisions, e
 
 ## c) Not started
 
-| # | Work | Why not | Still wanted? |
-| - | ---- | ------- | ------------- |
-| 1 | Collector edit, parse, eval, fixture | status request arrived first | yes, first code step |
-| 2 | Durable staging edit and VM leg "a staged upload survives a task-queue restart" | waits on S2's source reading | yes |
-| 3 | Deploy of either | HEAD undeployable for foreign reasons; box at load 162; owner question g.1 | yes, when g.1 is answered |
-| 4 | Acknowledge the 121 duplicate-rejection tasks | read as allowed by `services.md:598`, not done: the owner's request came first | yes |
-| 5 | Acknowledge the 1,921 lost-upload tasks | owner question g.3 | unknown until g.3 |
-| 6 | Re-send the lost uploads | lives in the InboxClean repo; needs S3's reading of its ledger | yes |
-| 7 | Prune the 31 extra copies | user-gated row (`services.md:76`); owner question g.2 | unknown until g.2 |
-| 8 | Acknowledge the 1,825 `bulk_update` failures | only after the index step is non-fatal (06:01 f3) | yes, later |
-| 9 | Ghost-row cleanup and policy | found at 13:1x; not designed beyond e.4 | yes |
-| 10 | Negative-test legs for the collector and the staging | not begun | yes |
-| 11 | `FEATURES.md`, `CHANGELOG` and runbook updates | follow the change | yes |
-| 12 | Pre-read of `docs/agents/nix-flakes.md` and `docs/agents/systemd.md` (the routing table's "read first" for Nix and systemd work) | **forgotten**; neither was read this session | yes, before the first `paperless.nix` edit |
+| #  | Work                                                                                                                             | Why not                                                                        | Still wanted?                              |
+| -- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------ |
+| 1  | Collector edit, parse, eval, fixture                                                                                             | status request arrived first                                                   | yes, first code step                       |
+| 2  | Durable staging edit and VM leg "a staged upload survives a task-queue restart"                                                  | waits on S2's source reading                                                   | yes                                        |
+| 3  | Deploy of either                                                                                                                 | HEAD undeployable for foreign reasons; box at load 162; owner question g.1     | yes, when g.1 is answered                  |
+| 4  | Acknowledge the 121 duplicate-rejection tasks                                                                                    | read as allowed by `services.md:598`, not done: the owner's request came first | yes                                        |
+| 5  | Acknowledge the 1,921 lost-upload tasks                                                                                          | owner question g.3                                                             | unknown until g.3                          |
+| 6  | Re-send the lost uploads                                                                                                         | lives in the InboxClean repo; needs S3's reading of its ledger                 | yes                                        |
+| 7  | Prune the 31 extra copies                                                                                                        | user-gated row (`services.md:76`); owner question g.2                          | unknown until g.2                          |
+| 8  | Acknowledge the 1,825 `bulk_update` failures                                                                                     | only after the index step is non-fatal (06:01 f3)                              | yes, later                                 |
+| 9  | Ghost-row cleanup and policy                                                                                                     | found at 13:1x; not designed beyond e.4                                        | yes                                        |
+| 10 | Negative-test legs for the collector and the staging                                                                             | not begun                                                                      | yes                                        |
+| 11 | `FEATURES.md`, `CHANGELOG` and runbook updates                                                                                   | follow the change                                                              | yes                                        |
+| 12 | Pre-read of `docs/agents/nix-flakes.md` and `docs/agents/systemd.md` (the routing table's "read first" for Nix and systemd work) | **forgotten**; neither was read this session                                   | yes, before the first `paperless.nix` edit |
 
 ## d) TOTALLY FUCKED UP
 
@@ -155,7 +155,7 @@ Nothing here is a change to the system. These are reads, counts and decisions, e
 
 - **10:43 report, "Importer identity: inferred, not confirmed"**: the repo itself names InboxClean's papersync and its per-account ledgers (`modules/nixos/services/paperless.nix:643-646`; `docs/todo/services.md:76` names the prune command). Code-level confirmation stays open (S3).
 - **10:43 f.21 and 06:01 e.4**: one queue-age metric, name `paperless_tasks_oldest_pending_consume_age_seconds`. The 06:01 threshold of 15 minutes contradicts the measured waits (a.8: p50 642 s, p99 4,403 s on ordinary batch days); a threshold cannot separate busy from stalled, a completions check can (e.1).
-- **`docs/agents/monitoring.md:24**: "unverified candidates of the same class: `paperless_tasks_failed_unack_total 0`" is now verified.** It is a level gauge (an unacknowledged count), not a counter, and it latches until a human acknowledges: 4,012 rows have waited since 2026-10-30. Duplicate rejections (121, growing with every statement mailed to two mailboxes) will keep re-firing it until they leave the total.
+- **`docs/agents/monitoring.md:24**: "unverified candidates of the same class:`paperless_tasks_failed_unack_total 0`" is now verified.** It is a level gauge (an unacknowledged count), not a counter, and it latches until a human acknowledges: 4,012 rows have waited since 2026-10-30. Duplicate rejections (121, growing with every statement mailed to two mailboxes) will keep re-firing it until they leave the total.
 
 ## e) WHAT WE SHOULD IMPROVE
 
@@ -184,44 +184,44 @@ Nothing here is a change to the system. These are reads, counts and decisions, e
 
 Impact: C critical, H high, M medium, L low. Effort: S under 30 min, M 30 min to 2 h, L over 2 h. "Carried" items repeat a 10:43 item unchanged in substance; the number in brackets is that item.
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Owner answers g.1 to g.3 | C | S | Decision |
-| 2 | Doc fixes that need no research: `docs/services/scanner.md:38` and `:70`; comment `paperless.nix:639-648`; `docs/services/paperless.md` "Duplicate documents"; `docs/agents/monitoring.md:24`; `docs/todo/services.md:598` (75 to 4,012 by class) [2, 3, 13, 14] | M | S | Docs |
-| 3 | Collector: the four gauges, rejections out of total and by-type, HELP lines, the "Paperless Consume Queue" Gatus check; parse, eval, read-only run of the new queries, a fixture that pins the class split [4, 21] | H | M | Feature |
-| 4 | Durable staging: `PAPERLESS_SCRATCH` under the data directory, created by the unit after the mount, orphan cleanup, VM leg "a staged upload survives a task-queue restart" [6, 19] | C | M | Bug |
-| 5 | Read the three subagent reports and fold them in (groups table, source proof, importer code, loss correlation) | M | S | Docs |
-| 6 | Deploy per g.1: HEAD once deployable, or a worktree pinned at the running revision plus this change only | H | M | Deploy |
-| 7 | Acknowledge the 121 duplicate-rejection tasks [7] | H | S | Cleanup |
-| 8 | Re-send the 1,921 lost uploads from InboxClean, dry-run first [5] | C | M | Bug |
-| 9 | Prune the 31 extra copies with `inboxclean paperless --backfill --prune`, dry-run output first, keeper rule from the groups table [12] | L | S | Cleanup |
-| 10 | Acknowledge the 1,825 `bulk_update` failures once the index step is non-fatal [8] | H | S | Cleanup |
-| 11 | Review the 125 other unacknowledged consume errors [9] | M | M | Bug |
-| 12 | Ghost rows: clean the 25 stale `pending`/`started` rows and add a rule so a worker stop cannot leave them (new) | M | S | Cleanup |
-| 13 | Give `paperless_tasks_pending_total` and `paperless_tasks_failed_by_type` a reader, or mark them informational (new) | L | S | Monitoring |
-| 14 | Uploader content-hash set per run; then serialized workers or an upstream checksum claim [11] | M | S | Bug |
-| 15 | Decide the exporter's nightly stop of the four app units [22] | M | M | Decision |
-| 16 | Read the critical-rules blocks of `docs/agents/nix-flakes.md` and `docs/agents/systemd.md` before the first `paperless.nix` edit (new) | M | S | Quality |
-| 17 | Before any deploy: name the job behind the load and wait for it (new) | H | S | Deploy |
-| 18 | Harvest at most 3 queue rows with library twins, deduped against the 06:01 proposals; the intake rule asks for as many rows closed as minted [15] | M | S | Docs |
-| 19 | Annotate the 06:01 and 10:43 reports where this one supersedes them (queue-age name, importer status) (new) | L | S | Docs |
-| 20 | `redis-paperless` durability: do queued tasks survive a restart [17] | H | S | Bug |
-| 21 | Loss correlation per cluster against worker stops, deploys and reboots [18] | M | S | Bug |
-| 22 | Upstream issue for the checksum claim, after the verify-before-filing gate | M | M | Upstream |
-| 23 | SigNoz rule (or-absent form) on the queue age if an earlier-than-30-minutes stall alarm is wanted once the verdict has run quiet (new) | L | S | Monitoring |
-| 24 | `docs/services/paperless.md`: runbook for durable staging, ghost rows and the lost-upload rule | M | S | Docs |
-| 25 | `FEATURES.md` rows for durable staging and the collector classes, after the deploy (new) | L | S | Docs |
-| 26 | VM characterization: two identical files dropped together [28] | M | S | Quality |
-| 27 | Read the mail-rule table for two rules matching one message [29] | M | S | Bug |
-| 28 | `scan-to-paperless.sh status` duplicate line [26] | L | S | Docs |
-| 29 | `bulk_edit.py` paths under rejection [27] | L | S | Docs |
-| 30 | Rest of `scripts/archive-qonto-corpus.sh` `upload_document` [23] | L | S | Bug |
-| 31 | Trash purge age on 3.5.1 and the module's `PAPERLESS_TRASH_*` settings [24] | L | S | Docs |
-| 32 | 3.1.3 `tasks.py` plugin order for the November pairs [25] | L | S | Docs |
-| 33 | Record the guarded-query recipe in `docs/agents/monitoring.md` [30] | L | S | Docs |
-| 34 | `--logs`-classify CI run 46884809252 [32] | L | S | Pipeline |
-| 35 | One merged pass over the three paperless reports' next-lists into the domain libraries, so the backlog leaves `docs/status/` (new) | M | M | Docs |
-| 36 | Session-start probe for the next session, with `--gate` [31, 33] | L | S | Docs |
+| #  | Task                                                                                                                                                                                                                                                             | Impact | Effort | Category   |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | ---------- |
+| 1  | Owner answers g.1 to g.3                                                                                                                                                                                                                                         | C      | S      | Decision   |
+| 2  | Doc fixes that need no research: `docs/services/scanner.md:38` and `:70`; comment `paperless.nix:639-648`; `docs/services/paperless.md` "Duplicate documents"; `docs/agents/monitoring.md:24`; `docs/todo/services.md:598` (75 to 4,012 by class) [2, 3, 13, 14] | M      | S      | Docs       |
+| 3  | Collector: the four gauges, rejections out of total and by-type, HELP lines, the "Paperless Consume Queue" Gatus check; parse, eval, read-only run of the new queries, a fixture that pins the class split [4, 21]                                               | H      | M      | Feature    |
+| 4  | Durable staging: `PAPERLESS_SCRATCH` under the data directory, created by the unit after the mount, orphan cleanup, VM leg "a staged upload survives a task-queue restart" [6, 19]                                                                               | C      | M      | Bug        |
+| 5  | Read the three subagent reports and fold them in (groups table, source proof, importer code, loss correlation)                                                                                                                                                   | M      | S      | Docs       |
+| 6  | Deploy per g.1: HEAD once deployable, or a worktree pinned at the running revision plus this change only                                                                                                                                                         | H      | M      | Deploy     |
+| 7  | Acknowledge the 121 duplicate-rejection tasks [7]                                                                                                                                                                                                                | H      | S      | Cleanup    |
+| 8  | Re-send the 1,921 lost uploads from InboxClean, dry-run first [5]                                                                                                                                                                                                | C      | M      | Bug        |
+| 9  | Prune the 31 extra copies with `inboxclean paperless --backfill --prune`, dry-run output first, keeper rule from the groups table [12]                                                                                                                           | L      | S      | Cleanup    |
+| 10 | Acknowledge the 1,825 `bulk_update` failures once the index step is non-fatal [8]                                                                                                                                                                                | H      | S      | Cleanup    |
+| 11 | Review the 125 other unacknowledged consume errors [9]                                                                                                                                                                                                           | M      | M      | Bug        |
+| 12 | Ghost rows: clean the 25 stale `pending`/`started` rows and add a rule so a worker stop cannot leave them (new)                                                                                                                                                  | M      | S      | Cleanup    |
+| 13 | Give `paperless_tasks_pending_total` and `paperless_tasks_failed_by_type` a reader, or mark them informational (new)                                                                                                                                             | L      | S      | Monitoring |
+| 14 | Uploader content-hash set per run; then serialized workers or an upstream checksum claim [11]                                                                                                                                                                    | M      | S      | Bug        |
+| 15 | Decide the exporter's nightly stop of the four app units [22]                                                                                                                                                                                                    | M      | M      | Decision   |
+| 16 | Read the critical-rules blocks of `docs/agents/nix-flakes.md` and `docs/agents/systemd.md` before the first `paperless.nix` edit (new)                                                                                                                           | M      | S      | Quality    |
+| 17 | Before any deploy: name the job behind the load and wait for it (new)                                                                                                                                                                                            | H      | S      | Deploy     |
+| 18 | Harvest at most 3 queue rows with library twins, deduped against the 06:01 proposals; the intake rule asks for as many rows closed as minted [15]                                                                                                                | M      | S      | Docs       |
+| 19 | Annotate the 06:01 and 10:43 reports where this one supersedes them (queue-age name, importer status) (new)                                                                                                                                                      | L      | S      | Docs       |
+| 20 | `redis-paperless` durability: do queued tasks survive a restart [17]                                                                                                                                                                                             | H      | S      | Bug        |
+| 21 | Loss correlation per cluster against worker stops, deploys and reboots [18]                                                                                                                                                                                      | M      | S      | Bug        |
+| 22 | Upstream issue for the checksum claim, after the verify-before-filing gate                                                                                                                                                                                       | M      | M      | Upstream   |
+| 23 | SigNoz rule (or-absent form) on the queue age if an earlier-than-30-minutes stall alarm is wanted once the verdict has run quiet (new)                                                                                                                           | L      | S      | Monitoring |
+| 24 | `docs/services/paperless.md`: runbook for durable staging, ghost rows and the lost-upload rule                                                                                                                                                                   | M      | S      | Docs       |
+| 25 | `FEATURES.md` rows for durable staging and the collector classes, after the deploy (new)                                                                                                                                                                         | L      | S      | Docs       |
+| 26 | VM characterization: two identical files dropped together [28]                                                                                                                                                                                                   | M      | S      | Quality    |
+| 27 | Read the mail-rule table for two rules matching one message [29]                                                                                                                                                                                                 | M      | S      | Bug        |
+| 28 | `scan-to-paperless.sh status` duplicate line [26]                                                                                                                                                                                                                | L      | S      | Docs       |
+| 29 | `bulk_edit.py` paths under rejection [27]                                                                                                                                                                                                                        | L      | S      | Docs       |
+| 30 | Rest of `scripts/archive-qonto-corpus.sh` `upload_document` [23]                                                                                                                                                                                                 | L      | S      | Bug        |
+| 31 | Trash purge age on 3.5.1 and the module's `PAPERLESS_TRASH_*` settings [24]                                                                                                                                                                                      | L      | S      | Docs       |
+| 32 | 3.1.3 `tasks.py` plugin order for the November pairs [25]                                                                                                                                                                                                        | L      | S      | Docs       |
+| 33 | Record the guarded-query recipe in `docs/agents/monitoring.md` [30]                                                                                                                                                                                              | L      | S      | Docs       |
+| 34 | `--logs`-classify CI run 46884809252 [32]                                                                                                                                                                                                                        | L      | S      | Pipeline   |
+| 35 | One merged pass over the three paperless reports' next-lists into the domain libraries, so the backlog leaves `docs/status/` (new)                                                                                                                               | M      | M      | Docs       |
+| 36 | Session-start probe for the next session, with `--gate` [31, 33]                                                                                                                                                                                                 | L      | S      | Docs       |
 
 ## g) Questions I cannot answer myself
 

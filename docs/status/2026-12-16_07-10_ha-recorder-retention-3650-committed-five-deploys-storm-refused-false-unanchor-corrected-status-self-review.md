@@ -8,20 +8,20 @@
 
 ## Timeline (all times CET)
 
-| When | What |
-| --- | --- |
-| 2026-12-15 ~01:00 | Measured the live recorder: 8,673 states / 2,179 events / 3,596 short-term statistics in the instance's first ~2 days, DB 2.8 MB. Confirmed from the locked package source (`recorder/__init__.py`): `CONF_PURGE_KEEP_DAYS` default **10**, no `recorder:` key anywhere in the tree, so `default_config` applied the 10-day default. |
-| 2026-12-15 13:37 | `recorder.purge_keep_days = 365` landed in the module's `haConfig` (`692c21f6a`, daemon commit). Render proven, HA config-check gate green, toplevel eval green. |
-| 2026-12-15 13:04 / 13:42 | Deploy attempts by other sessions refused rc=12 (guard-trip recency: trip 4 min prior; gate demands ≥60 min clean). |
-| 2026-12-15 14:38–20:25 | My deploy orchestrator waited two windows (40 + 300 polls): the guard tripped every ~3 minutes the whole time — the 60-min-clear condition never came. Gave up both times without forcing the gate. |
-| 2026-12-15 22:07 | First 60-min trip-free window. My watcher fired `deploy-when-quiescent.sh --fire` four times: 3× rc=13 (flock held by **another session's armed watcher**, pid 3793403) and 1× rc=12. That other session's deploy (log `2026-12-15_22-09-59`) carried the whole committed wave and landed **generation 1059**: exit 0 at 22:25:06 after 907 s, "✓ Boot-entry anchored". My orchestrator's next round correctly SKIPped via the drv-equality check (live deriver == wanted drv). |
-| 2026-12-15 22:14:51 | `home-assistant.service` restarted with the 365-day config. Verified live: `/etc/home-assistant/configuration.yaml:76-77` reads `recorder: / purge_keep_days: 365`; journal since: 0 `Invalid config`, 0 `Setup failed` (only the pre-existing oversized-attributes warnings for the phone sensor). NRestarts 0. |
-| 2026-12-15 23:13 | Later waves by other sessions moved `/run/current-system` to **generation 1061**; the HA unit config is identical across 1059→1061, so the unit did not restart again. |
-| 2026-12-16 03:25 | Owner interrupted: "before you write the status report change it to 3650 days". |
-| 2026-12-16 04:00 | `recorder.purge_keep_days = 3650` committed (`1b367ebeb`, daemon). Render proven (3650 in the generated YAML), HA config-check gate green. Shared-tree toplevel eval died rc=102 (tree churn); re-proven in a frozen detached worktree at `9362f1f7a`: rc 0, drv `dkc53rgy…` (6m19s). |
-| 2026-12-16 02:48 / 04:40 / 06:45 | Three further deploys by other sessions all **failed rc=1** inside the storm battery (I/O PSI 59–87 % with disk busy 102 %, guard trips 86–166 s before checks). None switched. Five deploy failures total across 18 h. |
-| 2026-12-16 ~05:02 | False-alarm interlude (see §d1): I briefly read the boot entry as dangling, ran one benign repair (`switch-to-configuration boot` + `boot-mirror-sync` restart, both green), then **corrected myself**: the `+3`-suffixed entry file exists and boots exactly gen 1061. The box was never unanchored. |
-| 2026-12-16 07:08 | Final probe: load **333+**, io PSI avg10 **98.4 %** (total saturation), guard trip 132 s old, another session's deploy in flight (it exited rc=1 at 07:09:55 after 1471 s — the fifth failure). Deploy of 3650 deferred; no gate forced. |
+| When                             | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-15 ~01:00                | Measured the live recorder: 8,673 states / 2,179 events / 3,596 short-term statistics in the instance's first ~2 days, DB 2.8 MB. Confirmed from the locked package source (`recorder/__init__.py`): `CONF_PURGE_KEEP_DAYS` default **10**, no `recorder:` key anywhere in the tree, so `default_config` applied the 10-day default.                                                                                                                                            |
+| 2026-12-15 13:37                 | `recorder.purge_keep_days = 365` landed in the module's `haConfig` (`692c21f6a`, daemon commit). Render proven, HA config-check gate green, toplevel eval green.                                                                                                                                                                                                                                                                                                                |
+| 2026-12-15 13:04 / 13:42         | Deploy attempts by other sessions refused rc=12 (guard-trip recency: trip 4 min prior; gate demands ≥60 min clean).                                                                                                                                                                                                                                                                                                                                                             |
+| 2026-12-15 14:38–20:25           | My deploy orchestrator waited two windows (40 + 300 polls): the guard tripped every ~3 minutes the whole time — the 60-min-clear condition never came. Gave up both times without forcing the gate.                                                                                                                                                                                                                                                                             |
+| 2026-12-15 22:07                 | First 60-min trip-free window. My watcher fired `deploy-when-quiescent.sh --fire` four times: 3× rc=13 (flock held by **another session's armed watcher**, pid 3793403) and 1× rc=12. That other session's deploy (log `2026-12-15_22-09-59`) carried the whole committed wave and landed **generation 1059**: exit 0 at 22:25:06 after 907 s, "✓ Boot-entry anchored". My orchestrator's next round correctly SKIPped via the drv-equality check (live deriver == wanted drv). |
+| 2026-12-15 22:14:51              | `home-assistant.service` restarted with the 365-day config. Verified live: `/etc/home-assistant/configuration.yaml:76-77` reads `recorder: / purge_keep_days: 365`; journal since: 0 `Invalid config`, 0 `Setup failed` (only the pre-existing oversized-attributes warnings for the phone sensor). NRestarts 0.                                                                                                                                                                |
+| 2026-12-15 23:13                 | Later waves by other sessions moved `/run/current-system` to **generation 1061**; the HA unit config is identical across 1059→1061, so the unit did not restart again.                                                                                                                                                                                                                                                                                                          |
+| 2026-12-16 03:25                 | Owner interrupted: "before you write the status report change it to 3650 days".                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 2026-12-16 04:00                 | `recorder.purge_keep_days = 3650` committed (`1b367ebeb`, daemon). Render proven (3650 in the generated YAML), HA config-check gate green. Shared-tree toplevel eval died rc=102 (tree churn); re-proven in a frozen detached worktree at `9362f1f7a`: rc 0, drv `dkc53rgy…` (6m19s).                                                                                                                                                                                           |
+| 2026-12-16 02:48 / 04:40 / 06:45 | Three further deploys by other sessions all **failed rc=1** inside the storm battery (I/O PSI 59–87 % with disk busy 102 %, guard trips 86–166 s before checks). None switched. Five deploy failures total across 18 h.                                                                                                                                                                                                                                                         |
+| 2026-12-16 ~05:02                | False-alarm interlude (see §d1): I briefly read the boot entry as dangling, ran one benign repair (`switch-to-configuration boot` + `boot-mirror-sync` restart, both green), then **corrected myself**: the `+3`-suffixed entry file exists and boots exactly gen 1061. The box was never unanchored.                                                                                                                                                                           |
+| 2026-12-16 07:08                 | Final probe: load **333+**, io PSI avg10 **98.4 %** (total saturation), guard trip 132 s old, another session's deploy in flight (it exited rc=1 at 07:09:55 after 1471 s — the fifth failure). Deploy of 3650 deferred; no gate forced.                                                                                                                                                                                                                                        |
 
 ## a) FULLY DONE
 
@@ -35,13 +35,13 @@
 
 ## b) PARTIALLY DONE
 
-1. **The 3650 deploy itself.** Committed and proven in tree, **not deployed** — live is still gen 1061 with 365. Every deploy path is currently failing inside the storm (the 06:45 attempt, a *different session's*, exited rc=1 after 1471 s while I wrote this). The change rides the next gated deploy; until then the runbook honestly says the key is live as 365 since gen 1059.
+1. **The 3650 deploy itself.** Committed and proven in tree, **not deployed** — live is still gen 1061 with 365. Every deploy path is currently failing inside the storm (the 06:45 attempt, a _different session's_, exited rc=1 after 1471 s while I wrote this). The change rides the next gated deploy; until then the runbook honestly says the key is live as 365 since gen 1059.
 2. **This report** — written as asked, but the deploy outcome section may age within hours if another session lands the wave; per the "re-pin live state before any close-out" rule, re-check `readlink /run/current-system` + the live YAML before acting on §b1.
 
 ## c) NOT STARTED
 
 1. **Post-deploy readback of 3650** (grep live YAML, HA journal, runbook generation note) — impossible until a deploy carries it.
-2. **A render-pin regression check** (a flake check asserting the rendered `configuration.yaml` carries `recorder.purge_keep_days >= 365`, precedent: `browser-policy-guards`) — deliberately not built this session; the value is already eval-visible and gate-checked by HA itself, but nothing pins the *number* against a future edit.
+2. **A render-pin regression check** (a flake check asserting the rendered `configuration.yaml` carries `recorder.purge_keep_days >= 365`, precedent: `browser-policy-guards`) — deliberately not built this session; the value is already eval-visible and gate-checked by HA itself, but nothing pins the _number_ against a future edit.
 3. **A Home Assistant module test** — `tests/` has 97 files, none for `home-assistant`; nothing was added this session (recorded as a deliberate skip: the build-time HA config-check gate already exercised the rendered config end to end).
 
 ## d) TOTALLY FUCKED UP
@@ -54,8 +54,8 @@
 
 1. **Make the boot-anchor 10-second check impossible to get wrong**: `pre-reboot-check` §12 exists, but the hand-check needs a one-liner that resolves preferred → `+3` → `init=` in one command (extend `scripts/boot-evidence-pull.sh` or add `scripts/boot-anchor-check.sh`).
 2. **Worktree-first for toplevel evals whenever io PSI > ~40 % or dirty files exist** — encode the probe into the docs' "verify" recipes instead of leaving it as a scar.
-3. **A quiet waiter**: my orchestrator logged one line per poll (340 lines per window). Log state *changes* only, and record trip cadence (trips/hour) so "chronic storm" is measurable instead of anecdotal.
-4. **Chronic-storm deploy policy** — the trip-recency gate assumes *episodic* storms; during 18 h of trips every ~3 min it is a permanent deploy freeze and sessions keep burning failed batteries (five rc=1/12 in this window alone). This needs an owner ruling (override authority, scheduling, or a chronic-mode criterion).
+3. **A quiet waiter**: my orchestrator logged one line per poll (340 lines per window). Log state _changes_ only, and record trip cadence (trips/hour) so "chronic storm" is measurable instead of anecdotal.
+4. **Chronic-storm deploy policy** — the trip-recency gate assumes _episodic_ storms; during 18 h of trips every ~3 min it is a permanent deploy freeze and sessions keep burning failed batteries (five rc=1/12 in this window alone). This needs an owner ruling (override authority, scheduling, or a chronic-mode criterion).
 5. **An armed-watcher registry**: two quiescence sequencers raced tonight (mine and pid 3793403's); the DISARM-LIST printed the foreign one, but nothing coordinates them fleet-wide.
 6. **A `tq-commit.sh`-style daemon-pause helper for SystemNix** (the CV repo has one; here my files rode footerless heuristic commits — content landed, attribution is "Daemon: true", but message-worthy commits were not worth a rewrite once HEAD moved).
 7. **HA DB growth is unmonitored**: no metric tracks `home-assistant_v2.db` size; at 3650-day retention a runaway would be silent. A textfile collector line or Gatus check closes it.
@@ -65,6 +65,7 @@
 Grouped, impact-ordered. **This list is a brainstorm, not the queue**: per intake control I minted **zero** queue rows this session (the cap is 3 new rows and close-as-many-as-minted; nothing I did closes an existing row), so none of these are in `TODO_LIST.md` — they live here for triage. Items marked (existing) already have a row — do not mint twins.
 
 **This change:**
+
 1. Deploy the 3650 wave (rides the next gated deploy) and read it back: live YAML grep, HA journal since unit start, runbook generation note.
 2. Add the render-pin flake check (`recorder.purge_keep_days >= 365` in the rendered YAML) so the floor cannot silently regress.
 3. Add a DB-size metric (textfile collector + Gatus check with an audible threshold) before the 10-year floor makes growth invisible.
@@ -83,7 +84,7 @@ Grouped, impact-ordered. **This list is a brainstorm, not the queue**: per intak
 14. Daemon-pause helper for SystemNix (§e6).
 
 **The box (observed in passing, owner-triage):**
-15. The 06:45 deploy failed *after* "RACE RISK: HEAD moved 226s ago" — consider a HEAD-staleness abort instead of a warning.
+15. The 06:45 deploy failed _after_ "RACE RISK: HEAD moved 226s ago" — consider a HEAD-staleness abort instead of a warning.
 16. `docs/services/home-assistant.md` still carries pre-existing dprint misalignment (Units table etc.) — fix in a quiet session with the staged-only flow (not during shared churn).
 17. `history_stats` sensors produce no long-term statistics (8 `statistics_meta` rows are all Shelly/template) — decide whether the hours-in-state sensors should feed the energy/overview dashboards historically.
 18. Re-verify the "10 days" answer's surface area: any other service reading HA history (display-telemetry comparisons, the research notes) silently gained depth — no action likely, just awareness.
@@ -97,4 +98,4 @@ Grouped, impact-ordered. **This list is a brainstorm, not the queue**: per intak
 
 ---
 
-*Report by the Home Assistant retention session, 2026-12-16 07:1x CET. Waiting for instructions.*
+_Report by the Home Assistant retention session, 2026-12-16 07:1x CET. Waiting for instructions._

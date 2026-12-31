@@ -13,11 +13,11 @@ vHosts.
 Every vHost is rendered through ONE of three helpers (single source of truth —
 registry fan-out and hand-written entries share them):
 
-| Helper                      | Shape                                                                            | Used by                                                                                                                     |
-| --------------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Helper                      | Shape                                                                            | Used by                                                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `plainVHost`                | TLS + `reverse_proxy` — no auth here (native OIDC or LAN-only)                   | registry `plain` entries: forgejo, gatus (`status`), rss, geo, cv, crm, cloud, map, history, summit-planner, immich, reports, graph (the hand-written auth, paperless and dnsblock blocks repeat the shape inline) |
-| `protectedVHost`            | `@external not remote_ip <lan>` → forward-auth + proxy; LAN bypasses auth        | dash, signoz, seo (hand-rolled GSC-callback exemption), tasks, problems (the tq beacon vHost), banksync, tq, and every registry `layer = "protected"` entry |
-| `renderVHost`/`staticVHost` | registry entries with `vHost.root` → `file_server` (layer semantics still apply) | architecture-catalog (`catalog`), systemd-timer-monitor (`timers`), knowledge-graph (`knowledge`, protected)                |
+| `protectedVHost`            | `@external not remote_ip <lan>` → forward-auth + proxy; LAN bypasses auth        | dash, signoz, seo (hand-rolled GSC-callback exemption), tasks, problems (the tq beacon vHost), banksync, tq, and every registry `layer = "protected"` entry                                                        |
+| `renderVHost`/`staticVHost` | registry entries with `vHost.root` → `file_server` (layer semantics still apply) | architecture-catalog (`catalog`), systemd-timer-monitor (`timers`), knowledge-graph (`knowledge`, protected)                                                                                                       |
 
 Hand-written vHosts still live in `homeLanVHosts` (caddy.nix): `:80` redirect,
 catch-alls (unknown `*.home.lan` / `*.larsartmann.cloud` → branded 404 page), `auth`

@@ -112,4 +112,4 @@
 
 ---
 
-*Report ends. No queue rows were minted or ticked in this pass (see the self-harvest decision); the runbook and the armed watcher carry the operational state.*
+_Report ends. No queue rows were minted or ticked in this pass (see the self-harvest decision); the runbook and the armed watcher carry the operational state._

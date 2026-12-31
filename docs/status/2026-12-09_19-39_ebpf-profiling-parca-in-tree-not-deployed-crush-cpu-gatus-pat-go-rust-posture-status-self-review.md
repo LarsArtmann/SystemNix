@@ -24,22 +24,22 @@
 
 ## a) Fully done
 
-| Item | Where | Evidence |
-| ---- | ----- | -------- |
-| Stack decision with alternatives weighed | `docs/research/2026-12-09_ebpf-continuous-profiling-parca-trial.md` §2 | releases and READMEs read through `gh api`; SigNoz source grep |
-| Parca module: server, eBPF agent, metrics collector, debuginfo prune, registry entry, tile, two Gatus checks, catalog entry | `modules/nixos/services/parca.nix` | unit eval rc=0, `units.json` |
-| Ports `parca = 8115`, `parca-agent = 8116` | `lib/ports.nix` | live-probed free (`ss -ltnH`, 8115 and 8116 had no listener) |
-| DNS name and host enable | `platforms/common/dns-local.nix`, `platforms/nixos/system/configuration.nix` | parse OK, unit eval |
-| Hot-tier state entry (`cow = false`, anti-shadow wiring) | `services.hot-db.entries.parca` in `configuration.nix` | unit eval |
-| Freshness and storage collector, shellcheck clean | `scripts/parca-metrics.sh` | `shellcheck` rc=0, `bash -n` OK |
-| Tile mark | `assets/parca-logo.svg` | fetched from parca `v0.29.1`, fill set to `#FFB97D` |
-| Agent sandbox proven and pinned: `ProtectKernelTunables=false`, `ProtectKernelLogs=false`, `ProtectHome=false`, caps incl. `CAP_SYSLOG` | module + two `config.assertions` | transient-unit trials 1 to 3 |
-| Runbook | `docs/services/parca.md` | |
-| Research note with every measured number | `docs/research/2026-12-09_ebpf-continuous-profiling-parca-trial.md` | |
-| crush debug mode read from source | research note §5 | clone at `6aa202d6c`, `~/.cache/perf-eval/crush-src` |
-| Fleet posture inventory | research note §6 | TSVs above |
-| Trial scratch removed (9.1 GB) | `~/.cache/perf-eval/parca-trial/data*`, `debuginfo2` | `du` reads 42 MB for the whole topic dir |
-| Leftover Parca state in the repo root removed | `data/metastore` | trashed and purged, `ls -d data` fails |
+| Item                                                                                                                                    | Where                                                                        | Evidence                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Stack decision with alternatives weighed                                                                                                | `docs/research/2026-12-09_ebpf-continuous-profiling-parca-trial.md` §2       | releases and READMEs read through `gh api`; SigNoz source grep |
+| Parca module: server, eBPF agent, metrics collector, debuginfo prune, registry entry, tile, two Gatus checks, catalog entry             | `modules/nixos/services/parca.nix`                                           | unit eval rc=0, `units.json`                                   |
+| Ports `parca = 8115`, `parca-agent = 8116`                                                                                              | `lib/ports.nix`                                                              | live-probed free (`ss -ltnH`, 8115 and 8116 had no listener)   |
+| DNS name and host enable                                                                                                                | `platforms/common/dns-local.nix`, `platforms/nixos/system/configuration.nix` | parse OK, unit eval                                            |
+| Hot-tier state entry (`cow = false`, anti-shadow wiring)                                                                                | `services.hot-db.entries.parca` in `configuration.nix`                       | unit eval                                                      |
+| Freshness and storage collector, shellcheck clean                                                                                       | `scripts/parca-metrics.sh`                                                   | `shellcheck` rc=0, `bash -n` OK                                |
+| Tile mark                                                                                                                               | `assets/parca-logo.svg`                                                      | fetched from parca `v0.29.1`, fill set to `#FFB97D`            |
+| Agent sandbox proven and pinned: `ProtectKernelTunables=false`, `ProtectKernelLogs=false`, `ProtectHome=false`, caps incl. `CAP_SYSLOG` | module + two `config.assertions`                                             | transient-unit trials 1 to 3                                   |
+| Runbook                                                                                                                                 | `docs/services/parca.md`                                                     |                                                                |
+| Research note with every measured number                                                                                                | `docs/research/2026-12-09_ebpf-continuous-profiling-parca-trial.md`          |                                                                |
+| crush debug mode read from source                                                                                                       | research note §5                                                             | clone at `6aa202d6c`, `~/.cache/perf-eval/crush-src`           |
+| Fleet posture inventory                                                                                                                 | research note §6                                                             | TSVs above                                                     |
+| Trial scratch removed (9.1 GB)                                                                                                          | `~/.cache/perf-eval/parca-trial/data*`, `debuginfo2`                         | `du` reads 42 MB for the whole topic dir                       |
+| Leftover Parca state in the repo root removed                                                                                           | `data/metastore`                                                             | trashed and purged, `ls -d data` fails                         |
 
 ## b) Partially done
 
@@ -96,38 +96,38 @@
 
 First hour: 1, 2, 3, 4.
 
-| # | Task | Where | Why |
-| - | ---- | ----- | --- |
-| 1 | Prove the wave from a detached worktree: toplevel eval, then `CASES=parca bash scripts/negative-test-lints.sh` (4 legs) | worktree at HEAD | nothing is verified until this is green |
-| 2 | Deploy in an owner window (the hot-db bootstrap creates `hot/parca`), then the runbook's "Verify by hand" block and a 10-minute `{comm="crush"}` profile | `nix run .#deploy` | the deliverable |
-| 3 | SigNoz rules: `parca_profile_fresh == 0 for 15m`; `parca_state_bytes` above a budget | `modules/nixos/services/_signoz-alerts.nix` | closes the ghost gauge |
-| 4 | Regenerate the Service Matrix; CHANGELOG, FEATURES.md, DOMAIN_LANGUAGE.md ("continuous profiling", "Parca"); research index row | docs | `registry-matrix-drift` is red until then |
-| 5 | Add a Parca leg to `post-deploy-check.sh` (API names `parca_agent`; a fresh profile exists) | `scripts/post-deploy-check.sh` | deploy-time proof |
-| 6 | gatus: list every `pat()` condition and the body size it runs against; move the large ones to cheaper conditions; confirm with a new profile | `gatus-config.nix` + modules | 80 % of gatus CPU |
-| 7 | crush: test the two hypotheses in a controlled session (terminal area, `displaywidth.Options.String` per frame) | local | needed before any upstream claim |
-| 8 | crush: file upstream with the profile, per verify-before-filing and github-voice | parca is unrelated; target charmbracelet/crush | 4 to 6 cores of the host |
-| 9 | Local policy: fewer concurrent TUI sessions, unattended jobs as `crush run` | habit | same finding, no code |
-| 10 | Close the leftover monitors (2 btop, nvtop, iotop: about 1.3 cores in the sample) and add a stale-monitor notice | host | free CPU |
-| 11 | BuildFlow `go-bench` step with a benchstat gate (owner decision g3) | BuildFlow repo | 97 of 222 repos have no benchmark |
-| 12 | go-appkit preset: pprof on loopback, debug-mode contract (owner decision g3) | go-appkit repo | 20 of 222 repos import pprof |
-| 13 | Rust release-profile defaults after monitor365 (owner decision g3) | BuildFlow or template | 13 of 14 repos ship the default |
-| 14 | Parca `scrape_configs` for the first services that expose pprof | `parca.nix` option | heap, goroutine, block, mutex |
-| 15 | PGO pilot on one hot service: `default.pgo` from a runtime CPU profile, benchstat before and after | that service | 0 of 222 have one |
-| 16 | `GOMEMLIMIT` near `MemoryMax` and a `GOGC` sweep on the three hungriest services | those modules | 39 of 222 mention either |
-| 17 | Read `parca_state_bytes` and `parca_debuginfo_build_ids` after 7 days; decide a block budget or a prune path | watch row | no retention in Parca 0.29 |
-| 18 | Trial parca-agent 0.52 with `--symbolize-go` and uploads off (nixpkgs bump or override) | upstream | would end the debuginfo churn for Go |
-| 19 | Fixture test for `scripts/parca-metrics.sh` (empty and populated `labelValues` answers) | tests | the padded-selftest lesson |
-| 20 | On-demand `nix run .#perf-flame -- <unit>` (bpftrace to SVG) | flake app | profiles without the UI |
-| 21 | Off-CPU trial (`services.parca.agent.offCpuProbability`) for cvagent and ai-meter latency | option exists | where waiting time goes |
-| 22 | llama-server: check whether the ROCm event loop can poll instead of spin (`BusyWaitSignal` 45 % of its CPU) | env, upstream | measure first |
-| 23 | cvagent: the streamed-LLM JSON decode is 27 % flat of its CPU | cvagent repo | project-level fix |
-| 24 | node_exporter scrape cost (`Gather` sort and consistency check) | collector tuning | low priority |
-| 25 | Build tooling share (about 17 % of busy CPU in the sample): measure cache hit rates of repeated builds and evals across sessions | host-level | biggest controllable block after crush |
-| 26 | Write the session lesson into `AGENTS.md`: scratch servers never run from the repo cwd; the daemon commits what they write | `AGENTS.md` | d1 |
-| 27 | dnsblockd pprof: the existing `[decision]` row now has a consumer (Parca scraping) | `docs/todo/services.md` | pointer only |
-| 28 | Check how rpi3-dns answers for `parca.home.lan` and whether the catalog shows it as not deployed there | `dig`, catalog | unverified side effect |
-| 29 | Make the `LogFilterPatterns` suppression narrower or drop it once the agent is bumped | `parca.nix` | it hides same-text errors |
-| 30 | Replace the copied profile-type string by one definition the runbook and module header both cite | docs | split brain |
+| #  | Task                                                                                                                                                     | Where                                          | Why                                       |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
+| 1  | Prove the wave from a detached worktree: toplevel eval, then `CASES=parca bash scripts/negative-test-lints.sh` (4 legs)                                  | worktree at HEAD                               | nothing is verified until this is green   |
+| 2  | Deploy in an owner window (the hot-db bootstrap creates `hot/parca`), then the runbook's "Verify by hand" block and a 10-minute `{comm="crush"}` profile | `nix run .#deploy`                             | the deliverable                           |
+| 3  | SigNoz rules: `parca_profile_fresh == 0 for 15m`; `parca_state_bytes` above a budget                                                                     | `modules/nixos/services/_signoz-alerts.nix`    | closes the ghost gauge                    |
+| 4  | Regenerate the Service Matrix; CHANGELOG, FEATURES.md, DOMAIN_LANGUAGE.md ("continuous profiling", "Parca"); research index row                          | docs                                           | `registry-matrix-drift` is red until then |
+| 5  | Add a Parca leg to `post-deploy-check.sh` (API names `parca_agent`; a fresh profile exists)                                                              | `scripts/post-deploy-check.sh`                 | deploy-time proof                         |
+| 6  | gatus: list every `pat()` condition and the body size it runs against; move the large ones to cheaper conditions; confirm with a new profile             | `gatus-config.nix` + modules                   | 80 % of gatus CPU                         |
+| 7  | crush: test the two hypotheses in a controlled session (terminal area, `displaywidth.Options.String` per frame)                                          | local                                          | needed before any upstream claim          |
+| 8  | crush: file upstream with the profile, per verify-before-filing and github-voice                                                                         | parca is unrelated; target charmbracelet/crush | 4 to 6 cores of the host                  |
+| 9  | Local policy: fewer concurrent TUI sessions, unattended jobs as `crush run`                                                                              | habit                                          | same finding, no code                     |
+| 10 | Close the leftover monitors (2 btop, nvtop, iotop: about 1.3 cores in the sample) and add a stale-monitor notice                                         | host                                           | free CPU                                  |
+| 11 | BuildFlow `go-bench` step with a benchstat gate (owner decision g3)                                                                                      | BuildFlow repo                                 | 97 of 222 repos have no benchmark         |
+| 12 | go-appkit preset: pprof on loopback, debug-mode contract (owner decision g3)                                                                             | go-appkit repo                                 | 20 of 222 repos import pprof              |
+| 13 | Rust release-profile defaults after monitor365 (owner decision g3)                                                                                       | BuildFlow or template                          | 13 of 14 repos ship the default           |
+| 14 | Parca `scrape_configs` for the first services that expose pprof                                                                                          | `parca.nix` option                             | heap, goroutine, block, mutex             |
+| 15 | PGO pilot on one hot service: `default.pgo` from a runtime CPU profile, benchstat before and after                                                       | that service                                   | 0 of 222 have one                         |
+| 16 | `GOMEMLIMIT` near `MemoryMax` and a `GOGC` sweep on the three hungriest services                                                                         | those modules                                  | 39 of 222 mention either                  |
+| 17 | Read `parca_state_bytes` and `parca_debuginfo_build_ids` after 7 days; decide a block budget or a prune path                                             | watch row                                      | no retention in Parca 0.29                |
+| 18 | Trial parca-agent 0.52 with `--symbolize-go` and uploads off (nixpkgs bump or override)                                                                  | upstream                                       | would end the debuginfo churn for Go      |
+| 19 | Fixture test for `scripts/parca-metrics.sh` (empty and populated `labelValues` answers)                                                                  | tests                                          | the padded-selftest lesson                |
+| 20 | On-demand `nix run .#perf-flame -- <unit>` (bpftrace to SVG)                                                                                             | flake app                                      | profiles without the UI                   |
+| 21 | Off-CPU trial (`services.parca.agent.offCpuProbability`) for cvagent and ai-meter latency                                                                | option exists                                  | where waiting time goes                   |
+| 22 | llama-server: check whether the ROCm event loop can poll instead of spin (`BusyWaitSignal` 45 % of its CPU)                                              | env, upstream                                  | measure first                             |
+| 23 | cvagent: the streamed-LLM JSON decode is 27 % flat of its CPU                                                                                            | cvagent repo                                   | project-level fix                         |
+| 24 | node_exporter scrape cost (`Gather` sort and consistency check)                                                                                          | collector tuning                               | low priority                              |
+| 25 | Build tooling share (about 17 % of busy CPU in the sample): measure cache hit rates of repeated builds and evals across sessions                         | host-level                                     | biggest controllable block after crush    |
+| 26 | Write the session lesson into `AGENTS.md`: scratch servers never run from the repo cwd; the daemon commits what they write                               | `AGENTS.md`                                    | d1                                        |
+| 27 | dnsblockd pprof: the existing `[decision]` row now has a consumer (Parca scraping)                                                                       | `docs/todo/services.md`                        | pointer only                              |
+| 28 | Check how rpi3-dns answers for `parca.home.lan` and whether the catalog shows it as not deployed there                                                   | `dig`, catalog                                 | unverified side effect                    |
+| 29 | Make the `LogFilterPatterns` suppression narrower or drop it once the agent is bumped                                                                    | `parca.nix`                                    | it hides same-text errors                 |
+| 30 | Replace the copied profile-type string by one definition the runbook and module header both cite                                                         | docs                                           | split brain                               |
 
 Deliberately not harvested into the queue: items 6 to 30. They are proposals from one session and the queue takes three new rows per session at most; item 6 is the first to mint once the deploy row closes.
 

@@ -105,33 +105,33 @@ The report exists, is committed in the reports repo and is dprint-clean: `/home/
 
 ## f) Next tasks (25, ranked by impact)
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Owner confirms on amd.com in a browser: 7532 core count (32 or 64), 7663 core count (56 or 64), 7543P cache and TDP (256 MB / 225 W or 128 MB / 180 W); resolve the report's section 3 note and section 10 | Critical | S | Documentation |
-| 2 | Re-read first-hand the PassMark pages for 7443P, 7543P, 7663, 7713, 7532, 9355P and add the read date to the report's section 4.1 | High | S | Quality |
-| 3 | Re-read first-hand the Wccftech EVO-X2 review for the 395 baseline (Cinebench 2024 at three power levels, average clocks) | High | S | Quality |
-| 4 | Owner states the `evo-x2` BIOS power mode (120 W or about 55 W); mark the matching column in the report | High | S | Documentation |
-| 5 | Decide on the HTML twin per the reports-repo AGENTS.md convention; if yes, build it from the html-report-kit template | Medium | M | Documentation |
-| 6 | Add an EUR price table (eBay.de, Kleinanzeigen) for 7443P, 7543P, 7663, 7532, H11SSL-i, H12SSL-i, DDR4 RDIMM 32 GB | Medium | M | Documentation |
-| 7 | Read current street prices for 395 mini PCs with 128 GB (owner's browser); update the cost comparison | Medium | S | Documentation |
-| 8 | Find Cinebench R23 and 2024 results for 7532, 7702, 7R32, 9354, 9355, or mark them as unavailable in the table | Medium | M | Documentation |
-| 9 | Verify on Supermicro's BIOS page whether an H11SSL-i BIOS names the 7003 series; correct the buying-trap line if it does | Medium | S | Documentation |
-| 10 | Add the SP5 cooler price and fix the SP5 row's "$330" assumption | Low | S | Documentation |
-| 11 | Find EPYC 7R32 specifications from a source that has them; add a row or drop the CPU from the tables | Low | S | Documentation |
-| 12 | Add a Threadripper Pro 5000 and 7000 row as the higher-clocked alternative to Milan | Medium | M | Documentation |
-| 13 | Replace the "about ±10%" judgment on PassMark EPYC scores with each page's own margin field | Low | S | Quality |
-| 14 | Add a measured local baseline for `evo-x2` (Cinebench or Geekbench run by the owner) | Medium | S | Documentation |
-| 15 | Add the log directory `~/.cache/epyc-395-report/` to the report's Appendix B | Low | S | Documentation |
-| 16 | Decide whether section 6 and Appendix A stay as two tables or merge, to remove the internal duplication | Low | S | Quality |
-| 17 | Amend the two reports-repo commit messages (`1b53e3d`, `b7e02dc`) if wanted | Low | S | Cleanup |
-| 18 | Record in the reports-repo AGENTS.md: which amd.com path serves specs and which returns a shell; the blocked sources (Geekbench 403, TechPowerUp bot check, eBay item pages, retailer pages) | Medium | S | Documentation |
-| 19 | Record the tool-shell quirk below in SystemNix `docs/agents/shell-devtools.md` or the session-discipline list | Medium | S | Documentation |
-| 20 | Owner: confirm `agentic_fetch` now runs on the zai pool (its first three calls failed on `hyper` with "payment required"); note in crush-config if not already done | Medium | S | Documentation |
-| 21 | Owner: say what fixed the DNS failure; if not root-caused, a `[watch]` row in the owning library is the candidate, written only after a cause is known | Medium | S | Documentation |
-| 22 | Decide whether a hardware-baseline note for `evo-x2` (cache topology, 5,187.5 MHz maximum) belongs in a SystemNix doc | Low | S | Documentation |
-| 23 | If a purchase goes ahead: choose the board first (MZ31-AR0, H12SSL-i or ROMED8-2T), then the CPU, per the report's section 7 | Low | S | Decision |
-| 24 | Wall-power measurement of a single-socket SP3 build, after purchase or from an owner-known source | Low | M | Documentation |
-| 25 | Owner orders a HARVEST if any of 18 to 22 should become queue rows | Low | S | Cleanup |
+| #  | Task                                                                                                                                                                                                       | Impact   | Effort | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Owner confirms on amd.com in a browser: 7532 core count (32 or 64), 7663 core count (56 or 64), 7543P cache and TDP (256 MB / 225 W or 128 MB / 180 W); resolve the report's section 3 note and section 10 | Critical | S      | Documentation |
+| 2  | Re-read first-hand the PassMark pages for 7443P, 7543P, 7663, 7713, 7532, 9355P and add the read date to the report's section 4.1                                                                          | High     | S      | Quality       |
+| 3  | Re-read first-hand the Wccftech EVO-X2 review for the 395 baseline (Cinebench 2024 at three power levels, average clocks)                                                                                  | High     | S      | Quality       |
+| 4  | Owner states the `evo-x2` BIOS power mode (120 W or about 55 W); mark the matching column in the report                                                                                                    | High     | S      | Documentation |
+| 5  | Decide on the HTML twin per the reports-repo AGENTS.md convention; if yes, build it from the html-report-kit template                                                                                      | Medium   | M      | Documentation |
+| 6  | Add an EUR price table (eBay.de, Kleinanzeigen) for 7443P, 7543P, 7663, 7532, H11SSL-i, H12SSL-i, DDR4 RDIMM 32 GB                                                                                         | Medium   | M      | Documentation |
+| 7  | Read current street prices for 395 mini PCs with 128 GB (owner's browser); update the cost comparison                                                                                                      | Medium   | S      | Documentation |
+| 8  | Find Cinebench R23 and 2024 results for 7532, 7702, 7R32, 9354, 9355, or mark them as unavailable in the table                                                                                             | Medium   | M      | Documentation |
+| 9  | Verify on Supermicro's BIOS page whether an H11SSL-i BIOS names the 7003 series; correct the buying-trap line if it does                                                                                   | Medium   | S      | Documentation |
+| 10 | Add the SP5 cooler price and fix the SP5 row's "$330" assumption                                                                                                                                           | Low      | S      | Documentation |
+| 11 | Find EPYC 7R32 specifications from a source that has them; add a row or drop the CPU from the tables                                                                                                       | Low      | S      | Documentation |
+| 12 | Add a Threadripper Pro 5000 and 7000 row as the higher-clocked alternative to Milan                                                                                                                        | Medium   | M      | Documentation |
+| 13 | Replace the "about ±10%" judgment on PassMark EPYC scores with each page's own margin field                                                                                                                | Low      | S      | Quality       |
+| 14 | Add a measured local baseline for `evo-x2` (Cinebench or Geekbench run by the owner)                                                                                                                       | Medium   | S      | Documentation |
+| 15 | Add the log directory `~/.cache/epyc-395-report/` to the report's Appendix B                                                                                                                               | Low      | S      | Documentation |
+| 16 | Decide whether section 6 and Appendix A stay as two tables or merge, to remove the internal duplication                                                                                                    | Low      | S      | Quality       |
+| 17 | Amend the two reports-repo commit messages (`1b53e3d`, `b7e02dc`) if wanted                                                                                                                                | Low      | S      | Cleanup       |
+| 18 | Record in the reports-repo AGENTS.md: which amd.com path serves specs and which returns a shell; the blocked sources (Geekbench 403, TechPowerUp bot check, eBay item pages, retailer pages)               | Medium   | S      | Documentation |
+| 19 | Record the tool-shell quirk below in SystemNix `docs/agents/shell-devtools.md` or the session-discipline list                                                                                              | Medium   | S      | Documentation |
+| 20 | Owner: confirm `agentic_fetch` now runs on the zai pool (its first three calls failed on `hyper` with "payment required"); note in crush-config if not already done                                        | Medium   | S      | Documentation |
+| 21 | Owner: say what fixed the DNS failure; if not root-caused, a `[watch]` row in the owning library is the candidate, written only after a cause is known                                                     | Medium   | S      | Documentation |
+| 22 | Decide whether a hardware-baseline note for `evo-x2` (cache topology, 5,187.5 MHz maximum) belongs in a SystemNix doc                                                                                      | Low      | S      | Documentation |
+| 23 | If a purchase goes ahead: choose the board first (MZ31-AR0, H12SSL-i or ROMED8-2T), then the CPU, per the report's section 7                                                                               | Low      | S      | Decision      |
+| 24 | Wall-power measurement of a single-socket SP3 build, after purchase or from an owner-known source                                                                                                          | Low      | M      | Documentation |
+| 25 | Owner orders a HARVEST if any of 18 to 22 should become queue rows                                                                                                                                         | Low      | S      | Cleanup       |
 
 Tool-shell quirk for item 19, observed once on 2026-12-02 in the Crush `bash` tool (mvdan/sh): a `for … do … done` loop whose body passes `"$(cat file 2>/dev/null)"` to `printf` fails to parse with `could not parse command: 1:270: done can only be used to end a loop`; the same loop with one plain `cat` per line parses and runs. Redirections inside command substitutions inside a loop body confuse the parser.
 

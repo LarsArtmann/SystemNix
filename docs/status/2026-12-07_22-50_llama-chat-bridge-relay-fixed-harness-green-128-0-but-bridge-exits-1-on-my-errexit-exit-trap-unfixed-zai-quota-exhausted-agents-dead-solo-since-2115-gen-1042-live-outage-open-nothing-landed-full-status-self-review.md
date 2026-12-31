@@ -29,18 +29,18 @@
 
 ## §0 State at 22:50
 
-| Item | State | Evidence |
-| --- | --- | --- |
-| Live generation | `system-1042-link`, switched about 21:52 by another session's deploy (exit 0 at 22:28:11 after 4227 s, "Some smoke checks failed") | `/var/log/systemnix-deploys/2026-12-07_21-17-44.log` |
-| Live bridge unit | `StandardError=journal` is DEPLOYED (the gate line no longer opens the HTTP response); the gate still runs before any byte is read | `…/system-1042-link/etc/systemd/system/llama-chat@.service:31` |
-| Live backend | `:8851` not listening at 22:38; instance `qwen3.6-35b-a3b-aggressive` "exited with status 1" at 22:34:32, unit stopped 22:34:57 | `ss -ltn`, `journalctl -u llama-chat.service` |
-| Live socket | `:8850` listening; `/health` probe empty for 12 s (22:45) | `timeout 12 bash ~/.cache/llama-fix/probe-health.sh` |
-| Box pressure | io PSI some avg10 47.19 %, avg300 65.96 %; load 57.79 / 114.05 / 128.70 (22:38) | `/proc/pressure/io`, `/proc/loadavg` |
-| Bridge helper (worktree) | 516 lines; relay end rebuilt; builds clean; exits 1 on served connections (unfixed) | `modules/nixos/services/_llama-chat-bridge.nix`, `run-c/work/resp/*.bridge-rc` |
-| Harness (worktree, untracked) | 859 lines, 24 legs; run C 128 passed / 0 failed / 0 skipped, rc 0 in 1 min 40 s | `run-c.log` |
-| Landed | Nothing. All work sits in the detached worktree | `git status --short` in both trees |
-| Subagents | All dead. z.ai 5-hour quota exhausted until 04:04:25 | three failure reports |
-| Stale processes | Two of mine killed by explicit PID (2329712 fake router of run A, 2308006 orphaned writer of run A); 0 listeners left on 18861/18862 | `ss -ltn`, `/proc` |
+| Item                          | State                                                                                                                                | Evidence                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Live generation               | `system-1042-link`, switched about 21:52 by another session's deploy (exit 0 at 22:28:11 after 4227 s, "Some smoke checks failed")   | `/var/log/systemnix-deploys/2026-12-07_21-17-44.log`                           |
+| Live bridge unit              | `StandardError=journal` is DEPLOYED (the gate line no longer opens the HTTP response); the gate still runs before any byte is read   | `…/system-1042-link/etc/systemd/system/llama-chat@.service:31`                 |
+| Live backend                  | `:8851` not listening at 22:38; instance `qwen3.6-35b-a3b-aggressive` "exited with status 1" at 22:34:32, unit stopped 22:34:57      | `ss -ltn`, `journalctl -u llama-chat.service`                                  |
+| Live socket                   | `:8850` listening; `/health` probe empty for 12 s (22:45)                                                                            | `timeout 12 bash ~/.cache/llama-fix/probe-health.sh`                           |
+| Box pressure                  | io PSI some avg10 47.19 %, avg300 65.96 %; load 57.79 / 114.05 / 128.70 (22:38)                                                      | `/proc/pressure/io`, `/proc/loadavg`                                           |
+| Bridge helper (worktree)      | 516 lines; relay end rebuilt; builds clean; exits 1 on served connections (unfixed)                                                  | `modules/nixos/services/_llama-chat-bridge.nix`, `run-c/work/resp/*.bridge-rc` |
+| Harness (worktree, untracked) | 859 lines, 24 legs; run C 128 passed / 0 failed / 0 skipped, rc 0 in 1 min 40 s                                                      | `run-c.log`                                                                    |
+| Landed                        | Nothing. All work sits in the detached worktree                                                                                      | `git status --short` in both trees                                             |
+| Subagents                     | All dead. z.ai 5-hour quota exhausted until 04:04:25                                                                                 | three failure reports                                                          |
+| Stale processes               | Two of mine killed by explicit PID (2329712 fake router of run A, 2308006 orphaned writer of run A); 0 listeners left on 18861/18862 | `ss -ltn`, `/proc`                                                             |
 
 ## a) Fully done (in the worktree, each verified)
 

@@ -12,14 +12,14 @@ services with spans are not registered as trace emitters
 
 ## a) Fully done
 
-| Item | Evidence |
-| ---- | -------- |
-| Root cause of the sparse service-map page (it draws edges, not services) | Verified from the pinned SigNoz source and the page's own API in the 11:56 report |
-| Doc note: service-map page semantics | `docs/agents/monitoring.md:83` |
-| Runbook: flip procedure uses `nix flake update <repo>` | `docs/services/signoz-coverage.md`, step 2 |
-| Runbook: known gaps refreshed to the live four, plus a paragraph naming the unregistered emitters | `docs/services/signoz-coverage.md`, "Known gaps" |
-| Question "why are emitters with spans not registered" answered | Section "The answer" below |
-| Registry mechanics traced to source | `signoz-coverage.nix:264-312`, `integration.nix:767-776`, `monitor365.nix:720` |
+| Item                                                                                              | Evidence                                                                          |
+| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Root cause of the sparse service-map page (it draws edges, not services)                          | Verified from the pinned SigNoz source and the page's own API in the 11:56 report |
+| Doc note: service-map page semantics                                                              | `docs/agents/monitoring.md:83`                                                    |
+| Runbook: flip procedure uses `nix flake update <repo>`                                            | `docs/services/signoz-coverage.md`, step 2                                        |
+| Runbook: known gaps refreshed to the live four, plus a paragraph naming the unregistered emitters | `docs/services/signoz-coverage.md`, "Known gaps"                                  |
+| Question "why are emitters with spans not registered" answered                                    | Section "The answer" below                                                        |
+| Registry mechanics traced to source                                                               | `signoz-coverage.nix:264-312`, `integration.nix:767-776`, `monitor365.nix:720`    |
 
 ## b) Partially done
 
@@ -70,11 +70,11 @@ services with spans are not registered as trace emitters
 - So an emitter that is remote, config-wired, or not a unit can send spans
   indefinitely with no entry and no alert.
 
-| Emitter | Spans | First to last seen | Why invisible |
-| ------- | ----- | ------------------ | ------------- |
-| `stalwart` | 72 | 2026-11-13 08:57 to 2026-11-28 09:03 | Runs on the PBX, another host |
-| `dnsblockd-test` | 37 | 2026-11-14 19:34 to 2026-11-26 23:36 | Not a NixOS unit; CI test run |
-| `ai-meter-selftest` | 1 | 2026-11-25 01:15 | One-off selftest |
+| Emitter             | Spans | First to last seen                   | Why invisible                 |
+| ------------------- | ----- | ------------------------------------ | ----------------------------- |
+| `stalwart`          | 72    | 2026-11-13 08:57 to 2026-11-28 09:03 | Runs on the PBX, another host |
+| `dnsblockd-test`    | 37    | 2026-11-14 19:34 to 2026-11-26 23:36 | Not a NixOS unit; CI test run |
+| `ai-meter-selftest` | 1     | 2026-11-25 01:15                     | One-off selftest              |
 
 ## e) What to improve
 

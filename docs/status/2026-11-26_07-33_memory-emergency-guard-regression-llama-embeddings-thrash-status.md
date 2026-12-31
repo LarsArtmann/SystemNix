@@ -10,14 +10,14 @@
 
 ## Evidence (read-only, unprivileged)
 
-| # | Finding | Command |
-| - | ------- | ------- |
-| 1 | The guard is alive; every trip is Zone 6 with nothing pausable | `journalctl -u memory-emergency-guard --since '2026-11-25 11:06'` |
+| # | Finding                                                                                                                                                                                       | Command                                                                                        |
+| - | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 1 | The guard is alive; every trip is Zone 6 with nothing pausable                                                                                                                                | `journalctl -u memory-emergency-guard --since '2026-11-25 11:06'`                              |
 | 2 | `llama-embeddings.service` pinned at MemoryHigh 1638 MiB: 10.8M `high` events in 10.5 h (19:36 run), 782k in 35 min (06:58 run), 1.32e9 major faults, 5 TB anon refaults, 362-704 MiB swapped | `/sys/fs/cgroup/system.slice/llama-embeddings.service/memory.{current,high,events.local,stat}` |
-| 3 | Its D-state share equals the system IO PSI: 42 % vs 40-48 % (05:5x), 49 % vs 40 % (07:36), 100 samples each | `/proc/<pid>/task/*/stat` state sampling |
-| 4 | The guard's own IO-TOP names the unit and cannot act: `llama-embeddings.service @31MB/s [no pattern]` | guard journal 07:50:17, trip #13476 |
-| 5 | A real embedding request to `:8848` timed out after 25 s (07:44) | python3 urllib POST `/v1/embeddings` |
-| 6 | The working set exceeds even the old hard cap: RSS 1643 MiB + 704 MiB swap; the 19:05 run peaked at 2G + 667M swap | `smaps_rollup`, unit journal |
+| 3 | Its D-state share equals the system IO PSI: 42 % vs 40-48 % (05:5x), 49 % vs 40 % (07:36), 100 samples each                                                                                   | `/proc/<pid>/task/*/stat` state sampling                                                       |
+| 4 | The guard's own IO-TOP names the unit and cannot act: `llama-embeddings.service @31MB/s [no pattern]`                                                                                         | guard journal 07:50:17, trip #13476                                                            |
+| 5 | A real embedding request to `:8848` timed out after 25 s (07:44)                                                                                                                              | python3 urllib POST `/v1/embeddings`                                                           |
+| 6 | The working set exceeds even the old hard cap: RSS 1643 MiB + 704 MiB swap; the 19:05 run peaked at 2G + 667M swap                                                                            | `smaps_rollup`, unit journal                                                                   |
 
 The old option text claimed "568M-param models need <1 GB; 2G gives headroom". The GGUF alone is 1.08 GiB and the 8192-token KV cache is about 0.77 GiB, so the premise was false.
 

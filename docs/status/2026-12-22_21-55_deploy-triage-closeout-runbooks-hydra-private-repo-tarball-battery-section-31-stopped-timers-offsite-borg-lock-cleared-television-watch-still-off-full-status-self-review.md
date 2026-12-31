@@ -23,16 +23,17 @@ Re-pinned before the end of the session, as the guide asks of every "not deploye
 - **The Borg job names its host**: `systemctl show -p Environment borgbackup-job-hetzner.service` carries `BORG_HOST_ID=evo-x2`. Not proven still: a run of the job. The first under it is the timer's, at 06:30 on 2026-12-23.
 
 The rows "Generation", "Offsite Borg" and "Television hook watch" of section 1 are superseded by this addendum, and item f 1 is done. `doc-counts` is green on `c1e3e1514` (`nix build --no-link .#checks.x86_64-linux.doc-counts` rc 0 at 01:06). A deploy attempt of another session ran at 01:03 (`2026-12-23_01-03-49.log`) and was not read.
+
 ## 1. Live state at 21:45
 
-| What | State |
-| ---- | ----- |
-| Generation | 1080, switched 2026-12-22 17:37:46 from `cb49cb736` (a commit of 06:28), activation exit 4; it carries neither the television hook reshape (in tree since `d4b9ef0fb`), nor §31, nor `BORG_HOST_ID` |
-| Offsite Borg | The lock is cleared; the timer is active and fires next on 2026-12-23 at 06:30; until the next deploy the unit computes a random host id again, so another interrupted run would leave another lock to clear by hand |
-| Television hook watch | `television-hook.timer` inactive, its last trigger 17:58:06; stopped by hand a second time after the evening's switch had started it at 17:38:05; its three runs under generation 1080 failed with the old error; owned by the session of the report of 18:15 |
-| Hydra | `flakes:systemnix-evaluates` red on a `github:` tarball of a private repository (last read 2026-12-21) |
-| Pressure | io PSI some avg10 2.5 % at 21:05 (the storm of the evening is over), MemAvailable 72 GB |
-| Deploy attempts of 2026-12-22 | 06-43 code 1 after 1388 s (`nh os switch` failed on a store path read with other contents), 11-46 code 12 after 1 s (guard trip 279 s before), 17-24 code 3 after 2597 s (switched), 17-49 code 1 after 51 s, 18-10 code 12 after 3 s |
+| What                          | State                                                                                                                                                                                                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Generation                    | 1080, switched 2026-12-22 17:37:46 from `cb49cb736` (a commit of 06:28), activation exit 4; it carries neither the television hook reshape (in tree since `d4b9ef0fb`), nor §31, nor `BORG_HOST_ID`                                                           |
+| Offsite Borg                  | The lock is cleared; the timer is active and fires next on 2026-12-23 at 06:30; until the next deploy the unit computes a random host id again, so another interrupted run would leave another lock to clear by hand                                          |
+| Television hook watch         | `television-hook.timer` inactive, its last trigger 17:58:06; stopped by hand a second time after the evening's switch had started it at 17:38:05; its three runs under generation 1080 failed with the old error; owned by the session of the report of 18:15 |
+| Hydra                         | `flakes:systemnix-evaluates` red on a `github:` tarball of a private repository (last read 2026-12-21)                                                                                                                                                        |
+| Pressure                      | io PSI some avg10 2.5 % at 21:05 (the storm of the evening is over), MemAvailable 72 GB                                                                                                                                                                       |
+| Deploy attempts of 2026-12-22 | 06-43 code 1 after 1388 s (`nh os switch` failed on a store path read with other contents), 11-46 code 12 after 1 s (guard trip 279 s before), 17-24 code 3 after 2597 s (switched), 17-49 code 1 after 51 s, 18-10 code 12 after 3 s                         |
 
 ## a) FULLY DONE
 

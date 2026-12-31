@@ -9,18 +9,18 @@
 
 **Verified here (command and output, all read at report time unless a time is given):**
 
-| Claim | How it was read |
-| --- | --- |
-| The displays' identity and the monitor's firmware level | `ddcutil --bus 10 capabilities` and `getvcp` as root, 2026-12-14 10:3x to 12:5x; EDID bytes from `/sys/class/drm/card1-DP-1/edid`, decoded in the session |
-| The monitor in standby still answers DDC/CI | `sudo -n ddcutil --bus 10 getvcp D6 60 10 --brief` at 22:2x: `VCP 10 C 30 100`, `VCP 60 SNC x00`, `VCP D6 SNC x05`; the same in a full sample taken at 23:19 |
-| The plug's history | Home Assistant history API (`/api/history/period`, script token read from its file by a script): 24.3 to 24.8 W until 14:37:21, 0.0 W from 14:37:21 on; the plug's own RPC at 22:11 (`apower` 0.0) and at 02:57 (24.7 W) |
-| The rendered config passes Home Assistant's own check | `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'` in the frozen worktree at `715518150`, 23:21: `"failures": []`, `"log_warnings": []`, components `command_line` and `sensor` validated, `gate rc=0` (log `~/.cache/lg-monitor/gate.log`) |
-| The host eval is green with the change | `nix eval --impure --json` of `config.assertions`, the unit and the registry entry in the worktree at `715518150`, 23:26: `failedAssertions: []`, `eval rc=0` (`~/.cache/lg-monitor/eval.json`) |
-| The sampler reads the real monitor | a transient unit with every key of `harden`, as root: 30 of 30 reads answered, one sample in 1.1 s (12:37 to 12:55); a standby sample at 23:19 with `power_mode_code: "x05"` |
-| Live state of the new service | `systemctl show display-telemetry.service`: `ActiveState=active`, `NRestarts=27` (03:12); the unit's journal: 34 lines `Watchdog timeout (limit 2min)!` since the first start at 01:59:08; `NotifyAccess=main`, `Type=simple`, `WatchdogSec=2min`, `DynamicUser=yes`, `SupplementaryGroups=i2c` |
-| Live device permissions | `ls -l /dev/i2c-10 /dev/i2c-11`: `crw------- root root`, mtime 2026-12-12 22:03; `getfacl -p /dev/i2c-10`: no ACL; `/etc/udev/rules.d/70-i2c.rules` present with `GROUP="i2c", MODE="660"`; `getent group i2c` = `i2c:x:929:lars` |
-| Live Home Assistant entities | `GET /api/states/<entity>` on `127.0.0.1:8117` at 02:56: `sensor.display_telemetry` fresh, `sensor.monitor_state` = `silent`, `sensor.tv_state` = `absent`, the DDC sensors `unknown`, `sensor.metered_plug_hours_under_load_today` 0.93, `binary_sensor.metered_plug_load` `on`; 0 template errors, 0 setup failures in the journal since 01:55 |
-| Which deploy switched it | `/var/log/systemnix-deploys/2026-12-15_00-28-22.log`: started 00:28:22, `display-telemetry.service` among "the following new units were started", activation exit 4 on `pim-sync.service` and `service-health-check.service`, anchor self-repaired to 1055, `deploy exited code=3 at 2026-12-15 02:26:01 after 7059s` on new smoke failures |
+| Claim                                                   | How it was read                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The displays' identity and the monitor's firmware level | `ddcutil --bus 10 capabilities` and `getvcp` as root, 2026-12-14 10:3x to 12:5x; EDID bytes from `/sys/class/drm/card1-DP-1/edid`, decoded in the session                                                                                                                                                                                        |
+| The monitor in standby still answers DDC/CI             | `sudo -n ddcutil --bus 10 getvcp D6 60 10 --brief` at 22:2x: `VCP 10 C 30 100`, `VCP 60 SNC x00`, `VCP D6 SNC x05`; the same in a full sample taken at 23:19                                                                                                                                                                                     |
+| The plug's history                                      | Home Assistant history API (`/api/history/period`, script token read from its file by a script): 24.3 to 24.8 W until 14:37:21, 0.0 W from 14:37:21 on; the plug's own RPC at 22:11 (`apower` 0.0) and at 02:57 (24.7 W)                                                                                                                         |
+| The rendered config passes Home Assistant's own check   | `nix build --no-link -L '.#nixosConfigurations.evo-x2.config.services.home-assistant.configCheck'` in the frozen worktree at `715518150`, 23:21: `"failures": []`, `"log_warnings": []`, components `command_line` and `sensor` validated, `gate rc=0` (log `~/.cache/lg-monitor/gate.log`)                                                      |
+| The host eval is green with the change                  | `nix eval --impure --json` of `config.assertions`, the unit and the registry entry in the worktree at `715518150`, 23:26: `failedAssertions: []`, `eval rc=0` (`~/.cache/lg-monitor/eval.json`)                                                                                                                                                  |
+| The sampler reads the real monitor                      | a transient unit with every key of `harden`, as root: 30 of 30 reads answered, one sample in 1.1 s (12:37 to 12:55); a standby sample at 23:19 with `power_mode_code: "x05"`                                                                                                                                                                     |
+| Live state of the new service                           | `systemctl show display-telemetry.service`: `ActiveState=active`, `NRestarts=27` (03:12); the unit's journal: 34 lines `Watchdog timeout (limit 2min)!` since the first start at 01:59:08; `NotifyAccess=main`, `Type=simple`, `WatchdogSec=2min`, `DynamicUser=yes`, `SupplementaryGroups=i2c`                                                  |
+| Live device permissions                                 | `ls -l /dev/i2c-10 /dev/i2c-11`: `crw------- root root`, mtime 2026-12-12 22:03; `getfacl -p /dev/i2c-10`: no ACL; `/etc/udev/rules.d/70-i2c.rules` present with `GROUP="i2c", MODE="660"`; `getent group i2c` = `i2c:x:929:lars`                                                                                                                |
+| Live Home Assistant entities                            | `GET /api/states/<entity>` on `127.0.0.1:8117` at 02:56: `sensor.display_telemetry` fresh, `sensor.monitor_state` = `silent`, `sensor.tv_state` = `absent`, the DDC sensors `unknown`, `sensor.metered_plug_hours_under_load_today` 0.93, `binary_sensor.metered_plug_load` `on`; 0 template errors, 0 setup failures in the journal since 01:55 |
+| Which deploy switched it                                | `/var/log/systemnix-deploys/2026-12-15_00-28-22.log`: started 00:28:22, `display-telemetry.service` among "the following new units were started", activation exit 4 on `pim-sync.service` and `service-health-check.service`, anchor self-repaired to 1055, `deploy exited code=3 at 2026-12-15 02:26:01 after 7059s` on new smoke failures      |
 
 **NOT verified here:**
 
@@ -41,58 +41,59 @@
 
 ## The two displays (2026-12-14, evo-x2)
 
-| | `DP-1` | `DP-2` |
-| --- | --- | --- |
-| What it is | 31.5" LG 4K monitor | LG 65UP75003LF, 65" TV (2021), hotel / Pro:Centric set per the fleet docs |
-| EDID | `GSM 0x7824`, name "LG HDR 4K", serial `510NTNHPZ455`, week 10 of 2025, 70 x 40 cm, 3840x2160 at 60 Hz, no VRR **[live]** | name "LG TV SSCR2", 160 x 90 cm, no serial descriptor **[live]** |
-| Model | Not in the EDID. The code is shared across LG's 32" budget 4K line (32UL500, 32UR500V candidates); a MonitorControl issue shows a 32UL500 reporting the same name, and the linux-hardware probe database holds another unit of this code **[agent]** | per the fleet docs, not re-derived |
-| DDC/CI | MCCS 2.1, VCP 2.1, Realtek controller; firmware level **3.2**; usage counter 2666 h at 23:19; brightness 30; on its DisplayPort input **[live]** | no DDC/CI on this link ("DDC communication failed", known since 2026-11-07) |
+|               | `DP-1`                                                                                                                                                                                                                                                                           | `DP-2`                                                                                                                                                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What it is    | 31.5" LG 4K monitor                                                                                                                                                                                                                                                              | LG 65UP75003LF, 65" TV (2021), hotel / Pro:Centric set per the fleet docs                                                                                                                                                       |
+| EDID          | `GSM 0x7824`, name "LG HDR 4K", serial `510NTNHPZ455`, week 10 of 2025, 70 x 40 cm, 3840x2160 at 60 Hz, no VRR **[live]**                                                                                                                                                        | name "LG TV SSCR2", 160 x 90 cm, no serial descriptor **[live]**                                                                                                                                                                |
+| Model         | Not in the EDID. The code is shared across LG's 32" budget 4K line (32UL500, 32UR500V candidates); a MonitorControl issue shows a 32UL500 reporting the same name, and the linux-hardware probe database holds another unit of this code **[agent]**                             | per the fleet docs, not re-derived                                                                                                                                                                                              |
+| DDC/CI        | MCCS 2.1, VCP 2.1, Realtek controller; firmware level **3.2**; usage counter 2666 h at 23:19; brightness 30; on its DisplayPort input **[live]**                                                                                                                                 | no DDC/CI on this link ("DDC communication failed", known since 2026-11-07)                                                                                                                                                     |
 | Firmware path | LG help library: support page, "Software & Drivers for Downloading", Computing, Monitors, the model, a Windows or Mac installer, "Connect your monitor using a USB cable"; updates are "released on an as-needed basis"; ddcutil users report no file for this class **[agent]** | Settings, General, About this TV, Check for updates; or an `.epk` in the root of a FAT32 or NTFS stick; product page `lg.com/uk/support/product/lg-65UP75003LF.AEKQ` exists, its download list is JavaScript-loaded **[agent]** |
-| Blocker | no USB cable from the PC to the monitor; the exact model is only on the sticker | the TV was off the network at 10:50 and at 23:19 (ports 3000, 3001, 8080 closed); whether hotel mode hides the update menu is **unverified** |
+| Blocker       | no USB cable from the PC to the monitor; the exact model is only on the sticker                                                                                                                                                                                                  | the TV was off the network at 10:50 and at 23:19 (ports 3000, 3001, 8080 closed); whether hotel mode hides the update menu is **unverified**                                                                                    |
 
 One measured fact drives the design: **in standby the monitor still answers DDC/CI and still looks driven to the kernel.** From 14:37 on 2026-12-14 the plug read 0.0 W and the monitor reported power mode `0x05`, while its connector read `connected`, `enabled`, `dpms On`. The kernel's view alone cannot tell a standby monitor from one showing a picture.
 
 ## a) FULLY DONE
 
-| Item | Evidence |
-| --- | --- |
-| Display identification (EDID, DDC/CI capabilities, firmware level, usage counter, input) | read live 2026-12-14; table above |
-| Root cause of the dead `i2c` membership: `"i2c"` in lars's `extraGroups` since 2026-10 with no module creating the group | `hardware.i2c.enable = true` added in `platforms/nixos/system/configuration.nix`; eval at `715518150`: group `i2c` with member `lars`, udev package `i2c-udev-rules` present; live since generation 1055: `getent group i2c` = `i2c:x:929:lars` |
-| Sampler package `modules/nixos/services/_display-telemetry-scripts.nix` | builds under shellcheck; 30 of 30 reads on the real monitor in the unit's sandbox shape |
-| Module `modules/nixos/services/display-telemetry.nix` (options, assertions, unit, registry entry) | eval at `715518150`: `ExecStart` = `display-telemetry loop /run/display-telemetry/telemetry.json 15 DP-1:ddc DP-2:plain`, `wantedBy` multi-user, `onFailure` `notify-failure@%n.service`, monitored through system-health |
-| Home Assistant: 7 display sensors, the plug-load sensor, 6 hours sensors, the "Displays" dashboard tab, two new assertions | config gate `rc=0` at `715518150`; live: all entities present at 02:56, 0 template errors since the restart |
-| Runbook `docs/services/display-telemetry.md` | committed by the auto-commit daemon; its "proven in the unit's sandbox shape" sentence covers the sampler binary only, see d) |
-| Wiring in `platforms/nixos/system/configuration.nix` (`hardware.i2c.enable`, `display-telemetry`, `home-assistant.displays`) | live in generation 1055 |
+| Item                                                                                                                         | Evidence                                                                                                                                                                                                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Display identification (EDID, DDC/CI capabilities, firmware level, usage counter, input)                                     | read live 2026-12-14; table above                                                                                                                                                                                                               |
+| Root cause of the dead `i2c` membership: `"i2c"` in lars's `extraGroups` since 2026-10 with no module creating the group     | `hardware.i2c.enable = true` added in `platforms/nixos/system/configuration.nix`; eval at `715518150`: group `i2c` with member `lars`, udev package `i2c-udev-rules` present; live since generation 1055: `getent group i2c` = `i2c:x:929:lars` |
+| Sampler package `modules/nixos/services/_display-telemetry-scripts.nix`                                                      | builds under shellcheck; 30 of 30 reads on the real monitor in the unit's sandbox shape                                                                                                                                                         |
+| Module `modules/nixos/services/display-telemetry.nix` (options, assertions, unit, registry entry)                            | eval at `715518150`: `ExecStart` = `display-telemetry loop /run/display-telemetry/telemetry.json 15 DP-1:ddc DP-2:plain`, `wantedBy` multi-user, `onFailure` `notify-failure@%n.service`, monitored through system-health                       |
+| Home Assistant: 7 display sensors, the plug-load sensor, 6 hours sensors, the "Displays" dashboard tab, two new assertions   | config gate `rc=0` at `715518150`; live: all entities present at 02:56, 0 template errors since the restart                                                                                                                                     |
+| Runbook `docs/services/display-telemetry.md`                                                                                 | committed by the auto-commit daemon; its "proven in the unit's sandbox shape" sentence covers the sampler binary only, see d)                                                                                                                   |
+| Wiring in `platforms/nixos/system/configuration.nix` (`hardware.i2c.enable`, `display-telemetry`, `home-assistant.displays`) | live in generation 1055                                                                                                                                                                                                                         |
 
 ## b) PARTIALLY DONE
 
-| Item | Works | Open | Effort |
-| --- | --- | --- | --- |
-| DDC/CI data in Home Assistant | the sampler reads it when it can open the bus (proven as root) | live it cannot: device nodes unlabelled (d2); every DDC sensor reads `unknown` | S once relabelled |
-| The `display-telemetry` service | samples the connector state every 15 s; the file is fresh | killed by its watchdog every 2 minutes (d1) | S |
-| Brightness keys through `ddcutil` instead of `brightnessctl` | group exists, lars is a member | `/dev/i2c-10` is still `root:root 0600`; a session started after the relabel is needed | S |
-| Negative tests | three legs written | never run | M |
-| Home Assistant state logic | six states defined; `silent` and `absent` observed live | `showing`, `other-input`, `asleep`, `blank` never rendered against Home Assistant | M |
-| Documentation | `display-telemetry.md` | HA runbook, desktop guide, domain language, changelog, TODO rows, research note, Service Matrix | M |
-| Firmware, TV | the paths are known | current version unread; hotel-mode caveat unverified | S when the TV is on |
+| Item                                                         | Works                                                          | Open                                                                                            | Effort              |
+| ------------------------------------------------------------ | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------- |
+| DDC/CI data in Home Assistant                                | the sampler reads it when it can open the bus (proven as root) | live it cannot: device nodes unlabelled (d2); every DDC sensor reads `unknown`                  | S once relabelled   |
+| The `display-telemetry` service                              | samples the connector state every 15 s; the file is fresh      | killed by its watchdog every 2 minutes (d1)                                                     | S                   |
+| Brightness keys through `ddcutil` instead of `brightnessctl` | group exists, lars is a member                                 | `/dev/i2c-10` is still `root:root 0600`; a session started after the relabel is needed          | S                   |
+| Negative tests                                               | three legs written                                             | never run                                                                                       | M                   |
+| Home Assistant state logic                                   | six states defined; `silent` and `absent` observed live        | `showing`, `other-input`, `asleep`, `blank` never rendered against Home Assistant               | M                   |
+| Documentation                                                | `display-telemetry.md`                                         | HA runbook, desktop guide, domain language, changelog, TODO rows, research note, Service Matrix | M                   |
+| Firmware, TV                                                 | the paths are known                                            | current version unread; hotel-mode caveat unverified                                            | S when the TV is on |
 
 ## c) NOT STARTED
 
-| Item | Why not | Still wanted |
-| --- | --- | --- |
-| Scratch Home Assistant instance fed with sample variants | planned as the gate before any deploy; the session was cut for length, and another session's deploy carried the change first | yes |
-| `CASES=homeassistant` run | same | yes |
-| A post-deploy smoke leg for `display-telemetry` in `scripts/post-deploy-check.sh` | not reached | yes |
-| TV firmware read over webOS (`ssap://com.webos.service.update/getCurrentSWInformation`) | the TV was off the network at every probe | yes, opportunistic |
-| Home Assistant `webostv` integration for the TV (power, volume, current app) | needs the TV on and a one-time pairing by the owner | owner's call |
-| Research note `docs/research/…` with the firmware sources | not reached | yes |
-| CHANGELOG, `docs/DOMAIN_LANGUAGE.md`, `docs/agents/desktop.md`, `docs/services/home-assistant.md` updates | not reached | yes |
-| Service Matrix regeneration (`nix build .#registry-matrix --print-out-paths`) | not reached; the box was in an IO storm | yes |
-| Harvest of this report's follow-ups into `TODO_LIST.md` and `docs/todo/services.md` | the owner asked for a report and then a stop | when allowed |
+| Item                                                                                                      | Why not                                                                                                                      | Still wanted       |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| Scratch Home Assistant instance fed with sample variants                                                  | planned as the gate before any deploy; the session was cut for length, and another session's deploy carried the change first | yes                |
+| `CASES=homeassistant` run                                                                                 | same                                                                                                                         | yes                |
+| A post-deploy smoke leg for `display-telemetry` in `scripts/post-deploy-check.sh`                         | not reached                                                                                                                  | yes                |
+| TV firmware read over webOS (`ssap://com.webos.service.update/getCurrentSWInformation`)                   | the TV was off the network at every probe                                                                                    | yes, opportunistic |
+| Home Assistant `webostv` integration for the TV (power, volume, current app)                              | needs the TV on and a one-time pairing by the owner                                                                          | owner's call       |
+| Research note `docs/research/…` with the firmware sources                                                 | not reached                                                                                                                  | yes                |
+| CHANGELOG, `docs/DOMAIN_LANGUAGE.md`, `docs/agents/desktop.md`, `docs/services/home-assistant.md` updates | not reached                                                                                                                  | yes                |
+| Service Matrix regeneration (`nix build .#registry-matrix --print-out-paths`)                             | not reached; the box was in an IO storm                                                                                      | yes                |
+| Harvest of this report's follow-ups into `TODO_LIST.md` and `docs/todo/services.md`                       | the owner asked for a report and then a stop                                                                                 | when allowed       |
 
 ## d) TOTALLY FUCKED UP
 
 **d1. `display-telemetry.service` is in a restart loop on the live host since 01:59:08.**
+
 - What: `Watchdog timeout (limit 2min)!`, `Killing process … with signal SIGABRT`, `Failed with result 'watchdog'`, `Triggering OnFailure= dependencies`, restart 5 s later. 34 watchdog kills and `NRestarts=27` in 73 minutes (03:12).
 - Severity: no data loss, the file stays fresh because each incarnation samples for two minutes, but every cycle is a failure with an `OnFailure` trigger, and the unit reads as flapping to system-health.
 - Root cause (inference, not proven): the sampler pings with `systemd-notify WATCHDOG=1` from a child process, and the unit has `NotifyAccess=main`, which accepts notifications from the main process only. Every ping was refused; the kill came exactly 120 s after each start while the loop demonstrably ran ("Consumed 837ms CPU time over 2min 5.704s wall clock time").
@@ -101,6 +102,7 @@ One measured fact drives the design: **in standby the monitor still answers DDC/
 - Not applied. The owner asked for a report and a stop.
 
 **d2. The DDC/CI half delivers nothing live: `/dev/i2c-*` never got the group.**
+
 - What: `crw------- root root` on `/dev/i2c-10` and `/dev/i2c-11`, mtime of the boot (2026-12-12 22:03), no ACL, while `/etc/udev/rules.d/70-i2c.rules` carries `GROUP="i2c", MODE="660"` since the switch.
 - Effect: the unit's only DDC line is "DP-1: DDC/CI does not answer (no i2c bus, or the display is silent)" on every start; Home Assistant shows `Monitor state: silent`, which blames the display for a permission problem; brightness, power mode, firmware and usage counter read `unknown`; "Monitor hours showing" counts nothing while the monitor is on (plug 24.7 W at 02:57, hours 0.0).
 - Root cause (inference): udev applies a rule when a device event fires. The switch reloaded the rules but re-triggered nothing, so nodes that existed before the rule kept their old ownership until a reboot or a manual trigger.
@@ -147,49 +149,49 @@ One measured fact drives the design: **in standby the monitor still answers DDC/
 
 ## e) WHAT WE SHOULD IMPROVE
 
-| Problem | Impact | Fix |
-| --- | --- | --- |
-| A change in the shared tree is deployable by every other session | features reach production half proven, as this one did | a feature flag off by default until its proof chain is done; here `services.display-telemetry.enable` could have stayed off with the module merged |
-| The config gate passes a YAML that lost a key | silent loss of every metered sensor was one deploy away | an explicit assertion that the module's own entity list contains the plug sensors, or a gate step that compares the entity list against the previous build |
-| New units have no post-deploy leg by default | a crash loop from minute one went unreported by the deploy | a generic leg: every unit that the switch started must be `active` with `NRestarts=0` after the battery |
-| The sampler conflates failure reasons | Home Assistant blames the display | publish `ddc_error`, classify `unreadable` and `silent` apart |
-| `usage_hours` semantics unknown | a sensor that may be read as "hours on" | keep the name, document the observation, or drop it until LG's meaning is known |
-| Evaluations cost 2 to 3 minutes each on this box and 10 minutes in a storm | each round trip is expensive; the session lost three rounds to string and merge errors | a fast pure-eval test for the module (`nix eval` of one module with `lib.evalModules`) instead of the whole host for shape checks |
+| Problem                                                                    | Impact                                                                                 | Fix                                                                                                                                                        |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A change in the shared tree is deployable by every other session           | features reach production half proven, as this one did                                 | a feature flag off by default until its proof chain is done; here `services.display-telemetry.enable` could have stayed off with the module merged         |
+| The config gate passes a YAML that lost a key                              | silent loss of every metered sensor was one deploy away                                | an explicit assertion that the module's own entity list contains the plug sensors, or a gate step that compares the entity list against the previous build |
+| New units have no post-deploy leg by default                               | a crash loop from minute one went unreported by the deploy                             | a generic leg: every unit that the switch started must be `active` with `NRestarts=0` after the battery                                                    |
+| The sampler conflates failure reasons                                      | Home Assistant blames the display                                                      | publish `ddc_error`, classify `unreadable` and `silent` apart                                                                                              |
+| `usage_hours` semantics unknown                                            | a sensor that may be read as "hours on"                                                | keep the name, document the observation, or drop it until LG's meaning is known                                                                            |
+| Evaluations cost 2 to 3 minutes each on this box and 10 minutes in a storm | each round trip is expensive; the session lost three rounds to string and merge errors | a fast pure-eval test for the module (`nix eval` of one module with `lib.evalModules`) instead of the whole host for shape checks                          |
 
 ## f) Next
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Stop the watchdog loop: set `NotifyAccess = "exec"` on `display-telemetry.service` (or replace the daemon with a timer and a oneshot), prove it in a transient unit with `WatchdogSec=20` for 60 s, then deploy | Critical | S | Bug |
-| 2 | Relabel the i2c nodes on the running host: `sudo udevadm trigger --action=add --subsystem-match=i2c`, verify `crw-rw---- root i2c` on `/dev/i2c-10` (a reboot does the same) | Critical | S | Bug |
-| 3 | Make 2 durable: a root oneshot in the module that runs the udev trigger before the sampler, with `restartTriggers` | High | S | Bug |
-| 4 | Sampler: wrap `ddcutil` in `timeout`, keep its error text, publish `ddc_error`; Home Assistant: `unreadable` apart from `silent` | High | S | Feature |
-| 5 | Post-deploy leg for `display-telemetry`: unit steady, file under 60 s old, `ddc` not null when a DDC display is driven | High | S | Quality |
-| 6 | Run `CASES=homeassistant,homeassistant-control`; repair the three new legs if they do not fire | High | M | Quality |
-| 7 | Scratch Home Assistant instance against the rendered YAML with six prepared samples; record the rendered states | High | M | Quality |
-| 8 | Contract test `tests/test-display-telemetry.nix` for the unit shape (notify access, groups, watchdog) | High | S | Quality |
-| 9 | Assertion: the plug sensors are in the module's entity list whenever Home Assistant is on (closes d5) | Medium | S | Quality |
-| 10 | Deploy 1 to 4 and verify live: `NRestarts` stays 0 for 10 minutes, `Monitor state` reads `showing` or `asleep` to match what the desk shows, plug watts and state agree | Critical | M | Bug |
-| 11 | Screenshot of the "Displays" tab through the headless browser once DDC reads | Medium | S | Documentation |
-| 12 | `docs/services/home-assistant.md`: the display sensors, their states, the hours sensors, the plug threshold and why | Medium | S | Documentation |
-| 13 | `docs/agents/desktop.md`: the `i2c` finding, the relabel, and that `ddcutil` works for lars only after both | Medium | S | Documentation |
-| 14 | `docs/DOMAIN_LANGUAGE.md`: Display telemetry, Monitor state, its six states, the metered plug's load threshold | Medium | S | Documentation |
-| 15 | Research note `docs/research/2026-12-14_lg-displays-firmware-and-telemetry.md` with the firmware sources re-read first hand | Medium | S | Documentation |
-| 16 | `CHANGELOG.md` entry: display telemetry, Home Assistant display sensors, the `i2c` group | Medium | S | Documentation |
-| 17 | Correct `docs/services/display-telemetry.md`: the sandbox sentence, the watchdog section, a trap entry each for d1 and d2 | High | S | Documentation |
-| 18 | Regenerate the Service Matrix; check whether a gate compares it | Low | S | Documentation |
-| 19 | Harvest this list into `TODO_LIST.md` and `docs/todo/services.md` (at most three queue rows) when the owner allows | Medium | S | Cleanup |
-| 20 | Remove `~/.cache/lg-monitor/wt` (`git worktree remove --force`) and `/run/lg-monitor-test` | Low | S | Cleanup |
-| 21 | Read the TV's firmware version over SSAP the next time it is on the network | Medium | S | Feature |
-| 22 | Owner: read the monitor's model on the sticker and check that model's page on lg.com for a firmware file | Medium | S | Feature |
-| 23 | Owner: on the TV, Settings, General, About this TV, Check for updates; say whether the entry exists | Medium | S | Feature |
-| 24 | Decide on the Home Assistant `webostv` integration for the TV (pairing with the TV on) | Low | M | Feature |
-| 25 | Decide the daemon question: keep `display-telemetry.service` or timer plus oneshot | Medium | S | Feature |
-| 26 | Check whether any of the deploy's new smoke failures (exit 3 at 02:26) belongs to this change | Low | S | Quality |
-| 27 | Check whether the `OnFailure` toast fired 34 times and what rate limit `notify-failure@` applies | Low | S | Quality |
-| 28 | Expose what is already sampled but not shown: color preset, volume, muted (tiles, only if wanted) | Low | S | Feature |
-| 29 | After a day: compare "Monitor hours showing" with the plug's hours under load and record what the usage counter counts | Low | S | Feature |
-| 30 | AGENTS.md lesson: a shell script's `systemd-notify` needs `NotifyAccess=exec`; a new udev rule does not relabel existing nodes | Medium | S | Documentation |
+| #  | Task                                                                                                                                                                                                            | Impact   | Effort | Category      |
+| -- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Stop the watchdog loop: set `NotifyAccess = "exec"` on `display-telemetry.service` (or replace the daemon with a timer and a oneshot), prove it in a transient unit with `WatchdogSec=20` for 60 s, then deploy | Critical | S      | Bug           |
+| 2  | Relabel the i2c nodes on the running host: `sudo udevadm trigger --action=add --subsystem-match=i2c`, verify `crw-rw---- root i2c` on `/dev/i2c-10` (a reboot does the same)                                    | Critical | S      | Bug           |
+| 3  | Make 2 durable: a root oneshot in the module that runs the udev trigger before the sampler, with `restartTriggers`                                                                                              | High     | S      | Bug           |
+| 4  | Sampler: wrap `ddcutil` in `timeout`, keep its error text, publish `ddc_error`; Home Assistant: `unreadable` apart from `silent`                                                                                | High     | S      | Feature       |
+| 5  | Post-deploy leg for `display-telemetry`: unit steady, file under 60 s old, `ddc` not null when a DDC display is driven                                                                                          | High     | S      | Quality       |
+| 6  | Run `CASES=homeassistant,homeassistant-control`; repair the three new legs if they do not fire                                                                                                                  | High     | M      | Quality       |
+| 7  | Scratch Home Assistant instance against the rendered YAML with six prepared samples; record the rendered states                                                                                                 | High     | M      | Quality       |
+| 8  | Contract test `tests/test-display-telemetry.nix` for the unit shape (notify access, groups, watchdog)                                                                                                           | High     | S      | Quality       |
+| 9  | Assertion: the plug sensors are in the module's entity list whenever Home Assistant is on (closes d5)                                                                                                           | Medium   | S      | Quality       |
+| 10 | Deploy 1 to 4 and verify live: `NRestarts` stays 0 for 10 minutes, `Monitor state` reads `showing` or `asleep` to match what the desk shows, plug watts and state agree                                         | Critical | M      | Bug           |
+| 11 | Screenshot of the "Displays" tab through the headless browser once DDC reads                                                                                                                                    | Medium   | S      | Documentation |
+| 12 | `docs/services/home-assistant.md`: the display sensors, their states, the hours sensors, the plug threshold and why                                                                                             | Medium   | S      | Documentation |
+| 13 | `docs/agents/desktop.md`: the `i2c` finding, the relabel, and that `ddcutil` works for lars only after both                                                                                                     | Medium   | S      | Documentation |
+| 14 | `docs/DOMAIN_LANGUAGE.md`: Display telemetry, Monitor state, its six states, the metered plug's load threshold                                                                                                  | Medium   | S      | Documentation |
+| 15 | Research note `docs/research/2026-12-14_lg-displays-firmware-and-telemetry.md` with the firmware sources re-read first hand                                                                                     | Medium   | S      | Documentation |
+| 16 | `CHANGELOG.md` entry: display telemetry, Home Assistant display sensors, the `i2c` group                                                                                                                        | Medium   | S      | Documentation |
+| 17 | Correct `docs/services/display-telemetry.md`: the sandbox sentence, the watchdog section, a trap entry each for d1 and d2                                                                                       | High     | S      | Documentation |
+| 18 | Regenerate the Service Matrix; check whether a gate compares it                                                                                                                                                 | Low      | S      | Documentation |
+| 19 | Harvest this list into `TODO_LIST.md` and `docs/todo/services.md` (at most three queue rows) when the owner allows                                                                                              | Medium   | S      | Cleanup       |
+| 20 | Remove `~/.cache/lg-monitor/wt` (`git worktree remove --force`) and `/run/lg-monitor-test`                                                                                                                      | Low      | S      | Cleanup       |
+| 21 | Read the TV's firmware version over SSAP the next time it is on the network                                                                                                                                     | Medium   | S      | Feature       |
+| 22 | Owner: read the monitor's model on the sticker and check that model's page on lg.com for a firmware file                                                                                                        | Medium   | S      | Feature       |
+| 23 | Owner: on the TV, Settings, General, About this TV, Check for updates; say whether the entry exists                                                                                                             | Medium   | S      | Feature       |
+| 24 | Decide on the Home Assistant `webostv` integration for the TV (pairing with the TV on)                                                                                                                          | Low      | M      | Feature       |
+| 25 | Decide the daemon question: keep `display-telemetry.service` or timer plus oneshot                                                                                                                              | Medium   | S      | Feature       |
+| 26 | Check whether any of the deploy's new smoke failures (exit 3 at 02:26) belongs to this change                                                                                                                   | Low      | S      | Quality       |
+| 27 | Check whether the `OnFailure` toast fired 34 times and what rate limit `notify-failure@` applies                                                                                                                | Low      | S      | Quality       |
+| 28 | Expose what is already sampled but not shown: color preset, volume, muted (tiles, only if wanted)                                                                                                               | Low      | S      | Feature       |
+| 29 | After a day: compare "Monitor hours showing" with the plug's hours under load and record what the usage counter counts                                                                                          | Low      | S      | Feature       |
+| 30 | AGENTS.md lesson: a shell script's `systemd-notify` needs `NotifyAccess=exec`; a new udev rule does not relabel existing nodes                                                                                  | Medium   | S      | Documentation |
 
 ## g) Questions I cannot answer myself
 

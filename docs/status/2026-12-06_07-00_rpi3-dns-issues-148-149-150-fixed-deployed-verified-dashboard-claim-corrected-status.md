@@ -28,12 +28,12 @@ The 18:06 report read status codes on `http://192.168.1.151<path>`: 200 for `/da
 
 Wrong. That listener returns 200 with the block-page HTML for every path. Read by body on the Pi, 2026-12-05 18:5x:
 
-| Listener | Path | Title |
-| -------- | ---- | ----- |
-| `192.168.1.151:80` | `/` (Host `doubleclick.net`) | Domain Blocked · doubleclick.net |
-| `192.168.1.151:80` | `/dashboard`, `/stats`, `/api/dashboard-data`, `/api/allowlist`, `/does-not-exist` | Domain Blocked · 192.168.1.151 |
-| `127.0.0.1:9090` | `/dashboard` | dnsblockd Dashboard |
-| `127.0.0.1:9090` | `/stats`, `/api/dashboard-data`, `/api/allowlist` | JSON, 200, no credential |
+| Listener           | Path                                                                               | Title                            |
+| ------------------ | ---------------------------------------------------------------------------------- | -------------------------------- |
+| `192.168.1.151:80` | `/` (Host `doubleclick.net`)                                                       | Domain Blocked · doubleclick.net |
+| `192.168.1.151:80` | `/dashboard`, `/stats`, `/api/dashboard-data`, `/api/allowlist`, `/does-not-exist` | Domain Blocked · 192.168.1.151   |
+| `127.0.0.1:9090`   | `/dashboard`                                                                       | dnsblockd Dashboard              |
+| `127.0.0.1:9090`   | `/stats`, `/api/dashboard-data`, `/api/allowlist`                                  | JSON, 200, no credential         |
 
 Source agrees: upstream has two routers. `blockRouter()` registers `GET /{$}`, four `/api/*` form endpoints and the
 catch-all (`internal/server/handlers.go:356-378`); `statsRouter()` carries the dashboard and the admin API behind
@@ -46,15 +46,15 @@ listener. It was not built.
 
 ## What changed (`21aa55f09`)
 
-| File | Change |
-| ---- | ------ |
-| `modules/nixos/services/dns-blocker.nix` | `openFirewall` option (default `true`) adding `blockPort`/`blockTLSPort` to `networking.firewall.allowedTCPPorts`; truthful `blockPort`, `blockTLSPort` and `dnsBlockResponse` descriptions; header names the two listeners and the authoritative answer mode; a warning under `nxdomain` |
-| `platforms/nixos/rpi3/default.nix` | `pkgs.glow`; `dnsBlockResponse = "zero_ip"` written out with a comment on what `.151:80/443` serves |
-| `flake/parts/checks/dnsblockd-guards.nix` | New green check `dnsblockd-block-listener`: five eval legs and three asserts on the real evo-x2 render |
-| `tests/test-dns-blocker-render.nix` | Pointer only: the new legs live in the green check because this fixture is red on purpose |
-| `scripts/rpi3-deploy.sh` | Post-switch probe: both block ports in `nixos-fw`, and a block page fetched from the listener's own address |
-| `docs/services/rpi3-dns.md`, `docs/services/dnsblockd.md`, `docs/DOMAIN_LANGUAGE.md` | Listener facts, the retired token stanza corrected, terms Block-IP mode / Block-page listener / Stats listener |
-| `docs/todo/upstream.md`, `docs/todo/services.md` | One row each: upstream F67 wording; the Pi's credential-less stats listener (owner decision) |
+| File                                                                                 | Change                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/dns-blocker.nix`                                             | `openFirewall` option (default `true`) adding `blockPort`/`blockTLSPort` to `networking.firewall.allowedTCPPorts`; truthful `blockPort`, `blockTLSPort` and `dnsBlockResponse` descriptions; header names the two listeners and the authoritative answer mode; a warning under `nxdomain` |
+| `platforms/nixos/rpi3/default.nix`                                                   | `pkgs.glow`; `dnsBlockResponse = "zero_ip"` written out with a comment on what `.151:80/443` serves                                                                                                                                                                                       |
+| `flake/parts/checks/dnsblockd-guards.nix`                                            | New green check `dnsblockd-block-listener`: five eval legs and three asserts on the real evo-x2 render                                                                                                                                                                                    |
+| `tests/test-dns-blocker-render.nix`                                                  | Pointer only: the new legs live in the green check because this fixture is red on purpose                                                                                                                                                                                                 |
+| `scripts/rpi3-deploy.sh`                                                             | Post-switch probe: both block ports in `nixos-fw`, and a block page fetched from the listener's own address                                                                                                                                                                               |
+| `docs/services/rpi3-dns.md`, `docs/services/dnsblockd.md`, `docs/DOMAIN_LANGUAGE.md` | Listener facts, the retired token stanza corrected, terms Block-IP mode / Block-page listener / Stats listener                                                                                                                                                                            |
+| `docs/todo/upstream.md`, `docs/todo/services.md`                                     | One row each: upstream F67 wording; the Pi's credential-less stats listener (owner decision)                                                                                                                                                                                              |
 
 Why the legs went into a new check: `checks.dns-blocker-render` is red on purpose since 2026-11-07 (the gateway
 tripwire, decision row in `docs/todo/services.md`). Built in the worktree it fails with exactly its ten documented
@@ -64,15 +64,15 @@ gateway and decrypt legs. A leg inside it enforces nothing.
 
 All in detached worktrees under `~/.cache/rpi3-issues/`, never in the shared tree.
 
-| Proof | Result |
-| ----- | ------ |
-| `nix build .#checks.x86_64-linux.dns-block-listener` | rc 0, on `d3ab3b7ec` + patch and again on `040f6b14f` + patch (2m14) |
-| Five mutations of the module, one per leg | Each fails the check with its own message and no other: firewall line removed, warning removed, `listen_addr` moved, option made a phantom, an extra port added. Logs `~/.cache/rpi3-issues/logs/neg-N1..N5.log` |
-| `nix run .#deploy-rpi3 -- --help` | rc 0; the app is a `writeShellApplication`, so shellcheck ran at build |
-| `nix eval .#nixosConfigurations.rpi3-dns…toplevel.drvPath` | rc 0 (`am07ppyw…`, on `d3ab3b7ec` + patch) |
-| `nix build --dry-run …rpi3-dns…toplevel` (deploy worktree, `21aa55f09`) | 15 derivations to build, one path to fetch (`glow-3.0.0`, the store path already on the Pi), 25 s |
-| `nix fmt -- --fail-on-change` on the five Nix and shell files | rc 0; no em dash in the added code |
-| `scripts/check-todo-system.sh`, `audit-shell-nullglob.sh`, `audit-serviceconfig-merge.sh` | rc 0 each; structure clean |
+| Proof                                                                                     | Result                                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nix build .#checks.x86_64-linux.dns-block-listener`                                      | rc 0, on `d3ab3b7ec` + patch and again on `040f6b14f` + patch (2m14)                                                                                                                                             |
+| Five mutations of the module, one per leg                                                 | Each fails the check with its own message and no other: firewall line removed, warning removed, `listen_addr` moved, option made a phantom, an extra port added. Logs `~/.cache/rpi3-issues/logs/neg-N1..N5.log` |
+| `nix run .#deploy-rpi3 -- --help`                                                         | rc 0; the app is a `writeShellApplication`, so shellcheck ran at build                                                                                                                                           |
+| `nix eval .#nixosConfigurations.rpi3-dns…toplevel.drvPath`                                | rc 0 (`am07ppyw…`, on `d3ab3b7ec` + patch)                                                                                                                                                                       |
+| `nix build --dry-run …rpi3-dns…toplevel` (deploy worktree, `21aa55f09`)                   | 15 derivations to build, one path to fetch (`glow-3.0.0`, the store path already on the Pi), 25 s                                                                                                                |
+| `nix fmt -- --fail-on-change` on the five Nix and shell files                             | rc 0; no em dash in the added code                                                                                                                                                                               |
+| `scripts/check-todo-system.sh`, `audit-shell-nullglob.sh`, `audit-serviceconfig-merge.sh` | rc 0 each; structure clean                                                                                                                                                                                       |
 
 **Not verified:**
 
@@ -101,14 +101,14 @@ All in detached worktrees under `~/.cache/rpi3-issues/`, never in the shared tre
 
 From evo-x2, a LAN client, 06:47 to 06:53:
 
-| Request | Answer |
-| ------- | ------ |
-| `http://192.168.1.151/`, Host `doubleclick.net` | `HTTP/1.0 200 OK`, 91,942 bytes, title `Domain Blocked · doubleclick.net` |
-| `https://192.168.1.151/`, SNI `doubleclick.net` | `HTTP/1.0 200`, same title, `Verify return code: 0 (ok)` |
-| `http://192.168.1.151/dashboard` | the block page, not the dashboard |
-| `http://192.168.1.151:9090/stats` | no answer in 5 s (dropped; the stats listener is not open) |
-| `dig doubleclick.net` at `.151` / `.53` / `.150` | `192.168.1.151` / `192.168.1.200` / `192.168.1.200` |
-| `dig example.com` at `.151` | `172.66.147.243` |
+| Request                                          | Answer                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `http://192.168.1.151/`, Host `doubleclick.net`  | `HTTP/1.0 200 OK`, 91,942 bytes, title `Domain Blocked · doubleclick.net` |
+| `https://192.168.1.151/`, SNI `doubleclick.net`  | `HTTP/1.0 200`, same title, `Verify return code: 0 (ok)`                  |
+| `http://192.168.1.151/dashboard`                 | the block page, not the dashboard                                         |
+| `http://192.168.1.151:9090/stats`                | no answer in 5 s (dropped; the stats listener is not open)                |
+| `dig doubleclick.net` at `.151` / `.53` / `.150` | `192.168.1.151` / `192.168.1.200` / `192.168.1.200`                       |
+| `dig example.com` at `.151`                      | `172.66.147.243`                                                          |
 
 On the Pi, 06:51: `nixos-fw` accepts tcp 22, 53, 80, 443 and udp 53; listeners are `.151:80`, `.151:443`,
 `127.0.0.1:9090`, `:22`, `:53`; failed units 0; `glow version 3.0.0` from `/run/current-system/sw/bin/glow`, store path
@@ -169,17 +169,17 @@ already had one comment from before).
 
 ## f) Things to do next, ranked
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Owner: choose a credential for the Pi's stats listener (row in `docs/todo/services.md`) | Medium | S | Decision |
-| 2 | Upstream dnsblockd: fix F67 and the `zero_ip` doc (row in `docs/todo/upstream.md`) | Low | S | Upstream |
-| 3 | Reboot the Pi when convenient; read the same `nixos-fw` lines after the boot | Medium | S | Verification |
-| 4 | Rewrite the stale library row "Verify dnsblockd dashboard auth … with the sops token": that token was retired 2026-08-21 | Low | S | Queue |
-| 5 | gatus on evo-x2: block page of the Pi, `Host` set to a blocked name, body must contain `Domain Blocked` | Medium | S | Monitoring |
-| 6 | evo-x2 toplevel does not evaluate: `buildcache` assertion names `projects-management-automation` (foreign) | High | S | Blocked |
-| 7 | Unfree `kith-crm` at the floated rev breaks pure evals that force `crm-server` (foreign) | High | S | Blocked |
-| 8 | Proper 5 V supply for the Pi (existing item) | Medium | S | Hardware |
-| 9 | The other Pi session's queued change to `scripts/rpi3-deploy.sh` comes after this one | Low | S | Coordination |
+| # | Task                                                                                                                     | Impact | Effort | Category     |
+| - | ------------------------------------------------------------------------------------------------------------------------ | ------ | ------ | ------------ |
+| 1 | Owner: choose a credential for the Pi's stats listener (row in `docs/todo/services.md`)                                  | Medium | S      | Decision     |
+| 2 | Upstream dnsblockd: fix F67 and the `zero_ip` doc (row in `docs/todo/upstream.md`)                                       | Low    | S      | Upstream     |
+| 3 | Reboot the Pi when convenient; read the same `nixos-fw` lines after the boot                                             | Medium | S      | Verification |
+| 4 | Rewrite the stale library row "Verify dnsblockd dashboard auth … with the sops token": that token was retired 2026-08-21 | Low    | S      | Queue        |
+| 5 | gatus on evo-x2: block page of the Pi, `Host` set to a blocked name, body must contain `Domain Blocked`                  | Medium | S      | Monitoring   |
+| 6 | evo-x2 toplevel does not evaluate: `buildcache` assertion names `projects-management-automation` (foreign)               | High   | S      | Blocked      |
+| 7 | Unfree `kith-crm` at the floated rev breaks pure evals that force `crm-server` (foreign)                                 | High   | S      | Blocked      |
+| 8 | Proper 5 V supply for the Pi (existing item)                                                                             | Medium | S      | Hardware     |
+| 9 | The other Pi session's queued change to `scripts/rpi3-deploy.sh` comes after this one                                    | Low    | S      | Coordination |
 
 ## g) Questions I can not answer myself
 

@@ -6,59 +6,59 @@
 
 ## Result
 
-| Question | Answer (readings 18:42 to 21:39) | Evidence |
-| --- | --- | --- |
-| Real I/O since start up | Boot `9d597963` (2026-12-02 14:41), 174.9 h. 73.5 TiB read and 17.1 TiB written on physical disks, plus 5.7 TiB read and 7.3 TiB written through zram swap. The Samsung partition read 65.0 TiB (88 % of all bytes read) at an average of 108 MiB/s for 7.3 days. | E1, E2 |
-| Why maxed out | Not the flash. In the saturated sample the Samsung held 0.62 requests on average and finished each in 0.147 ms, while 5.3 requests on average waited in the scheduler queue (mean 1.29 ms, p99 27 ms). Three things feed the queue: one unthrottled scanner, a timer fleet that re-reads GBs per run, and a page cache that refaults (34.4 TiB of re-read file pages since boot). | E4, E5, E6 |
-| Biggest misuser | `overview.service`: 29.4 TiB read, 40 % of every byte read on this box since boot, about 55 to 60 MiB/s whenever it runs. It runs `go-hotspot` and `git` over every repository in `~/projects`, which lives on the Samsung. | E7 |
-| Second | `system-health-metrics.service`, every 2 minutes: 7.5 TiB read in 4,840 runs. One observed run read 7.8 GiB, almost all journal files. | E8 |
-| Third | The 2 and 5 minute metric timers: 10.0 TiB read in about 26,000 runs on top of that, 17.5 TiB with `system-health-metrics`. | E9 |
-| Storm state now | Still on. io PSI some avg10 81 %, avg60 71 % at 21:39:49 with the Samsung at 2.9 % busy: the stalled devices at that instant were the Lexar (99.9 % busy) and the USB buildcache (99.4 % busy). | E4 |
+| Question                | Answer (readings 18:42 to 21:39)                                                                                                                                                                                                                                                                                                                                                  | Evidence   |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Real I/O since start up | Boot `9d597963` (2026-12-02 14:41), 174.9 h. 73.5 TiB read and 17.1 TiB written on physical disks, plus 5.7 TiB read and 7.3 TiB written through zram swap. The Samsung partition read 65.0 TiB (88 % of all bytes read) at an average of 108 MiB/s for 7.3 days.                                                                                                                 | E1, E2     |
+| Why maxed out           | Not the flash. In the saturated sample the Samsung held 0.62 requests on average and finished each in 0.147 ms, while 5.3 requests on average waited in the scheduler queue (mean 1.29 ms, p99 27 ms). Three things feed the queue: one unthrottled scanner, a timer fleet that re-reads GBs per run, and a page cache that refaults (34.4 TiB of re-read file pages since boot). | E4, E5, E6 |
+| Biggest misuser         | `overview.service`: 29.4 TiB read, 40 % of every byte read on this box since boot, about 55 to 60 MiB/s whenever it runs. It runs `go-hotspot` and `git` over every repository in `~/projects`, which lives on the Samsung.                                                                                                                                                       | E7         |
+| Second                  | `system-health-metrics.service`, every 2 minutes: 7.5 TiB read in 4,840 runs. One observed run read 7.8 GiB, almost all journal files.                                                                                                                                                                                                                                            | E8         |
+| Third                   | The 2 and 5 minute metric timers: 10.0 TiB read in about 26,000 runs on top of that, 17.5 TiB with `system-health-metrics`.                                                                                                                                                                                                                                                       | E9         |
+| Storm state now         | Still on. io PSI some avg10 81 %, avg60 71 % at 21:39:49 with the Samsung at 2.9 % busy: the stalled devices at that instant were the Lexar (99.9 % busy) and the USB buildcache (99.4 % busy).                                                                                                                                                                                   | E4         |
 
 ## a. Fully done
 
-| # | What | Numbers | Read at |
-| --- | --- | --- | --- |
-| 1 | Per-device totals since boot from `/proc/diskstats`, cross-checked against the root cgroup's `io.stat` (same bytes and IO counts to the digit) and against `iostat`'s since-boot line | see E1 | 21:34:52 |
-| 2 | Per-cgroup census of the whole tree (300 cgroups) with the per-device split and zram split | E2, E10 | 21:34:52 |
-| 3 | Per-unit totals for every stopped unit life of the boot from PID 1's own accounting lines (140,352 lives, full boot, journal goes back to 14:58 on 12-02) | E3 | pass finished before 21:34 |
-| 4 | Reconciliation of unit totals against the device totals | system.slice 64.12 TiB + user.slice 8.99 TiB = 73.11 TiB against 73.46 TiB on the devices, 0.35 TiB charged to no cgroup | 21:34:52 |
-| 5 | Per-request stage measurement (insert, issue, complete) in two windows, one of them triggered by the Samsung crossing 85 % busy | E5 | 19:50:42 and 20:16:46 |
-| 6 | Cause of the number 2 reader, observed during one full run | E8 | 21:18:29 to 21:19:08 |
-| 7 | Mechanism of the number 1 reader: process tree sampled, syscall trace, mount location of the projects tree | E7 | 20:18 and 20:40 |
-| 8 | Memory side: cache refaults, swap traffic, top anonymous users | E6 | 21:0x |
-| 9 | Block layer facts: scheduler, tunables, queue sizes, D-state stacks | E11 | 19:10 and 20:1x |
+| # | What                                                                                                                                                                                  | Numbers                                                                                                                  | Read at                    |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| 1 | Per-device totals since boot from `/proc/diskstats`, cross-checked against the root cgroup's `io.stat` (same bytes and IO counts to the digit) and against `iostat`'s since-boot line | see E1                                                                                                                   | 21:34:52                   |
+| 2 | Per-cgroup census of the whole tree (300 cgroups) with the per-device split and zram split                                                                                            | E2, E10                                                                                                                  | 21:34:52                   |
+| 3 | Per-unit totals for every stopped unit life of the boot from PID 1's own accounting lines (140,352 lives, full boot, journal goes back to 14:58 on 12-02)                             | E3                                                                                                                       | pass finished before 21:34 |
+| 4 | Reconciliation of unit totals against the device totals                                                                                                                               | system.slice 64.12 TiB + user.slice 8.99 TiB = 73.11 TiB against 73.46 TiB on the devices, 0.35 TiB charged to no cgroup | 21:34:52                   |
+| 5 | Per-request stage measurement (insert, issue, complete) in two windows, one of them triggered by the Samsung crossing 85 % busy                                                       | E5                                                                                                                       | 19:50:42 and 20:16:46      |
+| 6 | Cause of the number 2 reader, observed during one full run                                                                                                                            | E8                                                                                                                       | 21:18:29 to 21:19:08       |
+| 7 | Mechanism of the number 1 reader: process tree sampled, syscall trace, mount location of the projects tree                                                                            | E7                                                                                                                       | 20:18 and 20:40            |
+| 8 | Memory side: cache refaults, swap traffic, top anonymous users                                                                                                                        | E6                                                                                                                       | 21:0x                      |
+| 9 | Block layer facts: scheduler, tunables, queue sizes, D-state stacks                                                                                                                   | E11                                                                                                                      | 19:10 and 20:1x            |
 
 ## Evidence
 
 **E1. Devices since boot (21:34:52, uptime 629,590 s).** Field map of `/proc/diskstats` checked (20 fields).
 
-| Device | Role | Read | Written | Avg IOPS r / w | Avg latency r / w | Busy hours | Util |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| nvme1n1 (Samsung 970 EVO Plus) | `/nix`, `/mnt/hot`, `/home/lars/projects`, `/var/log/journal`, `/boot-mirror` | 64.95 TiB | 10.40 TiB | 2,215 / 555 | 0.91 / 4.31 ms | 79.4 | 45.4 % |
-| nvme0n1 (Lexar NQ790) | `/`, `/boot`, `/data`, ClickHouse XFS | 4.36 TiB | 4.05 TiB | 433 / 306 | 3.20 / 10.94 ms | 50.3 | 28.7 % |
-| sdb (USB DAS disk 01) | `/mnt/buildcache` | 3.10 TiB | 1.47 TiB | 204 / 21 | 2.62 / 5.40 ms | 84.9 | 48.5 % |
-| sda, sdd (Toshiba 16 TB) | `/mnt/pool` | 0.48 + 0.47 TiB | 0.53 TiB each | 25 + 25 / 10 + 10 | 20 to 69 / 37 to 42 ms | 29.5 + 29.1 | 16.9 + 16.6 % |
-| sdc (USB DAS disk 02) | `/mnt/rust-cache` | 0.10 TiB | 0.10 TiB | 3 / 1 | 6.3 / 10.8 ms | 3.8 | 2.1 % |
-| zram0 | swap, 62 GiB | 5.70 TiB | 7.28 TiB | 2,432 / 3,095 | 0.01 / 0.02 ms | 11.1 | 6.4 % |
+| Device                         | Role                                                                          | Read            | Written       | Avg IOPS r / w    | Avg latency r / w      | Busy hours  | Util          |
+| ------------------------------ | ----------------------------------------------------------------------------- | --------------- | ------------- | ----------------- | ---------------------- | ----------- | ------------- |
+| nvme1n1 (Samsung 970 EVO Plus) | `/nix`, `/mnt/hot`, `/home/lars/projects`, `/var/log/journal`, `/boot-mirror` | 64.95 TiB       | 10.40 TiB     | 2,215 / 555       | 0.91 / 4.31 ms         | 79.4        | 45.4 %        |
+| nvme0n1 (Lexar NQ790)          | `/`, `/boot`, `/data`, ClickHouse XFS                                         | 4.36 TiB        | 4.05 TiB      | 433 / 306         | 3.20 / 10.94 ms        | 50.3        | 28.7 %        |
+| sdb (USB DAS disk 01)          | `/mnt/buildcache`                                                             | 3.10 TiB        | 1.47 TiB      | 204 / 21          | 2.62 / 5.40 ms         | 84.9        | 48.5 %        |
+| sda, sdd (Toshiba 16 TB)       | `/mnt/pool`                                                                   | 0.48 + 0.47 TiB | 0.53 TiB each | 25 + 25 / 10 + 10 | 20 to 69 / 37 to 42 ms | 29.5 + 29.1 | 16.9 + 16.6 % |
+| sdc (USB DAS disk 02)          | `/mnt/rust-cache`                                                             | 0.10 TiB        | 0.10 TiB      | 3 / 1             | 6.3 / 10.8 ms          | 3.8         | 2.1 %         |
+| zram0                          | swap, 62 GiB                                                                  | 5.70 TiB        | 7.28 TiB      | 2,432 / 3,095     | 0.01 / 0.02 ms         | 11.1        | 6.4 %         |
 
 Sum without zram: 73.46 TiB read, 17.07 TiB written. IO PSI since boot: some 52.2 h (29.8 % of the uptime), full 18.9 h (10.8 %).
 
 **E2. Where the bytes went (since boot, 21:34).** The kernel keeps a removed cgroup's bytes in its parent's `io.stat` (system.slice reads 64.12 TiB, its 300 live children 8.71 TiB), so the slice totals are complete and the unit split comes from E3 plus the live cgroups.
 
-| Rank | Unit | Read since boot | Share of all reads | Written | Note |
-| --- | --- | --- | --- | --- | --- |
-| 1 | overview.service | 29.42 TiB | 40.0 % | 129 GiB | 4 lives, see E7 |
-| 2 | system-health-metrics.service | 7.54 TiB | 10.3 % | 56 GiB | 4,840 runs, see E8 |
-| 3 | user.slice (all login and agent sessions) | 8.99 TiB | 12.2 % | 2.64 TiB | go builds, tests, linkers, nix; 5.1 TiB of it from scopes that are closed |
-| 4 | Nine metric timers (E9) | 9.96 TiB | 13.6 % | 29 GiB | 0.2 to 1.4 GiB per run |
-| 5 | forgejo.service | 1.49 TiB | 2.0 % | 41 GiB | one life since boot |
-| 6 | projects-management-automation.service | 1.23 TiB | 1.7 % | 149 GiB | 7 lives plus current |
-| 7 | nix-daemon.service | 0.93 TiB | 1.3 % | 3.12 TiB | largest single writer, 18 % of all writes |
-| 8 | papdashboard.service | 0.87 TiB | 1.2 % | 21 GiB | 2 lives since 12-07 21:51 |
-| 9 | llama-chat.service | 650 GiB | 0.9 % | 208 GiB | 39 lives |
-| 10 | cv-server, cvagent-scan, monitor365-server, dnsblockd, clickhouse | 424 + 438 + 411 + 389 + 338 GiB | 2.6 % | 233 + 625 + 183 + 183 + 970 GiB | |
-| | Long tail (about 5,900 other unit names) | about 11 TiB | 15 % | | |
+| Rank | Unit                                                              | Read since boot                 | Share of all reads | Written                         | Note                                                                      |
+| ---- | ----------------------------------------------------------------- | ------------------------------- | ------------------ | ------------------------------- | ------------------------------------------------------------------------- |
+| 1    | overview.service                                                  | 29.42 TiB                       | 40.0 %             | 129 GiB                         | 4 lives, see E7                                                           |
+| 2    | system-health-metrics.service                                     | 7.54 TiB                        | 10.3 %             | 56 GiB                          | 4,840 runs, see E8                                                        |
+| 3    | user.slice (all login and agent sessions)                         | 8.99 TiB                        | 12.2 %             | 2.64 TiB                        | go builds, tests, linkers, nix; 5.1 TiB of it from scopes that are closed |
+| 4    | Nine metric timers (E9)                                           | 9.96 TiB                        | 13.6 %             | 29 GiB                          | 0.2 to 1.4 GiB per run                                                    |
+| 5    | forgejo.service                                                   | 1.49 TiB                        | 2.0 %              | 41 GiB                          | one life since boot                                                       |
+| 6    | projects-management-automation.service                            | 1.23 TiB                        | 1.7 %              | 149 GiB                         | 7 lives plus current                                                      |
+| 7    | nix-daemon.service                                                | 0.93 TiB                        | 1.3 %              | 3.12 TiB                        | largest single writer, 18 % of all writes                                 |
+| 8    | papdashboard.service                                              | 0.87 TiB                        | 1.2 %              | 21 GiB                          | 2 lives since 12-07 21:51                                                 |
+| 9    | llama-chat.service                                                | 650 GiB                         | 0.9 %              | 208 GiB                         | 39 lives                                                                  |
+| 10   | cv-server, cvagent-scan, monitor365-server, dnsblockd, clickhouse | 424 + 438 + 411 + 389 + 338 GiB | 2.6 %              | 233 + 625 + 183 + 183 + 970 GiB |                                                                           |
+|      | Long tail (about 5,900 other unit names)                          | about 11 TiB                    | 15 %               |                                 |                                                                           |
 
 `tq-agent-pool.service` is left out of the ranking: its 3.8 TiB "read" and 3.4 TiB "written" are mostly zram swap traffic (live cgroup: 6.2 TiB zram against 482 GiB disk).
 
@@ -66,14 +66,14 @@ Sum without zram: 73.46 TiB read, 17.07 TiB written. IO PSI since boot: some 52.
 
 **E4. Pressure and load over the session.** io PSI some avg10 / avg60:
 
-| Time | io PSI some avg10 / avg60 | Samsung | Lexar | Buildcache | What ran |
-| --- | --- | --- | --- | --- | --- |
-| 18:42:22 | 71.7 / 71.4 | 79.5 MB/s in a 34 s window (papdashboard 69.5) | 27.3 MB/s | 14.6 MB/s | storm as found |
-| 19:46:14, 10 s | 22.4 / 23.9 | 99.7 % busy, 3,792 reads/s, 231 MiB/s, 62 KiB, 5.07 ms, 19.8 in flight | 8.0 % | 33.5 % | |
-| 19:50:42, 6 s | 40.0 falling to 29.0 | 1,415 requests/s, 22.7 KiB: scheduler wait p50 0.008 ms, device time p50 0.091 ms, 0.21 in the device | 1,278 requests/s, device time 0.164 ms | 913 requests/s, device time 0.616 ms | nix 2,748 requests, cvagent 4,865 on the Lexar, golangci-lint 2,034 on the buildcache |
-| 20:16:46, 6 s, triggered at 87.9 % busy | 20.5 / 41.5 | 4,264 requests/s, 70 KiB: see E5 | 513 requests/s | 1,699 requests/s | `git` priority 4: 11,461 requests, 1,048 MiB; `git` priority 6: 6,366 requests, 497 MiB; forgejo wrapper 44 MiB; go-hotspot 13 MiB |
-| 21:2x, 3 s | not read | 12,118 reads/s, 691 MiB/s, 0.36 ms, 78.2 % busy | 99.9 % busy, 12.5 in flight, write latency 7.4 ms | 99.8 % busy | streaming reads |
-| 21:39:49, 5 s | 81.2 / 71.0 | 2.9 % busy, 60 reads/s | 99.9 % busy, 898 reads/s of 7.2 KiB at 2.32 ms, writes at 10.3 ms, 4.4 in flight | 99.4 % busy, 497 reads/s, writes at 13.5 ms | full pressure with the Samsung idle |
+| Time                                    | io PSI some avg10 / avg60 | Samsung                                                                                               | Lexar                                                                            | Buildcache                                  | What ran                                                                                                                           |
+| --------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 18:42:22                                | 71.7 / 71.4               | 79.5 MB/s in a 34 s window (papdashboard 69.5)                                                        | 27.3 MB/s                                                                        | 14.6 MB/s                                   | storm as found                                                                                                                     |
+| 19:46:14, 10 s                          | 22.4 / 23.9               | 99.7 % busy, 3,792 reads/s, 231 MiB/s, 62 KiB, 5.07 ms, 19.8 in flight                                | 8.0 %                                                                            | 33.5 %                                      |                                                                                                                                    |
+| 19:50:42, 6 s                           | 40.0 falling to 29.0      | 1,415 requests/s, 22.7 KiB: scheduler wait p50 0.008 ms, device time p50 0.091 ms, 0.21 in the device | 1,278 requests/s, device time 0.164 ms                                           | 913 requests/s, device time 0.616 ms        | nix 2,748 requests, cvagent 4,865 on the Lexar, golangci-lint 2,034 on the buildcache                                              |
+| 20:16:46, 6 s, triggered at 87.9 % busy | 20.5 / 41.5               | 4,264 requests/s, 70 KiB: see E5                                                                      | 513 requests/s                                                                   | 1,699 requests/s                            | `git` priority 4: 11,461 requests, 1,048 MiB; `git` priority 6: 6,366 requests, 497 MiB; forgejo wrapper 44 MiB; go-hotspot 13 MiB |
+| 21:2x, 3 s                              | not read                  | 12,118 reads/s, 691 MiB/s, 0.36 ms, 78.2 % busy                                                       | 99.9 % busy, 12.5 in flight, write latency 7.4 ms                                | 99.8 % busy                                 | streaming reads                                                                                                                    |
+| 21:39:49, 5 s                           | 81.2 / 71.0               | 2.9 % busy, 60 reads/s                                                                                | 99.9 % busy, 898 reads/s of 7.2 KiB at 2.32 ms, writes at 10.3 ms, 4.4 in flight | 99.4 % busy, 497 reads/s, writes at 13.5 ms | full pressure with the Samsung idle                                                                                                |
 
 Between 18:42 and 21:39 the PSI "some" total grew by 3,540 s over 10,665 s (33 %), "full" by 1,175 s (11 %). The saturated device changes with the minute: Samsung (scanner plus `git` bursts), Lexar (7 KiB reads and slow writes), buildcache (linkers, `find`, `go`).
 
@@ -81,10 +81,10 @@ Between 18:42 and 21:39 the PSI "some" total grew by 3,540 s over 10,665 s (33 %
 
 Samsung, 20:16:46 to 20:16:52:
 
-| Stage | n | mean | p50 | p90 | p99 | max | Average requests in this stage |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Scheduler queue (insert to issue) | 24,735 | 1.289 ms | 0.015 | 1.537 | 27.358 | 116.8 | 5.30 |
-| Device (issue to complete) | 25,568 | 0.147 ms | 0.118 | 0.218 | 0.943 | 4.3 | 0.62 |
+| Stage                             | n      | mean     | p50   | p90   | p99    | max   | Average requests in this stage |
+| --------------------------------- | ------ | -------- | ----- | ----- | ------ | ----- | ------------------------------ |
+| Scheduler queue (insert to issue) | 24,735 | 1.289 ms | 0.015 | 1.537 | 27.358 | 116.8 | 5.30                           |
+| Device (issue to complete)        | 25,568 | 0.147 ms | 0.118 | 0.218 | 0.943  | 4.3   | 0.62                           |
 
 Buildcache same window: scheduler mean 0.346 ms (p99 7.9), device mean 0.440 ms (p99 2.1, max 97.5). Lexar: scheduler mean 0.465 ms (p99 10.7), device 0.351 ms.
 
@@ -104,13 +104,13 @@ Reading: the wait is bimodal (half of the requests are dispatched in 15 microsec
 
 ## b. Partially done
 
-| Item | Done | Missing |
-| --- | --- | --- |
-| Per-unit attribution | Complete for system units and the slice totals | The long tail (about 11 TiB) was not ranked beyond the top 22; the per-session split exists only for scopes that are still open |
-| "Why maxed out" | Stage split measured in two windows, three devices | No measurement during the 71 to 81 % pressure peaks at 18:42 and 21:39 themselves (the 19:10 D-state scan is the only peak-time reading); no scheduler A/B |
-| Timer fleet | `system-health-metrics` observed run by run | The other eight are quantified from accounting lines only |
-| Time profile | PSI totals, six sampled windows, a 6-hour profile of stopped lives | No per-hour device busy history |
-| papdashboard | Totals, burst rate, device split, read amplification | Cause of the bursts not observed |
+| Item                 | Done                                                               | Missing                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per-unit attribution | Complete for system units and the slice totals                     | The long tail (about 11 TiB) was not ranked beyond the top 22; the per-session split exists only for scopes that are still open                            |
+| "Why maxed out"      | Stage split measured in two windows, three devices                 | No measurement during the 71 to 81 % pressure peaks at 18:42 and 21:39 themselves (the 19:10 D-state scan is the only peak-time reading); no scheduler A/B |
+| Timer fleet          | `system-health-metrics` observed run by run                        | The other eight are quantified from accounting lines only                                                                                                  |
+| Time profile         | PSI totals, six sampled windows, a 6-hour profile of stopped lives | No per-hour device busy history                                                                                                                            |
+| papdashboard         | Totals, burst rate, device split, read amplification               | Cause of the bursts not observed                                                                                                                           |
 
 ## c. Not started
 
@@ -146,41 +146,41 @@ Nothing destructive happened. Mistakes and cost:
 
 ## f. Next tasks
 
-| # | Task | Impact | Size | Area | Source |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Owner: decide the fate of the code-risk hotspot pass (throttle, schedule off-peak, or off). It is 40 % of all reads on the box | Critical | S | Decision | E7, question 1 |
-| 2 | Until decided: stop `overview.service` by hand (owner call; a deploy restarts it) | Critical | S | Ops | E7 |
-| 3 | overview.service: set an IO weight or bandwidth ceiling, after checking which throttle this kernel enforces (BFQ groups are active, default weight 100) | High | S | Design | E5, E11 |
-| 4 | overview.nix `:204`: correct the comment (the projects tree is on the Samsung, not the QLC root) | Low | S | Documentation | E7 |
-| 5 | system-health-metrics: replace the per-unit `journalctl --grep` scans with state files or incremental cursors, or narrow the 72 h and 24 h windows; re-measure one run | Critical | M | Bug | E8 |
-| 6 | system-health-metrics: raise `MemoryHigh` above the run's file working set or stretch the 2 minute timer (alert latency trade-off) | High | S | Design | E8, question 3 |
-| 7 | Audit per-run read volume and cause for the other eight timers in E9 (each observed the way E8 was) | High | M | Investigation | E9 |
-| 8 | Owner-approved scheduler A/B on nvme1n1: perf join before, `echo none > /sys/block/nvme1n1/queue/scheduler`, join after, restore | Critical | S | Ops | E5, question 2 |
-| 9 | If the A/B confirms: restrict the bfq udev rule to rotational devices; note that `lib/default.nix:508` builds its IO tiers on BFQ | High | M | Design | E11 |
-| 10 | Buildcache: establish where `nr_requests=2` comes from and whether the bridge can use UAS; or move the Go caches to the Samsung partition | High | M | Design | E11 |
-| 11 | Lexar at 99.9 % busy with 7 KiB reads and 7 to 11 ms writes: attribute (clickhouse wrote 970 GiB in 7 days, cvagent reads) | High | M | Investigation | E4 |
-| 12 | Owner: GTT-resident model weights (38 GiB) against page cache for everything else; on-demand load and idle TTL for llama-chat | High | M | Decision | E6, question 3 |
-| 13 | tq-agent-pool: memory budget against its SQLite working set (6.2 TiB of zram traffic since its last start) | High | M | Bug | E2 |
-| 14 | cv-server: budget (591 GiB of zram traffic in its live cgroup, 40 times read amplification) | Medium | M | Bug | E6 |
-| 15 | Agent sessions: admission gate for `go test` and `nix build` while io PSI is high (`scripts/nix-admission-gate.sh` exists) | High | M | Design | E2 |
-| 16 | Find the owner of the priority 4 `git` burst (1 GiB in 6 s at 20:16): run the process sampler together with the block trace when it recurs | Medium | S | Investigation | E4 |
-| 17 | papdashboard: find why it re-reads a 51 MiB database at 69.5 MB/s in bursts (probe cadence, page cache under its 640 MiB cap) | Medium | S | Investigation | E10 |
-| 18 | nix-daemon wrote 3.1 TiB in 7 days: which callers and builds | Medium | M | Investigation | E2 |
-| 19 | forgejo mirror sync bursts: schedule and IO class (1.5 TiB read in 7 days) | Medium | S | Design | E4 |
-| 20 | projects-management-automation: its linker was blocked on the buildcache tag; IO class or cache placement | Medium | S | Design | E11 |
-| 21 | PSI "some" is not a saturation signal (81 % at 21:39 with the Samsung at 2.9 % busy): add a device-concurrency leg to the deploy gate next to `io-psi-crosscheck.sh` | Medium | M | Design | E4 |
-| 22 | Add a cache thrash signal (`workingset_refault_file` rate) to the dashboard and the guard | Medium | S | Ops | E6 |
-| 23 | Land the since-boot census as a repo script (cgroup `io.stat` census plus the accounting-line parser) with fixtures | High | M | Bug | E2, E3 |
-| 24 | Land the request-stage join as a repo script (perf record plus the join), with the two failed tools noted as unusable here | High | M | Bug | E5, §d |
-| 25 | `docs/agents/stability.md`: the method and the traps (hierarchical `io.stat` keeps dead children; `-b <id>` fails on this journal; accounting lines carry lifetime totals; `/proc/1/io` is not a signal; `biosnoop` and `perf trace -p` limits) | Medium | S | Documentation | §d |
-| 26 | Fix `scripts/io-attribution.sh:59` for instance-unit cgroup paths | Low | S | Bug | §d |
-| 27 | Verify in the kernel source why `/proc/1/io` mirrors 66.8 TiB before anyone cites it | Low | S | Investigation | §d |
-| 28 | Pull the per-hour device busy line since boot from SigNoz or ClickHouse | Medium | S | Investigation | §c |
-| 29 | Discards since boot: Samsung about 30 per second of 165 KiB, Lexar about 20 per second of 241 KiB (`iostat` since-boot line, about 2.9 TiB each): check the fstrim cadence and whether they add busy time | Low | S | Investigation | E1 |
-| 30 | Re-run this census after the first fixes land and compare against E2 | High | S | Ops | all |
-| 31 | Harvest rows 1 to 30 into `TODO_LIST.md` and `docs/todo/stability.md` | High | S | Documentation | this report |
-| 32 | Keep timer units' own journal reads out of every 2 minute cycle: a lint that flags `journalctl` with a window longer than the timer interval | Medium | M | Design | E8 |
-| 33 | The Samsung partition shares store, projects, journal and forgejo: check whether the journal or the projects tree should move | Low | L | Design | E1, E7 |
+| #  | Task                                                                                                                                                                                                                                            | Impact   | Size | Area          | Source         |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ---- | ------------- | -------------- |
+| 1  | Owner: decide the fate of the code-risk hotspot pass (throttle, schedule off-peak, or off). It is 40 % of all reads on the box                                                                                                                  | Critical | S    | Decision      | E7, question 1 |
+| 2  | Until decided: stop `overview.service` by hand (owner call; a deploy restarts it)                                                                                                                                                               | Critical | S    | Ops           | E7             |
+| 3  | overview.service: set an IO weight or bandwidth ceiling, after checking which throttle this kernel enforces (BFQ groups are active, default weight 100)                                                                                         | High     | S    | Design        | E5, E11        |
+| 4  | overview.nix `:204`: correct the comment (the projects tree is on the Samsung, not the QLC root)                                                                                                                                                | Low      | S    | Documentation | E7             |
+| 5  | system-health-metrics: replace the per-unit `journalctl --grep` scans with state files or incremental cursors, or narrow the 72 h and 24 h windows; re-measure one run                                                                          | Critical | M    | Bug           | E8             |
+| 6  | system-health-metrics: raise `MemoryHigh` above the run's file working set or stretch the 2 minute timer (alert latency trade-off)                                                                                                              | High     | S    | Design        | E8, question 3 |
+| 7  | Audit per-run read volume and cause for the other eight timers in E9 (each observed the way E8 was)                                                                                                                                             | High     | M    | Investigation | E9             |
+| 8  | Owner-approved scheduler A/B on nvme1n1: perf join before, `echo none > /sys/block/nvme1n1/queue/scheduler`, join after, restore                                                                                                                | Critical | S    | Ops           | E5, question 2 |
+| 9  | If the A/B confirms: restrict the bfq udev rule to rotational devices; note that `lib/default.nix:508` builds its IO tiers on BFQ                                                                                                               | High     | M    | Design        | E11            |
+| 10 | Buildcache: establish where `nr_requests=2` comes from and whether the bridge can use UAS; or move the Go caches to the Samsung partition                                                                                                       | High     | M    | Design        | E11            |
+| 11 | Lexar at 99.9 % busy with 7 KiB reads and 7 to 11 ms writes: attribute (clickhouse wrote 970 GiB in 7 days, cvagent reads)                                                                                                                      | High     | M    | Investigation | E4             |
+| 12 | Owner: GTT-resident model weights (38 GiB) against page cache for everything else; on-demand load and idle TTL for llama-chat                                                                                                                   | High     | M    | Decision      | E6, question 3 |
+| 13 | tq-agent-pool: memory budget against its SQLite working set (6.2 TiB of zram traffic since its last start)                                                                                                                                      | High     | M    | Bug           | E2             |
+| 14 | cv-server: budget (591 GiB of zram traffic in its live cgroup, 40 times read amplification)                                                                                                                                                     | Medium   | M    | Bug           | E6             |
+| 15 | Agent sessions: admission gate for `go test` and `nix build` while io PSI is high (`scripts/nix-admission-gate.sh` exists)                                                                                                                      | High     | M    | Design        | E2             |
+| 16 | Find the owner of the priority 4 `git` burst (1 GiB in 6 s at 20:16): run the process sampler together with the block trace when it recurs                                                                                                      | Medium   | S    | Investigation | E4             |
+| 17 | papdashboard: find why it re-reads a 51 MiB database at 69.5 MB/s in bursts (probe cadence, page cache under its 640 MiB cap)                                                                                                                   | Medium   | S    | Investigation | E10            |
+| 18 | nix-daemon wrote 3.1 TiB in 7 days: which callers and builds                                                                                                                                                                                    | Medium   | M    | Investigation | E2             |
+| 19 | forgejo mirror sync bursts: schedule and IO class (1.5 TiB read in 7 days)                                                                                                                                                                      | Medium   | S    | Design        | E4             |
+| 20 | projects-management-automation: its linker was blocked on the buildcache tag; IO class or cache placement                                                                                                                                       | Medium   | S    | Design        | E11            |
+| 21 | PSI "some" is not a saturation signal (81 % at 21:39 with the Samsung at 2.9 % busy): add a device-concurrency leg to the deploy gate next to `io-psi-crosscheck.sh`                                                                            | Medium   | M    | Design        | E4             |
+| 22 | Add a cache thrash signal (`workingset_refault_file` rate) to the dashboard and the guard                                                                                                                                                       | Medium   | S    | Ops           | E6             |
+| 23 | Land the since-boot census as a repo script (cgroup `io.stat` census plus the accounting-line parser) with fixtures                                                                                                                             | High     | M    | Bug           | E2, E3         |
+| 24 | Land the request-stage join as a repo script (perf record plus the join), with the two failed tools noted as unusable here                                                                                                                      | High     | M    | Bug           | E5, §d         |
+| 25 | `docs/agents/stability.md`: the method and the traps (hierarchical `io.stat` keeps dead children; `-b <id>` fails on this journal; accounting lines carry lifetime totals; `/proc/1/io` is not a signal; `biosnoop` and `perf trace -p` limits) | Medium   | S    | Documentation | §d             |
+| 26 | Fix `scripts/io-attribution.sh:59` for instance-unit cgroup paths                                                                                                                                                                               | Low      | S    | Bug           | §d             |
+| 27 | Verify in the kernel source why `/proc/1/io` mirrors 66.8 TiB before anyone cites it                                                                                                                                                            | Low      | S    | Investigation | §d             |
+| 28 | Pull the per-hour device busy line since boot from SigNoz or ClickHouse                                                                                                                                                                         | Medium   | S    | Investigation | §c             |
+| 29 | Discards since boot: Samsung about 30 per second of 165 KiB, Lexar about 20 per second of 241 KiB (`iostat` since-boot line, about 2.9 TiB each): check the fstrim cadence and whether they add busy time                                       | Low      | S    | Investigation | E1             |
+| 30 | Re-run this census after the first fixes land and compare against E2                                                                                                                                                                            | High     | S    | Ops           | all            |
+| 31 | Harvest rows 1 to 30 into `TODO_LIST.md` and `docs/todo/stability.md`                                                                                                                                                                           | High     | S    | Documentation | this report    |
+| 32 | Keep timer units' own journal reads out of every 2 minute cycle: a lint that flags `journalctl` with a window longer than the timer interval                                                                                                    | Medium   | M    | Design        | E8             |
+| 33 | The Samsung partition shares store, projects, journal and forgejo: check whether the journal or the projects tree should move                                                                                                                   | Low      | L    | Design        | E1, E7         |
 
 ## g. Questions I cannot answer myself
 

@@ -4,20 +4,20 @@
 
 **Verified this turn (command → reading):**
 
-| Fact | Command | Reading |
-| --- | --- | --- |
-| Date | `date` | 2026-11-30 09:00 CET |
-| Boot | `/proc/sys/kernel/random/boot_id` | `854ac6dc-…` (unchanged since the 07:24 report; no reboot) |
-| SystemNix HEAD | `git rev-parse --short HEAD` | **`4a2a50c94`** at report time (`1785b0834` at turn start; daemon moved it) |
-| Running system | `readlink /run/current-system`, newest `system-*-link` | gen 1036, both agree |
-| Disks | `df -h / /mnt/buildcache` | `/` 492G/72%; `/mnt/buildcache` **158G/77%** (was 180G/87% at 07:32: the 90% GC fired in between) |
-| Stopgap cap timer | `systemctl list-timers --all` | `forgejo-runner-cache-trim-stopgap.timer` present, last 06:42:49, next 18:00 |
-| Boot vs gen 1036 | `ps -o lstart= -p 1` vs link mtime | PID 1 started 2026-11-29 14:17:48; gen 1036 linked 2026-11-30 00:01:35 → **the boot predates the generation** |
-| dnsblockd checkout | `git status`/`log`/`rev-list origin/HEAD..HEAD` | 9 ahead of origin; templ fix UNCOMMITTED; 5 further uncommitted files (`internal/db/*`, `internal/tracking/retention.go`, `sql/queries/tracking.sql`) that are NOT mine (another session) |
-| media-atlas checkout | same | 51 ahead of origin, clean tree |
-| CV hook fix | harness `~/.cache/buildcache-fixall/hooktest.sh` | 5/5 cases pass against the function extracted verbatim from `.githooks/pre-commit` |
-| CV self-tests | `--self-test` on both scripts | writability-probe 12 checks PASS; e2e-env-check 7 cases PASS |
-| CV e2e app | `nix-store --realise` of the `cv-e2e` drv + `bash -n` | builds, parses, rendered lines 70–74 carry the new exemption |
+| Fact                 | Command                                                | Reading                                                                                                                                                                                   |
+| -------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Date                 | `date`                                                 | 2026-11-30 09:00 CET                                                                                                                                                                      |
+| Boot                 | `/proc/sys/kernel/random/boot_id`                      | `854ac6dc-…` (unchanged since the 07:24 report; no reboot)                                                                                                                                |
+| SystemNix HEAD       | `git rev-parse --short HEAD`                           | **`4a2a50c94`** at report time (`1785b0834` at turn start; daemon moved it)                                                                                                               |
+| Running system       | `readlink /run/current-system`, newest `system-*-link` | gen 1036, both agree                                                                                                                                                                      |
+| Disks                | `df -h / /mnt/buildcache`                              | `/` 492G/72%; `/mnt/buildcache` **158G/77%** (was 180G/87% at 07:32: the 90% GC fired in between)                                                                                         |
+| Stopgap cap timer    | `systemctl list-timers --all`                          | `forgejo-runner-cache-trim-stopgap.timer` present, last 06:42:49, next 18:00                                                                                                              |
+| Boot vs gen 1036     | `ps -o lstart= -p 1` vs link mtime                     | PID 1 started 2026-11-29 14:17:48; gen 1036 linked 2026-11-30 00:01:35 → **the boot predates the generation**                                                                             |
+| dnsblockd checkout   | `git status`/`log`/`rev-list origin/HEAD..HEAD`        | 9 ahead of origin; templ fix UNCOMMITTED; 5 further uncommitted files (`internal/db/*`, `internal/tracking/retention.go`, `sql/queries/tracking.sql`) that are NOT mine (another session) |
+| media-atlas checkout | same                                                   | 51 ahead of origin, clean tree                                                                                                                                                            |
+| CV hook fix          | harness `~/.cache/buildcache-fixall/hooktest.sh`       | 5/5 cases pass against the function extracted verbatim from `.githooks/pre-commit`                                                                                                        |
+| CV self-tests        | `--self-test` on both scripts                          | writability-probe 12 checks PASS; e2e-env-check 7 cases PASS                                                                                                                              |
+| CV e2e app           | `nix-store --realise` of the `cv-e2e` drv + `bash -n`  | builds, parses, rendered lines 70–74 carry the new exemption                                                                                                                              |
 
 **NOT verified this turn:** the stopgap timer's unit file content (only its presence was listed); `ci_runner_cache_*` metrics (not re-queried); the cap figure (40.53 GiB is the 06:43 reading, not a fresh one); whether the dnsblockd templ fix still builds (its tree now carries a foreign session's uncommitted edits); anything in the 14 repos with uncommitted cache fixes; CV `go-env.sh` behaviour (read, not run); the SystemNix edits in HEAD (no eval this turn).
 

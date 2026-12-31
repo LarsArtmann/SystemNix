@@ -167,7 +167,7 @@ existing `signoz-retention` converger. It is not written, not tested, not applie
    in so many words that the data was expiring today. I then read source for an hour and built a
    scratch experiment. At 19:32 UTC the oldest ai-meter sample was from 2026-10-30 19:14:39 UTC:
    the first 20 hours of that day are gone, and the rest goes before ≈ 04:00 CET.
-   *What is not proven:* that those rows were still there at 15:30. I never read the `samples_v4`
+   _What is not proven:_ that those rows were still there at 15:30. I never read the `samples_v4`
    partition 2026-10-30 at session start (only `time_series_v4`'s), so I cannot date the loss
    inside the session. The TTL info made it certain they were going that day, and a reversible
    hold was one statement away.
@@ -176,7 +176,7 @@ existing `signoz-retention` converger. It is not written, not tested, not applie
    being stopped holds back. My own design error, with no timeout on the script. The harness
    backgrounded the job; `job_output wait=true` came back `Status: running` without blocking; I
    ended the turn and the job ran unsupervised until 20:31.
-   *Blast radius, as far as I read it:* none outside the scratch database. One scratch database
+   _Blast radius, as far as I read it:_ none outside the scratch database. One scratch database
    with two tables (`ctl`, `exp`: 4 rows each), one pending mutation, one ALTER query. I did not
    measure whether the stuck mutation delayed merges on other tables. Cleaned in §a.5.
 3. **Five hours, zero repo changes.** A design that fits in one script function and one option is
@@ -216,21 +216,21 @@ existing `signoz-retention` converger. It is not written, not tested, not applie
 
 Direct follow-ups of this session, ranked. Thirteen items; the list was not padded to fifty.
 
-| # | Item | Where | Gate |
-| - | ---- | ----- | ---- |
-| 1 | **Emergency hold on TTL deletion for the metric tables** until row 4 is live. Needs the owner's go (§g 1). | live ClickHouse | owner |
-| 2 | **Re-run the probe correctly:** no `STOP MERGES`, `timeout` on every statement, a concurrent INSERT during the materializing ALTER. Answer: does the conditional clause keep ai rows; is `materialize=0` + `ttl_only_drop_parts=0` enough; does the ALTER block inserts; the `engine_full` text. | `~/.cache/aimeter-forever/` | row 1 or none |
-| 3 | **Decide the form** from row 2 (materializing ALTER, or a separate async `MATERIALIZE TTL`). | this design | row 2 |
-| 4 | **Apply the exemption to the nine live tables** and prove it from bytes: ai-meter rows survive on a partition older than its TTL. | live ClickHouse | row 3 |
-| 5 | **Option + script + fail-closed verification** (`services.signoz.<forever list>` → `RETENTION_FOREVER_METRIC_PREFIXES`; apply after the repair pass; verify clause and `ttl_only_drop_parts`). | `modules/nixos/services/signoz.nix`, `scripts/signoz-retention.sh` | row 4 |
-| 6 | **Fixture legs and negative legs:** exemption missing, setting back at 1, clause without the condition, a table that vanished. | `scripts/test-signoz-retention.sh`, `scripts/negative-test-lints.sh` | row 5 |
-| 7 | **Deploy, then read the proof:** the journal line, the nine clauses, and a range query 31 days back once 2026-11-28 is 31 days old. | `nix run .#deploy`, `journalctl -u signoz-retention` | row 6 |
-| 8 | **Docs:** ai-meter.md (retention section), signoz.md (the exemption; fix "metrics 60 d", §e.3), monitoring.md, AGENTS.md gotcha for the blocking ALTER. | `docs/` | row 7 |
-| 9 | **Harvest this table** into `TODO_LIST.md` + `docs/todo/monitoring.md`, and rule the retention half of the `[decision]` row at `docs/todo/monitoring.md:301` / `TODO_LIST.md:2583`. | queue + library | none (owed now) |
-| 10 | **Growth in the disk alert text:** "ClickHouse Data Usage" names 90-day retention as the only cause; add the forever set and its ≈160 MiB a year. | `modules/nixos/services/signoz.nix:1838` | row 8 |
-| 11 | **Scope decisions:** traces (§g 2), backfill of the lost front from the ledger (§g 3). | owner | owner |
-| 12 | **Investigate the empty part** after a full TTL prune (§e.5). | scratch table | none |
-| 13 | **Reconcile the converger's verdict with the stored TTL info** so "converged" cannot print while old parts still carry a shorter TTL (§e.3, §e.4). | `scripts/signoz-retention.sh` | row 9 |
+| #  | Item                                                                                                                                                                                                                                                                                             | Where                                                                | Gate            |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | --------------- |
+| 1  | **Emergency hold on TTL deletion for the metric tables** until row 4 is live. Needs the owner's go (§g 1).                                                                                                                                                                                       | live ClickHouse                                                      | owner           |
+| 2  | **Re-run the probe correctly:** no `STOP MERGES`, `timeout` on every statement, a concurrent INSERT during the materializing ALTER. Answer: does the conditional clause keep ai rows; is `materialize=0` + `ttl_only_drop_parts=0` enough; does the ALTER block inserts; the `engine_full` text. | `~/.cache/aimeter-forever/`                                          | row 1 or none   |
+| 3  | **Decide the form** from row 2 (materializing ALTER, or a separate async `MATERIALIZE TTL`).                                                                                                                                                                                                     | this design                                                          | row 2           |
+| 4  | **Apply the exemption to the nine live tables** and prove it from bytes: ai-meter rows survive on a partition older than its TTL.                                                                                                                                                                | live ClickHouse                                                      | row 3           |
+| 5  | **Option + script + fail-closed verification** (`services.signoz.<forever list>` → `RETENTION_FOREVER_METRIC_PREFIXES`; apply after the repair pass; verify clause and `ttl_only_drop_parts`).                                                                                                   | `modules/nixos/services/signoz.nix`, `scripts/signoz-retention.sh`   | row 4           |
+| 6  | **Fixture legs and negative legs:** exemption missing, setting back at 1, clause without the condition, a table that vanished.                                                                                                                                                                   | `scripts/test-signoz-retention.sh`, `scripts/negative-test-lints.sh` | row 5           |
+| 7  | **Deploy, then read the proof:** the journal line, the nine clauses, and a range query 31 days back once 2026-11-28 is 31 days old.                                                                                                                                                              | `nix run .#deploy`, `journalctl -u signoz-retention`                 | row 6           |
+| 8  | **Docs:** ai-meter.md (retention section), signoz.md (the exemption; fix "metrics 60 d", §e.3), monitoring.md, AGENTS.md gotcha for the blocking ALTER.                                                                                                                                          | `docs/`                                                              | row 7           |
+| 9  | **Harvest this table** into `TODO_LIST.md` + `docs/todo/monitoring.md`, and rule the retention half of the `[decision]` row at `docs/todo/monitoring.md:301` / `TODO_LIST.md:2583`.                                                                                                              | queue + library                                                      | none (owed now) |
+| 10 | **Growth in the disk alert text:** "ClickHouse Data Usage" names 90-day retention as the only cause; add the forever set and its ≈160 MiB a year.                                                                                                                                                | `modules/nixos/services/signoz.nix:1838`                             | row 8           |
+| 11 | **Scope decisions:** traces (§g 2), backfill of the lost front from the ledger (§g 3).                                                                                                                                                                                                           | owner                                                                | owner           |
+| 12 | **Investigate the empty part** after a full TTL prune (§e.5).                                                                                                                                                                                                                                    | scratch table                                                        | none            |
+| 13 | **Reconcile the converger's verdict with the stored TTL info** so "converged" cannot print while old parts still carry a shorter TTL (§e.3, §e.4).                                                                                                                                               | `scripts/signoz-retention.sh`                                        | row 9           |
 
 ## g) Questions I cannot answer myself
 

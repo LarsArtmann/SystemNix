@@ -15,16 +15,16 @@ The nextd daemon itself is NOT SystemNix-managed yet (row above). This module ow
 
 ## Metrics (`nextd.prom`, node_exporter `:9400` scrape → SigNoz)
 
-| Metric | Meaning |
-| ------ | ------- |
-| `nextd_scrape_errors` | 1 = the collector itself failed (binary missing, status doc unreadable) — fail-closed: the checked metrics are then ABSENT, which fails every pat check |
-| `nextd_queue_items` / `_suppressed` / `_evicted` / `_closed_in_window` / `_ledger_records` | queue facts from `nextd status --format json` (file-direct — readable while the daemon is down) |
-| `nextd_scans_failing` | scans with `ok != true` (per-repo sweep failures) |
-| `nextd_queue_age_seconds` | now − status `generated_at` |
-| `nextd_daemon_up` | `GET /health` on the unix socket answers 200 within a 2s budget (the daemon's own liveness-probe lesson: a slow listener still counts as up) |
-| `nextd_ui_up` | `GET /healthz` on 127.0.0.1:7673 answers 200 |
-| `nextd_queue_stale` | 1 when `nextd_queue_age_seconds > 2700` (the refresh timer fires every 15 min, so 45 min = three missed ticks) |
-| `nextd_collector_success` | always-emitted sentinel; deliberately the LAST line — every Gatus-checked line must be followed by another line (gatus TrimSpaces `[BODY]`, a checked line ending the body can never match its `\n`-anchored pattern) |
+| Metric                                                                                     | Meaning                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nextd_scrape_errors`                                                                      | 1 = the collector itself failed (binary missing, status doc unreadable) — fail-closed: the checked metrics are then ABSENT, which fails every pat check                                                               |
+| `nextd_queue_items` / `_suppressed` / `_evicted` / `_closed_in_window` / `_ledger_records` | queue facts from `nextd status --format json` (file-direct — readable while the daemon is down)                                                                                                                       |
+| `nextd_scans_failing`                                                                      | scans with `ok != true` (per-repo sweep failures)                                                                                                                                                                     |
+| `nextd_queue_age_seconds`                                                                  | now − status `generated_at`                                                                                                                                                                                           |
+| `nextd_daemon_up`                                                                          | `GET /health` on the unix socket answers 200 within a 2s budget (the daemon's own liveness-probe lesson: a slow listener still counts as up)                                                                          |
+| `nextd_ui_up`                                                                              | `GET /healthz` on 127.0.0.1:7673 answers 200                                                                                                                                                                          |
+| `nextd_queue_stale`                                                                        | 1 when `nextd_queue_age_seconds > 2700` (the refresh timer fires every 15 min, so 45 min = three missed ticks)                                                                                                        |
+| `nextd_collector_success`                                                                  | always-emitted sentinel; deliberately the LAST line — every Gatus-checked line must be followed by another line (gatus TrimSpaces `[BODY]`, a checked line ending the body can never match its `\n`-anchored pattern) |
 
 The daemon_down verdict is honest by construction: queue facts stay readable via the file-direct status doc, so a dead daemon reads `nextd_daemon_up 0` with `nextd_scrape_errors 0` (collector worked, daemon dead), while a vanished CLI reads the fail-closed two-line file (`scrape_errors 1`, everything else absent — the 2026-11-20 vanished-binary class, which kept a stale queue for 3 days).
 

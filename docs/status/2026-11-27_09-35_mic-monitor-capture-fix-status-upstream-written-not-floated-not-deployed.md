@@ -96,32 +96,32 @@
 
 ## f) Up to 50 things to get done next
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | Compile monitor365 inside its dev shell; fix whatever the daemon committed uncompiled | Critical | S | Bug |
-| 2 | Push mic-monitor (18 heuristic commits), set monitor365 `flake.nix` `?ref=`, `cargo update -p mic-monitor`, rev tables, `nix build .#monitor365 .#monitor365-server` | Critical | M | Bug |
-| 3 | monitor365: clippy, nextest without e2e/bdd, `check-file-sizes.sh 500`, `docs-health-check.sh` | Critical | M | Quality |
-| 4 | Re-run `scripts/ci-local.sh` on mic-monitor HEAD | High | M | Quality |
-| 5 | Read the 03:00 backup: `audio.stream` rows (expect 0 before the wave) and record it | High | S | Verification |
-| 6 | Eval the SystemNix tree (evo-x2 toplevel, clean worktree) after the watchdog, rule and config edits | High | S | Verification |
-| 7 | In the float wave: Gatus pattern `pat(*collector_cycles*)`, `MONITOR365_METRICS` plus `collector_cycles`, negative test for the new rule | High | S | Quality |
-| 8 | Lift the shim, set `capture_snippets = true`, update runbook "State" and the CHANGELOG entry | Critical | S | Decision |
-| 9 | Review the 21 mic-monitor commits that ride the float (hotplug `b9c8a8a`, ui leaf) for behavior beyond the fix | High | S | Decision |
-| 10 | Deploy when the pressure gates allow (`bash scripts/deploy-when-quiescent.sh --fire`); check profile and boot-entry anchor | Critical | L | Deploy |
-| 11 | Verify from outcomes: average audio_stream cycle about 10 s; journal `Captured audio stream via parecord`; `monitor365_audio_stream_capture_ok 1`; a test recording yields a `RecordingStarted` with device name, process name and snippet | Critical | S | Verification |
-| 12 | monitor365 docs: AGENTS.md gotcha, CHANGELOG, FEATURES; SystemNix `docs/services/monitor365.md` final state | High | S | Documentation |
-| 13 | Add a cloud-client test pinning that 100 KB audio events are split under the 8 MiB batch cap (task 25) | Medium | S | Quality |
-| 14 | Investigate the agent-start `Failed to bind IPC socket` error (task 30) | Medium | M | Bug |
-| 15 | Verify backup coverage of the pre-2026-11-09 Parquet archives (task 29) | Medium | S | Bug |
-| 16 | Record the actual source name in `audio.stream` events (task 28) | Medium | M | Feature |
-| 17 | Sandbox-equivalent capture test in monitor365's VM tests (task 18) | Medium | L | Quality |
-| 18 | Remove the worktree `~/.cache/micmon-fix/wt-head`; consolidate evidence from `~/.cache/micmon-verify/` and `~/.cache/micmon-fix/`; trash the watcher dumps after copying the fixtures they justify | Low | S | Cleanup |
-| 19 | Read the watcher's 50 later dumps: any stream that is not cava, parecord or ffmpeg becomes a fixture | Medium | S | Bug |
-| 20 | Fix the mic-monitor TODO_LIST citation of the 01:50 report to this file's name | Low | S | Documentation |
-| 21 | AGENTS.md: `trash-rm` literal-path line; nix daemon stall note once researched | Low | S | Documentation |
-| 22 | Harvest items 13 to 21 into `docs/todo/services.md` and `docs/todo/upstream.md` within the intake cap | High | S | Documentation |
-| 23 | Evaluate `ffmpeg -t` as the long-capture path (task 40) and whether system-audio taps should be reported at all (task 24) | Low | S | Decision |
-| 24 | Owner decision on continuous capture beyond tonight (tasks 26, 27) | Medium | M | Decision |
+| #  | Task                                                                                                                                                                                                                                       | Impact   | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- | ------ | ------------- |
+| 1  | Compile monitor365 inside its dev shell; fix whatever the daemon committed uncompiled                                                                                                                                                      | Critical | S      | Bug           |
+| 2  | Push mic-monitor (18 heuristic commits), set monitor365 `flake.nix` `?ref=`, `cargo update -p mic-monitor`, rev tables, `nix build .#monitor365 .#monitor365-server`                                                                       | Critical | M      | Bug           |
+| 3  | monitor365: clippy, nextest without e2e/bdd, `check-file-sizes.sh 500`, `docs-health-check.sh`                                                                                                                                             | Critical | M      | Quality       |
+| 4  | Re-run `scripts/ci-local.sh` on mic-monitor HEAD                                                                                                                                                                                           | High     | M      | Quality       |
+| 5  | Read the 03:00 backup: `audio.stream` rows (expect 0 before the wave) and record it                                                                                                                                                        | High     | S      | Verification  |
+| 6  | Eval the SystemNix tree (evo-x2 toplevel, clean worktree) after the watchdog, rule and config edits                                                                                                                                        | High     | S      | Verification  |
+| 7  | In the float wave: Gatus pattern `pat(*collector_cycles*)`, `MONITOR365_METRICS` plus `collector_cycles`, negative test for the new rule                                                                                                   | High     | S      | Quality       |
+| 8  | Lift the shim, set `capture_snippets = true`, update runbook "State" and the CHANGELOG entry                                                                                                                                               | Critical | S      | Decision      |
+| 9  | Review the 21 mic-monitor commits that ride the float (hotplug `b9c8a8a`, ui leaf) for behavior beyond the fix                                                                                                                             | High     | S      | Decision      |
+| 10 | Deploy when the pressure gates allow (`bash scripts/deploy-when-quiescent.sh --fire`); check profile and boot-entry anchor                                                                                                                 | Critical | L      | Deploy        |
+| 11 | Verify from outcomes: average audio_stream cycle about 10 s; journal `Captured audio stream via parecord`; `monitor365_audio_stream_capture_ok 1`; a test recording yields a `RecordingStarted` with device name, process name and snippet | Critical | S      | Verification  |
+| 12 | monitor365 docs: AGENTS.md gotcha, CHANGELOG, FEATURES; SystemNix `docs/services/monitor365.md` final state                                                                                                                                | High     | S      | Documentation |
+| 13 | Add a cloud-client test pinning that 100 KB audio events are split under the 8 MiB batch cap (task 25)                                                                                                                                     | Medium   | S      | Quality       |
+| 14 | Investigate the agent-start `Failed to bind IPC socket` error (task 30)                                                                                                                                                                    | Medium   | M      | Bug           |
+| 15 | Verify backup coverage of the pre-2026-11-09 Parquet archives (task 29)                                                                                                                                                                    | Medium   | S      | Bug           |
+| 16 | Record the actual source name in `audio.stream` events (task 28)                                                                                                                                                                           | Medium   | M      | Feature       |
+| 17 | Sandbox-equivalent capture test in monitor365's VM tests (task 18)                                                                                                                                                                         | Medium   | L      | Quality       |
+| 18 | Remove the worktree `~/.cache/micmon-fix/wt-head`; consolidate evidence from `~/.cache/micmon-verify/` and `~/.cache/micmon-fix/`; trash the watcher dumps after copying the fixtures they justify                                         | Low      | S      | Cleanup       |
+| 19 | Read the watcher's 50 later dumps: any stream that is not cava, parecord or ffmpeg becomes a fixture                                                                                                                                       | Medium   | S      | Bug           |
+| 20 | Fix the mic-monitor TODO_LIST citation of the 01:50 report to this file's name                                                                                                                                                             | Low      | S      | Documentation |
+| 21 | AGENTS.md: `trash-rm` literal-path line; nix daemon stall note once researched                                                                                                                                                             | Low      | S      | Documentation |
+| 22 | Harvest items 13 to 21 into `docs/todo/services.md` and `docs/todo/upstream.md` within the intake cap                                                                                                                                      | High     | S      | Documentation |
+| 23 | Evaluate `ffmpeg -t` as the long-capture path (task 40) and whether system-audio taps should be reported at all (task 24)                                                                                                                  | Low      | S      | Decision      |
+| 24 | Owner decision on continuous capture beyond tonight (tasks 26, 27)                                                                                                                                                                         | Medium   | M      | Decision      |
 
 ## g) Questions
 

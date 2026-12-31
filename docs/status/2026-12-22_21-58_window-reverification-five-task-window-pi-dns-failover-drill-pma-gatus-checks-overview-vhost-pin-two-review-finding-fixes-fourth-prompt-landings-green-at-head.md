@@ -9,15 +9,15 @@
 
 By citation, section a of the earlier report: the Overview vHost `/etc/hosts` pin live, the PMA and journald-staleness checks in tree with their row closed, the postfix bounce-metric row ticked with its open asks split into rows, the journald-staleness runbook corrected. Each landing was read again at HEAD `ed3d7645b` and on the host at 21:57:
 
-| Landing | Read at 21:57 | Verdict |
-| --- | --- | --- |
-| The pin in the module | `modules/nixos/services/overview.nix:139` at HEAD | green |
-| The pin on the host | `/etc/hosts` names `overview.home.lan` and `knowledge.home.lan`, four lines | green |
-| The generation | running system `n9jpv9bd…` equals the newest profile link `system-1080-link` | green |
-| The five rows of the earlier report | each title once in `TODO_LIST.md`, in the working copy and at HEAD | green |
-| The CHANGELOG words of the two pins | "live on evo-x2 since generation 1080, deployed at 17:24" twice at HEAD | green |
-| The drill's row | still `[blocked:user]` on the owner | unchanged |
-| The commits with the footer | `5fb9771c0` and `d7642fd23` | green |
+| Landing                             | Read at 21:57                                                                | Verdict   |
+| ----------------------------------- | ---------------------------------------------------------------------------- | --------- |
+| The pin in the module               | `modules/nixos/services/overview.nix:139` at HEAD                            | green     |
+| The pin on the host                 | `/etc/hosts` names `overview.home.lan` and `knowledge.home.lan`, four lines  | green     |
+| The generation                      | running system `n9jpv9bd…` equals the newest profile link `system-1080-link` | green     |
+| The five rows of the earlier report | each title once in `TODO_LIST.md`, in the working copy and at HEAD           | green     |
+| The CHANGELOG words of the two pins | "live on evo-x2 since generation 1080, deployed at 17:24" twice at HEAD      | green     |
+| The drill's row                     | still `[blocked:user]` on the owner                                          | unchanged |
+| The commits with the footer         | `5fb9771c0` and `d7642fd23`                                                  | green     |
 
 ## b) PARTIALLY DONE
 

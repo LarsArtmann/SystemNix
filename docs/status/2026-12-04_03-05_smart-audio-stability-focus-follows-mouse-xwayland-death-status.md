@@ -6,18 +6,18 @@
 
 ## 1. What happened, in order
 
-| Time | Event | Evidence |
-| ---- | ----- | -------- |
-| 21:39:49 | BloonsTD6 (Proton Experimental, XWayland via xwayland-satellite 0.8.3) started | `ps -o lstart= -p 608028` |
-| 21:43:16 → 21:43:19 | smart-audio flipped DP-1 → DP-2 inside 3 s (Helium got focus, then the game) | `journalctl --user -u smart-audio.service` |
-| 21:49–22:10 | Diagnosed: default sink = `hdmi-stereo-extra2` (LG TV SSCR2), PCM RUNNING, game focused at all three layers (niri window 29, X `_NET_ACTIVE_WINDOW` 0x4400001, `xdotool getwindowfocus`) | live probes |
-| 22:12:18 | **This session** ran `systemctl --user stop smart-audio.service` (misread "fix it somehow" as "remove it") | systemd `Stopping Smart audio routing...` |
-| 22:12–23:00 | Config edits: `smart-audio.enable = false`, masked the unit, rewrote comments/docs to say "disabled" | commits f580000e8, bdd3b2199 |
-| 23:00:21 | **niri reset xwayland-satellite's Wayland connection**; satellite panicked; Steam + BloonsTD6 died | `journalctl --user -u niri.service` |
-| ~23:10 | Reported "BloonsTD6 has closed" — wrong | my message |
-| 23:55:18 | niri respawned the satellite lazily on the next X11 connection | niri DEBUG `spawning xwayland-satellite` |
-| 00:1x–01:5x | Owner correction → reverted the disable, unmasked, rewrote the daemon (settle + cooldown + no-op skip), fixed `focus-follows-mouse.enable`, installed interim drop-in | commits 2c3d5efd1, 416b22684, 36686cb18 |
-| 03:05 | Daemon active, NRestarts=0, 0 switches in 70 min, default sink TV at 0.88 | `systemctl --user show` |
+| Time                | Event                                                                                                                                                                                    | Evidence                                   |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 21:39:49            | BloonsTD6 (Proton Experimental, XWayland via xwayland-satellite 0.8.3) started                                                                                                           | `ps -o lstart= -p 608028`                  |
+| 21:43:16 → 21:43:19 | smart-audio flipped DP-1 → DP-2 inside 3 s (Helium got focus, then the game)                                                                                                             | `journalctl --user -u smart-audio.service` |
+| 21:49–22:10         | Diagnosed: default sink = `hdmi-stereo-extra2` (LG TV SSCR2), PCM RUNNING, game focused at all three layers (niri window 29, X `_NET_ACTIVE_WINDOW` 0x4400001, `xdotool getwindowfocus`) | live probes                                |
+| 22:12:18            | **This session** ran `systemctl --user stop smart-audio.service` (misread "fix it somehow" as "remove it")                                                                               | systemd `Stopping Smart audio routing...`  |
+| 22:12–23:00         | Config edits: `smart-audio.enable = false`, masked the unit, rewrote comments/docs to say "disabled"                                                                                     | commits f580000e8, bdd3b2199               |
+| 23:00:21            | **niri reset xwayland-satellite's Wayland connection**; satellite panicked; Steam + BloonsTD6 died                                                                                       | `journalctl --user -u niri.service`        |
+| ~23:10              | Reported "BloonsTD6 has closed" — wrong                                                                                                                                                  | my message                                 |
+| 23:55:18            | niri respawned the satellite lazily on the next X11 connection                                                                                                                           | niri DEBUG `spawning xwayland-satellite`   |
+| 00:1x–01:5x         | Owner correction → reverted the disable, unmasked, rewrote the daemon (settle + cooldown + no-op skip), fixed `focus-follows-mouse.enable`, installed interim drop-in                    | commits 2c3d5efd1, 416b22684, 36686cb18    |
+| 03:05               | Daemon active, NRestarts=0, 0 switches in 70 min, default sink TV at 0.88                                                                                                                | `systemctl --user show`                    |
 
 ## 2. Root causes found
 

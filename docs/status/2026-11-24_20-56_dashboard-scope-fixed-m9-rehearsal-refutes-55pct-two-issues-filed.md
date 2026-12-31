@@ -3,11 +3,11 @@
 Session window: 2026-11-24 ~20:10 → 20:56 CET (continuation of the 15-47 report; the earlier window is `docs/status/2026-11-24_15-47_dashboard-scope-split-brain-and-nine-user-decision.md`).
 Host `evo-x2`. Working repos: SystemNix, browser-history, cqrs-htmx (read-only there).
 
-| repo | HEAD at report time | what this session did |
-| --- | --- | --- |
-| SystemNix | `ae5cde5c1` (+ a foreign `hermes.nix` edit left dirty by a sibling session) | queue + library rows, upstream annotation, status-report corrections |
-| browser-history | `bba3081` (daemon-committed my four file groups) | `api/dashboard.go` fix, new regression test, oracle script, merge runbook, draft bodies |
-| cqrs-htmx | `32b5cf12` + sibling dirt | one new P1 TODO row (release train), hygiene gate green |
+| repo            | HEAD at report time                                                         | what this session did                                                                   |
+| --------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| SystemNix       | `ae5cde5c1` (+ a foreign `hermes.nix` edit left dirty by a sibling session) | queue + library rows, upstream annotation, status-report corrections                    |
+| browser-history | `bba3081` (daemon-committed my four file groups)                            | `api/dashboard.go` fix, new regression test, oracle script, merge runbook, draft bodies |
+| cqrs-htmx       | `32b5cf12` + sibling dirt                                                   | one new P1 TODO row (release train), hygiene gate green                                 |
 
 No prod writes. No service restarts. No deploys. No pushes. DB work was read-only against the live file plus `.backup` copies under `~/.cache/bh-verify/`.
 
@@ -15,7 +15,7 @@ No prod writes. No service restarts. No deploys. No pushes. DB work was read-onl
 
 ## 0. The answer in one paragraph
 
-I turned the owner's question ("how can the scope change the scores but not the visits?") into a filed bug, a landed fix, and a test that would have caught it — **browser-history#28** (`?scope=all` kept the personal visit total and visit list while every other counter and the headline score unscoped; fixed by taking the filter's user from the scoped context, `api/dashboard.go:379`). Then I tried to close the *other* half (the stale anonymous buckets) by actually running the documented remedy on a copy, and it **refuted my own report's prediction**: `claim-orphaned` converges the scopes but count-adds the derived `domains` aggregate, so the headline score moves 54.72% → **43.65%** (not ~55%) and per-domain counters triple (`www.youtube.com` 334 → 1,878). That is filed as **browser-history#29**. Net: the scope defect is closed in code, the data defect is now correctly understood and blocked on a missing rebuild path rather than on a stop-window alone.
+I turned the owner's question ("how can the scope change the scores but not the visits?") into a filed bug, a landed fix, and a test that would have caught it — **browser-history#28** (`?scope=all` kept the personal visit total and visit list while every other counter and the headline score unscoped; fixed by taking the filter's user from the scoped context, `api/dashboard.go:379`). Then I tried to close the _other_ half (the stale anonymous buckets) by actually running the documented remedy on a copy, and it **refuted my own report's prediction**: `claim-orphaned` converges the scopes but count-adds the derived `domains` aggregate, so the headline score moves 54.72% → **43.65%** (not ~55%) and per-domain counters triple (`www.youtube.com` 334 → 1,878). That is filed as **browser-history#29**. Net: the scope defect is closed in code, the data defect is now correctly understood and blocked on a missing rebuild path rather than on a stop-window alone.
 
 ---
 
@@ -31,7 +31,7 @@ I turned the owner's question ("how can the scope change the scores but not the 
 7. **Promoted the oracle into the repo.** `scripts/dashboard-scope-oracle.sh` (committed `b1ce2d8`): reproduces every dashboard card from SQL per scope from a DB path argument, prints the user buckets, and warns when anonymous `domains` rows exist. Verified against `~/.cache/bh-verify/live-copy.sqlite` — it reproduces the pre-claim state exactly (6,943 / 167 / 335 / 100 / 56 / 54.72% vs 6,943 / 301 / 750 / 225 / 114 / 31.81%).
 8. **Built the server from HEAD** (the morning's three build failures are gone now that `go.work` reads 1.27.3) and ran the M9 **dry run** on the copy: 138,805 events scanned / **135,035 rewritten**, sessions 415, domains 240, search 125, downloads 58, bookmarks 7, omnibox 2, form_history 20, permissions 5 — identical to the 2026-10-15 rehearsal.
 9. **Ran the M9 rehearsal to completion on a throwaway copy.** Scopes converge (All == Personal: 6,943 / 301 / 750 / 136 / 58); re-run is an idempotent no-op (all zeros); domain counters triple; score 43.65%. Measured the source-of-truth comparison too (`visits` rows per domain), which is what proved the counters are not reconcilable by addition.
-10. **Corrected my own record.** The 15-47 report's "166 + 162 + 78 = 406" partition added *rows* while `CountDomains` is `COUNT(DISTINCT domain)`; the true split is **171 + 134 = 305**. Report annotated, queue row and library row rewritten with the corrected arithmetic, both now `[blocked:push]` with the fix reference.
+10. **Corrected my own record.** The 15-47 report's "166 + 162 + 78 = 406" partition added _rows_ while `CountDomains` is `COUNT(DISTINCT domain)`; the true split is **171 + 134 = 305**. Report annotated, queue row and library row rewritten with the corrected arithmetic, both now `[blocked:push]` with the fix reference.
 11. **Converged every surface that carried the stale story:** SystemNix `TODO_LIST.md:450` and `docs/todo/services.md:13` (both rewritten), `docs/todo/services.md:14` (claim-orphaned row now carries the rehearsal numbers and the owner-order warning), `docs/todo/upstream.md:13` (`MergeUsers` is no longer "nothing shipped upstream" — it is in-tree and unshippable until the train), browser-history `docs/runbooks/merge-duplicate-users.md` (decision of record + step 7 marked DEFERRED), browser-history `TODO_LIST.md:153` (M9 row now names the blocked domains leg), SystemNix `docs/services/browser-history.md` (stale `database has 5 users` example → `reads 9 live 2026-11-24`; plus a live-read recipe correction).
 12. **Added the missing cqrs-htmx row.** The wave landed M08–M25 but `TODO_LIST.md` had no row saying "run the train, then this is consumable" — now the top P1 row names the sequence, the by-construction red gates, and the #46/#47 closure. `nix run .#check-todo-hygiene` → `clean (TOTAL rows=135 dead=0 violations=0 preamble=570)`.
 13. **SystemNix todo gate green** after every edit: `OK: TODO queue/library structure clean` (the 99 unharvested-report WARNs are the pre-existing fleet condition, not from this run).
@@ -41,7 +41,7 @@ I turned the owner's question ("how can the scope change the scores but not the 
 ## b) PARTIALLY DONE
 
 1. **Issue #28's "in the working tree, unpushed" sentence is now half-stale.** The auto-commit daemon committed `dashboard.go` + the test six minutes after filing, so the body says "working tree" where the code is now committed-but-unpushed. The claim stays true (nothing is pushed); the wording is now softer than reality.
-2. **Two-scope rendering under a *genuinely* multi-user database is verified only at body level.** Today's prod DB has one `visits` bucket, so the pre-fix bug was invisible in the visit table; my test creates a real second user, but only in the fixture DB. No end-to-end proof exists against a two-user production-like snapshot (none exists to test against).
+2. **Two-scope rendering under a _genuinely_ multi-user database is verified only at body level.** Today's prod DB has one `visits` bucket, so the pre-fix bug was invisible in the visit table; my test creates a real second user, but only in the fixture DB. No end-to-end proof exists against a two-user production-like snapshot (none exists to test against).
 3. **The oracle script is a tool, not a gate.** It reproduces the cards, but nothing runs it in CI and it has no selftest — a change in `CountDomains` semantics would not fail anything.
 4. **The `domains.visit_count` semantics are now understood but undocumented in the repo.** I inferred "one increment per new visit event" from `projection/visit_projection.go:227-240`; the card, the CLI merge and the score all depend on that meaning and no doc states it.
 5. **`docs/services/browser-history.md`'s pool-backup section is corrected but not restructured.** I appended the 2026-11-24 live-read recipe; the older "use an OLDER backup (Oct ≤23)" advice still sits there as if it were the primary path.
@@ -63,7 +63,7 @@ I turned the owner's question ("how can the scope change the scores but not the 
 
 ## d) TOTALLY FUCKED UP (honest ledger)
 
-1. **I ran the built server binary with no subcommand.** `./bh-server` (no args) starts the server; it created `~/.cache/bh-verify/browser-history.db` (380 KB) and then failed to bind `:8080` and shut down cleanly after the 60 s timeout. No prod effect, no port held, no state touched — but it is exactly the "never execute the server binary to probe" class I had written into the service doc *in the same session*, minutes earlier. The correct probe was `grep os.Args cmd/browser-history-server/main.go`, which I then used.
+1. **I ran the built server binary with no subcommand.** `./bh-server` (no args) starts the server; it created `~/.cache/bh-verify/browser-history.db` (380 KB) and then failed to bind `:8080` and shut down cleanly after the 60 s timeout. No prod effect, no port held, no state touched — but it is exactly the "never execute the server binary to probe" class I had written into the service doc _in the same session_, minutes earlier. The correct probe was `grep os.Args cmd/browser-history-server/main.go`, which I then used.
 2. **My previous report shipped an unverified number.** "Unique domains 166 → 406, partition 166 + 162 + 78" mixed row counts with a `COUNT(DISTINCT domain)` card. The owner read that table; I had to retract it tonight. This is the AGENTS.md quote-scrutiny rule violated in its exact shape: I quoted a number from a pipeline it never ran through.
 3. **I predicted "score back to ~55%" and it was wrong.** The prediction was in two SystemNix surfaces and one browser-history row before the rehearsal. Measured answer: 43.65%. Had I not actually run the procedure on a copy, the owner would have applied `claim-orphaned` to production expecting 55% and found 44% plus tripled domain counters — a self-inflicted "the fix made it worse" incident.
 4. **I wrote a broken shell script twice.** `group_concat(user_id || "=" || n, ", ")` failed twice on this shell's SQLite (double quotes are identifiers): first on `"="`, then on `", "`. Fixed by switching to `printf('%s=%s', …)` inside a double-quoted bash string. Two wasted iterations that a single `sqlite3 ':memory:' "select 1||'='||2"` probe would have avoided.
@@ -86,6 +86,7 @@ I turned the owner's question ("how can the scope change the scores but not the 
 ## f) UP TO 50 THINGS WE SHOULD GET DONE NEXT
 
 **Immediate (close the loop on tonight's work)**
+
 1. Add a browser-history `CHANGELOG.md` `[Unreleased] → Fixed` entry for the `?scope=all` fix (one paragraph, issue #28).
 2. Re-read #28's body and decide whether to soften "in the working tree" now that `99a3fa9` committed it (the banner's review box is still unchecked, so an edit is legitimate).
 3. Decide the M9 order (see g.2) and, whichever way it goes, rewrite the `~55%` expectation in every remaining doc that still implies it. Four surfaces were updated before this report; the fifth — the "stop-window CLI recipe" bullet in `docs/services/browser-history.md` — was FIXED ON SIGHT while writing it (it now carries the 43.65%/tripled-counter warning). Re-grep for the figure once #29 lands, because the 55% baseline itself changes with the rebuild.
@@ -146,7 +147,7 @@ I turned the owner's question ("how can the scope change the scores but not the 
 44. Add the two issue URLs to the 15-47 report's harvest disposition block (I annotated the report but not its harvest list).
 45. Verify that the `scopeUser` change did not alter the `?search=` path's page count (full suite green, but no dedicated test).
 46. Confirm the `qmd`/docs tooling indexes the new status file (out of scope tonight).
-47. Consider whether `?scope=all` should also unscope the *sessions* table rendering (it already does; note it in the UI copy).
+47. Consider whether `?scope=all` should also unscope the _sessions_ table rendering (it already does; note it in the UI copy).
 48. Consider a UI hint on the dashboard naming the scope of each card ("personal" vs "all users") — that would have made the original bug self-evident.
 49. If #29's rebuild lands, re-baseline the productivity-score expectations in any doc that quotes 55%/32%.
 50. Archive the 15-47 report once its two political items (the decision of record, this correction) have landed in the library rows — it is now fully harvested.
@@ -163,20 +164,20 @@ I turned the owner's question ("how can the scope change the scores but not the 
 
 ## Harvest disposition (self-harvested at authoring time)
 
-| §f item | landed where |
-| --- | --- |
-| 1, 2 (CHANGELOG, #28 wording) | **not harvested** — 2–4 line edits in another repo, deliberately deferred to the owner's go-ahead after this report |
-| 3, 4, 5 (M9 order, compact rehearsal, oracle gate) | folded into `docs/todo/services.md:14` (already annotated with the rehearsal + #29) and #29's body ("To verify") |
-| 6, 7, 8, 9 (rebuild, flags, semantics, weighting) | #29 body, asks 1–2 + out-of-scope section |
-| 10, 11, 12 (scope tests) | #28 body, `## To verify` + this report's b.2 |
-| 13 (`searchQuery` override) | this report §f.13; not queued (needs a correctness judgement first) |
-| 14–18 (cqrs train, adminui) | cqrs-htmx `TODO_LIST.md` P1 row (added tonight) |
-| 19–21 (consumer merge) | SystemNix `docs/todo/upstream.md:13` annotation + `docs/todo/services.md:13` |
-| 22, 23, 24 (SystemNix records) | `docs/todo/services.md` rows already rewritten; 22 is the standing fleet WARN, 24 noted here |
-| 25 (`docs/services` split) | not queued — cosmetic, no owner decision needed |
-| 26–30 (process, cleanup) | 29/30 are cache hygiene (see d.1); 26 is a doctrine suggestion for AGENTS.md, not a row |
-| 31–38 (watch-items) | 31 folded into `docs/todo/services.md:14`; 33–35 belong to the merge/claim window checklist (already in the runbook) |
-| 39–50 (optional) | not queued — no evidence they are needed yet |
+| §f item                                            | landed where                                                                                                         |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1, 2 (CHANGELOG, #28 wording)                      | **not harvested** — 2–4 line edits in another repo, deliberately deferred to the owner's go-ahead after this report  |
+| 3, 4, 5 (M9 order, compact rehearsal, oracle gate) | folded into `docs/todo/services.md:14` (already annotated with the rehearsal + #29) and #29's body ("To verify")     |
+| 6, 7, 8, 9 (rebuild, flags, semantics, weighting)  | #29 body, asks 1–2 + out-of-scope section                                                                            |
+| 10, 11, 12 (scope tests)                           | #28 body, `## To verify` + this report's b.2                                                                         |
+| 13 (`searchQuery` override)                        | this report §f.13; not queued (needs a correctness judgement first)                                                  |
+| 14–18 (cqrs train, adminui)                        | cqrs-htmx `TODO_LIST.md` P1 row (added tonight)                                                                      |
+| 19–21 (consumer merge)                             | SystemNix `docs/todo/upstream.md:13` annotation + `docs/todo/services.md:13`                                         |
+| 22, 23, 24 (SystemNix records)                     | `docs/todo/services.md` rows already rewritten; 22 is the standing fleet WARN, 24 noted here                         |
+| 25 (`docs/services` split)                         | not queued — cosmetic, no owner decision needed                                                                      |
+| 26–30 (process, cleanup)                           | 29/30 are cache hygiene (see d.1); 26 is a doctrine suggestion for AGENTS.md, not a row                              |
+| 31–38 (watch-items)                                | 31 folded into `docs/todo/services.md:14`; 33–35 belong to the merge/claim window checklist (already in the runbook) |
+| 39–50 (optional)                                   | not queued — no evidence they are needed yet                                                                         |
 
 ## Session receipts
 

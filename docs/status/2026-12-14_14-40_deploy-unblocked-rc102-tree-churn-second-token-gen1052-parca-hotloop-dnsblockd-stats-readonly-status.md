@@ -54,7 +54,7 @@
 Nothing destroyed, nothing deployed unverified, no secret exposed. The honest missteps:
 
 1. **d1 — quoted "2 smoke FAILs" from the truncated job tail before reading the whole log**; the full 04:48 smoke had **6 FAIL lines** (llama-chat loaded-at-rest, four bank-sync legs, polkit). Corrected after reading the log; all six were re-probed (a7).
-2. **d2 — a false "MISMATCH" on the anchor check** at 14:35: I compared single-hop `readlink` outputs (`/nix/var/nix/profiles/system` → the *relative* `system-1052-link`). `readlink -f` on both proves ANCHORED. Same-minute correction; worth remembering that the profile link is two hops.
+2. **d2 — a false "MISMATCH" on the anchor check** at 14:35: I compared single-hop `readlink` outputs (`/nix/var/nix/profiles/system` → the _relative_ `system-1052-link`). `readlink -f` on both proves ANCHORED. Same-minute correction; worth remembering that the profile link is two hops.
 3. **d3 — the first watcher arming (03:14) did not consult the trip-window file**, so it necessarily ended in an rc=12 refusal. A one-line pre-check (now in the chain script) would have saved ~35 minutes of wall clock.
 4. **d4 — the 04:19 fire ran with `DEPLOY_FORCE_PRESSURE=2` while the entry gate read a fresh 36.67 % burst.** The owner ordered it and the box held; still, the freeze-#40 doctrine exists because a forced switch under pressure once died 9 minutes later. The disciplined form is "fire inside a quiet window", which had not been re-proven at 04:19.
 
@@ -138,17 +138,17 @@ Harvest status: **deliberately NOT harvested** into `TODO_LIST.md` / the domain 
 
 ## Evidence index
 
-| Fact | Command / source |
-| --- | --- |
-| Pasted failure class | `store path … contents have changed` (rc=102) in the owner's paste; `git status --porcelain` = 241→244 entries |
-| Prior deploy was green | `/var/log/systemnix-deploys/2026-12-13_23-46-20.log` tail: `deploy exited code=0 … 01:33:36 after 6436s` |
-| Storm at start | `head -1 /proc/pressure/io` → `some avg10=87.61 avg60=91.81 avg300=91.62` |
-| Guard trips | `journalctl -u memory-emergency-guard` trips #16272–#16289 (03:04:38 – 03:40:51); trip #16287 SIGSTOPped a nix-daemon worker (pgid 881886, D 2/8) |
-| Daemon saturation | `journalctl -u projects-management-automation` → 467 `batch queue full` lines 03:14–03:28 |
-| First fire refused | `/var/log/systemnix-deploys/2026-12-14_03-48-34.log`: guard trip-recency gate ✗ (469s), `deploy exited code=12 … after 2s` |
-| Successful deploy | `/var/log/systemnix-deploys/2026-12-14_04-17-57.log`: `deploy exited code=0 at 04:48:26 after 1829s`; anchor self-repair; `✓ Boot-entry anchored` |
-| Generation | `readlink /run/current-system` = `n16dy3…`; `system-1052-link` (10:36:04) → same; `readlink -f` comparison = ANCHORED |
-| Smoke FAILs (04:48) | llama-chat loaded-at-rest; bank-sync ×4; polkit unowned — all re-probed (bank-sync syncing 14:21:43; `polkit_agent_slot_owned 1`) |
-| parca hotloop | `journalctl -u prometheus-node-exporter` → `failed to collect textfile data … parca.prom: permission denied` (1354 lines/min); `ls -l` = `-rw------- parca:parca`; fix `8de974e64` |
-| dnsblockd readonly | `journalctl -u dnsblockd` first `readonly database (8)` `Dec 06 19:42:13`, 18,263 by 14:25; `ls -l /var/lib/dnsblockd/`; `lsattr` (no `i`); root + `nsenter -t 2745925 -m` r+b probes green; stop error `Stats snapshot shutdown failed …` → exit 1 |
-| Morning attempts (other sessions) | 06:58 rc=12; 09:00 rc=3; 09:23 rc=3; 09:53 rc=1; 10:21 rc=3 (smoke 202 PASS / 13 FAIL; dnsblockd exit 1 at 10:37:04; service-health-check `FAILED: dnsblockd.service` 10:31:57) |
+| Fact                              | Command / source                                                                                                                                                                                                                                    |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pasted failure class              | `store path … contents have changed` (rc=102) in the owner's paste; `git status --porcelain` = 241→244 entries                                                                                                                                      |
+| Prior deploy was green            | `/var/log/systemnix-deploys/2026-12-13_23-46-20.log` tail: `deploy exited code=0 … 01:33:36 after 6436s`                                                                                                                                            |
+| Storm at start                    | `head -1 /proc/pressure/io` → `some avg10=87.61 avg60=91.81 avg300=91.62`                                                                                                                                                                           |
+| Guard trips                       | `journalctl -u memory-emergency-guard` trips #16272–#16289 (03:04:38 – 03:40:51); trip #16287 SIGSTOPped a nix-daemon worker (pgid 881886, D 2/8)                                                                                                   |
+| Daemon saturation                 | `journalctl -u projects-management-automation` → 467 `batch queue full` lines 03:14–03:28                                                                                                                                                           |
+| First fire refused                | `/var/log/systemnix-deploys/2026-12-14_03-48-34.log`: guard trip-recency gate ✗ (469s), `deploy exited code=12 … after 2s`                                                                                                                          |
+| Successful deploy                 | `/var/log/systemnix-deploys/2026-12-14_04-17-57.log`: `deploy exited code=0 at 04:48:26 after 1829s`; anchor self-repair; `✓ Boot-entry anchored`                                                                                                   |
+| Generation                        | `readlink /run/current-system` = `n16dy3…`; `system-1052-link` (10:36:04) → same; `readlink -f` comparison = ANCHORED                                                                                                                               |
+| Smoke FAILs (04:48)               | llama-chat loaded-at-rest; bank-sync ×4; polkit unowned — all re-probed (bank-sync syncing 14:21:43; `polkit_agent_slot_owned 1`)                                                                                                                   |
+| parca hotloop                     | `journalctl -u prometheus-node-exporter` → `failed to collect textfile data … parca.prom: permission denied` (1354 lines/min); `ls -l` = `-rw------- parca:parca`; fix `8de974e64`                                                                  |
+| dnsblockd readonly                | `journalctl -u dnsblockd` first `readonly database (8)` `Dec 06 19:42:13`, 18,263 by 14:25; `ls -l /var/lib/dnsblockd/`; `lsattr` (no `i`); root + `nsenter -t 2745925 -m` r+b probes green; stop error `Stats snapshot shutdown failed …` → exit 1 |
+| Morning attempts (other sessions) | 06:58 rc=12; 09:00 rc=3; 09:23 rc=3; 09:53 rc=1; 10:21 rc=3 (smoke 202 PASS / 13 FAIL; dnsblockd exit 1 at 10:37:04; service-health-check `FAILED: dnsblockd.service` 10:31:57)                                                                     |

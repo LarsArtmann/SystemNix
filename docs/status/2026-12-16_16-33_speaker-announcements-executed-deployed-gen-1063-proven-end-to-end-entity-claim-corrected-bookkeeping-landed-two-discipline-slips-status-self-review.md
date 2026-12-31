@@ -18,6 +18,7 @@
 ## 3. Status
 
 ### a) FULLY DONE
+
 - Deploy from a clean worktree with the force-pressure precedent, anchored (§1), log read only after `deploy exited code=0`.
 - Live verification, every leg: one advertised voice; voiceless synthesis (probe, `tts_get_url`, UI-exact `play_media`); `alan-low` fast clean error; speaker fetches 200 ×2; quiet announce procedure (read volume → set 0.08 → announce → restore 0.45 from the recorder's last known); zero download attempts in the piper journal; no coordinator errors after 10:20; HA template render PASS in the battery.
 - The §1.4a correction, with the recorder query that proves it (schema 31+ shape: `states_meta.entity_id` join, `time_fired_ts` float).
@@ -25,18 +26,21 @@
 - Cleanup: deploy worktree removed, scratch sandbox server verified dead (port 59123 empty), evidence kept under `~/.cache/tts-fix/` (probe-live.py, announce-test.sh, sandbox logs, pristine/patched sources — cited from the report).
 
 ### b) PARTIALLY DONE
+
 - **The quiet part of the quiet test is unproven.** The clip fetch is proven (Caddy 200), but the 0.08 volume was set while the Cast device reported state "off" with `volume_level: null`; whether the device actually applied 0.08 to the playback is not evidenced, and the restore to 0.45 happened ~10 s after firing — the second (UI-path) announcement ran at 0.45, louder than the quiet procedure intends. Loudness proof would need the device awake (volume attribute readable) before the announce.
 - **The report's §4 list (50 next items) is now half-stale** — items 1-15 (the deploy-critical path) are done or moot after this execution; the report got the deploy-outcome update and the corrections but not a §4 rewrite. The durable follow-ups live in the TODO rows instead.
 - **The UI's voice-dropdown rendering** is unverified (the house UI-proof would be a DevTools screenshot): irrelevant to function (the resolution works without the dropdown), cosmetic only.
 - **Gatus speech checks post-deploy** were not re-read explicitly by me (green all morning, server healthier now, battery green) — the monitoring TODO row proposes the protocol probe that would make this check meaningful anyway.
 
 ### c) NOT STARTED
+
 - Filing the wyoming-piper upstream issue (verify-before-filing + github-voice gates noted in the row; owner-gated).
 - The owner's voice preference (asked at 13:34, unanswered; `cori-high` kept as the documented default).
 - Anything about the 5 baseline battery FAILs (other sessions'/owner scope — listed in §1; the llama-chat-at-rest one is the freeze-seed class and the most dangerous).
 - The pre-existing `producer | grep -q` pipeline survey (109-line survey, open row untouched — my session added none of that class; the runbook's pre-vacuum §15 story remains the canonical example).
 
 ### d) TOTALLY FUCKED UP
+
 1. **Chased a misread for six probes and one unnecessary HA restart.** The "entity degraded, needs coordinator refresh" premise from my own morning report drove: an entity re-read, an HA restart (14:45, unneeded — the coordinator had already healed at 10:20), `ss` checks, two config-entry API reads, two blind reload attempts (REST 405, service call `[]`), and only THEN the recorder history query that showed the entity was never rich. The right order was: query the entity's history FIRST (one command), mutate never. The restart was harmless but was a mutation justified by a claim I never verified on its own surface.
 2. **The daemon-pause lease was planned and then skipped.** I wrote in the morning plan: "commit MY paths only … daemon-pause lease + PATHSPEC". Then I edited shared docs and let the auto-commit daemon sweep every one of them into footerless `chore: auto-commit` messages: CHANGELOG `129dd587a`, runbook+README+monitoring `9145f426f`, TODO_LIST `2bfea18d0`, AGENTS+3 foreign files `57d6b2b7f`, and my report's format fix rode another session's `signoz.md` edit in `b1926e1cf`. Content is intact and the text self-attributes, but the commits are unattributable heuristic messages — the same slip class as the morning's `1e37c6942` sweep, repeated with the protection documented and in reach.
 3. **Three failed recorder queries before reading the schema** (`sm.sensor_id`, `sm.meta_entity_id`, then `.schema states_meta` → `entity_id`) — the runbook (and my own report) already documents the schema-31 shape. One `.schema` first would have made it one query.
@@ -46,6 +50,7 @@
 7. The second UI-path announcement played at 0.45 — after restoring the volume, I fired the UI-path test without re-quieting the speaker. The owner's speaker said a test sentence louder than the quiet procedure intends. Brief, own device, but sloppy sequencing.
 
 ### e) WHAT WE SHOULD IMPROVE
+
 - **Verify a degradation/corruption claim against its surface's own history before mutating anything** (recorder DB for HA entities, journal for units) — the morning report's claims are hypotheses, not facts, when carried into the afternoon.
 - **The daemon-pause lease belongs in the bookkeeping step itself**, not the plan: create `.tq/daemon-pause`, stage exactly my paths, commit with PATHSPEC, remove the marker, in one command — or accept the sweep consciously and say so.
 - **Read the integration's source before blind API calls** — one source read answered what three API guesses didn't.
@@ -56,6 +61,7 @@
 ## 4. Up to 50 things to get done next (prioritized; items 1-2 are mine-open, 3-8 the box's real reds, then the follow-ups)
 
 **This feature's residue:**
+
 1. File the wyoming-piper upstream issue (row queued; re-read 2.5.4 source for shipped fixes first; github-voice for the text) — or close the row as owner-declined.
 2. Owner picks the voice (Q1); if not `cori-high`, extend `piperVoices` + flip `announcements.voice`, re-gate, deploy.
 3. A protocol-level Gatus probe for wyoming-piper (`Describe` round trip asserting the provisioned voice list; fast `VoiceNotFoundError` = healthy) — the queued monitoring row; make the check real instead of green-through-backlog.

@@ -9,16 +9,16 @@ Session scope: three owner asks about pim-sync — "what is wrong with it", "doe
 
 ## a) Fully done
 
-| # | Item | Evidence |
-|---|------|----------|
-| 1 | Live failure of `pim-sync.service` read and attributed to two independent errors (below) | journal captured to `~/.cache/pim/diag/journal-{since-1129,today}.log` (21,242 and 3,490 lines); `systemctl status` |
-| 2 | Stale "no HTTP surface" registry entry replaced: vHost `pimsync`, tile, Gatus check on `/login`, port `pim-sync-ui` | `modules/nixos/services/pim-sync.nix`, commit `f07699c37` |
-| 3 | DNS name `pimsync` added to the cross-host list | `platforms/common/dns-local.nix`, same commit |
-| 4 | Dashboard bind moved to `127.0.0.1:8111` (Caddy proxies `localhost:<port>`; the upstream option takes one address) | `platforms/nixos/system/configuration.nix`, same commit |
-| 5 | Dead ordering behind `netbird-evox2.service` removed from the ui unit; comments in `lib/ports.nix`, wrapper header and `configuration.nix` corrected | same commit (5 files) |
-| 6 | Runbook `docs/services/pim-sync.md` updated (dashboard paragraph and State line) | same commit |
-| 7 | Toplevel eval of evo-x2 rc=0 in a frozen worktree at `9e92ecc93` (all eval audits green, tile-coverage included); rendered ui `ExecStart`, vHost, tile, check URL and icon presence read back and matching | section b.4 |
-| 8 | Generated service matrix regenerated; CHANGELOG entry written | swept into `60d6225ee` by another session's commit |
+| # | Item                                                                                                                                                                                                       | Evidence                                                                                                            |
+| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1 | Live failure of `pim-sync.service` read and attributed to two independent errors (below)                                                                                                                   | journal captured to `~/.cache/pim/diag/journal-{since-1129,today}.log` (21,242 and 3,490 lines); `systemctl status` |
+| 2 | Stale "no HTTP surface" registry entry replaced: vHost `pimsync`, tile, Gatus check on `/login`, port `pim-sync-ui`                                                                                        | `modules/nixos/services/pim-sync.nix`, commit `f07699c37`                                                           |
+| 3 | DNS name `pimsync` added to the cross-host list                                                                                                                                                            | `platforms/common/dns-local.nix`, same commit                                                                       |
+| 4 | Dashboard bind moved to `127.0.0.1:8111` (Caddy proxies `localhost:<port>`; the upstream option takes one address)                                                                                         | `platforms/nixos/system/configuration.nix`, same commit                                                             |
+| 5 | Dead ordering behind `netbird-evox2.service` removed from the ui unit; comments in `lib/ports.nix`, wrapper header and `configuration.nix` corrected                                                       | same commit (5 files)                                                                                               |
+| 6 | Runbook `docs/services/pim-sync.md` updated (dashboard paragraph and State line)                                                                                                                           | same commit                                                                                                         |
+| 7 | Toplevel eval of evo-x2 rc=0 in a frozen worktree at `9e92ecc93` (all eval audits green, tile-coverage included); rendered ui `ExecStart`, vHost, tile, check URL and icon presence read back and matching | section b.4                                                                                                         |
+| 8 | Generated service matrix regenerated; CHANGELOG entry written                                                                                                                                              | swept into `60d6225ee` by another session's commit                                                                  |
 
 ## b) Partially done
 
@@ -46,10 +46,10 @@ Session scope: three owner asks about pim-sync — "what is wrong with it", "doe
 
 `pim-sync.service` fails every timer run since 2026-11-29 13:46 with exit 1 and triggers OnFailure each time (a Discord alert every ~5 minutes). It is dry-run (`live = false`); no contact or calendar can change.
 
-| Leg | Error | Code site at the deployed rev `264da6d` | State |
-|-----|-------|------------------------------------------|-------|
-| contacts-out, both accounts | `PROPFIND /dav/card/: status 403` during discovery | `internal/carddav/discovery.go` `Discover`: Depth-0 PROPFIND for `current-user-principal` on the DAV root, no fallback | Runbook records PROPFIND 200 on `/dav/card/bot.pim-sync%40larsartmann.cloud/` (2026-11-18); inference: Stalwart refuses the root to a non-admin account. Not confirmed live. |
-| contacts-in, both accounts | `people api 400: Request contains an invalid argument` | `internal/gcontacts/client.go`: `GET people/me/connections?personFields=names,emailAddresses,organizations,phoneNumbers,metadata&pageSize=200&requestSyncToken=true` | Cause not found. Unchanged request shape at upstream HEAD as far as I read. |
+| Leg                         | Error                                                  | Code site at the deployed rev `264da6d`                                                                                                                              | State                                                                                                                                                                        |
+| --------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| contacts-out, both accounts | `PROPFIND /dav/card/: status 403` during discovery     | `internal/carddav/discovery.go` `Discover`: Depth-0 PROPFIND for `current-user-principal` on the DAV root, no fallback                                               | Runbook records PROPFIND 200 on `/dav/card/bot.pim-sync%40larsartmann.cloud/` (2026-11-18); inference: Stalwart refuses the root to a non-admin account. Not confirmed live. |
+| contacts-in, both accounts  | `people api 400: Request contains an invalid argument` | `internal/gcontacts/client.go`: `GET people/me/connections?personFields=names,emailAddresses,organizations,phoneNumbers,metadata&pageSize=200&requestSyncToken=true` | Cause not found. Unchanged request shape at upstream HEAD as far as I read.                                                                                                  |
 
 - The journal's `IN : google sync (incremental): … errors=0` lines are summaries of an empty report for a leg that already failed. They read as success and are not.
 - Upstream moved on: deployed `264da6d`, lock `dc0d5b2b` (44 commits later), upstream HEAD `3584889` (14 more). The discovery code is unchanged at upstream HEAD (`internal/davwire/collection.go`), so a lock float alone will not fix the 403. Nothing in the upstream tree mentions either error (grep over `HEAD`).

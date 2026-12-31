@@ -4,15 +4,15 @@
 
 ## a. What changed this session
 
-| Area | Before | Now |
-| ---- | ------ | --- |
-| VM test `checks.x86_64-linux.kdump-capture-boot` | 0 of 19 green | green: run 25, 22:09 CET, rc 0, all 12 subtests |
-| `kdump-save` | single attempt for every read | journal copy behind `journalctl --sync` with a bounded retry (6); pstore archive copied to `<dump>/pstore/` with a bounded retry (6); then `sync`, `reboot -f` |
-| Ordering | after `systemd-remount-fs`, `systemd-journald`, `systemd-pstore` | same, now also an eval assertion (`after` and `wants`) with negative-test leg `save-races-pstore` |
-| Triage tools | in worktree `wt-triage` | ported: `crash-triage.sh`, `boot-evidence-pull.sh`, `scripts/lib/pstore-records.sh`, selftests green, shellcheck clean |
-| Gates | staged | ported: pre-reboot §12, post-deploy §26 |
-| Evidence pulls | missing | `docs/status/tasks/2026-12-03_19-37_boot-9fa2b09d-evidence-pull.md`, `…_19-38_boot-d9dee340-evidence-pull.md` |
-| Records | stale | runbook, CHANGELOG, AGENTS.md sentence, `docs/agents/stability.md`, TODO rows 557/559/569 + queue mirror, annotations on the 07-19 and 12-07 reports |
+| Area                                             | Before                                                           | Now                                                                                                                                                            |
+| ------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VM test `checks.x86_64-linux.kdump-capture-boot` | 0 of 19 green                                                    | green: run 25, 22:09 CET, rc 0, all 12 subtests                                                                                                                |
+| `kdump-save`                                     | single attempt for every read                                    | journal copy behind `journalctl --sync` with a bounded retry (6); pstore archive copied to `<dump>/pstore/` with a bounded retry (6); then `sync`, `reboot -f` |
+| Ordering                                         | after `systemd-remount-fs`, `systemd-journald`, `systemd-pstore` | same, now also an eval assertion (`after` and `wants`) with negative-test leg `save-races-pstore`                                                              |
+| Triage tools                                     | in worktree `wt-triage`                                          | ported: `crash-triage.sh`, `boot-evidence-pull.sh`, `scripts/lib/pstore-records.sh`, selftests green, shellcheck clean                                         |
+| Gates                                            | staged                                                           | ported: pre-reboot §12, post-deploy §26                                                                                                                        |
+| Evidence pulls                                   | missing                                                          | `docs/status/tasks/2026-12-03_19-37_boot-9fa2b09d-evidence-pull.md`, `…_19-38_boot-d9dee340-evidence-pull.md`                                                  |
+| Records                                          | stale                                                            | runbook, CHANGELOG, AGENTS.md sentence, `docs/agents/stability.md`, TODO rows 557/559/569 + queue mirror, annotations on the 07-19 and 12-07 reports           |
 
 ## b. The three things that kept the VM test red
 

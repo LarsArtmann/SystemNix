@@ -4,21 +4,21 @@ Written on the owner's prompt ("FULL COMPREHENSIVE & DETAILED STATUS UPDATE … 
 
 ## State at 2026-12-24 08:43
 
-| Thing | State | Read from |
-| --- | --- | --- |
-| oauth2-proxy sign-in from outside the LAN | fixed; live since generation 1086 (01:14:18 on 2026-12-24), still in generation 1087 | the units' journals |
-| The 15 client secret files | 32 bytes each, the last byte a digit, the mtimes unchanged | `stat` as root, 03:14 |
-| Every client's secret against Pocket ID | 15 of 15 authenticate (each file sent as it is with a bogus code answers `invalid_grant`) | the token endpoint, 08:20 |
-| The running unit's credential | 32 bytes; `invalid_grant` as it is, `invalid_client` with one line feed added | the token endpoint, 03:14 |
-| oauth2-proxy's journal since the switch | 910 lines, 0 `invalid_client`, 0 requests from a mesh address, 0 sign-in pages served | `journalctl -u oauth2-proxy` |
-| The sign-in on the phone, end to end | not observed: nobody has tried since the switch | same journal |
-| The fault in the journal before the fix | 10 `invalid_client` lines, all on 2026-12-23 between 03:17:15 and 04:34:13; the journal of this unit begins on 2026-12-21 01:58 | same journal |
-| `hass.home.lan` | answers 200 from a mesh address: not behind the forward-auth gate; its Pocket ID client is public (PKCE, no secret) | Caddy and the module |
-| The Mac at 192.168.1.11 | server side clean (section b); its own resolver unread | the 2026-12-23 reads |
-| The tree | clean; everything of this session is committed, through daemon commits with heuristic messages | `git status` |
-| The deploy | rc 3: activation exit 4 on `pim-sync`; battery 238 passed, 6 failed, of which 1 new (one `SQLITE_BUSY` line at 01:21:07, none since 01:40) | the deploy's log |
-| Failed units at 08:20 | 14, none of this change (section c) | `systemctl --failed` |
-| `pim-sync` | failed in every activation of that night with its grant message (18:21, 01:14:22, 02:20); its runs of this morning finish (08:11, 08:17, 08:24) | its journal |
+| Thing                                     | State                                                                                                                                           | Read from                    |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| oauth2-proxy sign-in from outside the LAN | fixed; live since generation 1086 (01:14:18 on 2026-12-24), still in generation 1087                                                            | the units' journals          |
+| The 15 client secret files                | 32 bytes each, the last byte a digit, the mtimes unchanged                                                                                      | `stat` as root, 03:14        |
+| Every client's secret against Pocket ID   | 15 of 15 authenticate (each file sent as it is with a bogus code answers `invalid_grant`)                                                       | the token endpoint, 08:20    |
+| The running unit's credential             | 32 bytes; `invalid_grant` as it is, `invalid_client` with one line feed added                                                                   | the token endpoint, 03:14    |
+| oauth2-proxy's journal since the switch   | 910 lines, 0 `invalid_client`, 0 requests from a mesh address, 0 sign-in pages served                                                           | `journalctl -u oauth2-proxy` |
+| The sign-in on the phone, end to end      | not observed: nobody has tried since the switch                                                                                                 | same journal                 |
+| The fault in the journal before the fix   | 10 `invalid_client` lines, all on 2026-12-23 between 03:17:15 and 04:34:13; the journal of this unit begins on 2026-12-21 01:58                 | same journal                 |
+| `hass.home.lan`                           | answers 200 from a mesh address: not behind the forward-auth gate; its Pocket ID client is public (PKCE, no secret)                             | Caddy and the module         |
+| The Mac at 192.168.1.11                   | server side clean (section b); its own resolver unread                                                                                          | the 2026-12-23 reads         |
+| The tree                                  | clean; everything of this session is committed, through daemon commits with heuristic messages                                                  | `git status`                 |
+| The deploy                                | rc 3: activation exit 4 on `pim-sync`; battery 238 passed, 6 failed, of which 1 new (one `SQLITE_BUSY` line at 01:21:07, none since 01:40)      | the deploy's log             |
+| Failed units at 08:20                     | 14, none of this change (section c)                                                                                                             | `systemctl --failed`         |
+| `pim-sync`                                | failed in every activation of that night with its grant message (18:21, 01:14:22, 02:20); its runs of this morning finish (08:11, 08:17, 08:24) | its journal                  |
 
 ## a) FULLY DONE
 

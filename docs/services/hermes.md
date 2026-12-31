@@ -394,8 +394,8 @@ into OnFailure alerting. Space from the old dir frees as `@` snapshots expire
     pre-1.0 generation AFTER this version has started against the live
     `state.db` is UNPROVEN: roll back with a pre-upgrade copy of the state
     subvolume, never the binary alone.
-  After the deploy read `hermes --version` for `upstream 770108ef` (or a
-  later rev once the lock floats).
+    After the deploy read `hermes --version` for `upstream 770108ef` (or a
+    later rev once the lock floats).
 
 ## Related
 

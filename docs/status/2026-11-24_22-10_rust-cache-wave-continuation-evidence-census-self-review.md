@@ -25,7 +25,7 @@
 
 1. **The prevention wave itself** (cargo-gate, usage-triggered GC + path unit, 95 % CRITICAL tier, docs): committed and module-eval + rendered-shellcheck green (prior session), but **UNDEPLOYED**. Gates in force at close: Tctl 97 °C (≥ 90 refuses), IO PSI ~48 (≥ 45 deploy gate), foreign modloc float missing (evo-x2 eval red-by-design), plus a second foreign wave (attic removal) in-flight in the tree. Every post-deploy live-verification leg pending (see f).
 2. **Calm-window full `nix flake check --no-build --all-systems`**: assessed only — double-blocked (temperature + foreign eval-red). Module-level verification remains the throwaway-harness green from the prior session.
-3. **CH death-window forensics**: liveness cross-check done (a.8); the *why-zero-rows-with-stack-alive* ingest-stall question is open (f.14).
+3. **CH death-window forensics**: liveness cross-check done (a.8); the _why-zero-rows-with-stack-alive_ ingest-stall question is open (f.14).
 
 ## c) NOT STARTED
 
@@ -42,7 +42,7 @@
 1. **Watch-row python mangle**: a buggy conditional stripped the row's `**Source:**` citation WITHOUT appending the data point; caught only because I printed the tail afterward. The retry then died on an IndentationError (stray leading space). Third attempt clean, full-line verified, committed (`75e053079`). Had I not printed, a Source-less row would have shipped — the exact drift the TODO rules exist to prevent.
 2. **#60's reset decode shipped censused-before-verified**: I filled the ledger census asserting the handoff's WDT decode for #60 without having re-run it this session (I had re-verified #61/#62/#63 live). Caught during this self-review; live-verified after the fact (`0x02000800` confirmed — verdict unchanged, but the claim preceded its evidence by ~20 min).
 3. **Truncated-anchor near-miss on the ledger edit**: first edit attempt was anchored on a `cut -c1-260`-truncated grep transcription (the documented invisible-byte-diff trap class); the edit tool's mtime guard fired (parallel-session touch) and forced a full-line re-read before anything landed.
-4. **Sloppy first-pass CH-verdict grep**: matched the M22 *explanation paragraph* ("newest row 5s before the cut") instead of the actual per-file verdict line — output looked plausible; re-ran with a distinct anchor (`^Window:` +2) and got the real verdicts (DARK ×4). Same conclusion, but the first read was not evidence.
+4. **Sloppy first-pass CH-verdict grep**: matched the M22 _explanation paragraph_ ("newest row 5s before the cut") instead of the actual per-file verdict line — output looked plausible; re-ran with a distinct anchor (`^Window:` +2) and got the real verdicts (DARK ×4). Same conclusion, but the first read was not evidence.
 
 ## e) WHAT WE SHOULD IMPROVE
 

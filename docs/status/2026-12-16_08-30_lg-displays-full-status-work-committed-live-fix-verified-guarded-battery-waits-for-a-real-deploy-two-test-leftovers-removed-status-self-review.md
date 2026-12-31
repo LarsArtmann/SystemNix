@@ -10,20 +10,20 @@
 
 **Verified here (command and output, read at the time given):**
 
-| Claim | How it was read |
-| --- | --- |
-| Monitor state renders on the live instance | `GET /api/states/sensor.monitor_state` at 04:53, 05:27 and 08:31:20 on 2026-12-16: `showing`; `monitor_power_mode` `on`, `tv_state` `absent` |
-| The instance renders without a template error | `journalctl -u home-assistant --since '2026-12-15 22:14:51'` piped to `grep -c -E 'No test named\|Template(Error\|RuntimeError\|VariableError)\|Error rendering'`: 0 at 04:53, 05:27 and 08:31. The same grep over the whole boot: 11 `No test named 'startswith'` lines, the first at 2026-12-15 04:04:45, the last at 17:55:45 |
-| How long the defect was live | `git log -S'is startswith("DisplayPort")'`: the line entered the tree in `aeaf54a75` (2026-12-14 23:06, the feature's first generation 1055) and left in `f78259005` (2026-12-15 15:35); live until generation 1061 switched at 23:16. About 24 hours |
-| Every deliverable is in HEAD | `git log -1 --format=%h -- <file>` for 18 files (revisions in section a); `git status --short` at 08:31 lists no file of this task as dirty (its 13 entries belong to other sessions: a cursor theme, a lock wave, `FEATURES.md`, `README.md`) |
-| The sampler unit is the deployed one alone | After this morning's cleanup: `systemctl cat display-telemetry.service` names one unit file (`/etc/systemd/system/display-telemetry.service`); `systemctl show`: `NotifyAccess=all`, `WatchdogUSec=2min`, `NeedDaemonReload=no`, `ActiveState=active`, `NRestarts=0`, running since 2026-12-15 08:57:59 |
-| The repaired battery reaches its summary | The whole battery run by hand at 04:07 from the shared tree (`~/.cache/lg-monitor/live/battery-040454.log`): `FAIL cvagent scan - no 'done: scanned=' line in 26h` prints, then §25 to §29, then `PASS: 227 FAIL: 4 SKIP: 5 WARN: 16`, exit 3 |
-| §29 alone on the live system | `./scripts/post-deploy-check.sh --section-29-only` at 04:0x: 4 PASS (unit active, sample 10 s old, DDC/CI answers with 21 readings, no template error since 22:14:51) |
-| Both new flake checks build in the nix sandbox | `nix build .#checks.x86_64-linux.post-deploy-journal-reads-selftest .#checks.x86_64-linux.post-deploy-display-telemetry-selftest --no-link --print-out-paths -L`: exit 0 at 04:5x, both outputs valid (`~/.cache/lg-monitor/live/checks-build.log`) |
-| The fixture tests do not depend on the host | Both run with a `systemctl` stub that exits 1 first on `PATH`: "all expectations held" (10 captures; 14 cases) |
-| The HTML dashboard is whole | `splice-report.sh --lint-report`: exit 0; `check-report-citations.sh`: 1 of 1 citations resolved; `html.parser`: no unbalanced tag; 4 local link targets exist; render in headless Helium viewed at 05:5x (links amber, tables, cards, footer) |
-| The sampler has no monitoring between deploys | `grep -r -l -i 'display-telemetry\|display_telemetry\|monitor_state' modules/ lib/ platforms/ systems/`: four files, the sampler's two modules, `home-assistant.nix` and the import; nothing of Gatus, SigNoz or a textfile collector |
-| Deploys since midnight | `/var/log/systemnix-deploys/2026-12-16_{02-48-43,04-40-13,06-45-24,08-25-51,08-27-21,08-28-04}.log`: `deploy exited code=1` (storm gates; a toplevel dry-run that failed on the keepassxc unit; rc 102, tree moved), and three times `code=12` in 3 to 4 s; none reaches a battery section |
+| Claim                                          | How it was read                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monitor state renders on the live instance     | `GET /api/states/sensor.monitor_state` at 04:53, 05:27 and 08:31:20 on 2026-12-16: `showing`; `monitor_power_mode` `on`, `tv_state` `absent`                                                                                                                                                                                     |
+| The instance renders without a template error  | `journalctl -u home-assistant --since '2026-12-15 22:14:51'` piped to `grep -c -E 'No test named\|Template(Error\|RuntimeError\|VariableError)\|Error rendering'`: 0 at 04:53, 05:27 and 08:31. The same grep over the whole boot: 11 `No test named 'startswith'` lines, the first at 2026-12-15 04:04:45, the last at 17:55:45 |
+| How long the defect was live                   | `git log -S'is startswith("DisplayPort")'`: the line entered the tree in `aeaf54a75` (2026-12-14 23:06, the feature's first generation 1055) and left in `f78259005` (2026-12-15 15:35); live until generation 1061 switched at 23:16. About 24 hours                                                                            |
+| Every deliverable is in HEAD                   | `git log -1 --format=%h -- <file>` for 18 files (revisions in section a); `git status --short` at 08:31 lists no file of this task as dirty (its 13 entries belong to other sessions: a cursor theme, a lock wave, `FEATURES.md`, `README.md`)                                                                                   |
+| The sampler unit is the deployed one alone     | After this morning's cleanup: `systemctl cat display-telemetry.service` names one unit file (`/etc/systemd/system/display-telemetry.service`); `systemctl show`: `NotifyAccess=all`, `WatchdogUSec=2min`, `NeedDaemonReload=no`, `ActiveState=active`, `NRestarts=0`, running since 2026-12-15 08:57:59                          |
+| The repaired battery reaches its summary       | The whole battery run by hand at 04:07 from the shared tree (`~/.cache/lg-monitor/live/battery-040454.log`): `FAIL cvagent scan - no 'done: scanned=' line in 26h` prints, then §25 to §29, then `PASS: 227 FAIL: 4 SKIP: 5 WARN: 16`, exit 3                                                                                    |
+| §29 alone on the live system                   | `./scripts/post-deploy-check.sh --section-29-only` at 04:0x: 4 PASS (unit active, sample 10 s old, DDC/CI answers with 21 readings, no template error since 22:14:51)                                                                                                                                                            |
+| Both new flake checks build in the nix sandbox | `nix build .#checks.x86_64-linux.post-deploy-journal-reads-selftest .#checks.x86_64-linux.post-deploy-display-telemetry-selftest --no-link --print-out-paths -L`: exit 0 at 04:5x, both outputs valid (`~/.cache/lg-monitor/live/checks-build.log`)                                                                              |
+| The fixture tests do not depend on the host    | Both run with a `systemctl` stub that exits 1 first on `PATH`: "all expectations held" (10 captures; 14 cases)                                                                                                                                                                                                                   |
+| The HTML dashboard is whole                    | `splice-report.sh --lint-report`: exit 0; `check-report-citations.sh`: 1 of 1 citations resolved; `html.parser`: no unbalanced tag; 4 local link targets exist; render in headless Helium viewed at 05:5x (links amber, tables, cards, footer)                                                                                   |
+| The sampler has no monitoring between deploys  | `grep -r -l -i 'display-telemetry\|display_telemetry\|monitor_state' modules/ lib/ platforms/ systems/`: four files, the sampler's two modules, `home-assistant.nix` and the import; nothing of Gatus, SigNoz or a textfile collector                                                                                            |
+| Deploys since midnight                         | `/var/log/systemnix-deploys/2026-12-16_{02-48-43,04-40-13,06-45-24,08-25-51,08-27-21,08-28-04}.log`: `deploy exited code=1` (storm gates; a toplevel dry-run that failed on the keepassxc unit; rc 102, tree moved), and three times `code=12` in 3 to 4 s; none reaches a battery section                                       |
 
 **Not verified here:** the repaired battery inside a real `deploy.sh` run (no deploy passed the gates; proven by the hand run only); anything on the television (off the network since 2026-12-15 04:24); LG's firmware list (browser session); the monitor's exact model and its OSD against the LG code names; the todo gate's verdict on the two rows filed at 08:45 (the gate ran green at 08:45 with the rows in the working tree; their commit follows by the daemon); a `git status` taken after this file was written.
 
@@ -68,17 +68,20 @@
 ## Self-review: what I forgot, what I could have done better, what I can still improve
 
 **What I forgot**
+
 - The `/run` drop-in and the test directory: I made a runtime repair, deployed the real fix, and never came back for the repair. It took a premise check 28 hours later to find it.
 - The pointer for `docs/agents/desktop.md`, planned at 12:27 and still owed.
 - That a deploy log is evidence for more than the number I open it for: the battery abort sat in six logs I had read.
 - That a date I have not looked up is a guess: "the verdict was written on 2026-11-10" went into a library row and was wrong (`git log -S` says 2026-11-17); caught one minute later, before its commit.
 
 **What I could have done better**
+
 - Deploy first, then prove and harden. The fix was one line at 15:35; the sensor stayed wrong until another session's deploy at 23:16.
 - Run each new battery section against the live system and build its check in the sandbox before calling it done; both errors of §29 were invisible to reading.
 - Keep sessions short: three ended by running too long, polling under the storm one command at a time.
 
 **What I can still improve**
+
 - A build-time render of the templates, so the next `is startswith` cannot ship (e1).
 - Monitoring for the sampler between deploys (f3).
 - The owed pointer (b2) and the cache (b3).
@@ -96,30 +99,30 @@
 
 ## f) Next, ranked by impact (with where each one lives)
 
-| # | Task | Impact | Effort | Category | Lives where |
-| --- | --- | --- | --- | --- | --- |
-| 1 | After the next deploy that switches: read its log for `=== §29 Display telemetry ===` and the `PASS: N FAIL: M …` line after §24; annotate the 05:10 report | Critical | S | Verification | harvested: `docs/todo/desktop.md`, `[blocked:deploy]` row |
-| 2 | Find why the nightly cvagent scan has not converged since 2026-12-14 07:48, or correct its 26 h window | High | M | Bug | harvested: `docs/todo/services.md`, `[watch]` row (queue twin owed) |
-| 3 | Monitor the sampler between deploys: the age of its sample as a gauge with a rule, or a Gatus check | High | S | Feature | harvested: `docs/todo/desktop.md`, `[ready]` row (queue twin owed) |
-| 4 | Render every Home Assistant template at build time | High | M | Quality | not harvested: a design (e1); ROADMAP material until ruled |
-| 5 | Decide on DDC/CI writes to the monitor (brightness, standby) | High | S | Decision | harvested: `docs/todo/desktop.md`, `[decision]` row; owner |
-| 6 | Pair the television and read its firmware version | High | M | Feature | harvested: `docs/todo/desktop.md`, `[decision]` row; owner |
-| 7 | `ERR` trap in the post-deploy battery; a deploy.sh exit for an incomplete battery | Medium | S | Quality | not harvested (e2); the same design work as 4 |
-| 8 | `unit_enabled`: fall back to the unit file | Medium | S | Quality | not harvested (e3) |
-| 9 | A removal row for every runtime drop-in, written when the drop-in is | Medium | S | Process | not harvested (e4); AGENTS.md material |
-| 10 | `llama-chat router`: a model loaded at rest (battery FAIL 04:07) | Medium | M | Bug | existing: the queue's NOW block, llama idle-check fix; that session's unit |
-| 11 | `Desktop`: polkit agent slot unowned (battery FAIL 04:07) | Medium | M | Bug | existing: the Helium passkeys session's reports of 2026-12-16 03:2x |
-| 12 | `Service Sanity`: `nix-optimise.service` at 1601 journal lines a minute (battery FAIL 04:07) | Medium | M | Bug | no row found by grep; for the stability domain, not filed by me |
-| 13 | The report kit's link colour, in both templates | Medium | S | Quality | other repository (SKILLS); told the owner here |
-| 14 | The pointer in `docs/agents/desktop.md` (b2) | Medium | S | Documentation | owed by me in this task |
-| 15 | The scratch proof as a derivation or a VM test | Medium | L | Quality | not harvested (e6) |
-| 16 | Move Session Discipline bullets with a domain home out of `AGENTS.md` | Medium | M | Documentation | not harvested (e7) |
-| 17 | `docs/services/home-assistant.md` carries its "Health" section twice | Low | S | Documentation | not filed by me; the Home Assistant session's file |
-| 18 | After a week of plug readings: compare hours showing and standby draw with the estimate of the 2026-12-11 note | Low | S | Measurement | covered by that note's refresh trigger |
-| 19 | If 5 is a yes: put the monitor to standby when the desk is idle, and prove each write once | Low | M | Feature | depends on 5 |
-| 20 | Name the monitor's model (service menu or the sticker) and compare its OSD with the LG code names | Low | S | Research | depends on the owner at the desk |
-| 21 | Sort `~/.cache/lg-monitor` (b3) | Low | S | Cleanup | mine, at the close of the task |
-| 22 | A deploy that gets past the gates, for everything that waits on one | High | S | Operation | not mine to force; the gates were right six times |
+| #  | Task                                                                                                                                                        | Impact   | Effort | Category      | Lives where                                                                |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | -------------------------------------------------------------------------- |
+| 1  | After the next deploy that switches: read its log for `=== §29 Display telemetry ===` and the `PASS: N FAIL: M …` line after §24; annotate the 05:10 report | Critical | S      | Verification  | harvested: `docs/todo/desktop.md`, `[blocked:deploy]` row                  |
+| 2  | Find why the nightly cvagent scan has not converged since 2026-12-14 07:48, or correct its 26 h window                                                      | High     | M      | Bug           | harvested: `docs/todo/services.md`, `[watch]` row (queue twin owed)        |
+| 3  | Monitor the sampler between deploys: the age of its sample as a gauge with a rule, or a Gatus check                                                         | High     | S      | Feature       | harvested: `docs/todo/desktop.md`, `[ready]` row (queue twin owed)         |
+| 4  | Render every Home Assistant template at build time                                                                                                          | High     | M      | Quality       | not harvested: a design (e1); ROADMAP material until ruled                 |
+| 5  | Decide on DDC/CI writes to the monitor (brightness, standby)                                                                                                | High     | S      | Decision      | harvested: `docs/todo/desktop.md`, `[decision]` row; owner                 |
+| 6  | Pair the television and read its firmware version                                                                                                           | High     | M      | Feature       | harvested: `docs/todo/desktop.md`, `[decision]` row; owner                 |
+| 7  | `ERR` trap in the post-deploy battery; a deploy.sh exit for an incomplete battery                                                                           | Medium   | S      | Quality       | not harvested (e2); the same design work as 4                              |
+| 8  | `unit_enabled`: fall back to the unit file                                                                                                                  | Medium   | S      | Quality       | not harvested (e3)                                                         |
+| 9  | A removal row for every runtime drop-in, written when the drop-in is                                                                                        | Medium   | S      | Process       | not harvested (e4); AGENTS.md material                                     |
+| 10 | `llama-chat router`: a model loaded at rest (battery FAIL 04:07)                                                                                            | Medium   | M      | Bug           | existing: the queue's NOW block, llama idle-check fix; that session's unit |
+| 11 | `Desktop`: polkit agent slot unowned (battery FAIL 04:07)                                                                                                   | Medium   | M      | Bug           | existing: the Helium passkeys session's reports of 2026-12-16 03:2x        |
+| 12 | `Service Sanity`: `nix-optimise.service` at 1601 journal lines a minute (battery FAIL 04:07)                                                                | Medium   | M      | Bug           | no row found by grep; for the stability domain, not filed by me            |
+| 13 | The report kit's link colour, in both templates                                                                                                             | Medium   | S      | Quality       | other repository (SKILLS); told the owner here                             |
+| 14 | The pointer in `docs/agents/desktop.md` (b2)                                                                                                                | Medium   | S      | Documentation | owed by me in this task                                                    |
+| 15 | The scratch proof as a derivation or a VM test                                                                                                              | Medium   | L      | Quality       | not harvested (e6)                                                         |
+| 16 | Move Session Discipline bullets with a domain home out of `AGENTS.md`                                                                                       | Medium   | M      | Documentation | not harvested (e7)                                                         |
+| 17 | `docs/services/home-assistant.md` carries its "Health" section twice                                                                                        | Low      | S      | Documentation | not filed by me; the Home Assistant session's file                         |
+| 18 | After a week of plug readings: compare hours showing and standby draw with the estimate of the 2026-12-11 note                                              | Low      | S      | Measurement   | covered by that note's refresh trigger                                     |
+| 19 | If 5 is a yes: put the monitor to standby when the desk is idle, and prove each write once                                                                  | Low      | M      | Feature       | depends on 5                                                               |
+| 20 | Name the monitor's model (service menu or the sticker) and compare its OSD with the LG code names                                                           | Low      | S      | Research      | depends on the owner at the desk                                           |
+| 21 | Sort `~/.cache/lg-monitor` (b3)                                                                                                                             | Low      | S      | Cleanup       | mine, at the close of the task                                             |
+| 22 | A deploy that gets past the gates, for everything that waits on one                                                                                         | High     | S      | Operation     | not mine to force; the gates were right six times                          |
 
 Twenty-two items, not fifty: the rest of what I could list would be padding.
 

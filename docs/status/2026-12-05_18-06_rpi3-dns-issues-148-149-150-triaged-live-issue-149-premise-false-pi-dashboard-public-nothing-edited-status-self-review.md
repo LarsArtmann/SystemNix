@@ -47,11 +47,11 @@
 
 ## The three issues
 
-| Issue | Claim in the issue | Verdict from the probes |
-| ----- | ------------------ | ----------------------- |
-| #150 | `glow` is on the Pi only through an imperative install | True. `/root/.nix-profile/bin` → `glow-3.0.0`; no `glow` in the system profile |
-| #148 | Firewall on the Pi drops TCP 80/443, the dnsblockd listener is unreachable from the LAN | True. Chain `nixos-fw` accepts 22/tcp, 53/tcp+udp, ICMP and VRRP only |
-| #149 | `dns_block_response: zero_ip` answers `0.0.0.0`, so nobody reaches the 80/443 listener | **False.** The Pi answers a blocked name with `192.168.1.151` |
+| Issue | Claim in the issue                                                                      | Verdict from the probes                                                        |
+| ----- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| #150  | `glow` is on the Pi only through an imperative install                                  | True. `/root/.nix-profile/bin` → `glow-3.0.0`; no `glow` in the system profile |
+| #148  | Firewall on the Pi drops TCP 80/443, the dnsblockd listener is unreachable from the LAN | True. Chain `nixos-fw` accepts 22/tcp, 53/tcp+udp, ICMP and VRRP only          |
+| #149  | `dns_block_response: zero_ip` answers `0.0.0.0`, so nobody reaches the 80/443 listener  | **False.** The Pi answers a blocked name with `192.168.1.151`                  |
 
 ### Why #149's premise is wrong
 
@@ -69,13 +69,13 @@
 Probes on the Pi against its own listener, `curl -o /dev/null -w '%{http_code}' http://192.168.1.151<path>`
 (generation 2, 17:19):
 
-| Path | Answer |
-| ---- | ------ |
-| `/` | 200 |
-| `/dashboard` | 200 |
-| `/stats` | 200 |
-| `/api/dashboard-data` | 200 |
-| `/health` | 200 |
+| Path                                         | Answer     |
+| -------------------------------------------- | ---------- |
+| `/`                                          | 200        |
+| `/dashboard`                                 | 200        |
+| `/stats`                                     | 200        |
+| `/api/dashboard-data`                        | 200        |
+| `/health`                                    | 200        |
 | `POST /api/allow` (`domain=example.invalid`) | 403 (CSRF) |
 
 Upstream `internal/server/handlers.go:792-794`: `hasValidDashboardAuth` returns true "when no auth is
@@ -160,15 +160,15 @@ No fix is done. Nothing in (b) or (c) has been written.
 
 ## c) NOT STARTED
 
-| Item | Why not | Still wanted |
-| ---- | ------- | ------------ |
-| Every edit above | The session spent its time reading and probing; stopped by the report request | Yes |
-| Read `docs/agents/integration-registry.md` | Skipped | Yes, first step |
-| Proofs in a detached worktree (parse in the same batch as the edit, both host evals, the checks) | No edit yet | Yes |
-| Deploy to the Pi and live verification | Waits on question 2 and 3 below | Yes |
-| Remove the imperative glow from the Pi's root profile | Needs the declarative one live first | Yes |
-| Comment on and close the three issues | Nothing is fixed yet | Yes |
-| Queue rows for this report's follow-ups | Instruction was report, then wait | After the answers |
+| Item                                                                                             | Why not                                                                       | Still wanted      |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------- |
+| Every edit above                                                                                 | The session spent its time reading and probing; stopped by the report request | Yes               |
+| Read `docs/agents/integration-registry.md`                                                       | Skipped                                                                       | Yes, first step   |
+| Proofs in a detached worktree (parse in the same batch as the edit, both host evals, the checks) | No edit yet                                                                   | Yes               |
+| Deploy to the Pi and live verification                                                           | Waits on question 2 and 3 below                                               | Yes               |
+| Remove the imperative glow from the Pi's root profile                                            | Needs the declarative one live first                                          | Yes               |
+| Comment on and close the three issues                                                            | Nothing is fixed yet                                                          | Yes               |
+| Queue rows for this report's follow-ups                                                          | Instruction was report, then wait                                             | After the answers |
 
 ## d) TOTALLY FUCKED UP
 
@@ -218,29 +218,29 @@ No fix is done. Nothing in (b) or (c) has been written.
 
 More than twenty real items did not come out of this session. This list is complete for its scope.
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Read `docs/agents/integration-registry.md` | Low | S | Process |
-| 2 | Module: `openFirewall` adds the block-page ports | Critical | S | Bug |
-| 3 | Module: `dashboardAuthToken` gate, token script, unit | Critical | M | Security |
-| 4 | Module: assertion "opened ports need a credentialed dashboard" | High | S | Security |
-| 5 | Module: `dnsBlockResponse` description and header comment say what `zero_ip` means | Medium | S | Documentation |
-| 6 | Host: `pkgs.glow` in `environment.systemPackages` (closes #150) | Medium | S | Enhancement |
-| 7 | Host: `dashboardAuthToken = "generated"`, `dnsBlockResponse` written out, comment on what `.151:80/443` serves | High | S | Bug |
-| 8 | Render-test legs for the Pi and the assertion, plus the `openFirewall = false` variant | High | M | Quality |
-| 9 | `checks.dnsblockd-dashboard-token-selftest` in `flake/parts/checks/dnsblockd-guards.nix` | High | M | Quality |
-| 10 | Proofs in a detached worktree: parse with the edit, evo-x2 and rpi3-dns evals, both checks, negative legs | High | M | Quality |
-| 11 | Deploy to the Pi (after questions 2 and 3) | High | M | Deployment |
-| 12 | Live verification: `iptables -S nixos-fw`, block page with a blocked name as `Host`, dashboard 401, `dig` parity, `glow --version` | High | S | Verification |
-| 13 | Remove the imperative glow from the Pi's root profile once the system one answers | Low | S | Cleanup |
-| 14 | Close #148 and #150 with the live evidence; #149 closed as "works as designed" with the corrected text | Medium | S | GitHub |
-| 15 | `docs/services/rpi3-dns.md`: packages, firewall, listener, sealed dashboard | Medium | S | Documentation |
-| 16 | `docs/services/dnsblockd.md`: asymmetry paragraph and the stale token stanza at line 143 | Medium | S | Documentation |
-| 17 | `docs/DOMAIN_LANGUAGE.md`: "Block-page listener", "Sealed dashboard" | Low | S | Documentation |
-| 18 | `docs/todo/upstream.md`: dnsblockd accepts a second value name for the address answer, fixes F67 | Low | S | Upstream |
-| 19 | Tell the rpi3 bring-up session that its deploys revert master's `pkgs.tree` and `t` alias | Medium | S | Coordination |
-| 20 | Block-page and dashboard probes in the Pi's post-switch script | Medium | S | Monitoring |
-| 21 | Harvest this list into `TODO_LIST.md` and the domain libraries once questions 1 to 3 are answered | Medium | S | Queue |
+| #  | Task                                                                                                                               | Impact   | Effort | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Read `docs/agents/integration-registry.md`                                                                                         | Low      | S      | Process       |
+| 2  | Module: `openFirewall` adds the block-page ports                                                                                   | Critical | S      | Bug           |
+| 3  | Module: `dashboardAuthToken` gate, token script, unit                                                                              | Critical | M      | Security      |
+| 4  | Module: assertion "opened ports need a credentialed dashboard"                                                                     | High     | S      | Security      |
+| 5  | Module: `dnsBlockResponse` description and header comment say what `zero_ip` means                                                 | Medium   | S      | Documentation |
+| 6  | Host: `pkgs.glow` in `environment.systemPackages` (closes #150)                                                                    | Medium   | S      | Enhancement   |
+| 7  | Host: `dashboardAuthToken = "generated"`, `dnsBlockResponse` written out, comment on what `.151:80/443` serves                     | High     | S      | Bug           |
+| 8  | Render-test legs for the Pi and the assertion, plus the `openFirewall = false` variant                                             | High     | M      | Quality       |
+| 9  | `checks.dnsblockd-dashboard-token-selftest` in `flake/parts/checks/dnsblockd-guards.nix`                                           | High     | M      | Quality       |
+| 10 | Proofs in a detached worktree: parse with the edit, evo-x2 and rpi3-dns evals, both checks, negative legs                          | High     | M      | Quality       |
+| 11 | Deploy to the Pi (after questions 2 and 3)                                                                                         | High     | M      | Deployment    |
+| 12 | Live verification: `iptables -S nixos-fw`, block page with a blocked name as `Host`, dashboard 401, `dig` parity, `glow --version` | High     | S      | Verification  |
+| 13 | Remove the imperative glow from the Pi's root profile once the system one answers                                                  | Low      | S      | Cleanup       |
+| 14 | Close #148 and #150 with the live evidence; #149 closed as "works as designed" with the corrected text                             | Medium   | S      | GitHub        |
+| 15 | `docs/services/rpi3-dns.md`: packages, firewall, listener, sealed dashboard                                                        | Medium   | S      | Documentation |
+| 16 | `docs/services/dnsblockd.md`: asymmetry paragraph and the stale token stanza at line 143                                           | Medium   | S      | Documentation |
+| 17 | `docs/DOMAIN_LANGUAGE.md`: "Block-page listener", "Sealed dashboard"                                                               | Low      | S      | Documentation |
+| 18 | `docs/todo/upstream.md`: dnsblockd accepts a second value name for the address answer, fixes F67                                   | Low      | S      | Upstream      |
+| 19 | Tell the rpi3 bring-up session that its deploys revert master's `pkgs.tree` and `t` alias                                          | Medium   | S      | Coordination  |
+| 20 | Block-page and dashboard probes in the Pi's post-switch script                                                                     | Medium   | S      | Monitoring    |
+| 21 | Harvest this list into `TODO_LIST.md` and the domain libraries once questions 1 to 3 are answered                                  | Medium   | S      | Queue         |
 
 ## g) Questions I can not answer myself
 

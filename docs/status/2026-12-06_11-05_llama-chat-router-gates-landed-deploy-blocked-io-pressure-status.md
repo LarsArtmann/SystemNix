@@ -294,7 +294,7 @@ those commits plus this session's gate work.
    hand-rolled a scratch one instead, because that script's gate A requires a
    fully clean tree that a churning fleet rarely gives and its fire path does not
    check io PSI at all. That is a defensible reason, but I should have said it in
-   the script header *and* queued the PSI gap in the repo script rather than only
+   the script header _and_ queued the PSI gap in the repo script rather than only
    working around it locally.
 
 8. **I had a "fixture green" claim ready while the CHECK that runs that fixture
@@ -364,33 +364,33 @@ those commits plus this session's gate work.
 
 ## f) Top 25 things to get done next
 
-| #   | Item                                                                                                            | Impact   | Effort | Cat         |
-| --- | --------------------------------------------------------------------------------------------------------------- | -------- | ------ | ----------- |
-| 1   | Land the deploy in a calm window (waiter armed; io PSI < 12 for 3 polls)                                        | Critical | S      | Deploy      |
-| 2   | Verify the live unit's `ExecStart` carries `--models-preset … --models-max 1` and `ActiveEnterTimestamp` moved   | Critical | S      | Verification |
-| 3   | Live catalogue: both ids listed, `status.value` `unloaded`, nothing `loaded`                                     | Critical | S      | Verification |
-| 4   | First live run of the post-deploy catalogue leg (it rides the same deploy)                                      | Critical | S      | Gate        |
-| 5   | One InboxClean `/chat` turn and one paperless-triage verdict through ai-meter                                   | High     | S      | Verification |
-| 6   | Bonsai Q2_0 first load: wall time, `MemAvailable`, io PSI, child journal lines → runbook                          | High     | M      | Verification |
-| 7   | `--models-max 1` LRU proof both directions                                                                      | High     | S      | Verification |
-| 8   | Sleep-across-probes + reload timing on the real unit                                                            | High     | S      | Verification |
-| 9   | Bridge gate: all-loaded fast path, live                                                                         | High     | S      | Verification |
-| 10  | Bridge gate: io-PSI wait path, live                                                                             | High     | M      | Verification |
-| 11  | Implement the model-health collector (per-model presence metric)                                                | High     | M      | Feature     |
-| 12  | Implement the qemu VM test (listing, on-demand load, sleep ≠ restart)                                           | High     | M      | Test        |
-| 13  | Bridge-gate bash fixture (both branches, stubbed curl + psi-wait-gate)                                          | High     | M      | Test        |
-| 14  | Close the PSI gap in `deploy-when-quiescent.sh`                                                                 | Medium   | S      | Gate        |
-| 15  | Record the "preset is the only catalogue truth" decision in row + runbook                                       | Medium   | S      | Docs        |
-| 16  | Add Bonsai as a selectable model in crush-config                                                                | Medium   | S      | Config      |
-| 17  | Model-level SigNoz/Gatus signal so "unit green" stops standing in for "brain works"                             | Medium   | M      | Monitoring  |
-| 18  | ~~ADR for router mode~~ — DONE §a.16 (`docs/adr/010-llama-chat-router-mode.md`)                                  | Medium   | S      | Docs        |
-| 19  | Owner decision on the LAN-open catalogue (§g)                                                                   | Medium   | S      | Security    |
-| 20  | Publish the catalogue to the integration manifest for dashboard consumers                                       | Medium   | M      | Feature     |
-| 21  | `--models-memory-margin` measurement on GTT; adopt only if it behaves                                           | Medium   | M      | Feature     |
-| 22  | Bench router overhead at steady state (TTFT p50/p95 vs single-model)                                            | Medium   | M      | Perf        |
-| 23  | Validate `preset` keys at eval (reject unknown long-option names)                                               | Medium   | M      | Quality     |
-| 24  | Retire the legacy single-model branch after the soak (one option flip back is the rollback until then)           | Medium   | S      | Decision    |
-| 25  | Full `nix flake check --no-build --all-systems` in a quiet window                                               | Medium   | M      | Quality     |
+| #  | Item                                                                                                           | Impact   | Effort | Cat          |
+| -- | -------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ |
+| 1  | Land the deploy in a calm window (waiter armed; io PSI < 12 for 3 polls)                                       | Critical | S      | Deploy       |
+| 2  | Verify the live unit's `ExecStart` carries `--models-preset … --models-max 1` and `ActiveEnterTimestamp` moved | Critical | S      | Verification |
+| 3  | Live catalogue: both ids listed, `status.value` `unloaded`, nothing `loaded`                                   | Critical | S      | Verification |
+| 4  | First live run of the post-deploy catalogue leg (it rides the same deploy)                                     | Critical | S      | Gate         |
+| 5  | One InboxClean `/chat` turn and one paperless-triage verdict through ai-meter                                  | High     | S      | Verification |
+| 6  | Bonsai Q2_0 first load: wall time, `MemAvailable`, io PSI, child journal lines → runbook                       | High     | M      | Verification |
+| 7  | `--models-max 1` LRU proof both directions                                                                     | High     | S      | Verification |
+| 8  | Sleep-across-probes + reload timing on the real unit                                                           | High     | S      | Verification |
+| 9  | Bridge gate: all-loaded fast path, live                                                                        | High     | S      | Verification |
+| 10 | Bridge gate: io-PSI wait path, live                                                                            | High     | M      | Verification |
+| 11 | Implement the model-health collector (per-model presence metric)                                               | High     | M      | Feature      |
+| 12 | Implement the qemu VM test (listing, on-demand load, sleep ≠ restart)                                          | High     | M      | Test         |
+| 13 | Bridge-gate bash fixture (both branches, stubbed curl + psi-wait-gate)                                         | High     | M      | Test         |
+| 14 | Close the PSI gap in `deploy-when-quiescent.sh`                                                                | Medium   | S      | Gate         |
+| 15 | Record the "preset is the only catalogue truth" decision in row + runbook                                      | Medium   | S      | Docs         |
+| 16 | Add Bonsai as a selectable model in crush-config                                                               | Medium   | S      | Config       |
+| 17 | Model-level SigNoz/Gatus signal so "unit green" stops standing in for "brain works"                            | Medium   | M      | Monitoring   |
+| 18 | ~~ADR for router mode~~ — DONE §a.16 (`docs/adr/010-llama-chat-router-mode.md`)                                | Medium   | S      | Docs         |
+| 19 | Owner decision on the LAN-open catalogue (§g)                                                                  | Medium   | S      | Security     |
+| 20 | Publish the catalogue to the integration manifest for dashboard consumers                                      | Medium   | M      | Feature      |
+| 21 | `--models-memory-margin` measurement on GTT; adopt only if it behaves                                          | Medium   | M      | Feature      |
+| 22 | Bench router overhead at steady state (TTFT p50/p95 vs single-model)                                           | Medium   | M      | Perf         |
+| 23 | Validate `preset` keys at eval (reject unknown long-option names)                                              | Medium   | M      | Quality      |
+| 24 | Retire the legacy single-model branch after the soak (one option flip back is the rollback until then)         | Medium   | S      | Decision     |
+| 25 | Full `nix flake check --no-build --all-systems` in a quiet window                                              | Medium   | M      | Quality      |
 
 **HARVEST note:** items 1-10 are the OWED list of the existing
 `[blocked:deploy] llama-chat router mode: deploy + live verification` row and are

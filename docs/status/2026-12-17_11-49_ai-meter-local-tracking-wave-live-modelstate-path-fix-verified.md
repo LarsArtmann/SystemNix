@@ -11,17 +11,17 @@ The fleet's 10:22 deploy (exit 0 at 10:46:17 after 1398 s, HEAD `651a55e5c`, bat
 
 Live verification (14/14 PASS, `~/.cache/ai-meter-tracking/post-deploy-verify.sh`):
 
-| Check | Evidence |
-| --- | --- |
-| ai-meter alive | `/health` 200 on :8107; new binary `df6zfpza…` running since 09:51:37 |
-| Thinking metric family | `ai_meter_thinking_calls_total` present on :8108/metrics |
-| Estimates family | `ai_meter_usage_estimated_total` present |
-| Reasoning tokens | `ai_meter_tokens_total{kind="reasoning"}` present |
-| Dashboard provisioned | live spec at pinned id `01a148a8-…` **panel-name-identical** to my offline render at `79ec723`: 71/71 names, zero diff either way |
-| Provisioner converged | battery: "SigNoz dashboards - 11 of 11 live dashboards equal their files" |
-| New panels live | Local Share, Saved By Staying Local (24h), Models Not Loaded (cold start), Thinking Calls / min, Reasoning Tokens / min, Estimated Calls / min — all present in the live spec |
-| Boot entry | deploy log: "✓ Boot-entry anchored: the loader's preferred entry boots the running system" |
-| crushrc fallback | `~/.local/state/crushrc-meter-fallback.log` absent (meter path healthy) |
+| Check                  | Evidence                                                                                                                                                                      |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ai-meter alive         | `/health` 200 on :8107; new binary `df6zfpza…` running since 09:51:37                                                                                                         |
+| Thinking metric family | `ai_meter_thinking_calls_total` present on :8108/metrics                                                                                                                      |
+| Estimates family       | `ai_meter_usage_estimated_total` present                                                                                                                                      |
+| Reasoning tokens       | `ai_meter_tokens_total{kind="reasoning"}` present                                                                                                                             |
+| Dashboard provisioned  | live spec at pinned id `01a148a8-…` **panel-name-identical** to my offline render at `79ec723`: 71/71 names, zero diff either way                                             |
+| Provisioner converged  | battery: "SigNoz dashboards - 11 of 11 live dashboards equal their files"                                                                                                     |
+| New panels live        | Local Share, Saved By Staying Local (24h), Models Not Loaded (cold start), Thinking Calls / min, Reasoning Tokens / min, Estimated Calls / min — all present in the live spec |
+| Boot entry             | deploy log: "✓ Boot-entry anchored: the loader's preferred entry boots the running system"                                                                                    |
+| crushrc fallback       | `~/.local/state/crushrc-meter-fallback.log` absent (meter path healthy)                                                                                                       |
 
 SystemNix `flake.lock` stays at ai-meter `87f1df8` deliberately: `eb265ff` (502 usage_missing policy) is docs-only and the repo has 6+ newer in-flight auto-commits from a parallel session — floating now would pull half-done upstream state. The policy's behavior itself shipped in `b39c017`/`79ec723`.
 

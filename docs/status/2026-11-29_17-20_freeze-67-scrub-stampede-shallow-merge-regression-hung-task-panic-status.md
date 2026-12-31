@@ -47,16 +47,16 @@ two minutes down. `crash-triage.sh` proposed `C combined` for this cut; the dump
 
 ## a) Evidence of record
 
-| Probe                                                                | Finding                                                                                                                                                                                   |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `journalctl --list-boots`                                            | `56ba232e` ends 14:16:34; `40396d10` lives 23 s; `854ac6dc` from 14:17:49                                                                                                                 |
-| `/nix/var/nix/profiles/system-1035-link/…/btrfs-scrub@.timer`       | `Persistent=true` (gen-1034: `false`) — the only diff in that unit                                                                                                                        |
-| `journalctl -b 56ba232e --since 13:20`                               | 13:45:54 timer restart + four "Started btrfs scrub on …" + three kernel "scrub: started" lines in one second; six IO-PAUSE no-match trips naming the pool scrub                            |
-| `/var/crash/20261129-141702/vmcore-dmesg.txt` (world-readable)       | panic line, `task:btrfs state:D … blocked for more than 122 seconds`, call trace, `Comm: khungtaskd`                                                                                       |
-| `scripts/crash-triage.sh --boots 6`                                  | `56ba232e … trips=29 throttle_ENTER=77 oom=0 hung_task=2 kdump=main-kernel-panic-captured`                                                                                                 |
-| `git diff 2d7803a77^ 2d7803a77 -- platforms/nixos/system/snapshots.nix` | the `} // { timers = builtins.listToAttrs … };` tail                                                                                                                                      |
-| `diff <(ls gen-1034 timers.target.wants) <(ls gen-1035 …)`           | seven timers gone, three catch-up timers added                                                                                                                                            |
-| `scripts/boot-evidence-pull.sh -b <id>` for both boots               | `docs/status/tasks/2026-11-29_14-44_boot-56ba232e-evidence-pull.md`, `…_14-43_boot-40396d10-evidence-pull.md`                                                                             |
+| Probe                                                                   | Finding                                                                                                                                                         |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `journalctl --list-boots`                                               | `56ba232e` ends 14:16:34; `40396d10` lives 23 s; `854ac6dc` from 14:17:49                                                                                       |
+| `/nix/var/nix/profiles/system-1035-link/…/btrfs-scrub@.timer`           | `Persistent=true` (gen-1034: `false`) — the only diff in that unit                                                                                              |
+| `journalctl -b 56ba232e --since 13:20`                                  | 13:45:54 timer restart + four "Started btrfs scrub on …" + three kernel "scrub: started" lines in one second; six IO-PAUSE no-match trips naming the pool scrub |
+| `/var/crash/20261129-141702/vmcore-dmesg.txt` (world-readable)          | panic line, `task:btrfs state:D … blocked for more than 122 seconds`, call trace, `Comm: khungtaskd`                                                            |
+| `scripts/crash-triage.sh --boots 6`                                     | `56ba232e … trips=29 throttle_ENTER=77 oom=0 hung_task=2 kdump=main-kernel-panic-captured`                                                                      |
+| `git diff 2d7803a77^ 2d7803a77 -- platforms/nixos/system/snapshots.nix` | the `} // { timers = builtins.listToAttrs … };` tail                                                                                                            |
+| `diff <(ls gen-1034 timers.target.wants) <(ls gen-1035 …)`              | seven timers gone, three catch-up timers added                                                                                                                  |
+| `scripts/boot-evidence-pull.sh -b <id>` for both boots                  | `docs/status/tasks/2026-11-29_14-44_boot-56ba232e-evidence-pull.md`, `…_14-43_boot-40396d10-evidence-pull.md`                                                   |
 
 ## b) Defenses that did not hold
 
@@ -80,30 +80,30 @@ two minutes down. `crash-triage.sh` proposed `C combined` for this cut; the dump
 
 ## c) What changed (in tree)
 
-| File                                                   | Change                                                                                                                                                                         |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `platforms/nixos/system/snapshots.nix`                 | the `// { timers = … }` tail is gone: the catch-up timers enter through `imports = [ { systemd.timers = …; } ]`, so the module system merges them                               |
-| same                                                   | eval-time assertions (fire in every evo-x2 toplevel eval, so a deploy cannot carry it): every hand-declared timer exists; scrub timer `Persistent == false`                      |
-| same                                                   | scrub guard takes `flock` on `/run/lock/btrfs-scrub.lock` BEFORE its checks and holds it through `exec btrfs scrub start -B` (the `-B` waiter keeps fd 9): one scrub at a time |
-| same                                                   | `After=` chain extended to `/mnt/hot`; its comment now says it orders start jobs only                                                                                          |
-| `modules/nixos/services/memory-emergency-guard.nix`    | `btrfs-scrub@mnt-hot.service` added to `ioChurnUnits`                                                                                                                           |
-| `modules/nixos/services/agent-unit-control.nix`        | same list                                                                                                                                                                      |
-| `tests/test-scrub-guard.nix`                           | sandbox-correct input; stubs via base64; scenarios 4 (lock held → defer, free → proceed) and 5 (the lock outlives the exec into the btrfs waiter)                              |
-| `scripts/negative-test-lints.sh`                       | `eval_case scrub declared-timer-dropped` and `eval_case scrub scrub-persistent-restored`                                                                                        |
-| `docs/agents/stability.md`                             | ledger row #67; autopsy rule: read `vmcore-dmesg.txt` before proposing a family; a sub-minute boot after a cut is the capture boot                                             |
+| File                                                | Change                                                                                                                                                                         |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platforms/nixos/system/snapshots.nix`              | the `// { timers = … }` tail is gone: the catch-up timers enter through `imports = [ { systemd.timers = …; } ]`, so the module system merges them                              |
+| same                                                | eval-time assertions (fire in every evo-x2 toplevel eval, so a deploy cannot carry it): every hand-declared timer exists; scrub timer `Persistent == false`                    |
+| same                                                | scrub guard takes `flock` on `/run/lock/btrfs-scrub.lock` BEFORE its checks and holds it through `exec btrfs scrub start -B` (the `-B` waiter keeps fd 9): one scrub at a time |
+| same                                                | `After=` chain extended to `/mnt/hot`; its comment now says it orders start jobs only                                                                                          |
+| `modules/nixos/services/memory-emergency-guard.nix` | `btrfs-scrub@mnt-hot.service` added to `ioChurnUnits`                                                                                                                          |
+| `modules/nixos/services/agent-unit-control.nix`     | same list                                                                                                                                                                      |
+| `tests/test-scrub-guard.nix`                        | sandbox-correct input; stubs via base64; scenarios 4 (lock held → defer, free → proceed) and 5 (the lock outlives the exec into the btrfs waiter)                              |
+| `scripts/negative-test-lints.sh`                    | `eval_case scrub declared-timer-dropped` and `eval_case scrub scrub-persistent-restored`                                                                                       |
+| `docs/agents/stability.md`                          | ledger row #67; autopsy rule: read `vmcore-dmesg.txt` before proposing a family; a sub-minute boot after a cut is the capture boot                                             |
 
 ## d) Verification
 
-| What                                       | Where                                   | Result                                                                                                                    |
-| ------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| in-tree guard on the broken tree           | `d6505d182`                             | throws `scrub timer Persistent must be false (boot catch-up stampede)` in 22 s                                            |
-| same check with the fix                   | three worktrees, see §e                 | builds                                                                                                                    |
-| evo-x2 toplevel eval (assertions included) | worktree `802f1adc6` + fix              | rc=0; timer set reads back complete; scrub `Persistent = false`                                                           |
-| negative harness, scrub group              | worktree `802f1adc6` + fix              | 4 passed, 0 failed (both new assertions fire with their own markers on the mutated trees)                                 |
-| `checks.x86_64-linux.scrub-guard` (VM)     | worktree `802f1adc6` + fix              | `scrub-guard VM test: all scenarios passed` — with the lock held the scrub start "must fail", after release it proceeds    |
-| toplevel build                              | `802f1adc6` + fix: 1 m 33 s, 18 drvs; `cc8f1f1db` + fix: 2 m 07 s, 22 drvs | rc=0 both                                                                                                     |
-| `nix run .#guard-sim -- host` / `-- --units host` | `802f1adc6` + fix               | 14 passed, 0 failed; 4 passed, 0 failed                                                                                   |
-| pinned formatter on the five files          | shared tree                             | 0 changed                                                                                                                 |
+| What                                              | Where                                                                      | Result                                                                                                                  |
+| ------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| in-tree guard on the broken tree                  | `d6505d182`                                                                | throws `scrub timer Persistent must be false (boot catch-up stampede)` in 22 s                                          |
+| same check with the fix                           | three worktrees, see §e                                                    | builds                                                                                                                  |
+| evo-x2 toplevel eval (assertions included)        | worktree `802f1adc6` + fix                                                 | rc=0; timer set reads back complete; scrub `Persistent = false`                                                         |
+| negative harness, scrub group                     | worktree `802f1adc6` + fix                                                 | 4 passed, 0 failed (both new assertions fire with their own markers on the mutated trees)                               |
+| `checks.x86_64-linux.scrub-guard` (VM)            | worktree `802f1adc6` + fix                                                 | `scrub-guard VM test: all scenarios passed` — with the lock held the scrub start "must fail", after release it proceeds |
+| toplevel build                                    | `802f1adc6` + fix: 1 m 33 s, 18 drvs; `cc8f1f1db` + fix: 2 m 07 s, 22 drvs | rc=0 both                                                                                                               |
+| `nix run .#guard-sim -- host` / `-- --units host` | `802f1adc6` + fix                                                          | 14 passed, 0 failed; 4 passed, 0 failed                                                                                 |
+| pinned formatter on the five files                | shared tree                                                                | 0 changed                                                                                                               |
 
 Not verified: the negative harness and any eval on current HEAD (`d6505d182` and later). HEAD's
 evo-x2 toplevel does not evaluate there, for a reason outside this change: the 15:00 lock float

@@ -2,11 +2,11 @@
 
 A bootable image that is a workbench, not an installer: `nixosConfigurations.live-iso` plus a `live-iso` app, built like `kaby-iso` but with no host behind it. Three tool groups, each behind its own `enable`:
 
-| Group | On the stick | For |
-| --- | --- | --- |
-| `rescue` | `rsync`, `ntfs-3g`, `dislocker`, `cryptsetup`, `testdisk`, `ddrescue`, `smartmontools`, `nvme-cli`, `hdparm`, `parted`, `cifs-utils`, `sshfs`, `dua`, `pv` | pulling user data off a machine whose OS I cannot log into (today: a 2019 Dell on Windows 10, password gone) |
-| `crush` | NUR `crush`, the `crush-config` Home Manager module, `gh`, `jj`, LSPs | doing the work on the machine being rescued instead of walking back to evo-x2 |
-| `bench` | `bench-run` and its pinned toolchain: sysbench, stress-ng, 7-Zip, openssl, zstd, xz, gzip, bzip2, hyperfine, nbench, UnixBench, stressapptest, fio, dmidecode, lshw, lm-sensors | one tool build for every CPU I own, the precondition for comparing raw results |
+| Group    | On the stick                                                                                                                                                                    | For                                                                                                          |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `rescue` | `rsync`, `ntfs-3g`, `dislocker`, `cryptsetup`, `testdisk`, `ddrescue`, `smartmontools`, `nvme-cli`, `hdparm`, `parted`, `cifs-utils`, `sshfs`, `dua`, `pv`                      | pulling user data off a machine whose OS I cannot log into (today: a 2019 Dell on Windows 10, password gone) |
+| `crush`  | NUR `crush`, the `crush-config` Home Manager module, `gh`, `jj`, LSPs                                                                                                           | doing the work on the machine being rescued instead of walking back to evo-x2                                |
+| `bench`  | `bench-run` and its pinned toolchain: sysbench, stress-ng, 7-Zip, openssl, zstd, xz, gzip, bzip2, hyperfine, nbench, UnixBench, stressapptest, fio, dmidecode, lshw, lm-sensors | one tool build for every CPU I own, the precondition for comparing raw results                               |
 
 ## Why
 

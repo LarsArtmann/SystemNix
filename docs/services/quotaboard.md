@@ -8,17 +8,17 @@ that it was a session-scoped loopback tool behind the bar widget only.
 
 ## Architecture
 
-| Piece        | Value                                                                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| UI/API       | `https://quotaboard.home.lan` — Layer 2 `protectedVHost` (oauth2-proxy for external clients, LAN bypass)                                 |
-| Listen       | `127.0.0.1:8791` (`lib/ports.nix` `quotaboard` — the app's own compiled-in default)                                                                      |
-| Unit         | `quotaboard.service` — USER unit of the primary user, **always-on** (wanted by `default.target`; starts at boot through linger)                          |
-| Server owner | upstream home-manager module `quotaboard.homeModules.quotaboard`, consumed in `platforms/nixos/desktop/quickshell.nix`                                  |
-| Exposure     | `modules/nixos/services/quotaboard.nix` — the registry entry: vHost, Gatus checks, dashboard tile, tile icon                                            |
-| Secrets      | `sops.templates."quotaboard-env"` (`ZAI_API_KEY` + `SYNTHETIC_API_KEY` — re-renders the existing crush / crush-daily subscription keys, `sops.nix`)     |
+| Piece        | Value                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| UI/API       | `https://quotaboard.home.lan` — Layer 2 `protectedVHost` (oauth2-proxy for external clients, LAN bypass)                                                     |
+| Listen       | `127.0.0.1:8791` (`lib/ports.nix` `quotaboard` — the app's own compiled-in default)                                                                          |
+| Unit         | `quotaboard.service` — USER unit of the primary user, **always-on** (wanted by `default.target`; starts at boot through linger)                              |
+| Server owner | upstream home-manager module `quotaboard.homeModules.quotaboard`, consumed in `platforms/nixos/desktop/quickshell.nix`                                       |
+| Exposure     | `modules/nixos/services/quotaboard.nix` — the registry entry: vHost, Gatus checks, dashboard tile, tile icon                                                 |
+| Secrets      | `sops.templates."quotaboard-env"` (`ZAI_API_KEY` + `SYNTHETIC_API_KEY` — re-renders the existing crush / crush-daily subscription keys, `sops.nix`)          |
 | Data         | `~/.local/state/quotaboard/quotaboard.db` (sqlite history, `StateDirectory=`) — lives under `/home`, so the `@` snapshots cover it; no backup registry entry |
-| Monitoring   | Gatus "Quotaboard ready" (`/health/ready`, 30s) and "Quotaboard quotas API" (`/api/quotas` envelope, 60s), group `AI`                                  |
-| Dashboard    | PapDashboard tile "Quotaboard" (group `AI`), icon = the product's own `static/favicon.svg` from the locked source rev                                   |
+| Monitoring   | Gatus "Quotaboard ready" (`/health/ready`, 30s) and "Quotaboard quotas API" (`/api/quotas` envelope, 60s), group `AI`                                        |
+| Dashboard    | PapDashboard tile "Quotaboard" (group `AI`), icon = the product's own `static/favicon.svg` from the locked source rev                                        |
 
 ## Why the unit is always-on (2026-11-25)
 

@@ -39,15 +39,15 @@
 
 ## State at 22:18
 
-| Thing                      | State                                                                                                    |
-| -------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Job unit                   | `failed`, `Result=signal`, since 16:25:37 (my stop)                                                      |
-| Timer                      | active, next fire 2026-12-11 06:30, on the unit that is live then                                        |
-| Live unit                  | generation 1043: no mount excludes, no `--make-parent-dirs`                                              |
-| Tree                       | fix in `platforms/nixos/system/backup.nix` since 17:55 (daemon commits `b33c086d0`, `66f6e751e`)         |
-| `~/mnt/extra1`             | still mounted (fuse, apfs-fuse)                                                                          |
-| StorageBox                 | 77.4 GB used at about 16:28, 0 archives                                                                  |
-| Deploy gate                | closed: last guard trip 22:09:09; 29 trips since 19:00                                                   |
+| Thing                      | State                                                                                                                        |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Job unit                   | `failed`, `Result=signal`, since 16:25:37 (my stop)                                                                          |
+| Timer                      | active, next fire 2026-12-11 06:30, on the unit that is live then                                                            |
+| Live unit                  | generation 1043: no mount excludes, no `--make-parent-dirs`                                                                  |
+| Tree                       | fix in `platforms/nixos/system/backup.nix` since 17:55 (daemon commits `b33c086d0`, `66f6e751e`)                             |
+| `~/mnt/extra1`             | still mounted (fuse, apfs-fuse)                                                                                              |
+| StorageBox                 | 77.4 GB used at about 16:28, 0 archives                                                                                      |
+| Deploy gate                | closed: last guard trip 22:09:09; 29 trips since 19:00                                                                       |
 | Detector job of my session | armed 20:54:54, deadline 2026-12-11 08:54:54; exits on a 61-minute trip-free window or when the fix goes live; fires nothing |
 
 ## a) FULLY DONE
@@ -152,32 +152,32 @@
 
 ## f) Up to 50 things to get done next
 
-| #  | Task                                                                                                          | Impact   | Effort | Category     | Row                                                      |
-| -- | ------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------ | -------------------------------------------------------- |
-| 1  | Unmount `~/mnt/extra1` before 06:30, or deploy the fix before then (question 1)                               | Critical | S      | Decision     | new, owner                                               |
-| 2  | Deploy the fix in a trip-free window; read the live unit back (new ExecStart path, flag, 29-line excludefile) | Critical | S      | Deploy       | first-archive watch row (library)                        |
-| 3  | Verify the first archive after that deploy: marker, `backup_ever_succeeded 1`, `borg list`                    | Critical | S      | Verification | first-archive watch row (library)                        |
-| 4  | If an old-unit archive completes: delete it after the first clean archive and run `borg compact`              | High     | S      | Cleanup      | new, library only                                        |
-| 5  | Runtime mount guard in `ExecStartPre`, with fixture legs                                                      | High     | M      | Feature      | new                                                      |
-| 6  | Seed progress sidecar                                                                                         | High     | M      | Feature      | new                                                      |
-| 7  | Deploy window wait in `deploy-when-quiescent.sh`                                                              | Medium   | M      | Feature      | new                                                      |
-| 8  | Stop semantics: verify and set `SuccessExitStatus`, or a hold script                                          | Medium   | S      | Quality      | new                                                      |
-| 9  | Publish the mount audit result as a read-only option; drop the copy in `selftests.nix`                        | Medium   | S      | Quality      | new                                                      |
-| 10 | Mutation runs as a group in `scripts/negative-test-lints.sh`                                                  | Medium   | M      | Test         | new                                                      |
-| 11 | Backup set: confirm `~/tmp` and `~/mnt` stay out; decide on `/mnt/pool/archive` (question 3)                  | High     | S      | Decision     | new, owner                                               |
-| 12 | Deploy permission at the first window (question 2)                                                            | High     | S      | Decision     | new, owner                                               |
-| 13 | `nix-import-lint`: `platforms/nixos/secrets/netbird-rpi3.yaml` is missing                                     | High     | S      | Bug          | not this session's; sops file is the owner's             |
-| 14 | `nix flake check --no-build --all-systems` once the box is calm                                               | Medium   | S      | Verification | new                                                      |
-| 15 | README Live pool block for this report                                                                        | Low      | S      | Documentation | new                                                      |
-| 16 | Remaining bare asserts in `offsite-borg-positive-render` to `mustHold`                                        | Low      | S      | Quality      | f item 3 of the 22:55 report                             |
-| 17 | Deploy-time warning before a unit with a multi-hour run is restarted                                          | Medium   | M      | Feature      | f item 9 of the 22:55 report                             |
-| 18 | Evidence commands inside rows that name a cause (queue authoring rule)                                        | Medium   | M      | Process      | f item 16 of the 22:55 report, `docs/CONTRIBUTING.md`    |
-| 19 | Archive-vs-exclude audit after the first archive                                                              | High     | M      | Verification | "After the first REAL offsite backup run" (library)      |
-| 20 | Restore drill against the real repository                                                                      | High     | M      | Verification | existing restore drill row                               |
-| 21 | Sizing measurement and retention decision                                                                      | Medium   | S      | Decision     | existing retention row (library)                         |
-| 22 | Flip the "DORMANT until go-live" heading in `docs/agents/storage.md`                                          | Low      | S      | Cleanup      | part of the "After the first REAL run" row              |
-| 23 | Resolve why `index.N` on the StorageBox rose faster than one per checkpoint interval (read, not measured)     | Low      | S      | Research     | new, optional                                             |
-| 24 | Fixture leg for the nixpkgs list-then-init path on a locked repository                                        | Low      | S      | Test         | new                                                      |
+| #  | Task                                                                                                          | Impact   | Effort | Category      | Row                                                   |
+| -- | ------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- | ----------------------------------------------------- |
+| 1  | Unmount `~/mnt/extra1` before 06:30, or deploy the fix before then (question 1)                               | Critical | S      | Decision      | new, owner                                            |
+| 2  | Deploy the fix in a trip-free window; read the live unit back (new ExecStart path, flag, 29-line excludefile) | Critical | S      | Deploy        | first-archive watch row (library)                     |
+| 3  | Verify the first archive after that deploy: marker, `backup_ever_succeeded 1`, `borg list`                    | Critical | S      | Verification  | first-archive watch row (library)                     |
+| 4  | If an old-unit archive completes: delete it after the first clean archive and run `borg compact`              | High     | S      | Cleanup       | new, library only                                     |
+| 5  | Runtime mount guard in `ExecStartPre`, with fixture legs                                                      | High     | M      | Feature       | new                                                   |
+| 6  | Seed progress sidecar                                                                                         | High     | M      | Feature       | new                                                   |
+| 7  | Deploy window wait in `deploy-when-quiescent.sh`                                                              | Medium   | M      | Feature       | new                                                   |
+| 8  | Stop semantics: verify and set `SuccessExitStatus`, or a hold script                                          | Medium   | S      | Quality       | new                                                   |
+| 9  | Publish the mount audit result as a read-only option; drop the copy in `selftests.nix`                        | Medium   | S      | Quality       | new                                                   |
+| 10 | Mutation runs as a group in `scripts/negative-test-lints.sh`                                                  | Medium   | M      | Test          | new                                                   |
+| 11 | Backup set: confirm `~/tmp` and `~/mnt` stay out; decide on `/mnt/pool/archive` (question 3)                  | High     | S      | Decision      | new, owner                                            |
+| 12 | Deploy permission at the first window (question 2)                                                            | High     | S      | Decision      | new, owner                                            |
+| 13 | `nix-import-lint`: `platforms/nixos/secrets/netbird-rpi3.yaml` is missing                                     | High     | S      | Bug           | not this session's; sops file is the owner's          |
+| 14 | `nix flake check --no-build --all-systems` once the box is calm                                               | Medium   | S      | Verification  | new                                                   |
+| 15 | README Live pool block for this report                                                                        | Low      | S      | Documentation | new                                                   |
+| 16 | Remaining bare asserts in `offsite-borg-positive-render` to `mustHold`                                        | Low      | S      | Quality       | f item 3 of the 22:55 report                          |
+| 17 | Deploy-time warning before a unit with a multi-hour run is restarted                                          | Medium   | M      | Feature       | f item 9 of the 22:55 report                          |
+| 18 | Evidence commands inside rows that name a cause (queue authoring rule)                                        | Medium   | M      | Process       | f item 16 of the 22:55 report, `docs/CONTRIBUTING.md` |
+| 19 | Archive-vs-exclude audit after the first archive                                                              | High     | M      | Verification  | "After the first REAL offsite backup run" (library)   |
+| 20 | Restore drill against the real repository                                                                     | High     | M      | Verification  | existing restore drill row                            |
+| 21 | Sizing measurement and retention decision                                                                     | Medium   | S      | Decision      | existing retention row (library)                      |
+| 22 | Flip the "DORMANT until go-live" heading in `docs/agents/storage.md`                                          | Low      | S      | Cleanup       | part of the "After the first REAL run" row            |
+| 23 | Resolve why `index.N` on the StorageBox rose faster than one per checkpoint interval (read, not measured)     | Low      | S      | Research      | new, optional                                         |
+| 24 | Fixture leg for the nixpkgs list-then-init path on a locked repository                                        | Low      | S      | Test          | new                                                   |
 
 ## Harvest record
 

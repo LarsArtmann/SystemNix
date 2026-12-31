@@ -259,35 +259,35 @@ their work is out of scope.
 
 ## f) Next tasks (ranked)
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Run the evo-x2 toplevel eval (`…toplevel.drvPath`) in a frozen worktree on the current HEAD and fix every audit it throws; do this before the armed deploy fires | Critical | S | Bug |
-| 2 | Write `docs/services/infra-health.md` (the module header cites it) | High | S | Documentation |
-| 3 | VM test `tests/test-infra-health-vm.nix`: `DynamicUser` + `SupplementaryGroups` answers 200 through the 0660 unix socket under `harden {}`; a stopped Redis gives a 503 that names it; loopback-only listener | High | M | Quality |
-| 4 | Eval selftest `tests/test-infra-health.nix`: unit shape, tiles carry a `checkUrl` exactly when the bridge is enabled, the TCP fallback appears exactly when it is disabled; one mutation run in a detached worktree to prove it can fail | High | S | Quality |
-| 5 | `--keep-going` toplevel build and `nix flake check --no-build` in the frozen worktree; run `checks.doc-counts` and `integration-manifest-loader-selftest` | High | M | Quality |
-| 6 | Deploy (owner gate) and verify live: unit active as `DynamicUser`, `/redis` 200 with the Paperless socket, three Gatus checks green, both dots up, §27 in the post-deploy output | Critical | M | Bug |
-| 7 | Harvest into `TODO_LIST.md` + `docs/todo/services.md` under the intake rules (at most 3 queue rows, paired; the rest as library rows) | High | S | Documentation |
-| 8 | Correct the 11:07 report in place (the `settings.port` premise) and rename it to drop "unverified-eval" | Medium | S | Documentation |
-| 9 | CHANGELOG entry: infra-health bridge (service, port 8114, registry checks, PostgreSQL check new, Redis check covers both instances, §27) | Medium | S | Documentation |
-| 10 | `docs/DOMAIN_LANGUAGE.md`: term for the health bridge and for the monitored-only tile | Medium | S | Documentation |
-| 11 | `pkgs/infra-health/README.md` (routes, flags, how to run the tests; the `nix-import-lint` precedent) | Low | S | Documentation |
-| 12 | Check `docs/agents/monitoring.md` and `docs/operations/health-alerting.md` for a check list and add the three endpoints | Medium | S | Documentation |
-| 13 | AGENTS.md: the post-deploy battery count (19 → §27), the BuildFlow module key, the parse-gated batch editor | Low | S | Documentation |
-| 14 | Valkey migration step 1 (read-only): how the nixpkgs Immich and Paperless modules can be pointed at `services.valkey.servers.*` | High | M | Feature |
-| 15 | Valkey migration step 2 (read-only): whether Redis 8 dumps load into Valkey 9, or which instance can be flushed | Medium | M | Feature |
-| 16 | Valkey migration step 3 (owner gate): switch `redis-immich` and `redis-paperless`, rename the checks and the tile | Medium | M | Feature |
-| 17 | Decide: per-instance Redis routes and tiles (`/redis/immich`, `/redis/paperless`) so a dot names the failing cache | Low | S | Decision |
-| 18 | Decide: emit go-health documents from the bridge so `health.home.lan` federates it, or keep plain 200/503 | Low | M | Decision |
-| 19 | PapDashboard upstream: `internal/servicestatus/config.go` still says an empty `href` "renders a decorative card with no status dot", which contradicts the template; fix the comment | Low | S | Documentation |
-| 20 | `paperless-exporter.service` is failed on the host: triage | Medium | S | Bug |
-| 21 | After the deploy, confirm the `system-health` collector emits `system_service_state_failed{service="infra-health"}` and decide whether it needs a SigNoz rule | Low | S | Feature |
-| 22 | Generalize the section harness into `scripts/` next to `test-post-deploy-probe-fixtures.sh` | Low | S | Quality |
-| 23 | Adopt `nixbatch.py` as a repo script and reference it in the fleet-wide-fuse rule | Low | S | Quality |
-| 24 | Add the "same batch" line (module, registry entry, runbook, selftest) to the integration-registry checklist | Medium | S | Documentation |
-| 25 | Add this report to the `docs/status/README.md` "Live reports" table once that file is no longer being edited by another session | Low | S | Documentation |
-| 26 | Upstream idea (ROADMAP): a native TCP or command probe in PapDashboard tiles would retire the bridge | Low | L | Feature |
-| 27 | `scripts/deploy.sh`: confirm whether the bridge unit needs an entry in any restart group (the deploy-restart audit in task 1 answers this) | Low | S | Bug |
+| #  | Task                                                                                                                                                                                                                                     | Impact   | Effort | Category      |
+| -- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Run the evo-x2 toplevel eval (`…toplevel.drvPath`) in a frozen worktree on the current HEAD and fix every audit it throws; do this before the armed deploy fires                                                                         | Critical | S      | Bug           |
+| 2  | Write `docs/services/infra-health.md` (the module header cites it)                                                                                                                                                                       | High     | S      | Documentation |
+| 3  | VM test `tests/test-infra-health-vm.nix`: `DynamicUser` + `SupplementaryGroups` answers 200 through the 0660 unix socket under `harden {}`; a stopped Redis gives a 503 that names it; loopback-only listener                            | High     | M      | Quality       |
+| 4  | Eval selftest `tests/test-infra-health.nix`: unit shape, tiles carry a `checkUrl` exactly when the bridge is enabled, the TCP fallback appears exactly when it is disabled; one mutation run in a detached worktree to prove it can fail | High     | S      | Quality       |
+| 5  | `--keep-going` toplevel build and `nix flake check --no-build` in the frozen worktree; run `checks.doc-counts` and `integration-manifest-loader-selftest`                                                                                | High     | M      | Quality       |
+| 6  | Deploy (owner gate) and verify live: unit active as `DynamicUser`, `/redis` 200 with the Paperless socket, three Gatus checks green, both dots up, §27 in the post-deploy output                                                         | Critical | M      | Bug           |
+| 7  | Harvest into `TODO_LIST.md` + `docs/todo/services.md` under the intake rules (at most 3 queue rows, paired; the rest as library rows)                                                                                                    | High     | S      | Documentation |
+| 8  | Correct the 11:07 report in place (the `settings.port` premise) and rename it to drop "unverified-eval"                                                                                                                                  | Medium   | S      | Documentation |
+| 9  | CHANGELOG entry: infra-health bridge (service, port 8114, registry checks, PostgreSQL check new, Redis check covers both instances, §27)                                                                                                 | Medium   | S      | Documentation |
+| 10 | `docs/DOMAIN_LANGUAGE.md`: term for the health bridge and for the monitored-only tile                                                                                                                                                    | Medium   | S      | Documentation |
+| 11 | `pkgs/infra-health/README.md` (routes, flags, how to run the tests; the `nix-import-lint` precedent)                                                                                                                                     | Low      | S      | Documentation |
+| 12 | Check `docs/agents/monitoring.md` and `docs/operations/health-alerting.md` for a check list and add the three endpoints                                                                                                                  | Medium   | S      | Documentation |
+| 13 | AGENTS.md: the post-deploy battery count (19 → §27), the BuildFlow module key, the parse-gated batch editor                                                                                                                              | Low      | S      | Documentation |
+| 14 | Valkey migration step 1 (read-only): how the nixpkgs Immich and Paperless modules can be pointed at `services.valkey.servers.*`                                                                                                          | High     | M      | Feature       |
+| 15 | Valkey migration step 2 (read-only): whether Redis 8 dumps load into Valkey 9, or which instance can be flushed                                                                                                                          | Medium   | M      | Feature       |
+| 16 | Valkey migration step 3 (owner gate): switch `redis-immich` and `redis-paperless`, rename the checks and the tile                                                                                                                        | Medium   | M      | Feature       |
+| 17 | Decide: per-instance Redis routes and tiles (`/redis/immich`, `/redis/paperless`) so a dot names the failing cache                                                                                                                       | Low      | S      | Decision      |
+| 18 | Decide: emit go-health documents from the bridge so `health.home.lan` federates it, or keep plain 200/503                                                                                                                                | Low      | M      | Decision      |
+| 19 | PapDashboard upstream: `internal/servicestatus/config.go` still says an empty `href` "renders a decorative card with no status dot", which contradicts the template; fix the comment                                                     | Low      | S      | Documentation |
+| 20 | `paperless-exporter.service` is failed on the host: triage                                                                                                                                                                               | Medium   | S      | Bug           |
+| 21 | After the deploy, confirm the `system-health` collector emits `system_service_state_failed{service="infra-health"}` and decide whether it needs a SigNoz rule                                                                            | Low      | S      | Feature       |
+| 22 | Generalize the section harness into `scripts/` next to `test-post-deploy-probe-fixtures.sh`                                                                                                                                              | Low      | S      | Quality       |
+| 23 | Adopt `nixbatch.py` as a repo script and reference it in the fleet-wide-fuse rule                                                                                                                                                        | Low      | S      | Quality       |
+| 24 | Add the "same batch" line (module, registry entry, runbook, selftest) to the integration-registry checklist                                                                                                                              | Medium   | S      | Documentation |
+| 25 | Add this report to the `docs/status/README.md` "Live reports" table once that file is no longer being edited by another session                                                                                                          | Low      | S      | Documentation |
+| 26 | Upstream idea (ROADMAP): a native TCP or command probe in PapDashboard tiles would retire the bridge                                                                                                                                     | Low      | L      | Feature       |
+| 27 | `scripts/deploy.sh`: confirm whether the bridge unit needs an entry in any restart group (the deploy-restart audit in task 1 answers this)                                                                                               | Low      | S      | Bug           |
 
 Harvest note: none of these rows exists in `TODO_LIST.md` or a domain library yet. The owner ordered
 report-then-wait, so the harvest was deliberately not run; the 16:10 sibling report also notes that

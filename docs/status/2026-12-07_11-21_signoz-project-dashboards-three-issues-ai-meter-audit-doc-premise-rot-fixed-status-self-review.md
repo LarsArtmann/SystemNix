@@ -29,7 +29,7 @@ The first was a classification + filing task, the second exposed that I had expl
 **Could have done better**
 
 - Asked one question before filing about what counts as a "project" dashboard. The 3-vs-8 split was my call, and the user's "none?" shows it did not match expectation.
-- Acted on ai-meter in the first place, or explicitly said "no issue needed because X, the remaining work is #151" as a *choice*, not a footnote.
+- Acted on ai-meter in the first place, or explicitly said "no issue needed because X, the remaining work is #151" as a _choice_, not a footnote.
 - Verified live before writing "behind" into a filed issue.
 - Inserted the SystemNix todo row with `sed` at a line number while a second session was editing the same file (it held, verified after; line-anchored insert would be robust).
 - Given the ai-meter doc sweep one meaningful commit; the daemon swept it into four heuristic commits, which is this repo's norm but not a message a future reader can search.
@@ -44,21 +44,22 @@ The first was a classification + filing task, the second exposed that I had expl
 
 **Classification of all 11 dashboards** in `modules/nixos/services/dashboards/`, by metric prefix and panel query (evidence, not names):
 
-| Dashboard | Panels | Producer | Verdict |
-| --- | --- | --- | --- |
-| `ai-meter.json` | 55 | `ai_meter_*` — `LarsArtmann/ai-meter` | project-owned; upstream already ships 58 |
-| `browser-history.json` | 7 | `browser_history_users` (`api/metrics.go:27`), `http_request_duration_seconds` | project-owned |
-| `dns.json` | 10 | `dnsblockd_dns_*` (`internal/server/telemetry.go:124,188,193,268,760,826,832,840,1071,1079`) | project-owned |
-| `caddy.json` | 8 | upstream Caddy (`caddy_http_*`) | third-party, stays |
-| `gcp.json` | 4 | googlecloudmonitoring receiver | infra, stays |
-| `gpu.json` | 5 | node_exporter amdgpu/hwmon | host, stays |
-| `overview.json` | 17 | node_exporter + otelcol + textfile collectors | host, stays |
-| `pool-storage.json` | 18 | `pool_*` from `pool-smart-metrics.nix` + btrfs/buildcache | host, stays |
-| `rpi3-dns.json` | 8 | `rpi3_node_*` (the Pi) | host, stays |
-| `telemetry-coverage.json` | 8 | `signoz_*` self-metrics | infra, stays |
-| `traces.json` | 6 | `traces_service_graph_*` (spanmetrics) | infra, stays |
+| Dashboard                 | Panels | Producer                                                                                     | Verdict                                  |
+| ------------------------- | ------ | -------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `ai-meter.json`           | 55     | `ai_meter_*` — `LarsArtmann/ai-meter`                                                        | project-owned; upstream already ships 58 |
+| `browser-history.json`    | 7      | `browser_history_users` (`api/metrics.go:27`), `http_request_duration_seconds`               | project-owned                            |
+| `dns.json`                | 10     | `dnsblockd_dns_*` (`internal/server/telemetry.go:124,188,193,268,760,826,832,840,1071,1079`) | project-owned                            |
+| `caddy.json`              | 8      | upstream Caddy (`caddy_http_*`)                                                              | third-party, stays                       |
+| `gcp.json`                | 4      | googlecloudmonitoring receiver                                                               | infra, stays                             |
+| `gpu.json`                | 5      | node_exporter amdgpu/hwmon                                                                   | host, stays                              |
+| `overview.json`           | 17     | node_exporter + otelcol + textfile collectors                                                | host, stays                              |
+| `pool-storage.json`       | 18     | `pool_*` from `pool-smart-metrics.nix` + btrfs/buildcache                                    | host, stays                              |
+| `rpi3-dns.json`           | 8      | `rpi3_node_*` (the Pi)                                                                       | host, stays                              |
+| `telemetry-coverage.json` | 8      | `signoz_*` self-metrics                                                                      | infra, stays                             |
+| `traces.json`             | 6      | `traces_service_graph_*` (spanmetrics)                                                       | infra, stays                             |
 
 **Issues filed and verified** (`gh issue view` each, all OPEN):
+
 - browser-history#30 — ship the dashboard with the project, with the 7-panel inventory, the family `file:line`s, the ai-meter/go-appkit precedent, a 4-item checklist (template, `lib.signoz.dashboardTemplate`, family-drift check, how-to-read page), out-of-scope note (provisioning/UUID/gatus stay in SystemNix).
 - dnsblockd#59 — same shape, 10-panel inventory, all 10 families cited by line.
 - SystemNix#151 — the host-side cutover: the 3-vs-8 split, the live ai-meter drift (58 vs 55, the "Window (24h)" section), the duplicated `BreakdownCost` formula (198-line `_ai-meter-dashboard.nix` vs the project's renderer), and the 3-step checklist.
@@ -77,6 +78,7 @@ The first was a classification + filing task, the second exposed that I had expl
 - **The three panels the host lacks are correct**: `ai_meter_window_requests{window="24h"}` / `ai_meter_window_tokens{window="24h"}` match `windowLabel = "24h"` (`internal/meter/window.go:20`) and the golden exposition in `window_test.go`; the Little's-law panel's `ai_meter_upstream_seconds_sum` family exists and is guarded by `dashboard-families`.
 
 **ai-meter fixes committed** (daemon-swept in this repo's normal style; commits `4376a65`, `60bc46d`, `af119c9`, `8a9710d`):
+
 - Retired-premise lies corrected in six live surfaces: `.gitignore:20`, `CONTRIBUTING.md:15`, `SECURITY.md:39`, `internal/meter/exporter.go:33` (the false `vendorHash = null` parenthetical), `AGENTS.md:19` ("the five gates" → "the gate set"), `TODO_LIST.md:475` (the false "an adoption replaces `vendorHash = null` with a hash" premise).
 - `CHANGELOG.md`: removed a truncated orphan bullet (`- The SigNoz dashboard`) left by an earlier section split; added a `### Fixed` entry for the premise sweep.
 - Documented the previously undocumented `lib.signoz.dashboardTemplate` (README + `FEATURES.md` row).

@@ -63,23 +63,23 @@ The owner pasted the battery of `DEPLOY_FORCE_PRESSURE=2 nix run .#deploy` start
 
 Harvested this session: f.1 minted (queue + library), f.2 ticked. The rest are recorded here on purpose, each with its reason.
 
-| # | Task | Impact | Effort | Category | Routing |
-|---|------|--------|--------|----------|---------|
-| 1 | Commit an end-to-end fixture for the §10 node-exporter slow-retry path (stubbed `curl` and `nix`; the harness of 2026-12-11 is the shape) | High | M | Quality | HARVESTED: queue + `docs/todo/pipeline.md` |
-| 2 | Close "Pre-deploy §10: disambiguate \"exporter dark\" from \"remote query path dark\" before the per-metric phantom check" | High | done | Bug | HARVESTED: ticked, the fix is its remedy |
-| 3 | Run one plain `nix run .#deploy` in a calm window and confirm §10 prints `Node exporter (port 9400) responding` | High | S | Bug | Not harvested: waits on the storm; the NOW block already carries the pending deploy |
-| 4 | Measure node-exporter scrape latency against io PSI, name the blocking collector, size the retry budget from the number | Medium | M | Quality | Not harvested: investigative, cause unproven |
-| 5 | Batch `client.timeout` across the node-exporter gatus checks | Medium | S | Bug | Existing row, `docs/todo/monitoring.md` |
-| 6 | Collapse the exporter-downgrade warnings into one summary line | Low | S | Cleanup | Not harvested: cosmetic |
-| 7 | Retry or skip the duplicate `svc-signoz-node-exporter` probe | Low | S | Bug | Existing row "Generalize the §10 port-migration fallback to the svc-metric probe loop" |
-| 8 | Read the running gatus unit file from `/run/current-system` instead of `systemctl cat` | Low | S | Quality | Not harvested: one occurrence, cause unproven |
-| 9 | Decide the storm shed list (agent pool, language servers, timer collectors) for deploy windows | High | M | Quality | Owner question g.2 |
-| 10 | Add an in-tree lint leg that runs shellcheck in the sandbox shape for every `writeShellApplication` script | Medium | S | Quality | Not harvested: process rule, noted in `AGENTS.md` |
-| 11 | Decide WARN or FAIL for an exporter silent after both probes | Medium | S | Decision | Owner question g.3 |
-| 12 | Items 13 to 15 of the `16-42` report (collector-inactive warn branch, message rewording, skip eval-derived sections after a red §2) | Medium | M | Quality | Open in that report, not touched here |
-| 13 | "Add `--force` flag to deploy.sh for phantom metrics" (`docs/todo/pipeline.md`) | Low | S | Feature | Existing row; less urgent now |
-| 14 | Re-rank the NOW block once the storm ends | Low | S | Cleanup | Existing practice |
-| 15 | Empty the 18G home trash (§20 warning of every battery) | Low | S | Cleanup | Owner's call; trash-prune timer owns expiry |
+| #  | Task                                                                                                                                      | Impact | Effort | Category | Routing                                                                                |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ | -------- | -------------------------------------------------------------------------------------- |
+| 1  | Commit an end-to-end fixture for the §10 node-exporter slow-retry path (stubbed `curl` and `nix`; the harness of 2026-12-11 is the shape) | High   | M      | Quality  | HARVESTED: queue + `docs/todo/pipeline.md`                                             |
+| 2  | Close "Pre-deploy §10: disambiguate \"exporter dark\" from \"remote query path dark\" before the per-metric phantom check"                | High   | done   | Bug      | HARVESTED: ticked, the fix is its remedy                                               |
+| 3  | Run one plain `nix run .#deploy` in a calm window and confirm §10 prints `Node exporter (port 9400) responding`                           | High   | S      | Bug      | Not harvested: waits on the storm; the NOW block already carries the pending deploy    |
+| 4  | Measure node-exporter scrape latency against io PSI, name the blocking collector, size the retry budget from the number                   | Medium | M      | Quality  | Not harvested: investigative, cause unproven                                           |
+| 5  | Batch `client.timeout` across the node-exporter gatus checks                                                                              | Medium | S      | Bug      | Existing row, `docs/todo/monitoring.md`                                                |
+| 6  | Collapse the exporter-downgrade warnings into one summary line                                                                            | Low    | S      | Cleanup  | Not harvested: cosmetic                                                                |
+| 7  | Retry or skip the duplicate `svc-signoz-node-exporter` probe                                                                              | Low    | S      | Bug      | Existing row "Generalize the §10 port-migration fallback to the svc-metric probe loop" |
+| 8  | Read the running gatus unit file from `/run/current-system` instead of `systemctl cat`                                                    | Low    | S      | Quality  | Not harvested: one occurrence, cause unproven                                          |
+| 9  | Decide the storm shed list (agent pool, language servers, timer collectors) for deploy windows                                            | High   | M      | Quality  | Owner question g.2                                                                     |
+| 10 | Add an in-tree lint leg that runs shellcheck in the sandbox shape for every `writeShellApplication` script                                | Medium | S      | Quality  | Not harvested: process rule, noted in `AGENTS.md`                                      |
+| 11 | Decide WARN or FAIL for an exporter silent after both probes                                                                              | Medium | S      | Decision | Owner question g.3                                                                     |
+| 12 | Items 13 to 15 of the `16-42` report (collector-inactive warn branch, message rewording, skip eval-derived sections after a red §2)       | Medium | M      | Quality  | Open in that report, not touched here                                                  |
+| 13 | "Add `--force` flag to deploy.sh for phantom metrics" (`docs/todo/pipeline.md`)                                                           | Low    | S      | Feature  | Existing row; less urgent now                                                          |
+| 14 | Re-rank the NOW block once the storm ends                                                                                                 | Low    | S      | Cleanup  | Existing practice                                                                      |
+| 15 | Empty the 18G home trash (§20 warning of every battery)                                                                                   | Low    | S      | Cleanup  | Owner's call; trash-prune timer owns expiry                                            |
 
 ## g) Questions I can not answer myself
 

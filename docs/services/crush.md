@@ -8,7 +8,7 @@ models, LSPs, and the verification workflow for changing any of it.
   `programs.crush-config` (module `homeManagerModules.crush`). SystemNix's
   `platforms/nixos/users/home.nix` only sets host-coupled values:
   `golangciLintLspCommand` (the HM wrapper) and the ai-meter `extraRc` block
-(the `qmd` MCP is project-scoped to CV since 2026-10-09).
+  (the `qmd` MCP is project-scoped to CV since 2026-10-09).
   Provider/model/LSP changes happen in the crush-config repo → push →
   `nix flake update crush-config` (the old `--update-input` form is a
   silent no-op on this nix)
@@ -33,42 +33,42 @@ models, LSPs, and the verification workflow for changing any of it.
 
 ## Current Providers
 
-| Provider      | Key source              | Notes                                                                                                                                                                                                       |
-| ------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `synthetic`   | sops `crush-daily.yaml` | injected since 2026-08-18                                                                                                                                                                                   |
+| Provider      | Key source              | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `synthetic`   | sops `crush-daily.yaml` | injected since 2026-08-18                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `zai`         | sops `crush.yaml`       | `glm-5.4` (flagship; in charm's catalog since catwalk #794, 2026-12-01, delivered by the provider cache because crush v0.104.0 still embeds v3.4.6 without it) + `glm-5.3-flash` (catalog model, part of the embedded catalog). crush-config re-declares both, which REPLACES the catalog entry of the same id: deployed = rc `model add` with GLM-5.4 toggleable and without effort levels; the `crush.json` record in tree keeps the catalog's reasoning and changes only the working window (see [Default Models](#default-models)) |
-| `gemini`      | sops `crush.yaml`       |                                                                                                                                                                                                             |
-| `minimax`     | sops `crush.yaml`       | **DISABLED** 2026-08-31: Token Plan exhausted (2056). `providers.minimax.disabled = true` in the crush-config repo; key stays rendered. Re-enable = flip the flag                                           |
-| `kimi-coding` | sops `crush.yaml`       | **REMOVED** 2026-10-27 (owner: do not use anymore): sops key + ai-meter upstream + extraRc repoint dropped; crush-config provider declaration removal pending push + lock bump (renders keyless until then) |
-| `llamacpp`    | none (local)            | `:8899`, ad-hoc llama-server; models auto-discovered                                                                                                                                                        |
-| `hyper`       | auth store (OAuth)      | stays store-owned: tokens self-rotate hourly                                                                                                                                                                |
+| `gemini`      | sops `crush.yaml`       |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `minimax`     | sops `crush.yaml`       | **DISABLED** 2026-08-31: Token Plan exhausted (2056). `providers.minimax.disabled = true` in the crush-config repo; key stays rendered. Re-enable = flip the flag                                                                                                                                                                                                                                                                                                                                                                      |
+| `kimi-coding` | sops `crush.yaml`       | **REMOVED** 2026-10-27 (owner: do not use anymore): sops key + ai-meter upstream + extraRc repoint dropped; crush-config provider declaration removal pending push + lock bump (renders keyless until then)                                                                                                                                                                                                                                                                                                                            |
+| `llamacpp`    | none (local)            | `:8899`, ad-hoc llama-server; models auto-discovered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `hyper`       | auth store (OAuth)      | stays store-owned: tokens self-rotate hourly                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Default Models
 
 Two slots resolve in this order: rc statement > picker-persisted store state >
 catalog default. The rc statements are therefore the only durable pins.
 
-| Slot    | Scope            | Model                                            | Why                                                                                                                                                                            |
-| ------- | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `small` | host (all repos) | `zai/glm-4.7-flash`                              | Summarization/compaction only; cheap, non-thinking, inside the ai-meter. Pinned in `platforms/nixos/users/home.nix` (`extraRc`, meter-guarded)                                   |
-| `large` | per repo         | SystemNix: `zai/glm-5.4 --think` @ `max`         | The repo every incident-minted fix task targets — flagship tier. Repo-owned line in `.crushrc` (kept out of the tq managed block; see below). `max` is the model's top catalog level                                    |
-| `large` | per repo         | CV + go-taskqueue: `zai/glm-5.3-flash` @ `xhigh` | Backlog harvesting — cheap tier; pinned by the `.crushrc` tq-bootstrap managed block (`tq bootstrap --model …`), which re-renders on every deploy. On the wire: thinking ENABLED, effort max (the catalog's default level; see below)                               |
+| Slot    | Scope            | Model                                            | Why                                                                                                                                                                                                                                   |
+| ------- | ---------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `small` | host (all repos) | `zai/glm-4.7-flash`                              | Summarization/compaction only; cheap, non-thinking, inside the ai-meter. Pinned in `platforms/nixos/users/home.nix` (`extraRc`, meter-guarded)                                                                                        |
+| `large` | per repo         | SystemNix: `zai/glm-5.4 --think` @ `max`         | The repo every incident-minted fix task targets — flagship tier. Repo-owned line in `.crushrc` (kept out of the tq managed block; see below). `max` is the model's top catalog level                                                  |
+| `large` | per repo         | CV + go-taskqueue: `zai/glm-5.3-flash` @ `xhigh` | Backlog harvesting — cheap tier; pinned by the `.crushrc` tq-bootstrap managed block (`tq bootstrap --model …`), which re-renders on every deploy. On the wire: thinking ENABLED, effort max (the catalog's default level; see below) |
 
 **Thinking and effort are decided by the slot line and the model's reasoning
 levels, never by the `model add` declaration** (wire-captured 2026-11-25,
 crush v0.102.0, mock endpoint; eleven rows in crush-config `docs/testing.md`
 "Wire capture"; the glm-5.4 catalog-record rows 2026-12-02, v0.104.0):
 
-| Model                               | Slot  | Slot flags                                    | Thinking | Effort                           |
-| ----------------------------------- | ----- | --------------------------------------------- | -------- | -------------------------------- |
-| glm-5.4, rc declaration             | large | none                                          | disabled | absent                           |
-| glm-5.4, rc declaration             | large | `--think`                                     | enabled  | absent (the model has no levels) |
-| glm-5.4, catalog record             | large | none, or `--think`                            | enabled  | max                              |
-| glm-5.4, catalog record             | large | `--reasoning-effort low` / `high`             | enabled  | low / high                       |
-| glm-5.4, catalog record             | large | `--reasoning-effort xhigh` (not one of them)  | enabled  | max (falls back to the default)  |
-| glm-5.3-flash                       | large | none, or `--think`                            | enabled  | max                              |
-| glm-5.3-flash                       | large | `--reasoning-effort low`                      | enabled  | low                              |
-| glm-4.7-flash                       | small | none, or `--think`                            | absent   | absent                           |
+| Model                   | Slot  | Slot flags                                   | Thinking | Effort                           |
+| ----------------------- | ----- | -------------------------------------------- | -------- | -------------------------------- |
+| glm-5.4, rc declaration | large | none                                         | disabled | absent                           |
+| glm-5.4, rc declaration | large | `--think`                                    | enabled  | absent (the model has no levels) |
+| glm-5.4, catalog record | large | none, or `--think`                           | enabled  | max                              |
+| glm-5.4, catalog record | large | `--reasoning-effort low` / `high`            | enabled  | low / high                       |
+| glm-5.4, catalog record | large | `--reasoning-effort xhigh` (not one of them) | enabled  | max (falls back to the default)  |
+| glm-5.3-flash           | large | none, or `--think`                           | enabled  | max                              |
+| glm-5.3-flash           | large | `--reasoning-effort low`                     | enabled  | low                              |
+| glm-4.7-flash           | small | none, or `--think`                           | absent   | absent                           |
 
 - In tree vs deployed for GLM-5.4: the DEPLOYED declaration is still the
   rc one (toggleable, no levels; `~/.config/crush/crush.json` does not exist

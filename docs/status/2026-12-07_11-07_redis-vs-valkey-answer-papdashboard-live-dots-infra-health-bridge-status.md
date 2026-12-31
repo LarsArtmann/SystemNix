@@ -82,13 +82,13 @@ Other sessions committed ~40 times into the same tree during this window; their 
 
 ## Answers given to the owner (all evidence-backed)
 
-| Question | Answer | Evidence |
-| -------- | ------ | -------- |
-| Redis or Valkey behind the dashboard tile? | **Redis 8.10.3**, two instances (Immich, Paperless). No Valkey anywhere in the tree | nixpkgs eval, `systemctl list-units 'redis*'` |
-| What does Immich recommend? | **Valkey 9** (`valkey/valkey:9` in the `v3.4.2` compose file; our exact Immich version) | upstream compose at tag `v3.4.2` |
-| Is Immich current? | **Yes**, `3.4.2` = GitHub `releases/latest` at 07:5x | redirect of `releases/latest`, host eval |
-| Official nixpkgs package? | **Yes**, `pkgs/by-name/im/immich` at `c555305`, our module sets options only | `meta.position`, `modules/nixos/services/immich.nix` |
-| Was the tile "decorative"? | The tile had no URL and no dot; the label was accurate for the dot, poor as a name. Paperless's second instance was missing from the description | `papdashboard.nix:594-609` (before) |
+| Question                                   | Answer                                                                                                                                           | Evidence                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
+| Redis or Valkey behind the dashboard tile? | **Redis 8.10.3**, two instances (Immich, Paperless). No Valkey anywhere in the tree                                                              | nixpkgs eval, `systemctl list-units 'redis*'`        |
+| What does Immich recommend?                | **Valkey 9** (`valkey/valkey:9` in the `v3.4.2` compose file; our exact Immich version)                                                          | upstream compose at tag `v3.4.2`                     |
+| Is Immich current?                         | **Yes**, `3.4.2` = GitHub `releases/latest` at 07:5x                                                                                             | redirect of `releases/latest`, host eval             |
+| Official nixpkgs package?                  | **Yes**, `pkgs/by-name/im/immich` at `c555305`, our module sets options only                                                                     | `meta.position`, `modules/nixos/services/immich.nix` |
+| Was the tile "decorative"?                 | The tile had no URL and no dot; the label was accurate for the dot, poor as a name. Paperless's second instance was missing from the description | `papdashboard.nix:594-609` (before)                  |
 
 **Correction made mid-session:** the first answer said Redis was "only for Immich". Wrong. Paperless
 runs its own instance (`redis-paperless`, created by the nixpkgs Paperless module, unix socket only).
@@ -214,30 +214,30 @@ Caught by a second grep over the io-tier allowlist, corrected in the same sessio
 
 ## f) Next tasks (ranked; the first 8 are this report's direct follow-ups)
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Run the evo-x2 eval and the audit list against the new unit; fix whatever they throw | Critical | S | Bug |
-| 2 | Deploy when the tree is quiescent, then prove: unit active, `/postgres` and `/redis` answer 200 as the sandboxed `DynamicUser`, both Gatus checks green, both dots `up` on `dash.<domain>` | Critical | M | Bug |
-| 3 | Write `docs/services/infra-health.md` (routes, targets, the unix-socket group requirement, the audit exemption, probes, rollback = `infra-health.enable = false`) | High | S | Documentation |
-| 4 | Add post-deploy smoke for `/postgres` and `/redis` via the manifest port name (`infra-health`) | High | S | Feature |
-| 5 | Harvest this report: queue rows in `TODO_LIST.md` + `docs/todo/services.md` (Valkey migration, the remaining doc items) | High | S | Documentation |
-| 6 | Fix the remaining "decorative" wording (`papdashboard.nix:435`, `papdashboard.md:156`, `:342`) and state the new dot rule: a tile with a `checkUrl` and no `href` is navigation with a live dot | Medium | S | Documentation |
-| 7 | CHANGELOG entry for infra-health (new service, port 8114, PostgreSQL Gatus check added, Redis check widened) | Medium | S | Documentation |
-| 8 | Add a `docs/DOMAIN_LANGUAGE.md` term for the health bridge | Low | S | Documentation |
-| 9 | Valkey migration, step 1: find how to point the nixpkgs Immich and Paperless modules at `services.valkey.servers.*` (override layer or upstream PR) | High | M | Feature |
-| 10 | Valkey migration, step 2: confirm whether Redis 8 dumps load into Valkey 9, or whether a flush is acceptable for each instance | Medium | M | Feature |
-| 11 | Valkey migration, step 3: switch `redis-immich` and `redis-paperless`, update the io-tier allowlist unit names, the Gatus check name and the tile name to Valkey | Medium | M | Feature |
-| 12 | Eval selftest: the PostgreSQL and Redis tiles carry a `checkUrl` exactly when the bridge is enabled, and the TCP fallback Gatus check appears exactly when it is disabled | Medium | S | Quality |
-| 13 | VM test for `infra-health`: unit starts, 200 with a fake PONG listener, 503 when the target is down | Medium | M | Quality |
-| 14 | Per-instance routes (`/redis/immich`, `/redis/paperless`) and per-instance tiles, so a dot names the failing cache | Low | S | Feature |
-| 15 | Decide: emit go-health documents from the bridge so `health.home.lan` federates it, or keep plain 200/503 | Low | M | Decision |
-| 16 | Decide whether `infra-health` needs a `services.integration` entry with `vHost.layer = "none"` (Caddy has one) | Low | S | Decision |
-| 17 | `paperless-exporter.service` is failed on the live host: triage (not from this session) | Medium | S | Bug |
-| 18 | Add `infra-health` to `system-health` monitored units if that list is meant to carry infra daemons | Low | S | Feature |
-| 19 | `README.md` for `pkgs/infra-health/` (the `nix-import-lint` precedent) | Low | S | Documentation |
-| 20 | Integration test for `cmd/infra-health` (flag parsing is tested, the serve/shutdown path is not) | Low | S | Quality |
-| 21 | Re-read `modules/nixos/services/infra-health.nix` top to bottom after the foreign 10:04 edit | Low | S | Quality || 22 | Replace the obsolete `services.postgresql.port` reads in `infra-health.nix:44` and `:71` with a non-obsolete source (the renamed path has no value on evo-x2, so the literal default needs a registered home) | Medium | S | Bug |
-| 23 | Upstream idea: a native TCP or command probe in PapDashboard tiles would retire the bridge | Low | L | Feature (ROADMAP) |
+| #  | Task                                                                                                                                                                                            | Impact   | Effort | Category          |
+| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ----------------- |
+| 1  | Run the evo-x2 eval and the audit list against the new unit; fix whatever they throw                                                                                                            | Critical | S      | Bug               |
+| 2  | Deploy when the tree is quiescent, then prove: unit active, `/postgres` and `/redis` answer 200 as the sandboxed `DynamicUser`, both Gatus checks green, both dots `up` on `dash.<domain>`      | Critical | M      | Bug               |
+| 3  | Write `docs/services/infra-health.md` (routes, targets, the unix-socket group requirement, the audit exemption, probes, rollback = `infra-health.enable = false`)                               | High     | S      | Documentation     |
+| 4  | Add post-deploy smoke for `/postgres` and `/redis` via the manifest port name (`infra-health`)                                                                                                  | High     | S      | Feature           |
+| 5  | Harvest this report: queue rows in `TODO_LIST.md` + `docs/todo/services.md` (Valkey migration, the remaining doc items)                                                                         | High     | S      | Documentation     |
+| 6  | Fix the remaining "decorative" wording (`papdashboard.nix:435`, `papdashboard.md:156`, `:342`) and state the new dot rule: a tile with a `checkUrl` and no `href` is navigation with a live dot | Medium   | S      | Documentation     |
+| 7  | CHANGELOG entry for infra-health (new service, port 8114, PostgreSQL Gatus check added, Redis check widened)                                                                                    | Medium   | S      | Documentation     |
+| 8  | Add a `docs/DOMAIN_LANGUAGE.md` term for the health bridge                                                                                                                                      | Low      | S      | Documentation     |
+| 9  | Valkey migration, step 1: find how to point the nixpkgs Immich and Paperless modules at `services.valkey.servers.*` (override layer or upstream PR)                                             | High     | M      | Feature           |
+| 10 | Valkey migration, step 2: confirm whether Redis 8 dumps load into Valkey 9, or whether a flush is acceptable for each instance                                                                  | Medium   | M      | Feature           |
+| 11 | Valkey migration, step 3: switch `redis-immich` and `redis-paperless`, update the io-tier allowlist unit names, the Gatus check name and the tile name to Valkey                                | Medium   | M      | Feature           |
+| 12 | Eval selftest: the PostgreSQL and Redis tiles carry a `checkUrl` exactly when the bridge is enabled, and the TCP fallback Gatus check appears exactly when it is disabled                       | Medium   | S      | Quality           |
+| 13 | VM test for `infra-health`: unit starts, 200 with a fake PONG listener, 503 when the target is down                                                                                             | Medium   | M      | Quality           |
+| 14 | Per-instance routes (`/redis/immich`, `/redis/paperless`) and per-instance tiles, so a dot names the failing cache                                                                              | Low      | S      | Feature           |
+| 15 | Decide: emit go-health documents from the bridge so `health.home.lan` federates it, or keep plain 200/503                                                                                       | Low      | M      | Decision          |
+| 16 | Decide whether `infra-health` needs a `services.integration` entry with `vHost.layer = "none"` (Caddy has one)                                                                                  | Low      | S      | Decision          |
+| 17 | `paperless-exporter.service` is failed on the live host: triage (not from this session)                                                                                                         | Medium   | S      | Bug               |
+| 18 | Add `infra-health` to `system-health` monitored units if that list is meant to carry infra daemons                                                                                              | Low      | S      | Feature           |
+| 19 | `README.md` for `pkgs/infra-health/` (the `nix-import-lint` precedent)                                                                                                                          | Low      | S      | Documentation     |
+| 20 | Integration test for `cmd/infra-health` (flag parsing is tested, the serve/shutdown path is not)                                                                                                | Low      | S      | Quality           |
+| 21 | Re-read `modules/nixos/services/infra-health.nix` top to bottom after the foreign 10:04 edit                                                                                                    | Low      | S      | Quality           |
+| 23 | Upstream idea: a native TCP or command probe in PapDashboard tiles would retire the bridge                                                                                                      | Low      | L      | Feature (ROADMAP) |
 
 Harvest note: items 1 to 8 are the direct follow-ups of this session. They were NOT harvested into
 `TODO_LIST.md` at authoring time because the owner ordered report-then-wait; they are the first

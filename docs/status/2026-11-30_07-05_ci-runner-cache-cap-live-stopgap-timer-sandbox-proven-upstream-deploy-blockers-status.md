@@ -26,10 +26,10 @@
 
 Three runs in a `systemd-run` transient unit with the evaluated `serviceConfig` of the real unit:
 
-| Run | Result |
-| --- | --- |
-| real, cap 50 GiB | rc 0 in 33 s, 491 MB peak; prom file and `/run/forgejo-runner-cache-trim.lock` written |
-| cap 30 GiB with floor above cap | rc 1, `ERROR: target (42949672960) must be below the limit (32212254720)` |
+| Run                               | Result                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------- |
+| real, cap 50 GiB                  | rc 0 in 33 s, 491 MB peak; prom file and `/run/forgejo-runner-cache-trim.lock` written  |
+| cap 30 GiB with floor above cap   | rc 1, `ERROR: target (42949672960) must be below the limit (32212254720)`               |
 | dry run, cap 30 GiB, floor 20 GiB | rc 0 in 11 s, 297 MB peak; plan evicts 49,068 gocache files, 20.53 GiB, nothing deleted |
 
 Peak memory 0.3-0.5 GB at 356k files against a 1G ceiling, with 1.3M inodes seen on this tree: raised to
@@ -85,12 +85,12 @@ queue row (every item is blocked on a push or an owner decision).
 
 ## Follow-ups
 
-| Item | Where |
-| --- | --- |
-| Push dnsblockd + media-atlas, float the lock, deploy, retire the stopgap | `docs/todo/upstream.md`, `docs/todo/services.md` |
-| go-build size cap; CI sharing the standard caches | `docs/todo/storage.md`, `docs/todo/services.md` `[decision]` |
-| Samsung Go subvols, cutover script, two trash dirs, m365fix, ojev-lab | `docs/todo/storage.md` |
-| runtimeInputs audit | `docs/todo/pipeline.md` (row updated) |
+| Item                                                                     | Where                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Push dnsblockd + media-atlas, float the lock, deploy, retire the stopgap | `docs/todo/upstream.md`, `docs/todo/services.md`             |
+| go-build size cap; CI sharing the standard caches                        | `docs/todo/storage.md`, `docs/todo/services.md` `[decision]` |
+| Samsung Go subvols, cutover script, two trash dirs, m365fix, ojev-lab    | `docs/todo/storage.md`                                       |
+| runtimeInputs audit                                                      | `docs/todo/pipeline.md` (row updated)                        |
 
 ## Evidence
 

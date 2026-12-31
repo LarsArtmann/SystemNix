@@ -25,11 +25,11 @@ The owner then asked three follow-ups that became this report's work: (1) should
 
 **PapDashboard was probing the model every 30 s.** Verified live three ways:
 
-| Evidence | Result |
-| --- | --- |
-| `ss -tnp` + `sudo -n ss -tnp` | every 30 s: `127.0.0.1:<ephemeral> → 127.0.0.1:8850` owned by **caddy** (fd 307), then a socat bridge `:8850 ↔ :8851` |
-| `/var/log/caddy/access-llama.home.lan.log` | `GET /` from `192.168.1.200`, UA `Go-http-client/1.1`, every 30.0 s (17:39:42, 17:40:12, 17:40:42 …) |
-| `ss -tnpH` loop over `192.168.1.150:443` | `papdashboard` (pid 952309, user `papdashboard`) holds the long-lived client sockets |
+| Evidence                                      | Result                                                                                                                                                        |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ss -tnp` + `sudo -n ss -tnp`                 | every 30 s: `127.0.0.1:<ephemeral> → 127.0.0.1:8850` owned by **caddy** (fd 307), then a socat bridge `:8850 ↔ :8851`                                         |
+| `/var/log/caddy/access-llama.home.lan.log`    | `GET /` from `192.168.1.200`, UA `Go-http-client/1.1`, every 30.0 s (17:39:42, 17:40:12, 17:40:42 …)                                                          |
+| `ss -tnpH` loop over `192.168.1.150:443`      | `papdashboard` (pid 952309, user `papdashboard`) holds the long-lived client sockets                                                                          |
 | tile config `/etc/papdashboard/services.json` | `llama.cpp Chat` tile has `href: https://llama.home.lan` and no `checkUrl`; papdashboard.nix:386 documents "tile status is probed SERVER-SIDE … against href" |
 
 Each probe spawns a per-connection bridge. The idle check counts bridge lifecycle lines inside the keep-alive window as traffic, so the window was **never** empty: the 23.4 GB model stayed resident (~33 GB of RAM) with zero real chat traffic, and the 60-min `keepAlive` was effectively infinite. The dashboard dot also meant "model warm", not "service healthy", and probes consumed the 4-bridge `MaxConnections` budget.
@@ -45,12 +45,12 @@ Each probe spawns a per-connection bridge. The idle check counts bridge lifecycl
 
 **Yes, and 64k is the conservative pick — the old 32k was a leftover from the CPU era.** The model is a hybrid linear-attention MoE (`Qwen3_6Moe` config: 40 layers, `full_attention_interval: 4` → only 10 full-attention layers, `num_key_value_heads: 2`, `head_dim: 256`, `max_position_embeddings: 262144`). KV ≈ 10 × 2 × 256 × 2 (K+V) × 2 B ≈ **20 KiB/token**:
 
-| ctx | KV (full-attn layers only) | KV if llama.cpp sizes all 40 layers |
-| --- | --- | --- |
-| 32k | ~0.64 GiB | ~2.6 GiB |
-| **64k (new default)** | **~1.3 GiB** | ~5.2 GiB |
-| 128k | ~2.6 GiB | ~10.4 GiB |
-| 262k (native max) | ~5.0 GiB | ~20 GiB |
+| ctx                   | KV (full-attn layers only) | KV if llama.cpp sizes all 40 layers |
+| --------------------- | -------------------------- | ----------------------------------- |
+| 32k                   | ~0.64 GiB                  | ~2.6 GiB                            |
+| **64k (new default)** | **~1.3 GiB**               | ~5.2 GiB                            |
+| 128k                  | ~2.6 GiB                   | ~10.4 GiB                           |
+| 262k (native max)     | ~5.0 GiB                   | ~20 GiB                             |
 
 Both readings fit; the live cgroup must confirm which llama.cpp chose. Real measured turns are 4.9k (InboxClean) and 6.1k (browser-history summary), so 64k is already 10× headroom. If a later need is genuine, 128k is affordable; going below 50k is not worth arguing about because the cost is this small.
 
@@ -66,11 +66,11 @@ Implemented as a real option, not prose:
 
 Facts verified against the HF API this session:
 
-| Candidate | Params / arch | Native ctx | License | GGUF availability | Uncensored variant | Verdict |
-| --- | --- | --- | --- | --- | --- | --- |
-| **MiMo-V2.6-Distill-Qwen-9B** | 9.41B dense, Qwen3.5 hybrid (same `qwen3_5` family as the current brain) | 262,144 | MIT | bartowski / ggml-org: Q4_K_M 5.84, Q5_K_M 6.88, Q6_K 7.51 GB | mradermacher **ARA-Abliterated-i1** | **Best first trial** — the whole runtime path (hybrid-linear kernels, gfx1150 HIP, `--jinja` tool calls, `enable_thinking=false`) is already proven by the current Qwen3.6 unit; `libllama.so` 1.0.0 carries the `qwen35` arch |
-| **Inkling-2-Mini** (thinkingmachines) | 26.4B MoE / ~5.4B active, looped transformer (`Inkling2Loop`), 1M ctx | 1,048,576 | Apache-2.0 | unsloth UD quants (Q4_K_M 16.6, Q6_K ~23.9 GB), uncensored GGUFs exist | yes | Most capable on paper, but brand-new arch and a different thinking knob (`reasoning_effort`, not `enable_thinking`); revisit after the llama.cpp path matures |
-| **DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B** (Jackrong) | 9.41B, Qwen3.5-9B LoRA distill of the Flash teacher | 262,144 | Apache-2.0 | Jackrong Q4_K_M 5.78, Q5 6.64, Q6 7.56 GB | none found | Drop: the card's own table puts it at parity with base Qwen3.5-9B (89.53 vs 89.60 self-eval) and it is code/reasoning-focused, not agentic |
+| Candidate                                               | Params / arch                                                            | Native ctx | License    | GGUF availability                                                      | Uncensored variant                  | Verdict                                                                                                                                                                                                                        |
+| ------------------------------------------------------- | ------------------------------------------------------------------------ | ---------- | ---------- | ---------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **MiMo-V2.6-Distill-Qwen-9B**                           | 9.41B dense, Qwen3.5 hybrid (same `qwen3_5` family as the current brain) | 262,144    | MIT        | bartowski / ggml-org: Q4_K_M 5.84, Q5_K_M 6.88, Q6_K 7.51 GB           | mradermacher **ARA-Abliterated-i1** | **Best first trial** — the whole runtime path (hybrid-linear kernels, gfx1150 HIP, `--jinja` tool calls, `enable_thinking=false`) is already proven by the current Qwen3.6 unit; `libllama.so` 1.0.0 carries the `qwen35` arch |
+| **Inkling-2-Mini** (thinkingmachines)                   | 26.4B MoE / ~5.4B active, looped transformer (`Inkling2Loop`), 1M ctx    | 1,048,576  | Apache-2.0 | unsloth UD quants (Q4_K_M 16.6, Q6_K ~23.9 GB), uncensored GGUFs exist | yes                                 | Most capable on paper, but brand-new arch and a different thinking knob (`reasoning_effort`, not `enable_thinking`); revisit after the llama.cpp path matures                                                                  |
+| **DeepSeek-V4.1-Flash-1017-Distill-Qwen-9B** (Jackrong) | 9.41B, Qwen3.5-9B LoRA distill of the Flash teacher                      | 262,144    | Apache-2.0 | Jackrong Q4_K_M 5.78, Q5 6.64, Q6 7.56 GB                              | none found                          | Drop: the card's own table puts it at parity with base Qwen3.5-9B (89.53 vs 89.60 self-eval) and it is code/reasoning-focused, not agentic                                                                                     |
 
 **Recommendation:** trial **MiMo-V2.6-Distill-Qwen-9B** first, at **Q5_K_M or Q6_K** (owner dislikes low quants), using an abliterated GGUF as a bonus, not a gate. Keep the current 35B as the quality/fallback model. Gate the swap on evidence, not vibes: structured `tool_calls`, a real InboxClean turn inside 3 min, logprobs YES/NO margin for paperless-triage, >=64k ctx at ~8–10 GB, and the iGPU soak under the unit sandbox.
 
@@ -131,12 +131,12 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 
 ### a.9 Tree health after the changes
 
-| Check | Result |
-| --- | --- |
-| `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` | `bi919arjrshb4b1jzbxvwd2q8i47qkkp-nixos-system-evo-x2-26.11.20261124.58d0d3e.drv` (clean, only pre-existing warnings) |
-| `nix run nixpkgs#statix -- check` on llama-chat.nix / caddy.nix / integration.nix / selftests.nix | rc 0 on all four |
-| `nix fmt -- --fail-on-change` on the same four | first run flagged llama-chat.nix and treefmt rewrote the `+ lib.optionalString` continuation (cosmetic, AST unchanged); **final re-run: `formatted 0 files (0 changed)`** |
-| `bash scripts/check-todo-system.sh` | "OK: TODO queue/library structure clean"; WARN 97 unharvested §f-bearing reports (pre-existing + parallel sessions') |
+| Check                                                                                             | Result                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath`                | `bi919arjrshb4b1jzbxvwd2q8i47qkkp-nixos-system-evo-x2-26.11.20261124.58d0d3e.drv` (clean, only pre-existing warnings)                                                     |
+| `nix run nixpkgs#statix -- check` on llama-chat.nix / caddy.nix / integration.nix / selftests.nix | rc 0 on all four                                                                                                                                                          |
+| `nix fmt -- --fail-on-change` on the same four                                                    | first run flagged llama-chat.nix and treefmt rewrote the `+ lib.optionalString` continuation (cosmetic, AST unchanged); **final re-run: `formatted 0 files (0 changed)`** |
+| `bash scripts/check-todo-system.sh`                                                               | "OK: TODO queue/library structure clean"; WARN 97 unharvested §f-bearing reports (pre-existing + parallel sessions')                                                      |
 
 ### a.10 Boot-chain and mirror verified (no repair needed)
 
@@ -188,9 +188,9 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 
 1. **A comment edit anchored on a prefix** turned
    `# The template-kwargs kill the template's default  thinking phase —`
-   into a mangled block; then `sed -i '169,170d'` deleted the wrong two lines (it took the replacement's tail plus the original), which I repaired with a targeted `sed …a\`. Cause: the View output renders the literal ` thinking` as a tag, so my exact-match string silently differed from the file.
+   into a mangled block; then `sed -i '169,170d'` deleted the wrong two lines (it took the replacement's tail plus the original), which I repaired with a targeted `sed …a\`. Cause: the View output renders the literal `thinking` as a tag, so my exact-match string silently differed from the file.
 2. **A one-write atomicity failure:** my option definitions and the `execStart` consumer were separated by a daemon auto-commit, so HEAD briefly contained `cfg.thinkingDefault` with **no option defined**. Any session's eval failed in that window. Re-inserted the options; verified by `grep` + a clean toplevel eval. Lesson: add an option and every consumer in ONE write.
-3. **An invalid absence probe:** `sudo -n grep -h '^options' /boot/loader/entries/*.conf` returned 0 matches because the glob expanded in the *user's* shell (root-only dir), which I nearly read as "the boot entry is missing → UNANCHORED". Corrected by running the glob inside `sudo -n sh -c`; the anchor was fine.
+3. **An invalid absence probe:** `sudo -n grep -h '^options' /boot/loader/entries/*.conf` returned 0 matches because the glob expanded in the _user's_ shell (root-only dir), which I nearly read as "the boot entry is missing → UNANCHORED". Corrected by running the glob inside `sudo -n sh -c`; the anchor was fine.
 4. **Hallucinated identifier in an edit anchor** (`amdgpu_amdkfd_uvm_alloc…` vs the real `…_gpuvm_alloc…`) — two failed edits burned on it.
 5. **I trusted a background eval's completion** (job `0C7`) without recording its output; the shell was gone when I looked, so that eval had to be re-run. Verify-then-report, not report-then-hope.
 
@@ -199,7 +199,7 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 ## 6. e) WHAT WE SHOULD IMPROVE (process, not features)
 
 1. **Atomic option + consumer edits.** One python/write call per logical change; then `rg` the definition. The daemon is fast enough to commit half a change.
-2. **Anchor edits on structurally unique lines, never on lines whose text contains CJK-free angle-bracket tags** (` thinking`), and never on a prefix of a line (the tail survives).
+2. **Anchor edits on structurally unique lines, never on lines whose text contains CJK-free angle-bracket tags** (`thinking`), and never on a prefix of a line (the tail survives).
 3. **Root-only globs must travel with the privilege:** `sudo -n sh -c '...'`, not `sudo -n cmd /root-only/*`.
 4. **Prove the delivering layer:** the new probe is eval-proven only; the next session must read the rendered Caddyfile and the live access log, exactly as the freeze-#66 work required.
 5. **Label inference vs measurement.** The papdashboard client attribution is strong (UA + tile config + process sockets) but not packet-attributed; future reports should keep that distinction.
@@ -212,6 +212,7 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 ## 7. f) Up to 50 things to do next (ordered by impact)
 
 **Deploy + verify (P0)**
+
 1. Deploy the tree containing `probePaths`, 64k ctx, `thinkingDefault`/`extraArgs` (gen 1035).
 2. Assert `readlink /run/current-system` == the new profile generation and that the new toplevel has a boot entry on **both** ESPs; re-run `boot-mirror-sync` and require `ExecMainStatus=0`.
 3. Read the rendered Caddyfile: `@syntheticProbe path /healthz` + `handle` present on `llama.home.lan`, ordered before `forward_auth`.
@@ -287,17 +288,17 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 
 ## 9. Live snapshot at report time (2026-11-29 04:28 CET)
 
-| Item | Value |
-| --- | --- |
-| HEAD | `576b4f6d7` (this report's own file + two foreign files were still uncommitted when it was written) |
-| Toplevel eval | `bi919arjr…-nixos-system-evo-x2-26.11.20261124.58d0d3e.drv` (clean) |
-| Running system | `c25v4icr…` = profile `system-1034-link`; preferred boot entry Gen 1034 on both ESPs |
-| io PSI | some avg10 1.53 %, avg60 1.89 %, avg300 4.23 % (calm) |
-| MemAvailable | 66.9 GB |
+| Item              | Value                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| HEAD              | `576b4f6d7` (this report's own file + two foreign files were still uncommitted when it was written)                        |
+| Toplevel eval     | `bi919arjr…-nixos-system-evo-x2-26.11.20261124.58d0d3e.drv` (clean)                                                        |
+| Running system    | `c25v4icr…` = profile `system-1034-link`; preferred boot entry Gen 1034 on both ESPs                                       |
+| io PSI            | some avg10 1.53 %, avg60 1.89 %, avg300 4.23 % (calm)                                                                      |
+| MemAvailable      | 66.9 GB                                                                                                                    |
 | llama-chat (live) | active since 17:33:16; cgroup 10.46 GB (peak 17.37); GTT 25.47 GB card-wide; ctx 32768 (old); `--parallel 1`; thinking off |
-| Loads | 175 in 7 days; 15 this boot; 4 failed starts (all pre-17:33) |
-| Tile probe (live) | still `GET /` every 30 s from papdashboard via caddy — the fix is in tree only |
-| CI | run 46178578696: 5/5 non-green; nix-check = statix in tests/test-ai-meter.nix; vm-tests = private-input SSH fetch |
+| Loads             | 175 in 7 days; 15 this boot; 4 failed starts (all pre-17:33)                                                               |
+| Tile probe (live) | still `GET /` every 30 s from papdashboard via caddy — the fix is in tree only                                             |
+| CI                | run 46178578696: 5/5 non-green; nix-check = statix in tests/test-ai-meter.nix; vm-tests = private-input SSH fetch          |
 
 ---
 
@@ -305,14 +306,14 @@ See §1.6; verified with `rg -n -i 'abliterat'` afterwards (no remaining "HARD r
 
 **Changed by me (all committed by the daemon except the last rows):**
 
-| File | Change |
-| --- | --- |
-| `modules/nixos/services/integration.nix` | `vHost.probePaths` option + pass-through |
-| `modules/nixos/services/caddy.nix` | `probePaths` on `extraVHosts`, `syntheticProbeBlock`, `renderVHost` wrapper |
-| `modules/nixos/services/llama-chat.nix` | tile `checkUrl` + `probePaths`; `ctxSize` 65536; `thinkingDefault` + `extraArgs`; conditional execStart; abliteration policy + thinking narrative |
-| `docs/services/llama-chat.md` | policy softened; ctx/thinking override; dashboard-probe warning |
-| `docs/todo/ai-stack.md` | bench-row retitle/UPDATE; two harvested follow-up rows |
-| `flake/parts/checks/selftests.nix` | foreign `lib.assertMsg` 3-arg bug fixed (deploy unblock) |
+| File                                     | Change                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modules/nixos/services/integration.nix` | `vHost.probePaths` option + pass-through                                                                                                          |
+| `modules/nixos/services/caddy.nix`       | `probePaths` on `extraVHosts`, `syntheticProbeBlock`, `renderVHost` wrapper                                                                       |
+| `modules/nixos/services/llama-chat.nix`  | tile `checkUrl` + `probePaths`; `ctxSize` 65536; `thinkingDefault` + `extraArgs`; conditional execStart; abliteration policy + thinking narrative |
+| `docs/services/llama-chat.md`            | policy softened; ctx/thinking override; dashboard-probe warning                                                                                   |
+| `docs/todo/ai-stack.md`                  | bench-row retitle/UPDATE; two harvested follow-up rows                                                                                            |
+| `flake/parts/checks/selftests.nix`       | foreign `lib.assertMsg` 3-arg bug fixed (deploy unblock)                                                                                          |
 
 **Evidence artifacts from earlier in this session** (unchanged): `docs/status/tasks/2026-11-28_11-04_boot-0737ecd7-evidence-pull.md`, the three freeze-#66 reports, ledger #66, `~/.cache/crash-20261128/`.
 

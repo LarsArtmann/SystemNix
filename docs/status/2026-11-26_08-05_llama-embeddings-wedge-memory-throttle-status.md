@@ -18,54 +18,54 @@
 
 ## Timeline (CET)
 
-| Time | Event |
-| --- | --- |
-| 11-25 19:36 | Memory Emergency Guard first Zone-6 trip (sibling report) |
-| 11-25 19:37:03 | last successful embedding release (`slot release` task 33) |
-| 11-25 19:37:07 | four concurrent tasks (35–38) launch into slots 3/0/2/1 — never release |
-| 11-26 06:50 | owner asks what is wrong; probing starts |
-| 06:52 | `/slots` shows 4 stuck slots; ai-meter shows 2 in flight, 182×502 vs 16×200 |
-| 06:57 | `systemctl restart llama-embeddings` (sudo available in this session) |
-| 06:58 | model loaded 10 s; embeddings 46 ms; in-flight 0 |
-| 07:05–07:20 | repo work: `--parallel 1`, functional Gatus probe, registry `method`/`body` schema |
-| 07:10 | auto-commit `0792bfa75` (llama-rag.nix) |
-| 07:13 | auto-commit `38e98f9df` (lib/default.nix `mkHttpCheck`) |
-| 07:18–07:20 | auto-commits `79c28f184` (docs/services/llama-rag.md), `d8807a506` (integration.nix) |
-| 07:14–07:17 | isolated-worktree eval: `rc=0`, toplevel drv `n3viccmr…` (shared-tree eval died rc=102 "contents have changed") |
-| 07:19 | my `deploy-when-quiescent.sh --fire` watcher armed |
-| 07:29 / 07:37 / 07:49 | deploy attempts by sibling sessions; gates/lock conflicts; one reached "Building" |
-| 07:56 | sibling auto-commit `37c9f5e25` (llama-rag.nix `memoryMax` 4G) |
-| 08:03 | deploy `3156266` still building (26 min), io PSI some avg10 ≈ 60 % |
-| 08:03 | my deploy watcher killed (duplicate-deploy avoidance) |
+| Time                  | Event                                                                                                           |
+| --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 11-25 19:36           | Memory Emergency Guard first Zone-6 trip (sibling report)                                                       |
+| 11-25 19:37:03        | last successful embedding release (`slot release` task 33)                                                      |
+| 11-25 19:37:07        | four concurrent tasks (35–38) launch into slots 3/0/2/1 — never release                                         |
+| 11-26 06:50           | owner asks what is wrong; probing starts                                                                        |
+| 06:52                 | `/slots` shows 4 stuck slots; ai-meter shows 2 in flight, 182×502 vs 16×200                                     |
+| 06:57                 | `systemctl restart llama-embeddings` (sudo available in this session)                                           |
+| 06:58                 | model loaded 10 s; embeddings 46 ms; in-flight 0                                                                |
+| 07:05–07:20           | repo work: `--parallel 1`, functional Gatus probe, registry `method`/`body` schema                              |
+| 07:10                 | auto-commit `0792bfa75` (llama-rag.nix)                                                                         |
+| 07:13                 | auto-commit `38e98f9df` (lib/default.nix `mkHttpCheck`)                                                         |
+| 07:18–07:20           | auto-commits `79c28f184` (docs/services/llama-rag.md), `d8807a506` (integration.nix)                            |
+| 07:14–07:17           | isolated-worktree eval: `rc=0`, toplevel drv `n3viccmr…` (shared-tree eval died rc=102 "contents have changed") |
+| 07:19                 | my `deploy-when-quiescent.sh --fire` watcher armed                                                              |
+| 07:29 / 07:37 / 07:49 | deploy attempts by sibling sessions; gates/lock conflicts; one reached "Building"                               |
+| 07:56                 | sibling auto-commit `37c9f5e25` (llama-rag.nix `memoryMax` 4G)                                                  |
+| 08:03                 | deploy `3156266` still building (26 min), io PSI some avg10 ≈ 60 %                                              |
+| 08:03                 | my deploy watcher killed (duplicate-deploy avoidance)                                                           |
 
 ---
 
 ## Evidence
 
-| # | Finding | Probe |
-| --- | --- | --- |
-| 1 | 4 slots stuck, zero prompt tokens processed, identical ids across ≥2 min | `GET :8848/slots` (raw TCP) |
-| 2 | Main thread spinning inside the KFD GPUVM allocator, R/D state, 66 % CPU, 7.6 h CPU over 11.3 h wall | `/proc/2273640/wchan`, `ps -L`, `/proc/<pid>/stat` deltas |
-| 3 | `/health` 200 while `/v1/embeddings` timed out (>30 s) — liveness cannot see this class | two raw probes, same moment |
-| 4 | 182 upstream 502s vs 16 successes for `client="paperless"`, 2 in flight, 81 387 s request-time sum over 196 calls | `:8108/metrics` |
-| 5 | Deployed unit has no `--parallel`; MemoryMax `2G`, MemoryHigh `1717986918` bytes | `/etc/systemd/system/llama-embeddings.service` |
-| 6 | Post-restart the unit sits above its watermark again (`high` events 1.05 M) | `/sys/fs/cgroup/system.slice/llama-embeddings.service/memory.*` |
-| 7 | Leak metric read `1` during the incident and `0` at 07:15:35 — the count was the dying wedged pid, not a foreign server | traced run of the deployed collector + prom file |
-| 8 | Sibling hermes-spawned bge-m3 on `:8852` (cgroup `hermes.service`, `-np 1`) answered embeddings in ms throughout | raw probe, `/proc/<pid>/cgroup` |
-| 9 | `llama-chat` (:8851, llama-cpp 1.0.0) and hermes reranker (:8849) untouched and healthy at the same time | `ss -tlnp`, `pgrep -a llama-server` |
+| # | Finding                                                                                                                 | Probe                                                           |
+| - | ----------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| 1 | 4 slots stuck, zero prompt tokens processed, identical ids across ≥2 min                                                | `GET :8848/slots` (raw TCP)                                     |
+| 2 | Main thread spinning inside the KFD GPUVM allocator, R/D state, 66 % CPU, 7.6 h CPU over 11.3 h wall                    | `/proc/2273640/wchan`, `ps -L`, `/proc/<pid>/stat` deltas       |
+| 3 | `/health` 200 while `/v1/embeddings` timed out (>30 s) — liveness cannot see this class                                 | two raw probes, same moment                                     |
+| 4 | 182 upstream 502s vs 16 successes for `client="paperless"`, 2 in flight, 81 387 s request-time sum over 196 calls       | `:8108/metrics`                                                 |
+| 5 | Deployed unit has no `--parallel`; MemoryMax `2G`, MemoryHigh `1717986918` bytes                                        | `/etc/systemd/system/llama-embeddings.service`                  |
+| 6 | Post-restart the unit sits above its watermark again (`high` events 1.05 M)                                             | `/sys/fs/cgroup/system.slice/llama-embeddings.service/memory.*` |
+| 7 | Leak metric read `1` during the incident and `0` at 07:15:35 — the count was the dying wedged pid, not a foreign server | traced run of the deployed collector + prom file                |
+| 8 | Sibling hermes-spawned bge-m3 on `:8852` (cgroup `hermes.service`, `-np 1`) answered embeddings in ms throughout        | raw probe, `/proc/<pid>/cgroup`                                 |
+| 9 | `llama-chat` (:8851, llama-cpp 1.0.0) and hermes reranker (:8849) untouched and healthy at the same time                | `ss -tlnp`, `pgrep -a llama-server`                             |
 
 ---
 
 ## Changes landed in git
 
-| File | Change | Commit |
-| --- | --- | --- |
-| `modules/nixos/services/llama-rag.nix` | `--parallel 1` on both server ExecStarts (+ rationale block with the 2026-11-25 evidence) | `0792bfa75` |
-| `modules/nixos/services/llama-rag.nix` | new Gatus check `llama.cpp Embeddings Inference` — `POST /v1/embeddings` every 2 m, `[BODY] == pat(*"embedding":*)` | `0792bfa75` |
-| `lib/default.nix` | `mkHttpCheck` gains optional `method` / `body` (emitted only when set) | `38e98f9df` |
-| `modules/nixos/services/integration.nix` | registry `checks` submodule gains `method` / `body` options + fan-out passthrough | `d8807a506` |
-| `docs/services/llama-rag.md` | monitoring bullet describes the functional probe; new incident bullet records the wedge, the restart, the `--parallel 1` mitigation, the leak-metric flicker | `79c28f184` |
-| `docs/todo/ai-stack.md` | 2026-11-26 LIVE note appended to the existing soak row (no new queue row minted) | `a7beae5da` |
+| File                                     | Change                                                                                                                                                       | Commit      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `modules/nixos/services/llama-rag.nix`   | `--parallel 1` on both server ExecStarts (+ rationale block with the 2026-11-25 evidence)                                                                    | `0792bfa75` |
+| `modules/nixos/services/llama-rag.nix`   | new Gatus check `llama.cpp Embeddings Inference` — `POST /v1/embeddings` every 2 m, `[BODY] == pat(*"embedding":*)`                                          | `0792bfa75` |
+| `lib/default.nix`                        | `mkHttpCheck` gains optional `method` / `body` (emitted only when set)                                                                                       | `38e98f9df` |
+| `modules/nixos/services/integration.nix` | registry `checks` submodule gains `method` / `body` options + fan-out passthrough                                                                            | `d8807a506` |
+| `docs/services/llama-rag.md`             | monitoring bullet describes the functional probe; new incident bullet records the wedge, the restart, the `--parallel 1` mitigation, the leak-metric flicker | `79c28f184` |
+| `docs/todo/ai-stack.md`                  | 2026-11-26 LIVE note appended to the existing soak row (no new queue row minted)                                                                             | `a7beae5da` |
 
 Eval proof: `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` in an isolated worktree at `38e98f9df` → `rc=0`; 323 Gatus endpoints render, the new one with `method: POST`, `body: {"model":"bge-m3","input":"gatus probe"}`, payload pat; `nix fmt -- …` clean (0 changed on re-run).
 
@@ -105,7 +105,7 @@ Eval proof: `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.top
 ## b) PARTIALLY DONE
 
 1. **The fix itself** — in git, not in the running system. No deploy could pass while io PSI sat at 44–60 % with disk busy >100 %.
-2. **The "why" is only half-attributed** — concurrency is proven as the trigger of the 4-slot stall; the 2 GiB cap is proven as a live throttle (`memory.current` 1.73 G > `memory.high` 1.6 G, 1.05 M `high` events). Which one is *primary* is not settled, and the sibling report adds an unexplained uncapped model-load stall.
+2. **The "why" is only half-attributed** — concurrency is proven as the trigger of the 4-slot stall; the 2 GiB cap is proven as a live throttle (`memory.current` 1.73 G > `memory.high` 1.6 G, 1.05 M `high` events). Which one is _primary_ is not settled, and the sibling report adds an unexplained uncapped model-load stall.
 3. **The leak-metric flicker** — explained (dying pid), not prevented: a wedged unit that takes minutes to die will read as a leak for up to a 5-min collector cycle.
 4. **`--parallel 1` rationale in the module** — comment written from this incident; the reranker got the flag with no measured evidence of its own (defensive, unverified).
 5. **Doc drift spotted, not fixed**: `docs/services/paperless.md:286` still says embeddings go to `:8848/v1` directly; the deployed unit env says `http://127.0.0.1:8107/v1/llama-embeddings` (ai-meter proxy).

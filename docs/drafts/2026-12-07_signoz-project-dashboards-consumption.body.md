@@ -2,11 +2,11 @@
 
 `modules/nixos/services/dashboards/` holds 11 dashboards. Eight are host/infra and stay here: `overview`, `gpu`, `caddy`, `gcp`, `pool-storage`, `rpi3-dns`, `telemetry-coverage`, `traces`. Three monitor LarsArtmann project code and should come from the project that emits the metrics:
 
-| File here | Project | State |
-| --- | --- | --- |
-| `ai-meter.json` (55 panels) | `LarsArtmann/ai-meter` | the project already ships `nix/signoz/ai-meter.json` (58 panels) behind `lib.signoz.dashboard { costs }` and `lib.signoz.dashboardTemplate`; this tree still renders its own copy through `_ai-meter-dashboard.nix` |
-| `browser-history.json` (7 panels) | `LarsArtmann/browser-history` | only here; filed as LarsArtmann/browser-history#30 |
-| `dns.json` (10 panels) | `LarsArtmann/dnsblockd` | only here; filed as LarsArtmann/dnsblockd#59 |
+| File here                         | Project                       | State                                                                                                                                                                                                               |
+| --------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ai-meter.json` (55 panels)       | `LarsArtmann/ai-meter`        | the project already ships `nix/signoz/ai-meter.json` (58 panels) behind `lib.signoz.dashboard { costs }` and `lib.signoz.dashboardTemplate`; this tree still renders its own copy through `_ai-meter-dashboard.nix` |
+| `browser-history.json` (7 panels) | `LarsArtmann/browser-history` | only here; filed as LarsArtmann/browser-history#30                                                                                                                                                                  |
+| `dns.json` (10 panels)            | `LarsArtmann/dnsblockd`       | only here; filed as LarsArtmann/dnsblockd#59                                                                                                                                                                        |
 
 ## Why
 

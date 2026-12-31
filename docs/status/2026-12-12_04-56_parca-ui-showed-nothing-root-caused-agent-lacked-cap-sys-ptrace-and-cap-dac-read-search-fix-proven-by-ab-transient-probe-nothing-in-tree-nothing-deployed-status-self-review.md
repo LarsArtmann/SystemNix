@@ -54,13 +54,13 @@ Owner request 3 (04:56): stop and write this report, then wait.
 
 Production merge over 2026-12-11T17:42Z–17:57Z, all processes, 2,468 CPU-seconds in 15,489 samples (`pprofcat.py`):
 
-| Measure | Value |
-| ------- | ----- |
-| Samples carrying any user-space frame | 477 s (19.3 %) |
-| Samples carrying a **named** user-space function | **0 s (0.0 %)** |
-| Flat time, kernel symbols | 22,988.6 s |
-| Flat time, user mapping without a function name | 3,777.5 s, of which `parca-agent` 3,579.7 s |
-| Flat time, mapping `UNKNOWN` | 18.9 s |
+| Measure                                          | Value                                       |
+| ------------------------------------------------ | ------------------------------------------- |
+| Samples carrying any user-space frame            | 477 s (19.3 %)                              |
+| Samples carrying a **named** user-space function | **0 s (0.0 %)**                             |
+| Flat time, kernel symbols                        | 22,988.6 s                                  |
+| Flat time, user mapping without a function name  | 3,777.5 s, of which `parca-agent` 3,579.7 s |
+| Flat time, mapping `UNKNOWN`                     | 18.9 s                                      |
 
 The only user-space code in the profile at all is the agent's own, unnamed. Every other process appears as kernel frames ending at `entry_SYSCALL_64_after_hwframe`: the part of the stack above the syscall entry is missing.
 
@@ -68,19 +68,19 @@ The only user-space code in the profile at all is the agent's own, unnamed. Ever
 
 Counters at about 16.5 hours of uptime (`agent-metrics.txt`; the profiler's metrics carry no `parca_` prefix):
 
-| Counter | Value | Meaning |
-| ------- | ----- | ------- |
-| `agent_num_proc_attempts` | 12,112,068 | /proc synchronisation attempts |
-| `agent_num_generic_pid` | 3,950,739 | samples for PIDs with no mapping information |
-| `agent_num_exe_id_loaded_to_ebpf` | **89** | executables the eBPF program can attribute frames to |
-| `agent_hashmap_pid_page_to_mapping_info_size` | 1,186 | mapping pages known to eBPF |
-| `bpf_native_attempts` | 3,697,282 | native unwind attempts |
-| `bpf_native_frames` | 3,291,947 | frames produced |
-| `bpf_native_errors_wrong_text_section` | **16,485,689** | frame PC not in a known executable mapping |
-| `bpf_errors_empty_stack` | 13,906,587 | |
-| `bpf_num_unknown_pc` | 9,209,507 | |
-| `agent_time_total_proc_parse` | 12,786 s | 21 % of a core spent re-reading /proc |
-| `process_cpu_seconds_total` | 9,981 s | 17 % of a core in total |
+| Counter                                       | Value          | Meaning                                              |
+| --------------------------------------------- | -------------- | ---------------------------------------------------- |
+| `agent_num_proc_attempts`                     | 12,112,068     | /proc synchronisation attempts                       |
+| `agent_num_generic_pid`                       | 3,950,739      | samples for PIDs with no mapping information         |
+| `agent_num_exe_id_loaded_to_ebpf`             | **89**         | executables the eBPF program can attribute frames to |
+| `agent_hashmap_pid_page_to_mapping_info_size` | 1,186          | mapping pages known to eBPF                          |
+| `bpf_native_attempts`                         | 3,697,282      | native unwind attempts                               |
+| `bpf_native_frames`                           | 3,291,947      | frames produced                                      |
+| `bpf_native_errors_wrong_text_section`        | **16,485,689** | frame PC not in a known executable mapping           |
+| `bpf_errors_empty_stack`                      | 13,906,587     |                                                      |
+| `bpf_num_unknown_pc`                          | 9,209,507      |                                                      |
+| `agent_time_total_proc_parse`                 | 12,786 s       | 21 % of a core spent re-reading /proc                |
+| `process_cpu_seconds_total`                   | 9,981 s        | 17 % of a core in total                              |
 
 Journal since start: **128** "Attempting to upload" lines (the 2026-12-09 trial uploaded 947 build IDs in 180 seconds), 32 warnings of which 23 are `open original file: open /proc/<pid>/map_files/<range>: permission denied` and 7 are `no such process`. The 128 binaries are those of root-owned processes only (systemctl, loginctl, bootctl, pgrep, ping, rsync, python3.14, the nix daemon and its libraries, the agent itself). Not one binary of a process owned by `lars` was ever uploaded.
 
@@ -92,20 +92,20 @@ Monitoring at the same time: Gatus "Parca", "Parca Profile API" and "Parca Agent
 
 parca-agent opens a process's mapped executable through `/proc/<pid>/map_files/<start>-<end>` (`process/process.go`, `getMappingFile`). On this kernel that path has three gates, and the unit passes one of them:
 
-| Gate | Needs | Deployed set has it |
-| ---- | ----- | ------------------- |
-| Search the `map_files` directory (mode `0500`, owned by the target's uid) | `CAP_DAC_READ_SEARCH` or `CAP_DAC_OVERRIDE` | no |
-| `mm_access()` on a process of another user | `CAP_SYS_PTRACE` | no |
-| Follow the magic link (`checkpoint_restore_ns_capable`) | `CAP_SYS_ADMIN` or `CAP_CHECKPOINT_RESTORE` | yes |
+| Gate                                                                      | Needs                                       | Deployed set has it |
+| ------------------------------------------------------------------------- | ------------------------------------------- | ------------------- |
+| Search the `map_files` directory (mode `0500`, owned by the target's uid) | `CAP_DAC_READ_SEARCH` or `CAP_DAC_OVERRIDE` | no                  |
+| `mm_access()` on a process of another user                                | `CAP_SYS_PTRACE`                            | no                  |
+| Follow the magic link (`checkpoint_restore_ns_capable`)                   | `CAP_SYS_ADMIN` or `CAP_CHECKPOINT_RESTORE` | yes                 |
 
 Measured (`probe3.py`, target: crush, pid 25646, uid 1000):
 
-| Capability set | `/proc/pid/maps` | open `map_files/<range>` | `/proc/pid/root/.../exe` | `/proc/pid/auxv` |
-| -------------- | ---------------- | ------------------------ | ------------------------ | ---------------- |
-| deployed (`SYS_ADMIN BPF PERFMON SYS_RESOURCE IPC_LOCK SYSLOG`) | OK | Permission denied | Permission denied | Permission denied |
-| deployed + `CAP_SYS_PTRACE` | OK | Permission denied | OK | Permission denied |
-| deployed + `CAP_DAC_READ_SEARCH` | OK | Permission denied | Permission denied | OK |
-| deployed + **both** | OK | **OK** | OK | OK |
+| Capability set                                                  | `/proc/pid/maps` | open `map_files/<range>` | `/proc/pid/root/.../exe` | `/proc/pid/auxv`  |
+| --------------------------------------------------------------- | ---------------- | ------------------------ | ------------------------ | ----------------- |
+| deployed (`SYS_ADMIN BPF PERFMON SYS_RESOURCE IPC_LOCK SYSLOG`) | OK               | Permission denied        | Permission denied        | Permission denied |
+| deployed + `CAP_SYS_PTRACE`                                     | OK               | Permission denied        | OK                       | Permission denied |
+| deployed + `CAP_DAC_READ_SEARCH`                                | OK               | Permission denied        | Permission denied        | OK                |
+| deployed + **both**                                             | OK               | **OK**                   | OK                       | OK                |
 
 Cross-checks from the same matrix: `SYS_PTRACE + DAC_OVERRIDE` reaches the third gate and fails with "Operation not permitted"; `SYS_ADMIN + DAC_OVERRIDE` fails with "Permission denied"; a bisection over all 41 capabilities found no single capability that suffices ("neither half works"). The error is silent in the agent: `processinfo.go` ignores a permission error from the mappings read ("Exiting here keeps the PID in the eBPF maps so we avoid a notification flood"), and the upload path logs a warning only for the few processes whose mapping list it did read.
 
@@ -115,26 +115,26 @@ The journal's `permission denied` lines pointed at this class; I first concluded
 
 Each run: a second parca-agent for 170–200 s under the deployed unit's own property list, against a scratch server as user `lars` on `127.0.0.1:18115`, state on `/run` (tmpfs), stopped and collected afterwards.
 
-| Counter after the run | control (deployed set) | fixed (+ `CAP_SYS_PTRACE` + `CAP_DAC_READ_SEARCH`) |
-| --------------------- | ---------------------- | -------------------------------------------------- |
-| `agent_num_exe_id_loaded_to_ebpf` | 19 | 1,034 |
-| `agent_hashmap_pid_page_to_mapping_info_size` | 485 | 32,058 |
-| `agent_stack_delta_extraction_success` | 19 | 1,034 |
-| `agent_num_generic_pid` | 7,715 | 1,430 |
-| `agent_num_proc_attempts` | 48,020 | 5,683 |
-| `bpf_native_frames` | 10,143 | 262,132 |
-| `bpf_native_errors_wrong_text_section` | 46,340 | 653 |
-| `bpf_errors_empty_stack` | 38,051 | 330 |
-| `bpf_num_unknown_pc` | 40,562 | 29 |
-| `process_cpu_seconds_total` | 23.51 | 15.34 |
+| Counter after the run                         | control (deployed set) | fixed (+ `CAP_SYS_PTRACE` + `CAP_DAC_READ_SEARCH`) |
+| --------------------------------------------- | ---------------------- | -------------------------------------------------- |
+| `agent_num_exe_id_loaded_to_ebpf`             | 19                     | 1,034                                              |
+| `agent_hashmap_pid_page_to_mapping_info_size` | 485                    | 32,058                                             |
+| `agent_stack_delta_extraction_success`        | 19                     | 1,034                                              |
+| `agent_num_generic_pid`                       | 7,715                  | 1,430                                              |
+| `agent_num_proc_attempts`                     | 48,020                 | 5,683                                              |
+| `bpf_native_frames`                           | 10,143                 | 262,132                                            |
+| `bpf_native_errors_wrong_text_section`        | 46,340                 | 653                                                |
+| `bpf_errors_empty_stack`                      | 38,051                 | 330                                                |
+| `bpf_num_unknown_pc`                          | 40,562                 | 29                                                 |
+| `process_cpu_seconds_total`                   | 23.51                  | 15.34                                              |
 
 Profiles read back from the scratch store:
 
-| Run | Uploads | crush: CPU-seconds / samples | samples with any user frame | samples with a named user function |
-| --- | ------- | ---------------------------- | ---------------------------- | ---------------------------------- |
-| control | off | 37 / 275 | 0 % | 0 % |
-| fixed | off | 668 / 6,951 | 100 % | 0 % (all frames "mapping only: crush") |
-| fixed | on | 1,718 / 13,753 | 100 % | **100 %** |
+| Run     | Uploads | crush: CPU-seconds / samples | samples with any user frame | samples with a named user function     |
+| ------- | ------- | ---------------------------- | --------------------------- | -------------------------------------- |
+| control | off     | 37 / 275                     | 0 %                         | 0 %                                    |
+| fixed   | off     | 668 / 6,951                  | 100 %                       | 0 % (all frames "mapping only: crush") |
+| fixed   | on      | 1,718 / 13,753               | 100 %                       | **100 %**                              |
 
 Named frames in the last run: `runtime.goexit` 1651 s flat, `charm.land/bubbletea/v2.(*Program).eventLoop`, `(*Program).Run`, `(*Program).render`, `github.com/charmbracelet/crush/internal/ui/model.(*UI).View`, `(*UI).Draw`, `charm.land/fang/v2.Execute`. Uploads: 1,275 attempted in 200 s, 5 failed, all five `no such process`, none `permission denied`. The scratch store held 67 MB of state and 719 MB of extracted debuginfo cache when measured.
 
@@ -153,12 +153,12 @@ Nothing in the repository. This session changed no tracked file before this repo
 
 ## 3. b) PARTIALLY DONE
 
-| Item | What works now | What remains | Blocker | Effort |
-| ---- | -------------- | ------------ | ------- | ------ |
-| The fix itself | Proven in a transient probe | Add `CAP_SYS_PTRACE CAP_DAC_READ_SEARCH` to `CapabilityBoundingSet` in `modules/nixos/services/parca.nix:398` (two words) | none, stopped on owner order | S |
-| Guard against recurrence | The broken-state signature is known (`wrong_text_section` / `native_attempts` = 4.5 broken, 0.0025 fixed; `exe_id_loaded` 89 against 1,034) | Eval assertion, negative legs, textfile metrics, SigNoz rule | none | M |
-| Verification method | `pprofcat.py` reads a merged pprof and names the unsymbolized share | Move the check into post-deploy §28 and the collector | none | M |
-| Documentation | This report | Runbook, AGENTS.md, TODO rows, research-note annotation | none | S |
+| Item                     | What works now                                                                                                                              | What remains                                                                                                              | Blocker                      | Effort |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------- | ------ |
+| The fix itself           | Proven in a transient probe                                                                                                                 | Add `CAP_SYS_PTRACE CAP_DAC_READ_SEARCH` to `CapabilityBoundingSet` in `modules/nixos/services/parca.nix:398` (two words) | none, stopped on owner order | S      |
+| Guard against recurrence | The broken-state signature is known (`wrong_text_section` / `native_attempts` = 4.5 broken, 0.0025 fixed; `exe_id_loaded` 89 against 1,034) | Eval assertion, negative legs, textfile metrics, SigNoz rule                                                              | none                         | M      |
+| Verification method      | `pprofcat.py` reads a merged pprof and names the unsymbolized share                                                                         | Move the check into post-deploy §28 and the collector                                                                     | none                         | M      |
+| Documentation            | This report                                                                                                                                 | Runbook, AGENTS.md, TODO rows, research-note annotation                                                                   | none                         | S      |
 
 ## 4. c) NOT STARTED
 
@@ -210,41 +210,41 @@ Nothing in the repository. This session changed no tracked file before this repo
 
 Impact: Critical / High / Medium / Low. Effort: S (< 30 min) / M (30 min–2 h) / L (> 2 h).
 
-| # | Task | Impact | Effort | Category |
-| - | ---- | ------ | ------ | -------- |
-| 1 | Add `CAP_SYS_PTRACE CAP_DAC_READ_SEARCH` to the agent's `CapabilityBoundingSet` in `modules/nixos/services/parca.nix` | Critical | S | Bug |
-| 2 | Eval assertion in `parca.nix`: the bounding set contains `CAP_SYS_PTRACE`, `CAP_DAC_READ_SEARCH` and one of `CAP_SYS_ADMIN`/`CAP_CHECKPOINT_RESTORE`; message names the three gates | Critical | S | Quality |
-| 3 | Negative legs (group `parca`): drop `CAP_SYS_PTRACE` fires; drop `CAP_DAC_READ_SEARCH` fires; comment-only control green | Critical | S | Quality |
-| 4 | Deploy when quiescent (`scripts/deploy-when-quiescent.sh --fire`), then prove from production bytes: merged pprof for crush and two other lars-owned processes with named functions, UI screenshot with names, agent counters, journal, post-deploy §28 | Critical | M | Bug |
-| 5 | Frame-level check in `scripts/post-deploy-check.sh` §28: one merged profile of a lars-owned process must carry at least one named user-space function | Critical | M | Quality |
-| 6 | Textfile collector (`scripts/parca-metrics.sh`): read the agent's `/metrics` and export `parca_agent_unwind_error_ratio` (`bpf_native_errors_wrong_text_section / bpf_native_attempts`) and `parca_agent_executables_loaded` | High | M | Feature |
-| 7 | SigNoz rule "Parca Agent Cannot Resolve Mappings": ratio above 0.5 for 20 min after a 15-minute warm-up, and on an absent series | High | S | Feature |
-| 8 | End-to-end gauge `parca_profile_named_user_ratio{window="10m"}` from the store's JSON flamegraph report (`meta.function` null against named, kernel mapping excluded) and a rule for a value below 0.5 | High | M | Feature |
-| 9 | Fix the stale row in both surfaces (`TODO_LIST.md:352`, `docs/todo/monitoring.md:480`): the stack is deployed; the scope is the capability fix and the proof from bytes | High | S | Documentation |
-| 10 | Runbook `docs/services/parca.md`: replace "exactly four places" with the real list, add the three-gate matrix, the new metrics and rules, the census memory note, the log classes | High | S | Documentation |
-| 11 | Add the "deferred FileID" line to `LogFilterPatterns` after reading one full line (my output truncated it); keep it out only if it stays bounded once the census is done | High | S | Bug |
-| 12 | AGENTS.md: "liveness is not the product" sibling of the mic-monitor bullet, with the Parca numbers | High | S | Documentation |
-| 13 | Watch the first census after the deploy: agent cgroup memory (the probe peaked at its 2G limit with temp files on tmpfs), duration, IO; then decide `MemoryMax` and whether `--debuginfo-temp-dir` should leave tmpfs | High | M | Bug |
-| 14 | Re-verify native symbolization from bytes for symtab-only binaries (llama-server, monitor365, node) after the deploy | High | S | Quality |
-| 15 | Investigate why no profile block has been written: WAL 190 MB, blocks 0, "no valid snapshots found" | High | M | Bug |
-| 16 | Annotate the 2026-12-09 research note §4 (inline, non-destructive): its profiles came from an agent outside systemd with full root capabilities | High | S | Documentation |
-| 17 | Correct or narrow `parca_profile_fresh`: it reads 1 while the product is blind | Medium | S | Quality |
-| 18 | Investigate the `WriteArrow` `RST_STREAM INTERNAL_ERROR` of 00:41:46 and whether samples were lost | Medium | S | Bug |
-| 19 | Decide on the UI's third-party calls (owner question 3) and either serve the icon sets locally or restrict `connect-src` in the vHost | Medium | S | Feature |
-| 20 | Add the capability-matrix harness to `scripts/` (the `probe.py`/`capbisect.py` pair) with a selftest | Medium | M | Tooling |
-| 21 | Document the "root unit that inspects other users' processes" capability pair in `lib/systemd.nix` | Medium | S | Documentation |
-| 22 | Port `cdp.py` into `scripts/` as a UI verification helper (DOM text, console, screenshot on a throwaway profile) | Medium | M | Tooling |
-| 23 | Re-measure the agent's own CPU share after the fix (18.6 % of sampled time while broken) | Medium | S | Quality |
-| 24 | Look up which generation deployed Parca on 2026-12-11 and correct the wave report's "deploy refused" state | Medium | S | Documentation |
-| 25 | Find out whether parca-agent v0.52.1 or newer supports Go 1.27 in the Go label loader (this host builds with go1.27.4; the agent logs "unsupported Go version" once per binary; frames are still named by the server) | Medium | M | Research |
-| 26 | Runbook trap: Go 1.27 binaries get no agent-side Go labels on 0.49.1; names come from the uploaded file | Medium | S | Documentation |
-| 27 | Gatus "Parca Profile API": keep as liveness, say so in the alert text | Medium | S | Quality |
-| 28 | Delete `/run/parca-probe` (904 KB, residue of the 2026-12-09 probes, tmpfs) | Low | S | Cleanup |
-| 29 | Check the negative SVG width error in the metrics graph (`-31px`) on first paint | Low | S | Bug |
-| 30 | Check the HTTP/2 421 on the first request to `/` in Caddy's log (connection coalescing retry, harmless if it stays one retry) | Low | S | Bug |
-| 31 | Investigate the `MemAvailable` fall from 28.7 GB to 15.0 GB during the session | Low | S | Bug |
-| 32 | Record the scratch harness inventory (`~/.cache/parca-fix/`) in the runbook's sources, or delete what is not ported | Low | S | Cleanup |
-| 33 | ROADMAP: Parca `scrape_configs` for runtime profiles of the Go services (pprof endpoints), the first item of the 2026-12-09 backlog | Low | L | Feature |
+| #  | Task                                                                                                                                                                                                                                                    | Impact   | Effort | Category      |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | Add `CAP_SYS_PTRACE CAP_DAC_READ_SEARCH` to the agent's `CapabilityBoundingSet` in `modules/nixos/services/parca.nix`                                                                                                                                   | Critical | S      | Bug           |
+| 2  | Eval assertion in `parca.nix`: the bounding set contains `CAP_SYS_PTRACE`, `CAP_DAC_READ_SEARCH` and one of `CAP_SYS_ADMIN`/`CAP_CHECKPOINT_RESTORE`; message names the three gates                                                                     | Critical | S      | Quality       |
+| 3  | Negative legs (group `parca`): drop `CAP_SYS_PTRACE` fires; drop `CAP_DAC_READ_SEARCH` fires; comment-only control green                                                                                                                                | Critical | S      | Quality       |
+| 4  | Deploy when quiescent (`scripts/deploy-when-quiescent.sh --fire`), then prove from production bytes: merged pprof for crush and two other lars-owned processes with named functions, UI screenshot with names, agent counters, journal, post-deploy §28 | Critical | M      | Bug           |
+| 5  | Frame-level check in `scripts/post-deploy-check.sh` §28: one merged profile of a lars-owned process must carry at least one named user-space function                                                                                                   | Critical | M      | Quality       |
+| 6  | Textfile collector (`scripts/parca-metrics.sh`): read the agent's `/metrics` and export `parca_agent_unwind_error_ratio` (`bpf_native_errors_wrong_text_section / bpf_native_attempts`) and `parca_agent_executables_loaded`                            | High     | M      | Feature       |
+| 7  | SigNoz rule "Parca Agent Cannot Resolve Mappings": ratio above 0.5 for 20 min after a 15-minute warm-up, and on an absent series                                                                                                                        | High     | S      | Feature       |
+| 8  | End-to-end gauge `parca_profile_named_user_ratio{window="10m"}` from the store's JSON flamegraph report (`meta.function` null against named, kernel mapping excluded) and a rule for a value below 0.5                                                  | High     | M      | Feature       |
+| 9  | Fix the stale row in both surfaces (`TODO_LIST.md:352`, `docs/todo/monitoring.md:480`): the stack is deployed; the scope is the capability fix and the proof from bytes                                                                                 | High     | S      | Documentation |
+| 10 | Runbook `docs/services/parca.md`: replace "exactly four places" with the real list, add the three-gate matrix, the new metrics and rules, the census memory note, the log classes                                                                       | High     | S      | Documentation |
+| 11 | Add the "deferred FileID" line to `LogFilterPatterns` after reading one full line (my output truncated it); keep it out only if it stays bounded once the census is done                                                                                | High     | S      | Bug           |
+| 12 | AGENTS.md: "liveness is not the product" sibling of the mic-monitor bullet, with the Parca numbers                                                                                                                                                      | High     | S      | Documentation |
+| 13 | Watch the first census after the deploy: agent cgroup memory (the probe peaked at its 2G limit with temp files on tmpfs), duration, IO; then decide `MemoryMax` and whether `--debuginfo-temp-dir` should leave tmpfs                                   | High     | M      | Bug           |
+| 14 | Re-verify native symbolization from bytes for symtab-only binaries (llama-server, monitor365, node) after the deploy                                                                                                                                    | High     | S      | Quality       |
+| 15 | Investigate why no profile block has been written: WAL 190 MB, blocks 0, "no valid snapshots found"                                                                                                                                                     | High     | M      | Bug           |
+| 16 | Annotate the 2026-12-09 research note §4 (inline, non-destructive): its profiles came from an agent outside systemd with full root capabilities                                                                                                         | High     | S      | Documentation |
+| 17 | Correct or narrow `parca_profile_fresh`: it reads 1 while the product is blind                                                                                                                                                                          | Medium   | S      | Quality       |
+| 18 | Investigate the `WriteArrow` `RST_STREAM INTERNAL_ERROR` of 00:41:46 and whether samples were lost                                                                                                                                                      | Medium   | S      | Bug           |
+| 19 | Decide on the UI's third-party calls (owner question 3) and either serve the icon sets locally or restrict `connect-src` in the vHost                                                                                                                   | Medium   | S      | Feature       |
+| 20 | Add the capability-matrix harness to `scripts/` (the `probe.py`/`capbisect.py` pair) with a selftest                                                                                                                                                    | Medium   | M      | Tooling       |
+| 21 | Document the "root unit that inspects other users' processes" capability pair in `lib/systemd.nix`                                                                                                                                                      | Medium   | S      | Documentation |
+| 22 | Port `cdp.py` into `scripts/` as a UI verification helper (DOM text, console, screenshot on a throwaway profile)                                                                                                                                        | Medium   | M      | Tooling       |
+| 23 | Re-measure the agent's own CPU share after the fix (18.6 % of sampled time while broken)                                                                                                                                                                | Medium   | S      | Quality       |
+| 24 | Look up which generation deployed Parca on 2026-12-11 and correct the wave report's "deploy refused" state                                                                                                                                              | Medium   | S      | Documentation |
+| 25 | Find out whether parca-agent v0.52.1 or newer supports Go 1.27 in the Go label loader (this host builds with go1.27.4; the agent logs "unsupported Go version" once per binary; frames are still named by the server)                                   | Medium   | M      | Research      |
+| 26 | Runbook trap: Go 1.27 binaries get no agent-side Go labels on 0.49.1; names come from the uploaded file                                                                                                                                                 | Medium   | S      | Documentation |
+| 27 | Gatus "Parca Profile API": keep as liveness, say so in the alert text                                                                                                                                                                                   | Medium   | S      | Quality       |
+| 28 | Delete `/run/parca-probe` (904 KB, residue of the 2026-12-09 probes, tmpfs)                                                                                                                                                                             | Low      | S      | Cleanup       |
+| 29 | Check the negative SVG width error in the metrics graph (`-31px`) on first paint                                                                                                                                                                        | Low      | S      | Bug           |
+| 30 | Check the HTTP/2 421 on the first request to `/` in Caddy's log (connection coalescing retry, harmless if it stays one retry)                                                                                                                           | Low      | S      | Bug           |
+| 31 | Investigate the `MemAvailable` fall from 28.7 GB to 15.0 GB during the session                                                                                                                                                                          | Low      | S      | Bug           |
+| 32 | Record the scratch harness inventory (`~/.cache/parca-fix/`) in the runbook's sources, or delete what is not ported                                                                                                                                     | Low      | S      | Cleanup       |
+| 33 | ROADMAP: Parca `scrape_configs` for runtime profiles of the Go services (pprof endpoints), the first item of the 2026-12-09 backlog                                                                                                                     | Low      | L      | Feature       |
 
 Items 1–5 are one change and should land together. Items 6–8 close the blind spot. Everything from 24 down is optional for the fix.
 
@@ -260,23 +260,23 @@ Items 1–5 are one change and should land together. Items 6–8 close the blind
 
 ## 9. Timeline (CET)
 
-| Time | Step |
-| ---- | ---- |
-| 12-11 18:44 | Processes, listeners, runbook, module read |
-| 18:48 | API answers; journals; first (wrong) classifier run |
-| 18:57 | REST merge query, 0.54 s |
-| 19:05–19:21 | UI bundle fetched; first headless screenshots |
-| 19:3x | CDP runs: SVG flamegraph with `0x0` and hex labels |
-| 12-12 ~00:45 | Journal census; agent counters; the 128-upload finding |
-| ~01:00 | Source read: maps permission branch is silent |
-| ~01:10–02:00 | Capability matrix and bisection; the three gates |
-| 03:33 | control probe |
-| 03:50 | fixed probe |
-| 04:04 | fixedup probe, first attempt died at start (root could not create its cache dir in a `lars`-owned scratch dir) |
-| 04:16–04:22 | fixedup probe: crush 100 % named |
-| 04:52 | default JSON flamegraph report read from production (`function: null`, mapping `UNKNOWN`) |
-| 05:01 | scratch deleted, probe units gone |
-| 04:56–05:1x | this report |
+| Time         | Step                                                                                                           |
+| ------------ | -------------------------------------------------------------------------------------------------------------- |
+| 12-11 18:44  | Processes, listeners, runbook, module read                                                                     |
+| 18:48        | API answers; journals; first (wrong) classifier run                                                            |
+| 18:57        | REST merge query, 0.54 s                                                                                       |
+| 19:05–19:21  | UI bundle fetched; first headless screenshots                                                                  |
+| 19:3x        | CDP runs: SVG flamegraph with `0x0` and hex labels                                                             |
+| 12-12 ~00:45 | Journal census; agent counters; the 128-upload finding                                                         |
+| ~01:00       | Source read: maps permission branch is silent                                                                  |
+| ~01:10–02:00 | Capability matrix and bisection; the three gates                                                               |
+| 03:33        | control probe                                                                                                  |
+| 03:50        | fixed probe                                                                                                    |
+| 04:04        | fixedup probe, first attempt died at start (root could not create its cache dir in a `lars`-owned scratch dir) |
+| 04:16–04:22  | fixedup probe: crush 100 % named                                                                               |
+| 04:52        | default JSON flamegraph report read from production (`function: null`, mapping `UNKNOWN`)                      |
+| 05:01        | scratch deleted, probe units gone                                                                              |
+| 04:56–05:1x  | this report                                                                                                    |
 
 ## 10. Self-review
 

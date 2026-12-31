@@ -8,14 +8,14 @@ per prompt, single commands run directly).
 
 ## §a. State on entry, verified rather than assumed
 
-| Fact | Value | How read |
-| --- | --- | --- |
-| HEAD | `9e19ff220` → `b6a064f19` → … → `76e342a8f` (moved 6× during the session, all daemon doc commits) | `git log --oneline` |
-| `flake.lock` crm | `97e646f5` (the allowUnfree fix, pushed by the 2026-12-05 session) | `python3` over the lock |
-| `flake.lock` media-atlas | `36dadcb` (floated by a parallel session at 10:20, daemon commit `cfb0fa272`) | same |
-| Running generation | gen 1039, `vfysz5w17sznbkf7sn351pkbwvzwd3vz-nixos-system-evo-x2-27.05.20261129.e713fda` | `readlink /run/current-system` |
-| Running crm-server | `kith-crm-cf27e793…` (predates the crm lock work) | `readlink -f /run/current-system/sw/bin/crm-server` |
-| Running atlas | API-key build `atlas-15d7cac` (hub not yet flipped to session login) | runbook + unit history |
+| Fact                     | Value                                                                                             | How read                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| HEAD                     | `9e19ff220` → `b6a064f19` → … → `76e342a8f` (moved 6× during the session, all daemon doc commits) | `git log --oneline`                                 |
+| `flake.lock` crm         | `97e646f5` (the allowUnfree fix, pushed by the 2026-12-05 session)                                | `python3` over the lock                             |
+| `flake.lock` media-atlas | `36dadcb` (floated by a parallel session at 10:20, daemon commit `cfb0fa272`)                     | same                                                |
+| Running generation       | gen 1039, `vfysz5w17sznbkf7sn351pkbwvzwd3vz-nixos-system-evo-x2-27.05.20261129.e713fda`           | `readlink /run/current-system`                      |
+| Running crm-server       | `kith-crm-cf27e793…` (predates the crm lock work)                                                 | `readlink -f /run/current-system/sw/bin/crm-server` |
+| Running atlas            | API-key build `atlas-15d7cac` (hub not yet flipped to session login)                              | runbook + unit history                              |
 
 The 07:48 report's "keep-going owed at HEAD" was already answered by a parallel
 session: it built the toplevel green at `cfb0fa272` (10:25:21) and the artifact is
@@ -118,11 +118,11 @@ unit run.
 
 ## §e. Build proofs at the final tree
 
-| Rev | Command | Result |
-| --- | --- | --- |
-| `9abd65838` (frozen worktree) | `nix build --no-link --keep-going .#…toplevel` | rc 0, 11:55:07, `prrm0vv1…` |
-| `9abd65838` (main tree) | same | rc 0, 11:55:27, `xwkx5dlw…` |
-| `76e342a8f` (main tree, + both §c fixes) | same | rc 0, 12:15:38, `8cis6q28…` |
+| Rev                                      | Command                                        | Result                      |
+| ---------------------------------------- | ---------------------------------------------- | --------------------------- |
+| `9abd65838` (frozen worktree)            | `nix build --no-link --keep-going .#…toplevel` | rc 0, 11:55:07, `prrm0vv1…` |
+| `9abd65838` (main tree)                  | same                                           | rc 0, 11:55:27, `xwkx5dlw…` |
+| `76e342a8f` (main tree, + both §c fixes) | same                                           | rc 0, 12:15:38, `8cis6q28…` |
 
 `nix fmt -- <changed .nix files>` reports 0 changed on every pass.
 
@@ -209,7 +209,6 @@ queue lines (intake control: no new rows without closing one):
   flake inputs. Until `NIX_GITHUB_RO_TOKEN` is provisioned, CI is not a gate (plan v6
   T02, already a NOW bullet).
 
-
 ## §i. The deploy ran: gen 1040, rc 0, both anchors, 29 minutes
 
 A fire-check belt ran before the switch (trip age >= 3600 s, no live deploy holder)
@@ -227,19 +226,19 @@ finishing 13:57.
 
 ## §j. Post-deploy verification (each read from the live unit, not from the tree)
 
-| Claim | Command | Result |
-| --- | --- | --- |
-| profile anchored | `readlink /nix/var/nix/profiles/system-1040-link` vs `readlink /run/current-system` | both `8rm2iz9f6barji8338k0rqv5xkwxh7dd-nixos-system-evo-x2-27.05.20261201.c555305` |
-| boot entry anchored | deploy log line 595 | `✓ Boot-entry anchored: the loader's preferred entry boots the running system` |
-| crm at the fixed rev | `systemctl show crm-server -p ExecStart` | `kith-crm-97e646f5bf03e37a82be178458a8cc8798a19064` |
-| crm memory cap raised | `systemctl show crm-server -p MemoryMax` | `10737418240` (10 GiB; was 1 GiB live) |
-| media-atlas flipped | `systemctl show media-atlas -p ExecStart` | `…-atlas-36dadcb/bin/atlas serve --auth-public-url https://map.home.lan --auth-max-users 1` |
-| atlas auth gate CLOSED | probe lib against `https://map.home.lan` | page 200 with the `MediaAtlas` marker, anonymous `/api/assets` 401 |
-| `z` tmpfiles rule works | `stat -c %a /mnt/pool/services/monitor365` | `711` (was `700`) |
-| pool copy unblocked | `sudo systemctl start monitor365-pool-copy` | `Result=success`, `ExecMainStatus=0`, 7.35 GB copied, "off-NVMe leg fresh" |
-| rust-cache-gc fix deployed | `bash -n` + grep on the live `ExecStart` script | only the two in-function `local`s remain |
-| crm alarm fixed live | `journalctl -u crm-alarm-memory-budget` 14:03:11 | `PASS memory budget: … need 4.31G (3.0x ledger) … swap pages 0 (0.0 pages/s)` |
-| PMA Go-commit hold gone | `journalctl -u projects-management-automation` | `committed via heuristic fallback project=/home/lars/projects/nsfw-classifier hash=ee066da3…` at 14:07:31 |
+| Claim                      | Command                                                                             | Result                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| profile anchored           | `readlink /nix/var/nix/profiles/system-1040-link` vs `readlink /run/current-system` | both `8rm2iz9f6barji8338k0rqv5xkwxh7dd-nixos-system-evo-x2-27.05.20261201.c555305`                        |
+| boot entry anchored        | deploy log line 595                                                                 | `✓ Boot-entry anchored: the loader's preferred entry boots the running system`                            |
+| crm at the fixed rev       | `systemctl show crm-server -p ExecStart`                                            | `kith-crm-97e646f5bf03e37a82be178458a8cc8798a19064`                                                       |
+| crm memory cap raised      | `systemctl show crm-server -p MemoryMax`                                            | `10737418240` (10 GiB; was 1 GiB live)                                                                    |
+| media-atlas flipped        | `systemctl show media-atlas -p ExecStart`                                           | `…-atlas-36dadcb/bin/atlas serve --auth-public-url https://map.home.lan --auth-max-users 1`               |
+| atlas auth gate CLOSED     | probe lib against `https://map.home.lan`                                            | page 200 with the `MediaAtlas` marker, anonymous `/api/assets` 401                                        |
+| `z` tmpfiles rule works    | `stat -c %a /mnt/pool/services/monitor365`                                          | `711` (was `700`)                                                                                         |
+| pool copy unblocked        | `sudo systemctl start monitor365-pool-copy`                                         | `Result=success`, `ExecMainStatus=0`, 7.35 GB copied, "off-NVMe leg fresh"                                |
+| rust-cache-gc fix deployed | `bash -n` + grep on the live `ExecStart` script                                     | only the two in-function `local`s remain                                                                  |
+| crm alarm fixed live       | `journalctl -u crm-alarm-memory-budget` 14:03:11                                    | `PASS memory budget: … need 4.31G (3.0x ledger) … swap pages 0 (0.0 pages/s)`                             |
+| PMA Go-commit hold gone    | `journalctl -u projects-management-automation`                                      | `committed via heuristic fallback project=/home/lars/projects/nsfw-classifier hash=ee066da3…` at 14:07:31 |
 
 **Owner action still outstanding, in order:** register the passkey on
 `https://map.home.lan` (one account slot, open registration), then delete

@@ -105,14 +105,14 @@
 
 ## Appendix A — candidate panels (38)
 
-| Section | Panels |
-| ------- | ------ |
-| (untitled) In flight | In Flight (N); In Flight: Provider x Model x Client (Table, builder `latest`, busiest first, only > 0); In Flight by Provider / by Model / by Client (TS) |
-| Traffic | Requests / min; Success Rate (5m) (red < 90 bg, orange < 98, green ≥ 98; empty while idle); Non-2xx / min (red > 10 bg, orange > 2); Reachable (True/False, red when False); Process Uptime; Requests by Provider; Requests by Model x Code; Failures by Code; Error Rate by Provider (10 % line) |
-| Tokens & spend | Tokens / min; Cache Hit Rate; Spend Rate (placeholder, 4 decimals); Spend (all-time); Spend Rate by Model (placeholder, 4 decimals); Tokens by Kind; Models: Last 24 Hours (Table: builder A calls, B prompt, C cached, D output tokens, E hidden `code = "200"`, formula `F = (E / A) * 100`) |
-| Latency | Avg TTFT (red > 10 s, orange > 5 s); Avg Duration; Avg TTFT by Model; Avg Duration by Model; Output Speed by Model (tokens/s of generation) |
-| Health | Starts (24h); Metering Errors (24h) (red > 0); Unauthorized (24h) (orange > 0); Span Export Failures (24h) (red > 0); Traced Calls (24h) (green ≥ 99, orange < 99); Span Export by Outcome |
-| Admission (z.ai rate limit) | Quota Exhausted (True/False, red); Calls Lost to Admission (24h) (red > 0); Admission: In Flight, Waiting, Limit (`label_replace` union); Admission Outcomes (24h) (Pie, builder); Upstream Rejections: Last 24 Hours (Table, builder); Avg Admission Wait |
+| Section                     | Panels                                                                                                                                                                                                                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (untitled) In flight        | In Flight (N); In Flight: Provider x Model x Client (Table, builder `latest`, busiest first, only > 0); In Flight by Provider / by Model / by Client (TS)                                                                                                                                         |
+| Traffic                     | Requests / min; Success Rate (5m) (red < 90 bg, orange < 98, green ≥ 98; empty while idle); Non-2xx / min (red > 10 bg, orange > 2); Reachable (True/False, red when False); Process Uptime; Requests by Provider; Requests by Model x Code; Failures by Code; Error Rate by Provider (10 % line) |
+| Tokens & spend              | Tokens / min; Cache Hit Rate; Spend Rate (placeholder, 4 decimals); Spend (all-time); Spend Rate by Model (placeholder, 4 decimals); Tokens by Kind; Models: Last 24 Hours (Table: builder A calls, B prompt, C cached, D output tokens, E hidden `code = "200"`, formula `F = (E / A) * 100`)    |
+| Latency                     | Avg TTFT (red > 10 s, orange > 5 s); Avg Duration; Avg TTFT by Model; Avg Duration by Model; Output Speed by Model (tokens/s of generation)                                                                                                                                                       |
+| Health                      | Starts (24h); Metering Errors (24h) (red > 0); Unauthorized (24h) (orange > 0); Span Export Failures (24h) (red > 0); Traced Calls (24h) (green ≥ 99, orange < 99); Span Export by Outcome                                                                                                        |
+| Admission (z.ai rate limit) | Quota Exhausted (True/False, red); Calls Lost to Admission (24h) (red > 0); Admission: In Flight, Waiting, Limit (`label_replace` union); Admission Outcomes (24h) (Pie, builder); Upstream Rejections: Last 24 Hours (Table, builder); Avg Admission Wait                                        |
 
 N = Number, TS = TimeSeries. Every `or vector(0)` sits on a label-stripping `sum`/`count`/`max`: a bare `changes(...) or vector(0)` returns two rows because the labelled series does not match the empty label set of `vector(0)` (seen live, value 7 next to 0).
 

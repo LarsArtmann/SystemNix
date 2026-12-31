@@ -16,23 +16,23 @@ At report time (18:14) the gate is contended again: 6 in flight at z.ai, 68 wait
 
 Counters: first-minus-last sample per series over `signoz_metrics.samples_v4`, labels from `time_series_v4`. Spans: `signoz_traces.signoz_index_v3`, `serviceName = 'ai-meter'`, `ai_meter.upstream = 'zai'`.
 
-| How a call ended | Counters | Spans | Whose answer |
-| --- | --- | --- | --- |
-| served (200) | 3,179 | 3,207 | z.ai |
-| sent back (429, admission `timeout`) | 895 | 892 | ai-meter's own gate, after 270 s without a slot; `circuit` 0 |
-| hung up by the client (499) | 96 | 101 | crush |
-| failed (5xx, 400, z.ai 429 passed through) | 0 | 0 | none happened |
+| How a call ended                           | Counters | Spans | Whose answer                                                 |
+| ------------------------------------------ | -------- | ----- | ------------------------------------------------------------ |
+| served (200)                               | 3,179    | 3,207 | z.ai                                                         |
+| sent back (429, admission `timeout`)       | 895      | 892   | ai-meter's own gate, after 270 s without a slot; `circuit` 0 |
+| hung up by the client (499)                | 96       | 101   | crush                                                        |
+| failed (5xx, 400, z.ai 429 passed through) | 0        | 0     | none happened                                                |
 
 z.ai's rejections in the window: 280 x 1302 (`rate_limit`: 200 glm-5.4, 80 glm-5.3-flash), 0 x 1308 (`quota`); 245 calls `absorbed` (a rejection retried and then answered), 0 `gave_up`. Re-sent calls that kept their place: 885.
 
-| What the client and z.ai waited | Value | Source |
-| --- | --- | --- |
-| first byte as the client saw it, served calls | mean 166.7 s, wall time mean 179.7 s | spans, `gen_ai.server.ttft` |
-| z.ai's own time to the first byte, queue excluded | mean 5.3 s (17,351 s over 3,274 calls) | `ai_meter_upstream_ttft_seconds_{sum,count}` |
-| gate wait per call that waited | mean 189 s (759,781 s over 4,074 waits) | `ai_meter_admission_wait_seconds_{sum,count}` |
-| queue depth (`Waiting (now)`) | min 54, mean 71, max 86 at 03:30 | dashboard query, live engine |
-| learned allowance (`Limit`) | 3 to 8; 3 at 03:40 to 04:00, 4 from 03:00 and again at 04:00 to 04:10 | gauge per 10 minutes |
-| calls in flight at z.ai | 3.5 to 8 | gauge per 10 minutes |
+| What the client and z.ai waited                   | Value                                                                 | Source                                        |
+| ------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------- |
+| first byte as the client saw it, served calls     | mean 166.7 s, wall time mean 179.7 s                                  | spans, `gen_ai.server.ttft`                   |
+| z.ai's own time to the first byte, queue excluded | mean 5.3 s (17,351 s over 3,274 calls)                                | `ai_meter_upstream_ttft_seconds_{sum,count}`  |
+| gate wait per call that waited                    | mean 189 s (759,781 s over 4,074 waits)                               | `ai_meter_admission_wait_seconds_{sum,count}` |
+| queue depth (`Waiting (now)`)                     | min 54, mean 71, max 86 at 03:30                                      | dashboard query, live engine                  |
+| learned allowance (`Limit`)                       | 3 to 8; 3 at 03:40 to 04:00, 4 from 03:00 and again at 04:00 to 04:10 | gauge per 10 minutes                          |
+| calls in flight at z.ai                           | 3.5 to 8                                                              | gauge per 10 minutes                          |
 
 Send-backs per 10 minutes (table read to 04:59): none in the buckets from 01:50 to 02:29, 29 in the 02:30 bucket, 2 in 02:50, then 69, 72, 122, 159, 134, 121, 134 and 32 from 03:00 to 04:20 (843), then none from 04:20 to 04:59. By hour after that: 0 at 05:00 and 06:00, 43 at 07:00, none from 08:00 to 16:00, 25 at 17:00, 60 in the first 18 minutes of 18:00.
 
@@ -40,31 +40,31 @@ The proxy's own journal in the window (`journalctl -u ai-meter.service`, 1,085 l
 
 ### What the dashboard's own queries showed in that window (v5 query API, step 60 s, 181 points each)
 
-| Tile | min | mean | max | Color rule in the template |
-| --- | --- | --- | --- | --- |
-| Waiting (now) | 54 | 71 | 86 | red above 25: red for the whole window |
-| Avg TTFT | 25 s | 118 s | 200 s | red above 10 s: red for the whole window |
-| Avg Gate Wait | 158 s | 189 s | 225 s | none |
-| Not Admitted/min | 0 | 5.0 | 17.6 at 03:36 | red above 10 |
-| Not Admitted (5m) | 0 % | 19 % | 64.6 % at 03:25 | red from 30 % |
-| Success Rate (5m) | 88.5 % | 97.5 % | 100 % | red below 90 % (the one dip, 02:57, is llama-chat's) |
-| Error Rate by Provider, z.ai | 0 % | 2.9 % | 14.9 % | orange from 10 %: all of it 499 answers |
-| Avg Output Speed | 3.5 tok/s | 33 tok/s | 77 tok/s | none |
-| Output Speed by Model (glm-5.3-flash / glm-5.4) | 2.1 / 4.3 tok/s | | | none |
-| Quota Exhausted | 0 | 0 | 0 | red above 0 |
+| Tile                                            | min             | mean     | max             | Color rule in the template                           |
+| ----------------------------------------------- | --------------- | -------- | --------------- | ---------------------------------------------------- |
+| Waiting (now)                                   | 54              | 71       | 86              | red above 25: red for the whole window               |
+| Avg TTFT                                        | 25 s            | 118 s    | 200 s           | red above 10 s: red for the whole window             |
+| Avg Gate Wait                                   | 158 s           | 189 s    | 225 s           | none                                                 |
+| Not Admitted/min                                | 0               | 5.0      | 17.6 at 03:36   | red above 10                                         |
+| Not Admitted (5m)                               | 0 %             | 19 %     | 64.6 % at 03:25 | red from 30 %                                        |
+| Success Rate (5m)                               | 88.5 %          | 97.5 %   | 100 %           | red below 90 % (the one dip, 02:57, is llama-chat's) |
+| Error Rate by Provider, z.ai                    | 0 %             | 2.9 %    | 14.9 %          | orange from 10 %: all of it 499 answers              |
+| Avg Output Speed                                | 3.5 tok/s       | 33 tok/s | 77 tok/s        | none                                                 |
+| Output Speed by Model (glm-5.3-flash / glm-5.4) | 2.1 / 4.3 tok/s |          |                 | none                                                 |
+| Quota Exhausted                                 | 0               | 0        | 0               | red above 0                                          |
 
 ### That night against the night before (per hour, same prompt shape: 110k to 150k prompt tokens per call, 94 to 98 % cached, 600 to 1,400 output tokens)
 
-| Hour (CET) | Calls | Sent back | z.ai first byte | Queue, average | Allowance |
-| --- | --- | --- | --- | --- | --- |
-| 12-09 00:00 | 1,836 | 0 | 1.9 s | 17 | 5 to 8 |
-| 12-09 01:00 | 1,880 | 0 | 2.2 s | 9 | 5 to 8 |
-| 12-10 00:00 | 1,131 | 424 | 16.9 s | 56 | 6 to 8 |
-| 12-10 01:00 | 1,180 | 29 | 8.9 s | 64 | 6 to 8 |
-| 12-10 02:00 | 1,307 | 31 | 4.3 s | 67 | 5 to 8 |
-| 12-10 03:00 | 1,543 | 677 | 4.9 s | 78 | 3 to 8 |
-| 12-10 04:00 | 1,386 | 166 | 4.0 s | 59 | 4 to 7 |
-| 12-10 05:00 | 1,350 | 0 | 3.0 s | 44 | 5 to 7 |
+| Hour (CET)  | Calls | Sent back | z.ai first byte | Queue, average | Allowance |
+| ----------- | ----- | --------- | --------------- | -------------- | --------- |
+| 12-09 00:00 | 1,836 | 0         | 1.9 s           | 17             | 5 to 8    |
+| 12-09 01:00 | 1,880 | 0         | 2.2 s           | 9              | 5 to 8    |
+| 12-10 00:00 | 1,131 | 424       | 16.9 s          | 56             | 6 to 8    |
+| 12-10 01:00 | 1,180 | 29        | 8.9 s           | 64             | 6 to 8    |
+| 12-10 02:00 | 1,307 | 31        | 4.3 s           | 67             | 5 to 8    |
+| 12-10 03:00 | 1,543 | 677       | 4.9 s           | 78             | 3 to 8    |
+| 12-10 04:00 | 1,386 | 166       | 4.0 s           | 59             | 4 to 7    |
+| 12-10 05:00 | 1,350 | 0         | 3.0 s           | 44             | 5 to 7    |
 
 Re-checked with the first-minus-last method: 12-09 00:00 to 02:00 had 3,698 calls, 3,692 served, 6 hung up, none sent back, none failed, and z.ai's first byte was 2.07 s at the mean over 3,698 calls. z.ai's first byte on 12-09 at 13:00, 20:00 and 23:00: 2.7, 2.0 and 2.3 s. So the same demand passed the night before with no send-backs; on 12-10 z.ai started answering 2 to 8 times slower and then admitted half as many calls for 70 minutes.
 
@@ -139,26 +139,26 @@ Re-checked with the first-minus-last method: 12-09 00:00 to 02:00 had 3,698 call
 
 Not harvested into the queue: the owner ordered report-then-wait. Target libraries to be chosen at harvest (`docs/todo/ai-stack.md` or `docs/todo/monitoring.md` for most; items 1 and 2 are changes in the ai-meter repository, items 9 and 10 are `[decision]` rows).
 
-| # | Task | Impact | Effort | Category |
-| --- | --- | --- | --- | --- |
-| 1 | ai-meter: set `TTFTMS = -1` on the own-answer paths (`notAdmitted`, quota circuit) and on a client abort before the first byte; negative tests for each | High | S | Bug |
-| 2 | ai-meter: export the generation time of answered calls (`duration - TTFT`), and point both Output Speed panels at it | High | M | Feature |
-| 3 | Dashboard: add a tile for z.ai's own first-byte time beside Avg TTFT (`ai_meter_upstream_ttft_seconds_{sum,count}`, `upstream="zai"`), in a worktree, lint-checked, rendered, then PUT | High | S | Feature |
-| 4 | Dashboard: until 2 lands, word both speed panels' descriptions with their limit (they fall while calls are sent back; read them only while Not Admitted/min is 0) | Medium | S | Quality |
-| 5 | Dashboard: Spans Lost over one hour instead of 24, so a two-minute export failure does not hold the page red for a day | Medium | S | Quality |
-| 6 | Dashboard: count 499 answers as `hung up`, not as failures, in Failures / min, Error Rate by Provider and the table's `failed` column | Medium | M | Quality |
-| 7 | Dashboard: split the top In Flight tile into "at the provider" and "queued at the gate" | Medium | S | Quality |
-| 8 | `scripts/ai-meter-attribute.sh`: the three attribution queries of this session with a selftest | Medium | S | Quality |
-| 9 | Decision: cap concurrent crush sessions and fan-out per host, or route background fleets off z.ai (local `llama-chat`, other pools) | Critical | M | Decision |
-| 10 | Decision: a separate ai-meter client key (or header) for typed sessions, so the gate's existing priority class puts them ahead of background fleets | High | M | Decision |
-| 11 | Tokens per five-hour usage window against the plan's limit, as a tile and a rule ahead of a spent window | Medium | M | Feature |
-| 12 | Investigate the ClickHouse counter artifact of 2026-12-09 02:00 to 03:00 (per-fingerprint decreases with no proxy restart) | Medium | S | Bug |
-| 13 | Read the full error of the ten failed span exports (02:18, 02:22) and the collector's state at that moment | Low | S | Bug |
-| 14 | Runbook: replace "A provider's own first-token time is not a metric yet" (`docs/services/ai-meter.md`, "Where each number comes from") with the series that exists | Low | S | Documentation |
-| 15 | Confirm that the near-zero z.ai traffic of 08:00 to 15:00 was sessions stopped for the IO storm and not a silent route failure | Medium | S | Bug |
-| 16 | Run the pre-commit link check once for the daemon's commits of this session (the formatter leg passed: 0 changed) | Low | S | Quality |
-| 17 | Trash `~/.cache/zai-check` (34 files; the browser profile is already trashed) once nothing in it is wanted | Low | S | Cleanup |
-| 18 | Re-read this report after the next deploy and say whether the evening contention (68 waiting at 18:14) is the normal state of the fleet | Medium | S | Quality |
+| #  | Task                                                                                                                                                                                   | Impact   | Effort | Category      |
+| -- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------ | ------------- |
+| 1  | ai-meter: set `TTFTMS = -1` on the own-answer paths (`notAdmitted`, quota circuit) and on a client abort before the first byte; negative tests for each                                | High     | S      | Bug           |
+| 2  | ai-meter: export the generation time of answered calls (`duration - TTFT`), and point both Output Speed panels at it                                                                   | High     | M      | Feature       |
+| 3  | Dashboard: add a tile for z.ai's own first-byte time beside Avg TTFT (`ai_meter_upstream_ttft_seconds_{sum,count}`, `upstream="zai"`), in a worktree, lint-checked, rendered, then PUT | High     | S      | Feature       |
+| 4  | Dashboard: until 2 lands, word both speed panels' descriptions with their limit (they fall while calls are sent back; read them only while Not Admitted/min is 0)                      | Medium   | S      | Quality       |
+| 5  | Dashboard: Spans Lost over one hour instead of 24, so a two-minute export failure does not hold the page red for a day                                                                 | Medium   | S      | Quality       |
+| 6  | Dashboard: count 499 answers as `hung up`, not as failures, in Failures / min, Error Rate by Provider and the table's `failed` column                                                  | Medium   | M      | Quality       |
+| 7  | Dashboard: split the top In Flight tile into "at the provider" and "queued at the gate"                                                                                                | Medium   | S      | Quality       |
+| 8  | `scripts/ai-meter-attribute.sh`: the three attribution queries of this session with a selftest                                                                                         | Medium   | S      | Quality       |
+| 9  | Decision: cap concurrent crush sessions and fan-out per host, or route background fleets off z.ai (local `llama-chat`, other pools)                                                    | Critical | M      | Decision      |
+| 10 | Decision: a separate ai-meter client key (or header) for typed sessions, so the gate's existing priority class puts them ahead of background fleets                                    | High     | M      | Decision      |
+| 11 | Tokens per five-hour usage window against the plan's limit, as a tile and a rule ahead of a spent window                                                                               | Medium   | M      | Feature       |
+| 12 | Investigate the ClickHouse counter artifact of 2026-12-09 02:00 to 03:00 (per-fingerprint decreases with no proxy restart)                                                             | Medium   | S      | Bug           |
+| 13 | Read the full error of the ten failed span exports (02:18, 02:22) and the collector's state at that moment                                                                             | Low      | S      | Bug           |
+| 14 | Runbook: replace "A provider's own first-token time is not a metric yet" (`docs/services/ai-meter.md`, "Where each number comes from") with the series that exists                     | Low      | S      | Documentation |
+| 15 | Confirm that the near-zero z.ai traffic of 08:00 to 15:00 was sessions stopped for the IO storm and not a silent route failure                                                         | Medium   | S      | Bug           |
+| 16 | Run the pre-commit link check once for the daemon's commits of this session (the formatter leg passed: 0 changed)                                                                      | Low      | S      | Quality       |
+| 17 | Trash `~/.cache/zai-check` (34 files; the browser profile is already trashed) once nothing in it is wanted                                                                             | Low      | S      | Cleanup       |
+| 18 | Re-read this report after the next deploy and say whether the evening contention (68 waiting at 18:14) is the normal state of the fleet                                                | Medium   | S      | Quality       |
 
 ## g) Questions I cannot answer myself
 

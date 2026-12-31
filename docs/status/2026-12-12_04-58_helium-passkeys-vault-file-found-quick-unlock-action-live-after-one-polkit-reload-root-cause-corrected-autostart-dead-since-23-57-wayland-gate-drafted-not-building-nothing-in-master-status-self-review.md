@@ -12,35 +12,35 @@ The owner answered two of the three open questions at about 22:51 (a database wa
 
 ## 0. Where everything is
 
-| Item | State at 05:02 | Evidence |
-| --- | --- | --- |
-| Vault database | found, not moved, not in config | `/home/lars/MyAllKey's.kdbx`, 1,033,278 bytes, mtime 2026-12-11 22:51:20, sha256 `082488cd6a6f6e3707d2a0a338944385d071c80cda2956fdafd035759c735a5f`, mode 644 |
-| T11 Quick Unlock action | **LIVE**: `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` prints the action (implicit active `auth_self`, any `no`, inactive `no`) | one reload at 03:48:37; polkitd is still PID 1594, started 2026-12-02 14:41:50, `NRestarts=0` |
-| T11 config fix | **not in tree**, and the design changed: reload, not restart | section "T11: the root cause of the 22:31 report is wrong" |
-| T11 restart draft of the earlier session | superseded, still on disk | `~/.cache/helium-passkeys/polkit-fix-unverified.patch`, worktree `wt-fix` |
-| T10 autostart unit | **dead** since 2026-12-11 23:57:42, `Result=start-limit-hit` at that time; `inactive dead` at 05:02 | `systemctl --user show keepassxc.service`, user journal |
-| T10 fix (Wayland gate) | drafted in a detached worktree, **does not build as written** | worktree `~/.cache/helium-passkeys/wt-launch` at `19ef07a5f`, 3 modified files + 1 new, uncommitted |
-| Hollow vault gauges | still unfixed, draft unchanged | `~/.cache/helium-passkeys/gauge-fix-unverified.patch`, worktree `wt-gauge` |
-| DMS shell | `inactive dead` since 23:51:10 (not mine, not touched) | `systemctl --user show dms.service`, `journalctl --user -u dms.service` |
-| Negative legs `policyguards` on master | still not run | nothing run |
-| Main checkout | no file changed by this session; this report and its README addendum are the only writes | `git status --short` clean at 05:06:52 |
-| Anchor | unchanged: `/run/current-system` = `system-1044-link` = `…-nixos-system-evo-x2-27.05.20261206.f13cc22` | read 05:02 |
-| Deploys since the last report | two by other sessions, both exit 0: 22:58:37 to 23:34:08 and 00:10:48 to 00:12:01 | `/var/log/systemnix-deploys/` |
-| Box | load 106 to 116, io PSI some avg10 36 %, MemAvailable 20 GB at 05:02 (load was 193 to 223 and PSI 76 % at 02:1x) | `/proc/loadavg`, `/proc/pressure/io` |
-| O3 comment draft | read in full, not edited, not re-verified upstream, text in section "O3" | `docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md` (tracked, 85 lines) |
-| z.ai subagents | none used; the pool's limit was due to end 03:40:48 and I did not probe it | none dispatched |
+| Item                                     | State at 05:02                                                                                                                                   | Evidence                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vault database                           | found, not moved, not in config                                                                                                                  | `/home/lars/MyAllKey's.kdbx`, 1,033,278 bytes, mtime 2026-12-11 22:51:20, sha256 `082488cd6a6f6e3707d2a0a338944385d071c80cda2956fdafd035759c735a5f`, mode 644 |
+| T11 Quick Unlock action                  | **LIVE**: `pkaction --action-id org.keepassxc.KeePassXC.unlockDatabase` prints the action (implicit active `auth_self`, any `no`, inactive `no`) | one reload at 03:48:37; polkitd is still PID 1594, started 2026-12-02 14:41:50, `NRestarts=0`                                                                 |
+| T11 config fix                           | **not in tree**, and the design changed: reload, not restart                                                                                     | section "T11: the root cause of the 22:31 report is wrong"                                                                                                    |
+| T11 restart draft of the earlier session | superseded, still on disk                                                                                                                        | `~/.cache/helium-passkeys/polkit-fix-unverified.patch`, worktree `wt-fix`                                                                                     |
+| T10 autostart unit                       | **dead** since 2026-12-11 23:57:42, `Result=start-limit-hit` at that time; `inactive dead` at 05:02                                              | `systemctl --user show keepassxc.service`, user journal                                                                                                       |
+| T10 fix (Wayland gate)                   | drafted in a detached worktree, **does not build as written**                                                                                    | worktree `~/.cache/helium-passkeys/wt-launch` at `19ef07a5f`, 3 modified files + 1 new, uncommitted                                                           |
+| Hollow vault gauges                      | still unfixed, draft unchanged                                                                                                                   | `~/.cache/helium-passkeys/gauge-fix-unverified.patch`, worktree `wt-gauge`                                                                                    |
+| DMS shell                                | `inactive dead` since 23:51:10 (not mine, not touched)                                                                                           | `systemctl --user show dms.service`, `journalctl --user -u dms.service`                                                                                       |
+| Negative legs `policyguards` on master   | still not run                                                                                                                                    | nothing run                                                                                                                                                   |
+| Main checkout                            | no file changed by this session; this report and its README addendum are the only writes                                                         | `git status --short` clean at 05:06:52                                                                                                                        |
+| Anchor                                   | unchanged: `/run/current-system` = `system-1044-link` = `…-nixos-system-evo-x2-27.05.20261206.f13cc22`                                           | read 05:02                                                                                                                                                    |
+| Deploys since the last report            | two by other sessions, both exit 0: 22:58:37 to 23:34:08 and 00:10:48 to 00:12:01                                                                | `/var/log/systemnix-deploys/`                                                                                                                                 |
+| Box                                      | load 106 to 116, io PSI some avg10 36 %, MemAvailable 20 GB at 05:02 (load was 193 to 223 and PSI 76 % at 02:1x)                                 | `/proc/loadavg`, `/proc/pressure/io`                                                                                                                          |
+| O3 comment draft                         | read in full, not edited, not re-verified upstream, text in section "O3"                                                                         | `docs/drafts/2026-12-07_keepassxc-10471-trigger-unlock-comment.md` (tracked, 85 lines)                                                                        |
+| z.ai subagents                           | none used; the pool's limit was due to end 03:40:48 and I did not probe it                                                                       | none dispatched                                                                                                                                               |
 
 ## Verified in this session
 
 ### The database
 
-| Fact | How |
-| --- | --- |
-| One `.kdbx` in the home root: `/home/lars/MyAllKey's.kdbx`, 1,033,278 bytes, owner `lars`, mtime 2026-12-11 22:51:20 (1009 KB as the owner's scp printed) | `ls`, `stat`, `sha256sum` |
-| KeePassXC 2.8.0 reads its header: `keepassxc-cli db-info --no-password` answers "Invalid credentials were provided, please try again" | negative control on `/etc/hostname`: "Failed to read database file" (different error class, so the header parse is real) |
-| The bytes start with the KDBX signature `03 d9 a2 9a` and the version word `67 fb 4b b5`; the header carries a 16-byte cipher id, a 32-byte master seed and `80 f0 fa 02 00 00 00 00` (50,000,000 rounds) | `od -A d -t x1 -N 176` (`xxd` is not on the PATH) |
-| No other `.kdbx` under `/home/lars` outside `tmp`, `mnt`, `.cache`, `go`, `.nix-defexpr` | `find … -iname '*.kdbx'`, 40 s bound, returned none before the bound |
-| `~/Documents` exists (XDG documents dir) and is watched by monitor365's fs_event collector (`watch_paths = [ "~/Documents" ]`) | `xdg-user-dir DOCUMENTS`, `platforms/nixos/system/configuration.nix:2575` |
+| Fact                                                                                                                                                                                                      | How                                                                                                                      |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| One `.kdbx` in the home root: `/home/lars/MyAllKey's.kdbx`, 1,033,278 bytes, owner `lars`, mtime 2026-12-11 22:51:20 (1009 KB as the owner's scp printed)                                                 | `ls`, `stat`, `sha256sum`                                                                                                |
+| KeePassXC 2.8.0 reads its header: `keepassxc-cli db-info --no-password` answers "Invalid credentials were provided, please try again"                                                                     | negative control on `/etc/hostname`: "Failed to read database file" (different error class, so the header parse is real) |
+| The bytes start with the KDBX signature `03 d9 a2 9a` and the version word `67 fb 4b b5`; the header carries a 16-byte cipher id, a 32-byte master seed and `80 f0 fa 02 00 00 00 00` (50,000,000 rounds) | `od -A d -t x1 -N 176` (`xxd` is not on the PATH)                                                                        |
+| No other `.kdbx` under `/home/lars` outside `tmp`, `mnt`, `.cache`, `go`, `.nix-defexpr`                                                                                                                  | `find … -iname '*.kdbx'`, 40 s bound, returned none before the bound                                                     |
+| `~/Documents` exists (XDG documents dir) and is watched by monitor365's fs_event collector (`watch_paths = [ "~/Documents" ]`)                                                                            | `xdg-user-dir DOCUMENTS`, `platforms/nixos/system/configuration.nix:2575`                                                |
 
 Not done: the file was not moved, its mode was not changed, and no config names it. My plan was `~/Documents/KeePassXC/MyAllKey's.kdbx` (directory 700, file 600); that is question 3.
 
@@ -48,12 +48,12 @@ Not done: the file was not moved, its mode was not changed, and no config names 
 
 The 22:31 report and its README addendum say "polkitd reads action files only at start". That is false for polkit 128, read at the revision nixpkgs builds (`polkit-org/polkit`, rev `128`, read from the derivation `/nix/store/falnkpdf1wxl10a24c32119ziaw05qx0-source.drv`):
 
-| Source | What it says |
-| --- | --- |
+| Source                                                                                                                                               | What it says                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/polkitbackend/polkitbackendactionpool.c`, `polkit_backend_action_pool_set_property`, `dir_monitor_changed`, `polkit_backend_action_pool_reload` | the pool puts a `GFileMonitor` on every action directory and drops its caches on a create, delete or change event for a `*.policy` file; a reload clears the caches and enumerates the directories again by path |
-| `src/polkitbackend/polkitd.c`, `on_sighup` | SIGHUP calls `polkit_backend_interactive_authority_reload` and notifies `RELOADING=1` then `READY=1` (the unit is `Type=notify-reload`) |
-| `src/polkitbackend/polkitbackendinteractiveauthority.c:1597-1609` | that reload calls `polkit_backend_action_pool_reload` and reloads the rules |
-| `systemd.service(5)` on this box (systemd 262.2), `Type=notify-reload` | a reload request sends SIGHUP to the main process; `systemctl show polkit.service -p CanReload` answers `yes` although the unit has no `ExecReload=` |
+| `src/polkitbackend/polkitd.c`, `on_sighup`                                                                                                           | SIGHUP calls `polkit_backend_interactive_authority_reload` and notifies `RELOADING=1` then `READY=1` (the unit is `Type=notify-reload`)                                                                          |
+| `src/polkitbackend/polkitbackendinteractiveauthority.c:1597-1609`                                                                                    | that reload calls `polkit_backend_action_pool_reload` and reloads the rules                                                                                                                                      |
+| `systemd.service(5)` on this box (systemd 262.2), `Type=notify-reload`                                                                               | a reload request sends SIGHUP to the main process; `systemctl show polkit.service -p CanReload` answers `yes` although the unit has no `ExecReload=`                                                             |
 
 The real chain: polkitd's watch sits on the directory inode it saw at start, reached through `/run/current-system/sw/share/polkit-1/actions`. A switch re-points `/run/current-system` to a new generation, a different inode that nothing watches, so the new `org.keepassxc.KeePassXC.policy` link never produces an event. Nothing reloads polkit either: the live unit's `X-Reload-Triggers` names only the rules file (`…-etc-polkit-1-rules.d-10-nixos.rules`, from nixpkgs), and `platforms/nixos/system/networking.nix:106` sets `polkit.restartIfChanged = false`, so the per-generation restart trigger (`X-Restart-Triggers=…-system-path`) is skipped. The policy has been in every generation since 2026-12-11 08:14 and in the running one (`ls -la /run/current-system/sw/share/polkit-1/actions/`).
 
@@ -69,14 +69,14 @@ So a switch carrying this design reloads polkit after the symlink moved, and the
 
 ### T10: the autostart is dead since the last login
 
-| Time (2026-12-11) | Event | Source |
-| --- | --- | --- |
-| 08:14:43 | last successful start of `keepassxc.service` | user journal |
-| 23:50:48 | "The Wayland connection broke. Did the Wayland compositor die?", exit 255; restart at 23:50:53 | journal |
-| 23:53:03 | same exit; restart at 23:53:08 | journal |
-| 23:53:10 | "Failed to create wl_display (Connection refused)", "Could not load the Qt platform plugin "wayland"…", abort, core dump | journal |
-| 23:57:24 to 23:57:42 | more of the same; 7 "Scheduled restart job" lines in the window; "Main process exited, code=dumped, status=6/ABRT", "Failed with result 'core-dump'", then "Start request repeated too quickly", "Failed with result 'start-limit-hit'" | journal |
-| 23:59:03 | `niri.service` becomes active; nothing starts the unit again | `systemctl --user show niri.service` |
+| Time (2026-12-11)    | Event                                                                                                                                                                                                                                   | Source                               |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| 08:14:43             | last successful start of `keepassxc.service`                                                                                                                                                                                            | user journal                         |
+| 23:50:48             | "The Wayland connection broke. Did the Wayland compositor die?", exit 255; restart at 23:50:53                                                                                                                                          | journal                              |
+| 23:53:03             | same exit; restart at 23:53:08                                                                                                                                                                                                          | journal                              |
+| 23:53:10             | "Failed to create wl_display (Connection refused)", "Could not load the Qt platform plugin "wayland"…", abort, core dump                                                                                                                | journal                              |
+| 23:57:24 to 23:57:42 | more of the same; 7 "Scheduled restart job" lines in the window; "Main process exited, code=dumped, status=6/ABRT", "Failed with result 'core-dump'", then "Start request repeated too quickly", "Failed with result 'start-limit-hit'" | journal                              |
+| 23:59:03             | `niri.service` becomes active; nothing starts the unit again                                                                                                                                                                            | `systemctl --user show niri.service` |
 
 The unit has `StartLimitBurst = 3` and `StartLimitIntervalSec = 120`, and Qt aborts whenever the compositor is down at start, which is exactly when systemd restarts the unit. `helium.service` (10 per 300 s, `Restart=always`) lived through the same churn with restart counter 8. The 22:31 report's "T10 live: active since 08:14:43" was true then and stopped being true at 23:50.
 
@@ -88,13 +88,13 @@ The unit has `StartLimitBurst = 3` and `StartLimitIntervalSec = 120`, and Qt abo
 
 `pkgs/wayland-wait-gate.nix` (new), one line in `overlays/shared.nix`, one check `wayland-wait-gate-selftest` in `flake/parts/checks/selftests.nix`, and in `platforms/nixos/desktop/niri-wrapped.nix`: a `keepassxcVault` path, `ExecStart` through the gate, `StartLimitBurst = 10` with `StartLimitIntervalSec = 300`, and two home-manager assertions (gate present, vault named).
 
-| Fact | How |
-| --- | --- |
-| Contract: wait until a compositor listens on `$XDG_RUNTIME_DIR/wayland-N`, export `WAYLAND_DISPLAY`, exec the command; exit 1 after 60 s; `selftest` with 10 scenarios | the file |
+| Fact                                                                                                                                                                                          | How                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Contract: wait until a compositor listens on `$XDG_RUNTIME_DIR/wayland-N`, export `WAYLAND_DISPLAY`, exec the command; exit 1 after 60 s; `selftest` with 10 scenarios                        | the file                                                      |
 | `ss -xlH` lists listening unix sockets with the path in field 5; a listener made with `systemd-socket-activate --listen=<dir>/wayland-9` is found by the gate's lookup and prints `wayland-9` | live on the host, 03:5x, under `~/.cache/helium-passkeys/wg/` |
-| All four files parse (`nix-instantiate --parse`) | run after each edit; the host file last at 05:06 |
-| First build (04:23 to 04:27, 4 min 14 s) failed in the gate's own shellcheck: SC2016 and SC2028 on the probe writer, SC2034 on an unused loop variable | `~/.cache/helium-passkeys/wg/build-1.log` |
-| After the fix the rendered script is still wrong: the heredoc terminator `PROBE` keeps two leading spaces, so `bash -n` says "here-document at line 122 delimited by end-of-file" | `nix-instantiate --eval` of the text, `wg/rendered.sh` |
+| All four files parse (`nix-instantiate --parse`)                                                                                                                                              | run after each edit; the host file last at 05:06              |
+| First build (04:23 to 04:27, 4 min 14 s) failed in the gate's own shellcheck: SC2016 and SC2028 on the probe writer, SC2034 on an unused loop variable                                        | `~/.cache/helium-passkeys/wg/build-1.log`                     |
+| After the fix the rendered script is still wrong: the heredoc terminator `PROBE` keeps two leading spaces, so `bash -n` says "here-document at line 122 delimited by end-of-file"             | `nix-instantiate --eval` of the text, `wg/rendered.sh`        |
 
 The fix is known and not applied: the terminator and the heredoc body need the text's common indent of four spaces in the source. Not proven at all: that `systemd-socket-activate` and `ss` work inside the nix build sandbox's network namespace.
 
@@ -107,17 +107,17 @@ The fix is known and not applied: the terminator and the heredoc body need the t
 
 ## NOT verified
 
-| Item | Why |
-| --- | --- |
-| The two drafts of the earlier session (gauge patterns, old polkit restart) | not ported, not evaluated; the polkit one is superseded |
-| Any evaluation of the main checkout | none run; the only eval was the check build in the worktree |
-| The negative legs on master (`policyguards`) and any new leg | none run |
-| The gate's selftest in the nix sandbox | second build not started |
-| The edited host module against the real `evo-x2` config | parsed only |
-| Upstream keepassxc#10471 and the line numbers in the comment draft | not re-read this session |
-| Which Helium version is live (the draft says 0.22.6.1 and Chromium 158.0.8127.107, the plan's table says 0.22.5.1 and .88) | not checked |
-| DMS: why it stopped at 23:51:10 and who owns the migration | read the journal only |
-| A second reload through a switch | the mechanism is proven by hand; the switch path is read from source |
+| Item                                                                                                                       | Why                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The two drafts of the earlier session (gauge patterns, old polkit restart)                                                 | not ported, not evaluated; the polkit one is superseded              |
+| Any evaluation of the main checkout                                                                                        | none run; the only eval was the check build in the worktree          |
+| The negative legs on master (`policyguards`) and any new leg                                                               | none run                                                             |
+| The gate's selftest in the nix sandbox                                                                                     | second build not started                                             |
+| The edited host module against the real `evo-x2` config                                                                    | parsed only                                                          |
+| Upstream keepassxc#10471 and the line numbers in the comment draft                                                         | not re-read this session                                             |
+| Which Helium version is live (the draft says 0.22.6.1 and Chromium 158.0.8127.107, the plan's table says 0.22.5.1 and .88) | not checked                                                          |
+| DMS: why it stopped at 23:51:10 and who owns the migration                                                                 | read the journal only                                                |
+| A second reload through a switch                                                                                           | the mechanism is proven by hand; the switch path is read from source |
 
 ## a) FULLY DONE
 
@@ -299,6 +299,7 @@ const errorCode = ret === null ? PASSKEYS_REQUEST_CANCELED : ret?.response?.erro
 The toast says "Passkeys request canceled." (notification at line 80, code 22) although nothing was canceled. `sendPasskeysResponse` adds `fallback: kpxcPasskeysUtils?.passkeysFallback` (`content/passkeys-utils.js:43-47`), and with the default `passkeysFallback: true` (`background/page.js:33`) `content/passkeys.js` calls the browser's original `navigator.credentials.get` (lines 304-310, `create` at 280-286). With the default idle lock of 900 s (`src/core/Config.cpp:151-152`) that is the normal state after a break. keepassxc-browser#3174 reports this exact toast with 2.8.0 and 1.10.4.1.
 
 **Proposed change**, extension side:
+
 1. `keepass.passkeysRegister` (line 626) and `keepass.passkeysGet` (line 662) call `keepass.testAssociation(tab, [ false, true ])`, same as `retrieveCredentials`. The `get-databasehash` request then carries `triggerUnlock: 'true'` and KeePassXC raises its window and emits `requestUnlock()`.
 2. Because KeePassXC still answers that request with the error, both functions then wait for the unlock before sending `passkeys-get` or `passkeys-register`. KeePassXC broadcasts `database-unlocked` on unlock (`src/browser/BrowserService.cpp:1738-1750`) and the background script already receives it (`background/client.js:424-429`, which calls `keepass.updateDatabase`). One way: re-run the association test when that message arrives, bounded by the lifetime timer the content script starts with `publicKey.timeout` (`content/passkeys-inject.js:65`), and return `null` on cancel or timeout so the existing fallback logic applies.
 3. Report the locked case as `kpErrors.DATABASE_NOT_OPENED` (`background/client.js:14`) instead of code 22, so the toast names the real state.

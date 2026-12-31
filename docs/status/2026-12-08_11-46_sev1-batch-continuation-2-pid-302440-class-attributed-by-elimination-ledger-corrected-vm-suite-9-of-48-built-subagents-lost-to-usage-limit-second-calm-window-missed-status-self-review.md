@@ -21,25 +21,25 @@
 
    **Kernel PID counter of boot `7b12c3db`, reconstructed from journaled PIDs in old tool outputs** (`pid_max` is 4194304; each row is a process that was fresh at that second):
 
-   | Journal time | PID | Process | Note |
-   | --- | --- | --- | --- |
-   | 10-31 18:16:19 | 2,973,756 | sev1-bridge-check | |
-   | 10-31 18:19:09 | 3,028,260 | sev1-bridge-check | about 320 PIDs per second |
-   | 10-31 20:32:18 | 721,748 | guard-check | one wrap between 18:19:09 and this line |
-   | 10-31 20:37:48 | 1,059,033 | guard-check | about 1,022 per second |
-   | 11-01 about 01:27 to 01:40:12 | 2,944,743 | fstrim | |
-   | 11-02 01:04:21 | 1,544,266 | sudo | second wrap between 11-01 01:40 and this line |
-   | 11-02 01:07:41 | 1,633,453 | mount | about 445 per second |
-   | 11-02 01:27:02 | 2,117,368 | llama-chat restart | restart counter 1 |
-   | 11-02 01:40:40 | 2,449,540 | llama-chat restart | the next one |
-   | 11-02 01:43:44 | 2,480,960 | guard-check | |
-   | 11-02 01:53:39 | 2,708,378 | guard-check | third wrap between this line and 11:22:14 |
-   | 11-02 11:22:14 | 94,323 | guard-check | |
-   | 11-02 11:24:33 | 145,159 | guard-check | |
-   | 11-02 11:26:58 | 209,778 | guard-check | the freeze's death minute |
-   | 11-02 11:27:25 | 230,111 | guard-check | |
-   | 11-02 11:29:29 | 296,068 | guard-check | |
-   | 11-02 11:32:39 | 395,050 | guard-check | about 400 to 540 per second |
+   | Journal time                  | PID       | Process            | Note                                          |
+   | ----------------------------- | --------- | ------------------ | --------------------------------------------- |
+   | 10-31 18:16:19                | 2,973,756 | sev1-bridge-check  |                                               |
+   | 10-31 18:19:09                | 3,028,260 | sev1-bridge-check  | about 320 PIDs per second                     |
+   | 10-31 20:32:18                | 721,748   | guard-check        | one wrap between 18:19:09 and this line       |
+   | 10-31 20:37:48                | 1,059,033 | guard-check        | about 1,022 per second                        |
+   | 11-01 about 01:27 to 01:40:12 | 2,944,743 | fstrim             |                                               |
+   | 11-02 01:04:21                | 1,544,266 | sudo               | second wrap between 11-01 01:40 and this line |
+   | 11-02 01:07:41                | 1,633,453 | mount              | about 445 per second                          |
+   | 11-02 01:27:02                | 2,117,368 | llama-chat restart | restart counter 1                             |
+   | 11-02 01:40:40                | 2,449,540 | llama-chat restart | the next one                                  |
+   | 11-02 01:43:44                | 2,480,960 | guard-check        |                                               |
+   | 11-02 01:53:39                | 2,708,378 | guard-check        | third wrap between this line and 11:22:14     |
+   | 11-02 11:22:14                | 94,323    | guard-check        |                                               |
+   | 11-02 11:24:33                | 145,159   | guard-check        |                                               |
+   | 11-02 11:26:58                | 209,778   | guard-check        | the freeze's death minute                     |
+   | 11-02 11:27:25                | 230,111   | guard-check        |                                               |
+   | 11-02 11:29:29                | 296,068   | guard-check        |                                               |
+   | 11-02 11:32:39                | 395,050   | guard-check        | about 400 to 540 per second                   |
 
    **What follows from it:**
    - **Age.** At 11:26:58 the counter stood at 209,778 and passes 302,440 only at about 11:29:41, so the number 302,440 was last handed out in the previous cycle, in which the counter was already at 1,544,266 at 01:04:21. The process behind `llama-server[302440]` was allocated **before 01:04:21 on 2026-11-02: at least 10 h 22 min old at the freeze** (older is possible, an earlier cycle cannot be excluded).

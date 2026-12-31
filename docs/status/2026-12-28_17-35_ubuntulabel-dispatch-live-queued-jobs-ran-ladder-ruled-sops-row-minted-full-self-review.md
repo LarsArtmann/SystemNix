@@ -59,6 +59,7 @@
 ## f) UP TO 50 THINGS TO GET DONE NEXT (supersedes the 19:00 list where noted; ordered by impact)
 
 **The dispatched CI (new, top)**
+
 1. Triage the dispatched failures per repo: google-domain-detector soak, pingen-spike nix-check/lint/test, pim-sync vendor-hash/gates — executor friction (apt/docker assumptions) vs real defect (vendor-hash smells real); one diagnostic read each.
 2. Confirm go-compliance dispatched (its tasks read came back empty).
 3. Decide the long-term executor doctrine: native alias (done), workflow edits to `native`/`broadwell`, or a future container runtime — one paragraph in `docs/services/forgejo.md`.

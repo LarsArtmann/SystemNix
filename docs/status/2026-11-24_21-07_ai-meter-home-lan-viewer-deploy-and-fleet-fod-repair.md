@@ -77,6 +77,7 @@
 ## f) NEXT (routed; ≤50)
 
 **Direct follow-ups of THIS session (harvested — landed in TODO_LIST + domain libraries this pass):**
+
 1. `header_up -X-Frame-Options` in the frameAncestors render path (signoz proxy route) — the complete embed fix → services.md
 2. Owner visual check of ai-meter.home.lan (iframe render, LAN + off-LAN forward-auth path) → services.md [blocked:user]
 3. Ghostty io_uring corpse-pile detector (D-state io_uring waiter + idle disks → textfile gauge/Discord) — today's gate hit it ≥2× → stability.md

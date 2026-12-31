@@ -3,6 +3,7 @@
 Title: btrbk: stop snapshotting AI models on evo-x2 (/data/models rides the data snapshot and would reach the pool)
 
 ---
+
 ## Why
 
 `/data/models` (128G, `du -sh`, 2026-12-16) is a plain directory inside the `/data` toplevel, so btrbk snapshots it every night at 23:30 and would send it to the pool. The exclude doctrine of 2026-11-03 (T-02: never pool-backup re-downloadable AI models) carved out `/data/ai`, `/data/SteamLibrary` and `/data/gcs-staging` as nested subvolumes. `/data/models` was left out.
@@ -27,12 +28,12 @@ What it costs, measured today on evo-x2. I replaced one 11.5 GB model copy with 
 `platforms/nixos/system/snapshots.nix:771-786` at `12447dc23`: the `data` instance snapshots `subvolume."."` and sends it to the pool. Nested subvolumes are skipped by btrfs (`snapshots.nix:762-763`); a plain directory is not.
 
 ```nix
-        volume."/data" = {
-          snapshot_dir = "/data/.snapshots";
-          subvolume."." = {
-            target = "/mnt/pool/backups/data";
-          };
-        };
+volume."/data" = {
+  snapshot_dir = "/data/.snapshots";
+  subvolume."." = {
+    target = "/mnt/pool/backups/data";
+  };
+};
 ```
 
 The exclude-rot guard knows three trees, so it would not notice this one. `scripts/btrbk-data-gate.sh:37`:

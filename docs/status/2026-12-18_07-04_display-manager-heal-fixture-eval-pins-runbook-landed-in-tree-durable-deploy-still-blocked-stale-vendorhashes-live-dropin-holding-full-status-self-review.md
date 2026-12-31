@@ -7,6 +7,7 @@
 ## Short answers
 
 **What did you forget?**
+
 1. I did not check the in-flight deploy before starting the follow-up; a deploy was already running at 05:25 and another at 06:27. My edits did not cause their failures, but I worked around them instead of pausing.
 2. I left the live PAM path old. The drop-in updates `display-manager` `ExecStartPre` only; the sddm PAM line still points at `/nix/store/aifrjy8…-display-manager-heal` until a durable deploy.
 3. I did not finish the durable deploy or remove the temporary `/run` drop-in after proving it.
@@ -17,6 +18,7 @@
 8. I repeated the known `${PIPESTATUS[0]}` trap in a final verification command; it printed an empty rc and was harmless, but it is the exact shell trap this repository documents.
 
 **What could you have done better?**
+
 1. Write the fixture against two separate streams from the start: notes on stdout, calls in the stub log. My first version asserted notes in the call log and produced 21 false failures before I added `tee`.
 2. Reset all scenario environment between fixture legs. The live-session line leaked into the next scenario and made the stale path look like a live session.
 3. Run the healer script through `bash` in the fixture, because the repo file is mode 0644 and the store wrapper is the executable surface.
@@ -26,6 +28,7 @@
 7. Keep the live `c8` closing greeter in the foreground: it is the next fault in this class and the new `--reap-greeters` path has not been exercised on it.
 
 **What could you still improve?**
+
 1. Land a durable deploy after the nine stale vendorHashes are repaired; then verify `/etc/pam.d/sddm` and `display-manager` `ExecStartPre`, and remove the `/run` drop-in.
 2. Add a safe post-login reap for a `closing` greeter that does not cycle a live desktop, or a planned restart/reboot procedure with a pre-check.
 3. Extend the healer to handle `monitor365-graphical-helper-revive.path` (it canceled my first `graphical-session.target` stop live) or prove the target stop cannot be canceled.
@@ -96,6 +99,7 @@
 ## f) Up to 50 things we should get done next
 
 **Deploy and live proof (1–12)**
+
 1. Wait for the 06:27 deploy to finish or fail; read its tail for `deploy exited`.
 2. If it fails on the same nine stale FODs, repair them with `scripts/fod-hash-diff.sh <log> --apply` or hand the row to the lock-float owner.
 3. Deploy from a clean worktree after the FOD repair.

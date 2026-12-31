@@ -11,17 +11,17 @@
 
 ### Verified here (fresh commands, all run 2026-12-07 11:00–11:15)
 
-| # | Claim | Command / artifact |
-|---|-------|--------------------|
-| 1 | `crush models` listed `llamacpp//data/ai/models/jan/llamacpp/models/sentence-transformer-mini/model.gguf` before deletion | `crush models 2>&1 \| grep -i 'llamacpp\|sentence'` → 1 match |
-| 2 | The entry lived ONLY in `~/.local/share/crush/discovered_models/llamacpp.json` (365 B, mtime 2026-10-29 21:54) | `ls -la ~/.local/share/crush/discovered_models/` → single file |
-| 3 | Cache content: one model, id/name = full GGUF path, `base_url :8899/v1`, ctx 512, zero pricing | `cat` of the file (read verbatim) |
-| 4 | Data-dir `~/.local/share/crush/crush.json` had NO llamacpp provider (`providers` keys: gemini, hyper, kimi-coding, minimax, zai; `.providers.llamacpp` = null) | `env jq '.providers \| keys'` + `.providers.llamacpp` |
-| 5 | :8899 (ad-hoc server) dead; :8850 + :8851 (llama-chat) listening | `ss -ltn` output read line-by-line |
-| 6 | Deletion executed and effective: `trash` rc 0, dir empty, post-delete `crush models` grep rc=1 (no match) | command chain + trash receipt |
-| 7 | Deletion recoverable | `trash-list` → `2026-12-07 11:08:48 /home/lars/.local/share/crush/discovered_models/llamacpp.json` |
-| 8 | Live crushrc (`/nix/store/zvlf4sn1q8…-hm_crushcrushrc`): `llamacpp` provider STILL declared (line 125, `:8899`); llama-chat lines present (193–194 direct, 207 metered via `:8107/v1/llama-chat`) | `readlink -f` + `grep -n 'llamacpp\|llama-chat'` |
-| 9 | No TODO row tracked the cache file; adjacent rows exist (ai-stack.md:138 alias cosmetics; pipeline.md:31 rollout; security.md:22 `:8899` keeper decision; TODO_LIST:3130 AI-page `:8899` probe) | `grep -n` over TODO_LIST.md + docs/todo/*.md |
+| # | Claim                                                                                                                                                                                             | Command / artifact                                                                                 |
+| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1 | `crush models` listed `llamacpp//data/ai/models/jan/llamacpp/models/sentence-transformer-mini/model.gguf` before deletion                                                                         | `crush models 2>&1 \| grep -i 'llamacpp\|sentence'` → 1 match                                      |
+| 2 | The entry lived ONLY in `~/.local/share/crush/discovered_models/llamacpp.json` (365 B, mtime 2026-10-29 21:54)                                                                                    | `ls -la ~/.local/share/crush/discovered_models/` → single file                                     |
+| 3 | Cache content: one model, id/name = full GGUF path, `base_url :8899/v1`, ctx 512, zero pricing                                                                                                    | `cat` of the file (read verbatim)                                                                  |
+| 4 | Data-dir `~/.local/share/crush/crush.json` had NO llamacpp provider (`providers` keys: gemini, hyper, kimi-coding, minimax, zai; `.providers.llamacpp` = null)                                    | `env jq '.providers \| keys'` + `.providers.llamacpp`                                              |
+| 5 | :8899 (ad-hoc server) dead; :8850 + :8851 (llama-chat) listening                                                                                                                                  | `ss -ltn` output read line-by-line                                                                 |
+| 6 | Deletion executed and effective: `trash` rc 0, dir empty, post-delete `crush models` grep rc=1 (no match)                                                                                         | command chain + trash receipt                                                                      |
+| 7 | Deletion recoverable                                                                                                                                                                              | `trash-list` → `2026-12-07 11:08:48 /home/lars/.local/share/crush/discovered_models/llamacpp.json` |
+| 8 | Live crushrc (`/nix/store/zvlf4sn1q8…-hm_crushcrushrc`): `llamacpp` provider STILL declared (line 125, `:8899`); llama-chat lines present (193–194 direct, 207 metered via `:8107/v1/llama-chat`) | `readlink -f` + `grep -n 'llamacpp\|llama-chat'`                                                   |
+| 9 | No TODO row tracked the cache file; adjacent rows exist (ai-stack.md:138 alias cosmetics; pipeline.md:31 rollout; security.md:22 `:8899` keeper decision; TODO_LIST:3130 AI-page `:8899` probe)   | `grep -n` over TODO_LIST.md + docs/todo/*.md                                                       |
 
 ### NOT verified here (named gaps, with why)
 
@@ -75,6 +75,7 @@ Nothing this session broke or destroyed — the mutation was a single regenerabl
 Ranked by impact. Impact / Effort (S<30min, M≤2h, L>2h) / Category.
 
 **Purge follow-ups (this session's direct loop-closers)**
+
 1. Grep `~/.local/share/crush/projects.json` + data-dir `crush.json` for the purged id `llamacpp//data/…/sentence-transformer-mini/model.gguf`; clean any dangling picker default. — High / S / Quality
 2. Provider-parity battery: `crush models` must list zai, gemini, synthetic, minimax (disabled), hyper, llama-chat — and NO llamacpp row. — High / S / Quality
 3. Fresh-session smoke: start one throwaway crush session; confirm clean start and time the dead-:8899 discovery probe (was claimed 3 s in the 11-30 report, never measured). — Medium / S / Quality

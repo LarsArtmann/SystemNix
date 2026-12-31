@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 706db9be —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Dec 01 03:28:34 evo-x2 kernel: Linux version 7.3.6 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1795419864
 Dec 01 03:28:34 evo-x2 kernel: Command line: initrd=\EFI\nixos\qf7inwllv5hwcph3gf3kbfx34qza0bmg-initrd-linux-7.3.6-initrd.efi init=/nix/store/q0g8bhvcj9jfzx8di472p66kbxgajwym-nixos-system-evo-x2-26.11.20261124.58d0d3e/init iommu.passthrough=0 crash_kexec_post_notifiers tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Dec 01 03:28:34 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Dec 01 03:28:42 evo-x2 systemd[1]: Mounting Arbitrary Executable File Formats File System...
 Dec 01 03:28:42 evo-x2 systemd[1]: Mounted Arbitrary Executable File Formats File System.
@@ -30,6 +32,7 @@ Dec 01 03:30:09 evo-x2 systemd[1]: dev-disk-by\x2dlabel-pool.device: Job dev-dis
 ```
 
 ## Census
+
 - oom-lines: 0
 - oom kill-pass join: 0 killed process(es) — 0 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 0
@@ -37,22 +40,27 @@ Dec 01 03:30:09 evo-x2 systemd[1]: dev-disk-by\x2dlabel-pool.device: Job dev-dis
 - kernel panic/BUG/oops lines: 0 (real kernel crash signatures only: Oops:, Kernel panic, kernel BUG, BUG:, general protection fault, unable to handle kernel paging request; command-line echoes and [drm] lines are not counted)
 
 ## Kernel OOM lines (all)
+
 ```
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 ```
 
@@ -83,6 +91,7 @@ archive_hits=0
 fetch=ok
 
 Records (0; dump order, highest part first: Part1 holds the newest lines):
+
 ```
 ```
 
@@ -95,5 +104,6 @@ Window: 1796092209000000000 -> 1796092324000000000 epoch-ns UTC (2026-12-01 02:3
 Control window (positive control, 2026-11-26): 1796091609000000000 -> 1796092209000000000 epoch-ns UTC (2026-12-01 02:20:09 -> 2026-12-01 02:30:09 UTC), the 600 s before the cut; the verdict below rests on BOTH windows, so 0 rows after the cut alone are never read as a dead pipeline.
 Verdict: dark. 0 rows in the control window (the 600 s before the cut) and 0 rows in the death window: the pipeline emitted nothing across the cut.
 Per M22: ClickHouse absence is NOT evidence of absence: the collector has a fatal-at-startup failure mode that silences the whole log pipeline (proven #37). Cross-check signoz-collector liveness across this boot BEFORE trusting the gap.
+
 ```
 ```

@@ -78,6 +78,7 @@ Pinned: report time 2026-12-28 16:29 CET, HEAD `b0037a2bd`.
 ## f) Thirty things to get done next (ranked; tier 1 is this session's direct follow-ups, tier 2 is carried from `AGENTS.md` and the recent reports IN CONTEXT — cited, not re-verified this session; none harvested into the queue yet per the wait-for-instructions directive)
 
 **Tier 1 — this session's follow-ups:**
+
 1. Owner ruling: keep or revert the crm carddav per-account→single-unit change (`28c577679`).
 2. Next deliberate broadwell deploy: re-run `-- verify` immediately after, to put a `VERIFY PASSED` on record.
 3. Identify the four `file:///home/lars` nodes in `flake.lock` (name, rev, purpose; local-path inputs in a public flake are also a portability smell).
@@ -117,4 +118,4 @@ Pinned: report time 2026-12-28 16:29 CET, HEAD `b0037a2bd`.
 2. **narHash mismatches at the deploy archive step:** may I add a single automatic retry (defensive, one behavior change in the deploy scripts), or should every mismatch remain a hard stop for manual inspection?
 3. **Verify's toplevel leg:** when the machine runs exactly the last deployed toplevel and only the tree has moved (the 14:59 case), should verify report that as WARN/INFO instead of FAIL?
 
-*Waiting for instructions.*
+_Waiting for instructions._

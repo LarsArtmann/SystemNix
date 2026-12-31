@@ -18,14 +18,14 @@
 
 ## 2. State
 
-| Item | Before | After (in tree) | Live |
-| --- | --- | --- | --- |
-| Hermes | `self-hosted-gateway.png` (generic gateway glyph) | `hermes.png` (pack file: the Nous-girl mark) | old |
-| llama.cpp Chat | `open-webui.png` (Open WebUI's logo) | `llama-cpp.png` + `iconFile = assets/llama-cpp-logo.png` | old |
-| llama.cpp RAG | `hugging-face.png` (Hugging Face's logo) | same `llama-cpp.png` file | old |
-| OpenCloud | `https://avatars.githubusercontent.com/opencloud-eu?size=256` | `opencloud.png` + `iconFile = assets/opencloud-logo.png` | old |
-| Paperless (registry tile, Productivity) | `paperless.png` (generic green leaf) | `paperless-ngx.png`, description taken from the removed manual tile | old |
-| Paperless (manual tile, Media group) | second tile for the same URL, `paperless-ngx.png` | removed; Media group kept as an empty positioning group (Immich precedent) | old |
+| Item                                    | Before                                                        | After (in tree)                                                            | Live |
+| --------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------- | ---- |
+| Hermes                                  | `self-hosted-gateway.png` (generic gateway glyph)             | `hermes.png` (pack file: the Nous-girl mark)                               | old  |
+| llama.cpp Chat                          | `open-webui.png` (Open WebUI's logo)                          | `llama-cpp.png` + `iconFile = assets/llama-cpp-logo.png`                   | old  |
+| llama.cpp RAG                           | `hugging-face.png` (Hugging Face's logo)                      | same `llama-cpp.png` file                                                  | old  |
+| OpenCloud                               | `https://avatars.githubusercontent.com/opencloud-eu?size=256` | `opencloud.png` + `iconFile = assets/opencloud-logo.png`                   | old  |
+| Paperless (registry tile, Productivity) | `paperless.png` (generic green leaf)                          | `paperless-ngx.png`, description taken from the removed manual tile        | old  |
+| Paperless (manual tile, Media group)    | second tile for the same URL, `paperless-ngx.png`             | removed; Media group kept as an empty positioning group (Immich precedent) | old  |
 
 The seven other tiles from the original question (Caddy, Pocket ID, Miniflux, Immich, SigNoz, Gatus, paperless-ngx) were pack brand icons already and were not changed.
 
@@ -33,10 +33,10 @@ Live `/etc/papdashboard/services.json` at 11:06 still lists both Paperless tiles
 
 ### Provenance of the two vendored files
 
-| File | Source | Pinned at | Licence |
-| --- | --- | --- | --- |
+| File                                            | Source                                                                                                                                        | Pinned at                                                              | Licence      |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------ |
 | `assets/llama-cpp-logo.png` (15,106 B, 512×512) | `ggml-org/llama-brand`, `logo/png/app/pwa/pwa-512x512-light.png`, git blob `fc0f74bf7747a98eb11458570e2ed752979c3838`, repo commit `9e91eb16` | the copy in `assets/`; the repo commit is recorded only in this report | CC BY-NC 4.0 |
-| `assets/opencloud-logo.png` (15,090 B, 460×460) | GitHub org avatar `https://avatars.githubusercontent.com/u/188916550?v=4` (the image the tile fetched until now) | the copy in `assets/` | not checked |
+| `assets/opencloud-logo.png` (15,090 B, 460×460) | GitHub org avatar `https://avatars.githubusercontent.com/u/188916550?v=4` (the image the tile fetched until now)                              | the copy in `assets/`                                                  | not checked  |
 
 The llama.cpp file was chosen over the SVG because the brand SVG is `#111111` on transparent and disappears on a dark dashboard; the PWA render puts the same mark on its light ground, which reads on both themes.
 
@@ -46,17 +46,17 @@ Two tiles named "Paperless", same href `https://paperless.home.lan`, in two grou
 
 ## 3. Verification done
 
-| Check | Result |
-| --- | --- |
-| `nix-instantiate --parse` on the six edited modules | pass |
-| `nix fmt -- --fail-on-change` on the six files | 0 changed |
-| `nix eval …evo-x2…toplevel.drvPath` (shared tree) | rc 0, no icon or `integration:` warning in the output |
-| `services.papdashboard.iconsDir` built (`nix-store --realise`) | pass; `hermes.png`, `llama-cpp.png`, `opencloud.png` present, 48 files |
-| rendered `services.json` built and read | 51 icons / 60 tiles (live: 52 / 61); one Paperless tile; the four new names present |
-| `extraIcons` eval | `llama-cpp.png` and `opencloud.png` registered once each (two entries ship the same llama file under one name, which the collision assertion allows) |
-| `nix build` checks: `integration-manifest-loader-selftest`, `integration-manifest-shape-selftest`, `integration-registry`, `port-registry-audit` | built |
-| `nix build` check `registry-matrix-drift` | FAILED |
-| tree state at 11:06 | the six icon lines and both `iconFile` lines are intact in HEAD; working tree clean |
+| Check                                                                                                                                            | Result                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nix-instantiate --parse` on the six edited modules                                                                                              | pass                                                                                                                                                 |
+| `nix fmt -- --fail-on-change` on the six files                                                                                                   | 0 changed                                                                                                                                            |
+| `nix eval …evo-x2…toplevel.drvPath` (shared tree)                                                                                                | rc 0, no icon or `integration:` warning in the output                                                                                                |
+| `services.papdashboard.iconsDir` built (`nix-store --realise`)                                                                                   | pass; `hermes.png`, `llama-cpp.png`, `opencloud.png` present, 48 files                                                                               |
+| rendered `services.json` built and read                                                                                                          | 51 icons / 60 tiles (live: 52 / 61); one Paperless tile; the four new names present                                                                  |
+| `extraIcons` eval                                                                                                                                | `llama-cpp.png` and `opencloud.png` registered once each (two entries ship the same llama file under one name, which the collision assertion allows) |
+| `nix build` checks: `integration-manifest-loader-selftest`, `integration-manifest-shape-selftest`, `integration-registry`, `port-registry-audit` | built                                                                                                                                                |
+| `nix build` check `registry-matrix-drift`                                                                                                        | FAILED                                                                                                                                               |
+| tree state at 11:06                                                                                                                              | the six icon lines and both `iconFile` lines are intact in HEAD; working tree clean                                                                  |
 
 The `registry-matrix-drift` failure is not from this change: the diff is a new `knowledge-graph` row and a changed `media-atlas` backup count in the service matrix of `docs/agents/integration-registry.md`. Not touched.
 

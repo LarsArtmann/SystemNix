@@ -54,15 +54,15 @@ doc-counts gate), verifying GLM-5.4 end-to-end, and closing 5 queue rows.
 8. **Polkit smoke FAIL triaged (deploy did NOT regress)**: all 4 `module ... is not installed`
    aborts are 00:54:52 from `~/.cache/polkit-fusion-repro/` (a manual repro harness), pre-switch.
 9. **Queue grind — 5 rows closed, both surfaces ticked, footer commits:**
-   - *Pre-implement daemon-commit probe* documented in CONTRIBUTING's re-dispatch protocol
+   - _Pre-implement daemon-commit probe_ documented in CONTRIBUTING's re-dispatch protocol
      (footer grep → tree state → daemon name-only scan).
-   - *Session-vs-session lock shapes* as daemon-race policy clauses (6)/(7) (transient foreign
+   - _Session-vs-session lock shapes_ as daemon-race policy clauses (6)/(7) (transient foreign
      audits, poll-then-commit for long index.lock holds, amend-hint-wrong-after-rejection).
-   - *Mount-state kernel-probe clause* (findmnt / /proc/self/mounts re-proof; EPERM-vs-proof).
-   - *Assert-observations-not-diagnoses*: the polkit smoke leg rewritten observation-style (count +
+   - _Mount-state kernel-probe clause_ (findmnt / /proc/self/mounts re-proof; EPERM-vs-proof).
+   - _Assert-observations-not-diagnoses_: the polkit smoke leg rewritten observation-style (count +
      newest line with ISO timestamp + source path; class attribution and fix prescription removed),
      shellcheck green, stub-tested live — with the gen-1028 false-FAIL as the motivating evidence.
-   - *Journal-consumer row closed CLEAN*: no consumer pattern-greps the retention journal text
+   - _Journal-consumer row closed CLEAN_: no consumer pattern-greps the retention journal text
      (systemd-audit.py matches unit names; no SigNoz/gatus text rule); the selftest was co-updated
      in the suffix commit and builds green at HEAD.
    - The continuation session then unit-scoped the polkit leg further (dms/niri-flake-polkit units
@@ -107,7 +107,7 @@ doc-counts gate), verifying GLM-5.4 end-to-end, and closing 5 queue rows.
 3. **Byte-diff anchor trap (2026-11-03 lesson, live)**: transcribed a long CONTRIBUTING anchor
    from terminal echo; python assertion failed on invisible byte diffs; re-anchored on a short
    grep-count-verified substring.
-4. **rc=13 flock misdiagnosis**: two consecutive bounces against a lock whose *recorded* holder
+4. **rc=13 flock misdiagnosis**: two consecutive bounces against a lock whose _recorded_ holder
    PID was dead; I briefly read it as a stale-lock wedge, but `flock -n` proved a real kernel-level
    holder (child-inherited fd of a live foreign battery). Also misread the holder as exited once
    (racy /proc check) — it was alive and deploying my wave.
@@ -142,6 +142,7 @@ doc-counts gate), verifying GLM-5.4 end-to-end, and closing 5 queue rows.
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
 Session-direct (new or reopened by this session):
+
 1. Queue the ai-meter glm-5.4 reference-price mirror when z.ai publishes PAYG pricing — **[watch]
    row QUEUED with this report** (services.md; names both repos' surfaces).
 2. Finish the crush-config FEATURES.md live-proof polish (evidence cell: gen-1028, 200, served
@@ -165,14 +166,14 @@ Session-direct (new or reopened by this session):
 
 Already-tracked majors visible from tonight's context (pointers, no new rows):
 11. **btrbk sends admission-starved since 2026-11-17** (5-night backup gap) — stability.md
-    [decision] row, options (a)/(b)/(c), recommend (a)+(c); owner pick needed.
+[decision] row, options (a)/(b)/(c), recommend (a)+(c); owner pick needed.
 12. Pressure-gate doctrine for chronic-storm eras (rc=12 loop-back vs `DEPLOY_FORCE_PRESSURE=1`
-    as routine) — stability.md [decision] row; tonight's owner-authorized force is live data for it.
+as routine) — stability.md [decision] row; tonight's owner-authorized force is live data for it.
 13. Owner pushes for the interim chains: project-meta (52c248e+), overview (33ff7708→eb9ed8d…
-    — eb9ed8dc landed and is now floating), go-error-family (1600c18), then flip the git+file
-    interims back to github URLs (continuation session's §g.1).
+— eb9ed8dc landed and is now floating), go-error-family (1600c18), then flip the git+file
+interims back to github URLs (continuation session's §g.1).
 14. monitor365: trash `monitor365.duckdb.pre-shrink` (39G on the 93%-full root) — sudo-gated,
-    owner-run (services.md row).
+owner-run (services.md row).
 15. trash-empty realized-reclaim measurement + storage.md row close (TODO_LIST:30).
 16. Samsung-side watermark coverage for relocated Go caches (TODO_LIST:34).
 17. Post-reclaim buildcache list cleanup (TODO_LIST:35).
@@ -184,7 +185,7 @@ Already-tracked majors visible from tonight's context (pointers, no new rows):
 23. Co-change guard: `snapshot_preserve` edits must touch the freshness-alarm comment (TODO_LIST:52).
 24. tq harvest gate: skip sudo-only remainders regardless of tag (TODO_LIST:32).
 25. Machine-readable gate fields on queue rows (`gate:sudo`/`gate:owner`/`gate:deploy`)
-    (TODO_LIST:57).
+(TODO_LIST:57).
 26. Harvest-gate: stamp-age+verdict skip for `[watch]` re-fires (TODO_LIST:46).
 27. Re-fire protocol footer gap for daemon-landed fires (TODO_LIST:47).
 28. Unharvested-§f-report sweep (~202 reports; TODO_LIST:41) — batched by month.
@@ -198,29 +199,29 @@ Already-tracked majors visible from tonight's context (pointers, no new rows):
 36. Queue premise-provenance + verification-failed lane (pipeline row).
 37. Extend execution-marker convention to tq batches (pipeline.md:525-adjacent).
 38. post-deploy-check remaining FAIL-leg review for assert-causes patterns beyond polkit
-    (the row's spirit; polkit leg done tonight).
+(the row's spirit; polkit leg done tonight).
 39. GPU pid 4433 amdgpu fini identification (evidence likely 30d-TTL'd → honest verdict row).
 40. Idle-Tctl 98 °C in-shape reading annotation — landed tonight by the continuation session
-    (`75e053079`); verify the row state on next pass.
+(`75e053079`); verify the row state on next pass.
 41. Freeze #60-63 boot-evidence census — continuation session pulled it tonight
-    (`33c4bd728`); cross-check my 20:44 row against their ledger for double-tracking.
+(`33c4bd728`); cross-check my 20:44 row against their ledger for double-tracking.
 42. AI-meter viewer wave follow-ups — continuation session harvested 9 rows tonight
-    (`29bce883a`); they are in the queue already.
+(`29bce883a`); they are in the queue already.
 43. Rust-cache freeze follow-through rows — landed tonight (`47421770d`); verify none remain open.
 44. Flag the fish-startup 208ms-under-pressure smoke WARN as pressure-attributed only (no action
-    unless calm-baseline regresses).
+unless calm-baseline regresses).
 45. Keep `~/.cache/polkit-fusion-repro/` in mind as a known false-FAIL source — now WARN-split in
-    the smoke leg; no further action expected.
+the smoke leg; no further action expected.
 46. crush-config: consider a weekly catalog-diff check (WARN when charm's zai catalog gains
-    hand-declared models) — improvement candidate, no row yet.
+hand-declared models) — improvement candidate, no row yet.
 47. Consider documenting the glm54-probe.sh pattern (script-internal keys, ai-meter path) in
-    docs/services/ai-meter.md as the canonical live-model probe recipe.
+docs/services/ai-meter.md as the canonical live-model probe recipe.
 48. gen-1028 carried the continuation session's rust-cache/hermes/direnv waves — their own reports
-    own the post-deploy verification of those; reconcile with their self-review (`548b26f67`).
+own the post-deploy verification of those; reconcile with their self-review (`548b26f67`).
 49. SystemNix origin/master is behind local master — fold the glm-5.4 wave + tonight's rows into
-    the next owner push sweep (same as 6).
+the next owner push sweep (same as 6).
 50. Close the now-obsolete UNANCHORED-repair row if it is still open — gen-1028's anchor leg
-    repaired and verified the profile (`readlink == system-1028-link`).
+repaired and verified the profile (`readlink == system-1028-link`).
 
 ## g) THREE QUESTIONS I CANNOT ANSWER MYSELF
 
@@ -234,4 +235,5 @@ Already-tracked majors visible from tonight's context (pointers, no new rows):
    now, or batch with your next sweep like the overview/project-meta/go-error-family chains?
 
 ---
-*Report: 2026-11-24 22:37 CET, session on crush v0.102.0 / zai glm-5.3-flash.*
+
+_Report: 2026-11-24 22:37 CET, session on crush v0.102.0 / zai glm-5.3-flash._

@@ -14,7 +14,7 @@ Started from the owner's `nh os switch .` NAR-hash error and the two follow-up d
 
 1. **The `upstream.md` row was lost for 45 minutes.** My first insert hit the stale-read guard ("file modified since last read"), I said "insert later", and only wrote it at 03:58. A lesson that lives only in my head is not recorded.
 2. **I diagnosed against a moving tree for the first 40 minutes.** `flake.lock` was already dirty when I started reading it; I only looked at `git status` at 23:40. One `git status` at t+5 min would have told me a lock wave was in flight and that every hash I was reasoning about would be superseded.
-3. **I never reproduced the exit-0 anomaly.** I filed the row (correct) but did not run `nix run .#pre-deploy-check -- --section-11-only` against a *known-bad* tree to see whether it exits 0 or 1. The central defect of the night is still unexplained, and I had the fixture-free path to test it.
+3. **I never reproduced the exit-0 anomaly.** I filed the row (correct) but did not run `nix run .#pre-deploy-check -- --section-11-only` against a _known-bad_ tree to see whether it exits 0 or 1. The central defect of the night is still unexplained, and I had the fixture-free path to test it.
 4. **I did not record the mechanism I actually proved** (see §5: a vendored FOD's `got` is a function of the module set, not of the source rev) in `docs/agents/nix-flakes.md`.
 5. **I left two worktrees behind** (`~/.cache/s11-20261211/wt`, `~/.cache/systemnix-verify/wt`), and the scratch copy `~/.cache/rs-vendor`.
 6. **I did not check for a sibling session already working the same wave** before enumerating. A sibling closed the dnsblockd leg (its `upstream.md` row at 03:13, its `docs/status/2026-12-12_03-20_…` report) while my enumeration was burning CPU on the same package.
@@ -26,7 +26,7 @@ Started from the owner's `nh os switch .` NAR-hash error and the two follow-up d
 2. **Enumerated only the FODs I still needed.** Of the 28 go-modules FODs in the to-build set, 21 were already answered; the realise should have targeted the 7 open questions from the start (per-FOD `nix-store --realise`, incremental output to a file I own).
 3. **Hedged against a starved build.** A 42-derivation realise on a box at load 305 with a QEMU-emulated `rustc` running for 2 h was never going to finish inside a session. A 5-minute probe of `loadavg` + `nix-daemon` state before launching would have shown it.
 4. **Used the documented two-step for shim application** (`FHD_ROOT=<proof worktree> … --apply`, prove, then port) instead of applying in the main tree. Defensible (the lock was byte-identical to the worktree's) but not what `docs/agents/nix-flakes.md` prescribes.
-5. **Ordered the work so the owner could deploy earlier.** Fixing the two gate defects and the 12 cheap literals first, then showing the remaining 7 as a *precise* list, would have been a better handoff than a single "waiting" turn.
+5. **Ordered the work so the owner could deploy earlier.** Fixing the two gate defects and the 12 cheap literals first, then showing the remaining 7 as a _precise_ list, would have been a better handoff than a single "waiting" turn.
 
 **Could still improve (concrete)**
 
@@ -39,22 +39,22 @@ Started from the owner's `nh os switch .` NAR-hash error and the two follow-up d
 
 ## 1. FULLY DONE
 
-| # | What | Evidence |
-|---|------|----------|
-| 1 | **Root-caused the 21-FOD wall as a lock wave + stale vendorHash literals**, not a nixpkgs/toolchain fault | 35 lock nodes moved by the 23:34 wave; every failing FOD is a `…-go-modules` whose source rev or graph changed |
-| 2 | **Attributed the two ownership classes**: 18 literals are consumer-side shims in this repo, 3 are baked upstream (`dnsblockd`, `file-and-image-renamer`, `index`) | `scripts/fod-hash-diff.sh` site report for all 21 |
-| 3 | **Found real defect: `vendor_freshness_run_gate` returned 0 on its own failure branch** | `scripts/lib/vendor-freshness.sh`, `if [ "$leg_failed" -ne 0 ]; then return 0` → now `return 1` (commit `4e9a627ce`, 23:47) |
-| 4 | **Made both call sites tolerate the honest status** so §12–§22 still run in one battery | `scripts/pre-deploy-check.sh:424` and `:1247` now `vendor_freshness_run_gate \|\| true`, each with the reason inline |
-| 5 | **Pinned the new contract with fixture legs** (a stale set returns 1, a cached preview returns 0) | `scripts/test-pre-deploy-vendor.sh`; `bash scripts/test-pre-deploy-vendor.sh` → **all legs pass**, including the 5 mutation legs |
-| 6 | **Proved 11 of the 21 got-values are unchanged without any build**, by drv-path identity across the wave | `.drv` store path equal ⇒ identical derivation ⇒ identical output hash |
-| 7 | **Cross-checked 2 more against the owner's own build output** (`inboxclean` got `lTlA3l93…`, `golangci-lint-auto-configure` got `hTdhtAMO…`), which also validated the drv-identity method | the pasted `nh os switch` failure blocks |
-| 8 | **Applied 12 literals across 6 files** | `lib/lars-packages.nix` (9 lines), `_journal-package.nix`, `discordsync.nix`, `inboxclean.nix`, `papdashboard.nix`, `projects-management-automation.nix` (1 each) |
-| 9 | **Added the 13th as a consumer shim where the literal lives upstream** | `overlays/linux.nix` `fileAndImageRenamerVendorHashShim`, placed after `file-and-image-renamer.overlays.default`, resurrected per that file's own 2026-11-02 drop condition |
-| 10 | **Verified the after-state**: exactly 6 in-repo literals remain stale, no twin surface was left behind (journal + pma + tq twins checked) | `grep -r` over `*.nix` for all 19 specified hashes |
-| 11 | **Filed the deploy-exit anomaly** with evidence, explicitly labelled "cause UNKNOWN", plus the reproduction command | `docs/todo/pipeline.md`, first row under "Prioritized" |
-| 12 | **Filed the upstream re-bake ask** (file-and-image-renamer, index) with the exact literals, revs and drop-safety test | `docs/todo/upstream.md`, new `[blocked:push]` row at 03:58 |
-| 13 | **Established what is NOT the cause**: the guard did not SIGSTOP the 22:58 deploy (it logged `IO-PAUSE skip … not I/O-stalled` at 23:33:17) | `journalctl -u memory-emergency-guard` |
-| 14 | **Identified the actor and time of the second wave** | `~/.local/state/nix-flake-update.log`: `2026-12-11T23:34:12 pid=2677585 cwd=/home/lars/projects/SystemNix argv=[flake update]` from `pts/14`, i.e. the same terminal, 4 s after the deploy died |
+| #  | What                                                                                                                                                                                       | Evidence                                                                                                                                                                                        |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1  | **Root-caused the 21-FOD wall as a lock wave + stale vendorHash literals**, not a nixpkgs/toolchain fault                                                                                  | 35 lock nodes moved by the 23:34 wave; every failing FOD is a `…-go-modules` whose source rev or graph changed                                                                                  |
+| 2  | **Attributed the two ownership classes**: 18 literals are consumer-side shims in this repo, 3 are baked upstream (`dnsblockd`, `file-and-image-renamer`, `index`)                          | `scripts/fod-hash-diff.sh` site report for all 21                                                                                                                                               |
+| 3  | **Found real defect: `vendor_freshness_run_gate` returned 0 on its own failure branch**                                                                                                    | `scripts/lib/vendor-freshness.sh`, `if [ "$leg_failed" -ne 0 ]; then return 0` → now `return 1` (commit `4e9a627ce`, 23:47)                                                                     |
+| 4  | **Made both call sites tolerate the honest status** so §12–§22 still run in one battery                                                                                                    | `scripts/pre-deploy-check.sh:424` and `:1247` now `vendor_freshness_run_gate \|\| true`, each with the reason inline                                                                            |
+| 5  | **Pinned the new contract with fixture legs** (a stale set returns 1, a cached preview returns 0)                                                                                          | `scripts/test-pre-deploy-vendor.sh`; `bash scripts/test-pre-deploy-vendor.sh` → **all legs pass**, including the 5 mutation legs                                                                |
+| 6  | **Proved 11 of the 21 got-values are unchanged without any build**, by drv-path identity across the wave                                                                                   | `.drv` store path equal ⇒ identical derivation ⇒ identical output hash                                                                                                                          |
+| 7  | **Cross-checked 2 more against the owner's own build output** (`inboxclean` got `lTlA3l93…`, `golangci-lint-auto-configure` got `hTdhtAMO…`), which also validated the drv-identity method | the pasted `nh os switch` failure blocks                                                                                                                                                        |
+| 8  | **Applied 12 literals across 6 files**                                                                                                                                                     | `lib/lars-packages.nix` (9 lines), `_journal-package.nix`, `discordsync.nix`, `inboxclean.nix`, `papdashboard.nix`, `projects-management-automation.nix` (1 each)                               |
+| 9  | **Added the 13th as a consumer shim where the literal lives upstream**                                                                                                                     | `overlays/linux.nix` `fileAndImageRenamerVendorHashShim`, placed after `file-and-image-renamer.overlays.default`, resurrected per that file's own 2026-11-02 drop condition                     |
+| 10 | **Verified the after-state**: exactly 6 in-repo literals remain stale, no twin surface was left behind (journal + pma + tq twins checked)                                                  | `grep -r` over `*.nix` for all 19 specified hashes                                                                                                                                              |
+| 11 | **Filed the deploy-exit anomaly** with evidence, explicitly labelled "cause UNKNOWN", plus the reproduction command                                                                        | `docs/todo/pipeline.md`, first row under "Prioritized"                                                                                                                                          |
+| 12 | **Filed the upstream re-bake ask** (file-and-image-renamer, index) with the exact literals, revs and drop-safety test                                                                      | `docs/todo/upstream.md`, new `[blocked:push]` row at 03:58                                                                                                                                      |
+| 13 | **Established what is NOT the cause**: the guard did not SIGSTOP the 22:58 deploy (it logged `IO-PAUSE skip … not I/O-stalled` at 23:33:17)                                                | `journalctl -u memory-emergency-guard`                                                                                                                                                          |
+| 14 | **Identified the actor and time of the second wave**                                                                                                                                       | `~/.local/state/nix-flake-update.log`: `2026-12-11T23:34:12 pid=2677585 cwd=/home/lars/projects/SystemNix argv=[flake update]` from `pts/14`, i.e. the same terminal, 4 s after the deploy died |
 
 ## 2. PARTIALLY DONE
 
@@ -94,7 +94,7 @@ Started from the owner's `nh os switch .` NAR-hash error and the two follow-up d
 
 ## 5. What we learned (mechanism, worth keeping)
 
-1. **A vendored FOD's `got` is a function of the module set (go.mod/go.sum + import graph + toolchain), not of the source rev.** Proven twice tonight: 11 derivations were byte-identical across the wave (same drv ⇒ same got), and two packages whose rev *did* move (`inboxclean` e072de5→c501906, `golangci-lint-auto-configure` 8acc3d2→f3f6382) kept their old got exactly.
+1. **A vendored FOD's `got` is a function of the module set (go.mod/go.sum + import graph + toolchain), not of the source rev.** Proven twice tonight: 11 derivations were byte-identical across the wave (same drv ⇒ same got), and two packages whose rev _did_ move (`inboxclean` e072de5→c501906, `golangci-lint-auto-configure` 8acc3d2→f3f6382) kept their old got exactly.
 2. **One `nix flake update` re-stales the whole Go family**: 35 lock nodes moved at 23:34:12 → 28 go-modules FODs in the to-build set. The wave is the trigger; the stale literals are the cost.
 3. **Drv-path identity is the cheapest correct oracle** for "did this hash change?" — no build, no guess.
 4. **The gate's verdict and the gate's status were two different things** (callbacks vs return code). Both must agree; one of them was lying.
@@ -157,7 +157,7 @@ blocking:   io PSI 84 %, 7 nix-daemon workers SIGSTOPped, load 127
 38. Run `nix fmt` on the touched files (alejandra) so the daemon's commit is canonical.
 39. Check `shellcheck` on the three edited scripts (it was not in the agent PATH tonight).
 40. Decide whether §11's `return 1` should short-circuit the battery (fail-fast) instead of `|| true` at the call sites.
-41. Add a regression test that a *deploy-level* gate failure always ends in a non-zero `deploy exited code=`.
+41. Add a regression test that a _deploy-level_ gate failure always ends in a non-zero `deploy exited code=`.
 42. Record the 22:58 log path in `docs/todo/pipeline.md` (already) and re-open it if Q2 says wait.
 43. Ask whether the emulated aarch64 build belongs to the owner and can be paused (Q1).
 44. If yes, resume the 7-FOD measurement immediately after.

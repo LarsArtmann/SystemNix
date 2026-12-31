@@ -7,6 +7,7 @@ Pre-vacuum gate: this file is the docs/status evidence for boot id8 0737ecd7 —
 ## Boot boundary (first 3 / last 12 lines — crash-vs-clean-shutdown discriminator)
 
 ### First 3 lines
+
 ```
 Nov 25 11:06:51 evo-x2 kernel: Linux version 7.3.5 (nixbld@localhost) (gcc (GCC) 16.2.0, GNU ld (GNU Binutils) 2.46) #1-NixOS SMP PREEMPT_DYNAMIC @1794910461
 Nov 25 11:06:51 evo-x2 kernel: Command line: initrd=\EFI\nixos\zw52sl67fam8mzql38b1lg7078p0113f-initrd-linux-7.3.5-initrd.efi init=/nix/store/gwfgxm1vy938lm4vl01impakw6w537z8-nixos-system-evo-x2-26.11.20261121.2786a2a/init iommu.passthrough=0 tpm.disabled=1 amdgpu.lockup_timeout=30000 amdgpu.gpu_recovery=1 amd_pstate=active amdgpu.ttm.pages_limit=31457280 amd_iommu=on pstore.record_console=true pstore.max_reason=3 module_blacklist=serial8250 nvme_core.default_ps_max_latency_us=0 console=tty2 console=tty1 delayacct root=fstab loglevel=7 lsm=landlock,yama,bpf crashkernel=512M nmi_watchdog=panic softlockup_panic=1
@@ -14,6 +15,7 @@ Nov 25 11:06:51 evo-x2 kernel: x86/split lock detection: #DB: warning on user-sp
 ```
 
 ### Last 12 lines
+
 ```
 Nov 28 10:43:27 evo-x2 signoz-wrapper[15019]: {"timestamp":"2026-11-28T10:43:27.50264236+01:00","level":"INFO","msg":"promql rule task","name":"01a00c5e-788e-7c5e-b61e-ce9c94ce36db-groupname","eval_started_at":"2026-11-28T09:43:27.500839646Z","code.filepath":"github.com/SigNoz/signoz/pkg/query-service/rules/prom_rule_task.go","code.function":"github.com/SigNoz/signoz/pkg/query-service/rules.(*PromRuleTask).Eval","code.lineno":326}
 Nov 28 10:43:27 evo-x2 signoz-wrapper[15019]: {"timestamp":"2026-11-28T10:43:27.502737037+01:00","level":"INFO","msg":"evaluating promql query","rule.id":"01a00c5e-788e-7c5e-b61e-ce9c94ce36db","rule.query":"node_systemd_unit_state{name=\"clickhouse.service\",state=\"active\"}","code.filepath":"github.com/SigNoz/signoz/pkg/query-service/rules/prom_rule.go","code.function":"github.com/SigNoz/signoz/pkg/query-service/rules.(*PromRule).buildAndRunQuery","code.lineno":99}
@@ -30,6 +32,7 @@ Nov 28 10:43:28 evo-x2 server[775497]: write deadline not supported by underlyin
 ```
 
 ## Census
+
 - oom-lines: 3
 - oom kill-pass join: 1 killed process(es) — 1 memcg-attested, 0 unit-joined, 0 unresolved
 - guard-lines (memory-emergency-guard): 12103
@@ -37,6 +40,7 @@ Nov 28 10:43:28 evo-x2 server[775497]: write deadline not supported by underlyin
 - kernel panic/BUG/oops lines: 0 (real kernel crash signatures only: Oops:, Kernel panic, kernel BUG, BUG:, general protection fault, unable to handle kernel paging request; command-line echoes and [drm] lines are not counted)
 
 ## Kernel OOM lines (all)
+
 ```
 Nov 27 06:31:23 evo-x2 kernel: kswapd0 invoked oom-killer: gfp_mask=0xcc0(GFP_KERNEL), order=0, oom_score_adj=0
 Nov 27 06:31:24 evo-x2 kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=/,mems_allowed=0,global_oom,task_memcg=/system.slice/llama-chat.service,task=llama-server,pid=1641058,uid=1000
@@ -44,11 +48,13 @@ Nov 27 06:31:24 evo-x2 kernel: Out of memory: Killed process 1641058 (llama-serv
 ```
 
 ## OOM kill-pass join — memcg per killed process (kernel-attested or systemd unit-join, never inferred)
+
 ```
 pid=1641058 task=llama-server uid=1000 memcg=/system.slice/llama-chat.service basis=attested
 ```
 
 ## memory-emergency-guard lines (all)
+
 ```
 Nov 25 11:07:00 evo-x2 post-crash-calm-gate[1645]: REFUSE: post-crash-calm-gate — memory-emergency-guard tripped 1 min ago (window 60 min).
 Nov 25 11:07:50 evo-x2 systemd[2967]: Started [systemd-run] /nix/store/jrbrr93d8zj7np9ss67p1kh9yjf3ppbc-libnotify-0.8.9/bin/notify-send -u normal -t 30000 "SEV1: IO-PAUSE DISARMED" "memory-emergency-guard zone-6 IO-PAUSE matched NO pausable tree 5397 trips in a row — the storm writer is outside every ioPause.cgroupPattern and the guard CANNOT shed IO. Extend the patterns to the attributed writer (journalctl -u memory-emergency-guard | grep 'IO-PAUSE').".
@@ -12156,6 +12162,7 @@ Nov 28 10:43:18 evo-x2 sudo[124526]:     lars : PWD=/home/lars/projects/SystemNi
 ```
 
 ## THERMAL THROTTLE lines
+
 ```
 Nov 25 11:10:56 evo-x2 thermal-pstate-guard-check[84372]: thermal-pstate-guard: THERMAL THROTTLE ENTER: amd_pstate -> guided after 2x hot ticks: k10temp=98C(hi:95/lo:80)
 Nov 25 11:55:24 evo-x2 thermal-pstate-guard-check[1155096]: thermal-pstate-guard: THERMAL THROTTLE EXIT: amd_pstate restored to active + performance after 12x cool ticks: k10temp=65C(hi:95/lo:80)
@@ -12789,6 +12796,7 @@ Nov 28 09:43:45 evo-x2 thermal-pstate-guard-check[1231042]: thermal-pstate-guard
 ```
 
 ## Kernel panic/BUG/oops lines
+
 ```
 ```
 
@@ -12819,6 +12827,7 @@ archive_hits=0
 fetch=ok
 
 Records (16; dump order, highest part first: Part1 holds the newest lines):
+
 ```
 - record=Panic#1 Part16 archive=1795859024/001/dmesg-efi_pstore-179585902416001 bytes=1533 first-line: <4>[    7.296778] systemd invoked oom-killer: gfp_mask=0x2dc2(GFP_KERNEL|__GFP_HIGHMEM|__GFP_ZERO|__GFP_NOWARN), order=0, oom_score_adj=0
 - record=Panic#1 Part15 archive=1795859024/001/dmesg-efi_pstore-179585902415001 bytes=1681 first-line: <4>[    7.296825]  ? prepare_to_wait+0xa0/0xd0
@@ -12846,5 +12855,6 @@ Death window per M22: [journal cut -> next boot], epoch-ns UTC. At a watchdog de
 Window: 1795859008000000000 -> 1795859166000000000 epoch-ns UTC (2026-11-28 09:43:28 -> 2026-11-28 09:46:06 UTC)
 Control window (positive control, 2026-11-26): 1795858408000000000 -> 1795859008000000000 epoch-ns UTC (2026-11-28 09:33:28 -> 2026-11-28 09:43:28 UTC), the 600 s before the cut; the verdict below rests on BOTH windows, so 0 rows after the cut alone are never read as a dead pipeline.
 Verdict: alive-behind. The pipeline was alive BEFORE the journal cut: the control window (the 600 s before the cut) holds 31740 row(s), newest 1795859004905057000 = 2026-11-28 09:43:24 UTC, 3 s before the cut. The death window holds 0 rows because the remote tail is BEHIND the journal cut, so the empty window is NOT evidence of a dead pipeline (until 2026-11-26 this state was reported as a dark pipeline). ClickHouse holds nothing newer than the cut: the final flush gap of the journal is NOT covered by the remote tail for this boot.
+
 ```
 ```

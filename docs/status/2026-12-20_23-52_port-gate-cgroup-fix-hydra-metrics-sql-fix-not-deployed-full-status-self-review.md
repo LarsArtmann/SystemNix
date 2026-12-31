@@ -155,17 +155,17 @@
 
 ## Live state snapshot (23:49-23:52 CET)
 
-| Item | State |
-| --- | --- |
-| Running system | `/nix/store/92lpbcdp8w16f8jk0wqw7nsprrmwnqnb-nixos-system-evo-x2-27.05.20261216.23bf328` |
-| Profile | `system-1077-link` -> same path (anchored); boot entry reported anchored at 22:23 |
-| Active deploy | none (`pgrep` empty, lock free) |
-| Last deploy attempt | `/var/log/systemnix-deploys/2026-12-20_22-08-25.log`, exit 3 at 23:11:30 after 3785 s |
-| Our failed deploy attempt | `/var/log/systemnix-deploys/2026-12-20_22-33-25.log`, exit 13 (lock held) |
-| `hydra-metrics.service` | still failing every 5 min with `column "jobset" does not exist` (23:48:35) |
-| `hydra.prom` | 1429 bytes, mtime 22:14, pre-fix content |
-| Port gate | fixed, 21/21 fixture checks, real §9-only run 3 passed / 0 failed |
-| Hydra SQL fix | in tree, commit `bbe19f93a`, verified live against DB, not deployed |
-| Stuck wait job | killed 23:49 |
-| Tree | clean except another session's untracked status report `docs/status/2026-12-20_23-47_modloc-...` |
-| Pressure at 23:49 | io PSI some avg10 6.49 %, guard trip age > 60 min |
+| Item                      | State                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| Running system            | `/nix/store/92lpbcdp8w16f8jk0wqw7nsprrmwnqnb-nixos-system-evo-x2-27.05.20261216.23bf328`         |
+| Profile                   | `system-1077-link` -> same path (anchored); boot entry reported anchored at 22:23                |
+| Active deploy             | none (`pgrep` empty, lock free)                                                                  |
+| Last deploy attempt       | `/var/log/systemnix-deploys/2026-12-20_22-08-25.log`, exit 3 at 23:11:30 after 3785 s            |
+| Our failed deploy attempt | `/var/log/systemnix-deploys/2026-12-20_22-33-25.log`, exit 13 (lock held)                        |
+| `hydra-metrics.service`   | still failing every 5 min with `column "jobset" does not exist` (23:48:35)                       |
+| `hydra.prom`              | 1429 bytes, mtime 22:14, pre-fix content                                                         |
+| Port gate                 | fixed, 21/21 fixture checks, real §9-only run 3 passed / 0 failed                                |
+| Hydra SQL fix             | in tree, commit `bbe19f93a`, verified live against DB, not deployed                              |
+| Stuck wait job            | killed 23:49                                                                                     |
+| Tree                      | clean except another session's untracked status report `docs/status/2026-12-20_23-47_modloc-...` |
+| Pressure at 23:49         | io PSI some avg10 6.49 %, guard trip age > 60 min                                                |

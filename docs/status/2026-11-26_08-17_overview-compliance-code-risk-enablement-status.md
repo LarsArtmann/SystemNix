@@ -151,15 +151,15 @@
 
 ## Appendix — evidence trail (this session)
 
-| Fact | How it was established |
-| --- | --- |
+| Fact                           | How it was established                                                                                                                                                |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Integrations were unconfigured | live `/etc/systemd/system/overview.service` had no `OVERVIEW_COMPLIANCE*`/`OVERVIEW_HOTSPOT*`; upstream `module.nix` renders them only when its options are non-empty |
-| `auto` cannot work as-is | upstream config doc + `~lars` `0700` + `~lars/.local/state/buildflow` perms; hotspot passes discovery-reported absolute paths |
-| go-hotspot contract matches | ran the exact consumer flag set against a real repo; fields diffed against `internal/server/hotspot_source.go` |
-| Upstream flake broken | `nix build /home/lars/projects/go-hotspot` → specified `14YXgHlo…` vs got `gxpziPVF…`; fix committed `d647f65` |
-| Package builds in our graph | `nix build .#go-hotspot` → `/nix/store/n8d678…`; identical path rendered in the unit env |
-| Rendered unit correct | `nix eval .#nixosConfigurations.evo-x2.config.systemd.services.overview --apply …` (env + serviceConfig dumped) |
-| Evidence unit/timer correct | `nix eval …systemd.services.overview-compliance-evidence` / `…timers.overview-compliance-evidence` |
-| Eval gates green | `nix flake check --no-build --all-systems` → `all checks passed!` (twice) |
-| Battery green once | `/var/log/systemnix-deploys/2026-11-26_07-37-58.log` → `155 passed, 6 warnings, 0 failed` |
-| Deploy NOT landed | `readlink /run/current-system` == `readlink /nix/var/nix/profiles/system-1032-link`; live unit unchanged; evidence dir absent; deploy log frozen at 07:55:29 |
+| `auto` cannot work as-is       | upstream config doc + `~lars` `0700` + `~lars/.local/state/buildflow` perms; hotspot passes discovery-reported absolute paths                                         |
+| go-hotspot contract matches    | ran the exact consumer flag set against a real repo; fields diffed against `internal/server/hotspot_source.go`                                                        |
+| Upstream flake broken          | `nix build /home/lars/projects/go-hotspot` → specified `14YXgHlo…` vs got `gxpziPVF…`; fix committed `d647f65`                                                        |
+| Package builds in our graph    | `nix build .#go-hotspot` → `/nix/store/n8d678…`; identical path rendered in the unit env                                                                              |
+| Rendered unit correct          | `nix eval .#nixosConfigurations.evo-x2.config.systemd.services.overview --apply …` (env + serviceConfig dumped)                                                       |
+| Evidence unit/timer correct    | `nix eval …systemd.services.overview-compliance-evidence` / `…timers.overview-compliance-evidence`                                                                    |
+| Eval gates green               | `nix flake check --no-build --all-systems` → `all checks passed!` (twice)                                                                                             |
+| Battery green once             | `/var/log/systemnix-deploys/2026-11-26_07-37-58.log` → `155 passed, 6 warnings, 0 failed`                                                                             |
+| Deploy NOT landed              | `readlink /run/current-system` == `readlink /nix/var/nix/profiles/system-1032-link`; live unit unchanged; evidence dir absent; deploy log frozen at 07:55:29          |

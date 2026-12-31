@@ -10,11 +10,11 @@ The double-restart storm the first fix (`17b6930ef`, one `systemctl restart` tra
 
 The page came back for other reasons. Incident facts (`tq facts`, stream `incident:805fcbfbe8c1aa9b`): `error.observed` at 11-24 21:50, 11-27 16:00 and 16:19, 11-28 02:59, 05:01 and 11:02. The unit journal splits them into three legs.
 
-| Leg | Evidence | Duration |
-| --- | --- | --- |
-| A. Start under load: the hub cannot reach READY | boot 11-28 10:47:45 start killed at the 10-min `TimeoutStartSec`, retry 3 m 52 s; deploy restart 16:23:19 turned into seven starts, five killed at the timeout, up 17:31:42 | 17 min and 68 min down |
-| B. Plate while running: `GET /` answers 500 after 5-10 s | journal 11-28 11:03:44-11:04:56 (`status=500 duration=4.99s` to `10.12s`); gatus pages 11-27 06:31, 16:00, 16:19, 11-28 02:59, 03:06, 05:01, all on the instance up since 11-25 19:37 | minutes per episode |
-| C. Boot starts on 11-25 | 08:59 and 11:07 starts killed at the timeout, retries 7 and 2 min | 19 and 14 min down |
+| Leg                                                      | Evidence                                                                                                                                                                              | Duration               |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| A. Start under load: the hub cannot reach READY          | boot 11-28 10:47:45 start killed at the 10-min `TimeoutStartSec`, retry 3 m 52 s; deploy restart 16:23:19 turned into seven starts, five killed at the timeout, up 17:31:42           | 17 min and 68 min down |
+| B. Plate while running: `GET /` answers 500 after 5-10 s | journal 11-28 11:03:44-11:04:56 (`status=500 duration=4.99s` to `10.12s`); gatus pages 11-27 06:31, 16:00, 16:19, 11-28 02:59, 03:06, 05:01, all on the instance up since 11-25 19:37 | minutes per episode    |
+| C. Boot starts on 11-25                                  | 08:59 and 11:07 starts killed at the timeout, retries 7 and 2 min                                                                                                                     | 19 and 14 min down     |
 
 ## 2. Root cause found in this repository (leg A, memory half)
 

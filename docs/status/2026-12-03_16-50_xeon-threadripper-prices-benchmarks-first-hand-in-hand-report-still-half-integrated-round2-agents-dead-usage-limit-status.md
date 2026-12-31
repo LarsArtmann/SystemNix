@@ -65,43 +65,43 @@ after I had reported them as finished at $0.18.
 Single-CPU listings whose title does not flag a vendor lock. "locked" rows are the listings the page
 marks as vendor-locked. Lots and bundles are excluded.
 
-| CPU | Used, unlocked or lock not stated | Locked | New / open box |
-| --- | --- | --- | --- |
-| TR 1950X | $99.99, $124.51, $149, $320, $499.99 (5) | none | none |
-| TR 2950X | $299.99, $850 (2) | none | new $733.51; open box $825 |
-| TR 2970WX | $299.99, $807 (2) | none | new $650, $695.95; open box $600 |
-| TR 2990WX | $1,300 (1); $1,509.29 with an X399 Creation board | none | none |
-| TR 3960X | $630, $685 (2) | none | new $800 |
-| TR 3970X | $681.65, $699.99, $849, $1,499.99 (4) | $429.99 (Lenovo) | none |
-| TR 3990X | $4,499, $6,600 (2) | none | new $1,999.95 |
-| TR PRO 3955WX | $92.78, $99.99, $167.39, $199.95 (unlocked), $229.95, $349.99, $600 (7) | $149, $169, $299.99, $325 (Lenovo) | open box $180 (unlocked); new $135 to $1,669.98 |
-| TR PRO 3975WX | $499.95 (unlocked), $511, $540 (3) | $267, $270 (Dell) | new $399.99 to $589.95 |
-| TR PRO 3995WX | $1,699 (1) | $1,099 (Dell) | none |
-| TR PRO 5965WX | $1,090 (unlocked, 1) | $1,199.99 (Dell) | new $1,800 to $2,678.55 |
-| TR PRO 5975WX | $799 (title starts "Lenovo", lock not stated), $1,450, $1,649 (unlocked), $2,499 (4) | $1,510 (Dell) | open box $2,500; new $1,450 to $5,161 |
-| TR PRO 5995WX | $2,499.99, $2,599 (both unlocked) | none | new $5,650 to $7,911.26 |
-| TR 7960X | $700, $849.99, $899.95, $964.99 (4) | none | open box $799.99 to $1,499.99; new $1,000 to $1,824.44 |
-| TR 7970X | $1,265, $1,499 (2) | none | open box $1,099.99; new $2,388 to $3,298.99 |
-| TR 7980X | $1,995 (with a Noctua NH-U14S), $1,999.99, $2,299, $2,699.99 (4) | none | new $2,099.90, $3,999 |
-| TR PRO 7955WX | no listing | none | none |
-| TR PRO 7965WX | $1,499.98, $1,499.99, $1,499.99 (unlocked), $1,550, $2,199.99, $2,695 (6) | $699.99, $799 (Dell) | open box $1,699 to $3,561.26; new $1,699.99 to $2,835.64 |
-| TR PRO 7975WX | $1,680 (1) | $1,899 (Lenovo), $1,900 (Dell) | new $3,549.99 to $6,373.38 |
-| Xeon Platinum 8160 | $34.95 to $50.49 (15; one ES at $39.99) | n/a | new $299.95 to $2,995 |
-| Xeon Gold 6148 | $24.99 to $34.99 (14) | n/a | open box $45.80, $79; lot of 2 at $52.99 each |
-| Xeon Gold 6248R | $229.98 to $415 (16) | n/a | open box $1,177.88 to $1,382.40 (HP kits) |
-| Xeon Platinum 8280 | 8280 $359.95 to $758; 8280M $359 to $699.95; 8280L $379.99 to $464.99; ES/QS $235, $390 | n/a | open box 8280M $4,950, $6,223.50 |
-| Xeon W-3265 | none | n/a | new $2,000; open box $2,025 |
-| Xeon Gold 6330 | $697.31 to $980 (13); one ES 6330H $370 | n/a | new $1,845 to $2,917 |
-| Xeon Gold 6338 | plain $1,190 to $2,100 (7, one an HPE part number); 6338N $975 to $1,024.99; 6338T $1,300 | n/a | new $2,983 to $3,990 |
-| Xeon Gold 6348 | plain $1,458.39 to $2,399 (11); 6348H $999.99, $1,199 | n/a | new $3,849, $3,899 |
-| Xeon Platinum 8352V | no listing | n/a | none |
-| Xeon Platinum 8358 | $1,979 to $3,048 (8) | n/a | none |
-| Xeon Platinum 8380 | plain $1,617.18, $1,795; 8380H $2,695 (2) | n/a | open box 8380H $2,958; 8380 with heatsink $4,499.99 |
-| Xeon W-3365 | no listing | n/a | none |
-| Xeon Gold 6430 | $1,790 to $2,399 (6) | n/a | new $1,690, $3,165 |
-| Xeon w5-3435X | $1,000 to $2,663 (6) | n/a | new $1,936.99, $2,141.27 |
-| Xeon w7-2495X | $1,499 (1) | n/a | open box $1,999.99; new $2,549.99 to $6,752 |
-| Xeon w9-3475X | $2,503.61 (1) | n/a | new $3,971.99 to $7,505 |
+| CPU                 | Used, unlocked or lock not stated                                                         | Locked                             | New / open box                                           |
+| ------------------- | ----------------------------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| TR 1950X            | $99.99, $124.51, $149, $320, $499.99 (5)                                                  | none                               | none                                                     |
+| TR 2950X            | $299.99, $850 (2)                                                                         | none                               | new $733.51; open box $825                               |
+| TR 2970WX           | $299.99, $807 (2)                                                                         | none                               | new $650, $695.95; open box $600                         |
+| TR 2990WX           | $1,300 (1); $1,509.29 with an X399 Creation board                                         | none                               | none                                                     |
+| TR 3960X            | $630, $685 (2)                                                                            | none                               | new $800                                                 |
+| TR 3970X            | $681.65, $699.99, $849, $1,499.99 (4)                                                     | $429.99 (Lenovo)                   | none                                                     |
+| TR 3990X            | $4,499, $6,600 (2)                                                                        | none                               | new $1,999.95                                            |
+| TR PRO 3955WX       | $92.78, $99.99, $167.39, $199.95 (unlocked), $229.95, $349.99, $600 (7)                   | $149, $169, $299.99, $325 (Lenovo) | open box $180 (unlocked); new $135 to $1,669.98          |
+| TR PRO 3975WX       | $499.95 (unlocked), $511, $540 (3)                                                        | $267, $270 (Dell)                  | new $399.99 to $589.95                                   |
+| TR PRO 3995WX       | $1,699 (1)                                                                                | $1,099 (Dell)                      | none                                                     |
+| TR PRO 5965WX       | $1,090 (unlocked, 1)                                                                      | $1,199.99 (Dell)                   | new $1,800 to $2,678.55                                  |
+| TR PRO 5975WX       | $799 (title starts "Lenovo", lock not stated), $1,450, $1,649 (unlocked), $2,499 (4)      | $1,510 (Dell)                      | open box $2,500; new $1,450 to $5,161                    |
+| TR PRO 5995WX       | $2,499.99, $2,599 (both unlocked)                                                         | none                               | new $5,650 to $7,911.26                                  |
+| TR 7960X            | $700, $849.99, $899.95, $964.99 (4)                                                       | none                               | open box $799.99 to $1,499.99; new $1,000 to $1,824.44   |
+| TR 7970X            | $1,265, $1,499 (2)                                                                        | none                               | open box $1,099.99; new $2,388 to $3,298.99              |
+| TR 7980X            | $1,995 (with a Noctua NH-U14S), $1,999.99, $2,299, $2,699.99 (4)                          | none                               | new $2,099.90, $3,999                                    |
+| TR PRO 7955WX       | no listing                                                                                | none                               | none                                                     |
+| TR PRO 7965WX       | $1,499.98, $1,499.99, $1,499.99 (unlocked), $1,550, $2,199.99, $2,695 (6)                 | $699.99, $799 (Dell)               | open box $1,699 to $3,561.26; new $1,699.99 to $2,835.64 |
+| TR PRO 7975WX       | $1,680 (1)                                                                                | $1,899 (Lenovo), $1,900 (Dell)     | new $3,549.99 to $6,373.38                               |
+| Xeon Platinum 8160  | $34.95 to $50.49 (15; one ES at $39.99)                                                   | n/a                                | new $299.95 to $2,995                                    |
+| Xeon Gold 6148      | $24.99 to $34.99 (14)                                                                     | n/a                                | open box $45.80, $79; lot of 2 at $52.99 each            |
+| Xeon Gold 6248R     | $229.98 to $415 (16)                                                                      | n/a                                | open box $1,177.88 to $1,382.40 (HP kits)                |
+| Xeon Platinum 8280  | 8280 $359.95 to $758; 8280M $359 to $699.95; 8280L $379.99 to $464.99; ES/QS $235, $390   | n/a                                | open box 8280M $4,950, $6,223.50                         |
+| Xeon W-3265         | none                                                                                      | n/a                                | new $2,000; open box $2,025                              |
+| Xeon Gold 6330      | $697.31 to $980 (13); one ES 6330H $370                                                   | n/a                                | new $1,845 to $2,917                                     |
+| Xeon Gold 6338      | plain $1,190 to $2,100 (7, one an HPE part number); 6338N $975 to $1,024.99; 6338T $1,300 | n/a                                | new $2,983 to $3,990                                     |
+| Xeon Gold 6348      | plain $1,458.39 to $2,399 (11); 6348H $999.99, $1,199                                     | n/a                                | new $3,849, $3,899                                       |
+| Xeon Platinum 8352V | no listing                                                                                | n/a                                | none                                                     |
+| Xeon Platinum 8358  | $1,979 to $3,048 (8)                                                                      | n/a                                | none                                                     |
+| Xeon Platinum 8380  | plain $1,617.18, $1,795; 8380H $2,695 (2)                                                 | n/a                                | open box 8380H $2,958; 8380 with heatsink $4,499.99      |
+| Xeon W-3365         | no listing                                                                                | n/a                                | none                                                     |
+| Xeon Gold 6430      | $1,790 to $2,399 (6)                                                                      | n/a                                | new $1,690, $3,165                                       |
+| Xeon w5-3435X       | $1,000 to $2,663 (6)                                                                      | n/a                                | new $1,936.99, $2,141.27                                 |
+| Xeon w7-2495X       | $1,499 (1)                                                                                | n/a                                | open box $1,999.99; new $2,549.99 to $6,752              |
+| Xeon w9-3475X       | $2,503.61 (1)                                                                             | n/a                                | new $3,971.99 to $7,505                                  |
 
 These agree in order of magnitude with the agent-read CPU-page medians (6148 median $39 against $24.99
 to $34.99 asking here; 7960X, 3960X and 3970X identical to the agent's rows) and with the amcompute
@@ -115,32 +115,32 @@ and the suffix traps in the Xeon listings (8160M, 8280M, 8280L, 8380H, 6338N, 63
 
 cpu-monkey, read first-hand:
 
-| CPU | Cinebench 2024 | Cinebench R23 | Geekbench 6 |
-| --- | --- | --- | --- |
-| TR 1950X | 60 / 964 | 1,035 / 18,780 | 1,201 / 8,710 |
-| TR 2950X | not listed | 1,127 / 21,444 | 1,255 / 8,814 |
-| TR 2970WX | not listed | not listed | 1,193 / 9,243 |
-| TR 2990WX | not listed | 1,103 / 33,213 | 1,193 / 10,282 |
-| TR 3960X | 81 / 2,011 | 1,270 / 34,255 | 1,684 / 13,875 |
-| TR 3970X | not listed | 1,324 / 44,502 | 1,724 / 14,637 |
-| TR 3990X | 74 / 3,302 | 1,284 / 64,355 | 1,639 / 15,832 |
-| TR PRO 3955WX | not listed | not listed | 1,656 / 13,740 |
-| TR PRO 3975WX | 75 / 2,504 | 1,276 / 42,986 | 1,627 / 15,273 |
-| TR PRO 3995WX | not listed | 1,276 / 64,355 | 1,662 / 20,256 |
-| TR PRO 5965WX | 91 / 2,284 | 1,508 / 40,535 | 2,054 / 18,846 |
-| TR PRO 5975WX | not listed | 1,508 / 53,977 | 2,054 / 19,975 |
-| TR PRO 5995WX | not listed | 1,508 / 65,112 | 2,054 / 20,165 |
-| TR 7960X | not listed | not listed | 2,780 / 23,950 |
-| TR 7970X | 119 / 3,685 | 1,988 / 65,269 | 2,942 / 25,442 |
-| TR 7980X | 115 / 5,531 | 1,897 / 98,322 | 2,897 / 26,562 |
-| TR PRO 7955WX | 105 / 2,150 | not listed | 3,020 / 21,079 |
-| TR PRO 7965WX | 105 / 2,550 | not listed | 2,780 / 23,950 |
-| TR PRO 7975WX | 105 / 3,200 | not listed | 2,681 / 19,500 |
-| Xeon w9-3475X | not listed | not listed | 2,368 / 21,059 |
-| Xeon w7-2495X | not listed | not listed | 2,913 / 25,869 |
-| Xeon Gold 6148 | not listed | not listed | 1,254 / 9,445 |
-| Xeon Gold 6248R, 6338, 6348, Platinum 8358 | not listed | not listed | single-core only: 1,503, 1,526, 1,663, 1,583 |
-| Xeon 6330, 6430, 8160, 8280, 8352V, 8380, W-3265, W-3365, w5-3435X | not listed (old Geekbench 5 and Cinebench R15/R20 only on some pages) | not listed | not listed |
+| CPU                                                                | Cinebench 2024                                                        | Cinebench R23  | Geekbench 6                                  |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------- | -------------- | -------------------------------------------- |
+| TR 1950X                                                           | 60 / 964                                                              | 1,035 / 18,780 | 1,201 / 8,710                                |
+| TR 2950X                                                           | not listed                                                            | 1,127 / 21,444 | 1,255 / 8,814                                |
+| TR 2970WX                                                          | not listed                                                            | not listed     | 1,193 / 9,243                                |
+| TR 2990WX                                                          | not listed                                                            | 1,103 / 33,213 | 1,193 / 10,282                               |
+| TR 3960X                                                           | 81 / 2,011                                                            | 1,270 / 34,255 | 1,684 / 13,875                               |
+| TR 3970X                                                           | not listed                                                            | 1,324 / 44,502 | 1,724 / 14,637                               |
+| TR 3990X                                                           | 74 / 3,302                                                            | 1,284 / 64,355 | 1,639 / 15,832                               |
+| TR PRO 3955WX                                                      | not listed                                                            | not listed     | 1,656 / 13,740                               |
+| TR PRO 3975WX                                                      | 75 / 2,504                                                            | 1,276 / 42,986 | 1,627 / 15,273                               |
+| TR PRO 3995WX                                                      | not listed                                                            | 1,276 / 64,355 | 1,662 / 20,256                               |
+| TR PRO 5965WX                                                      | 91 / 2,284                                                            | 1,508 / 40,535 | 2,054 / 18,846                               |
+| TR PRO 5975WX                                                      | not listed                                                            | 1,508 / 53,977 | 2,054 / 19,975                               |
+| TR PRO 5995WX                                                      | not listed                                                            | 1,508 / 65,112 | 2,054 / 20,165                               |
+| TR 7960X                                                           | not listed                                                            | not listed     | 2,780 / 23,950                               |
+| TR 7970X                                                           | 119 / 3,685                                                           | 1,988 / 65,269 | 2,942 / 25,442                               |
+| TR 7980X                                                           | 115 / 5,531                                                           | 1,897 / 98,322 | 2,897 / 26,562                               |
+| TR PRO 7955WX                                                      | 105 / 2,150                                                           | not listed     | 3,020 / 21,079                               |
+| TR PRO 7965WX                                                      | 105 / 2,550                                                           | not listed     | 2,780 / 23,950                               |
+| TR PRO 7975WX                                                      | 105 / 3,200                                                           | not listed     | 2,681 / 19,500                               |
+| Xeon w9-3475X                                                      | not listed                                                            | not listed     | 2,368 / 21,059                               |
+| Xeon w7-2495X                                                      | not listed                                                            | not listed     | 2,913 / 25,869                               |
+| Xeon Gold 6148                                                     | not listed                                                            | not listed     | 1,254 / 9,445                                |
+| Xeon Gold 6248R, 6338, 6348, Platinum 8358                         | not listed                                                            | not listed     | single-core only: 1,503, 1,526, 1,663, 1,583 |
+| Xeon 6330, 6430, 8160, 8280, 8352V, 8380, W-3265, W-3365, w5-3435X | not listed (old Geekbench 5 and Cinebench R15/R20 only on some pages) | not listed     | not listed                                   |
 
 cputronic, Geekbench 6 table, read first-hand: w5-3435X 2,332 / 17,795; w7-2495X 2,262 / 18,335;
 w9-3475X 1,990 / 16,366; W-3365 1,681 / 13,229; W-3265 1,389 / 11,172; Platinum 8160 1,239 / 9,851;
@@ -414,8 +414,8 @@ nanoreview, read first-hand: 3970X Cinebench 2024 78 / 2,566, Geekbench 6 1,698 
     to the `reports` repo notes if that repo has a research-notes file; otherwise to the next
     report's Appendix B. (Medium, S, Documentation)
 38. A controlled reproduction of the `download` DNS bursts (8 parallel against 4 parallel against
-    1) to decide whether it is a tool or a dnsblockd question; only if the bursts recur. (Low, S,
-    Quality)
+    1. to decide whether it is a tool or a dnsblockd question; only if the bursts recur. (Low, S,
+       Quality)
 39. Record in the crush-config lessons (owner ruling, by commit there): "finished" agents woken by
     background fetches keep billing; ping a pool before a fan-out. (Medium, S, Documentation)
 40. Decide with the owner whether a measured two-socket result is required before the report

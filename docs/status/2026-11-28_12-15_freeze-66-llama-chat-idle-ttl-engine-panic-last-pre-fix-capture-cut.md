@@ -20,20 +20,20 @@ Nothing was deployed, stopped or masked by this session. Changes: the evidence f
 
 ## §0 The cut at a glance
 
-| Item                           | Value                                                                                                                        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| Boot                           | `0737ecd796a143208516dbcff4e46e07` (boot -1), gen `gwfgxm1v…` at boot, gen-1033 from 2026-11-27 10:27                        |
-| Window                         | 2026-11-25 11:06:51 -> 2026-11-28 10:43:28 (71 h 36 m 37 s, longest boot since #59)                                         |
-| Last journal line              | 10:43:28.396 (crm-server 403 µs and 1.175 ms, cv health 72 µs: sub-millisecond to the last line)                              |
-| Reset reason (recovery boot)   | `0x02000800` hardware watchdog timer expired                                                                                 |
-| Cut -> next boot gap           | 158 s (10:46:06)                                                                                                             |
-| pstore                         | 16 records `Panic#1 Part16..1`, epochs 1795859024 and 1795859022 (10:43:42-44), 131118 pages RAM, `min:2432kB`, panic at 9.477 s |
-| kdump verdict                  | `capture-kernel-OOM`: no kdump-save line, no vmcore                                                                           |
-| Kernel lines in the last 28 min | one (journald "Under memory pressure, flushing caches" 10:26:16); no Oops, BUG, lockup or GPU line reached the journal     |
-| Guard trips                    | 577 whole boot (#13327->#13903, 8.1/h); 7 in the final 44 min; last #13903 at 10:42:50, 37 s before the cut                  |
-| Thermal                        | 354 deep-cap applications and 315 guided episodes whole boot (353 drops, 314 exits: the last episode of each kind never ended); 9 guided episodes 07:00->cut, 8 exited; DEEP ENTER 09:44:46 @ 98 °C, never exited |
-| OOM                            | none in the death window (the boot's one kill: Nov 27 06:31:24, llama-server, 10.4 GB anon-rss)                             |
-| Anchor                         | intact: profile `system-1033-link` = `/run/current-system` = booted `init=`                                                  |
+| Item                            | Value                                                                                                                                                                                                             |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Boot                            | `0737ecd796a143208516dbcff4e46e07` (boot -1), gen `gwfgxm1v…` at boot, gen-1033 from 2026-11-27 10:27                                                                                                             |
+| Window                          | 2026-11-25 11:06:51 -> 2026-11-28 10:43:28 (71 h 36 m 37 s, longest boot since #59)                                                                                                                               |
+| Last journal line               | 10:43:28.396 (crm-server 403 µs and 1.175 ms, cv health 72 µs: sub-millisecond to the last line)                                                                                                                  |
+| Reset reason (recovery boot)    | `0x02000800` hardware watchdog timer expired                                                                                                                                                                      |
+| Cut -> next boot gap            | 158 s (10:46:06)                                                                                                                                                                                                  |
+| pstore                          | 16 records `Panic#1 Part16..1`, epochs 1795859024 and 1795859022 (10:43:42-44), 131118 pages RAM, `min:2432kB`, panic at 9.477 s                                                                                  |
+| kdump verdict                   | `capture-kernel-OOM`: no kdump-save line, no vmcore                                                                                                                                                               |
+| Kernel lines in the last 28 min | one (journald "Under memory pressure, flushing caches" 10:26:16); no Oops, BUG, lockup or GPU line reached the journal                                                                                            |
+| Guard trips                     | 577 whole boot (#13327->#13903, 8.1/h); 7 in the final 44 min; last #13903 at 10:42:50, 37 s before the cut                                                                                                       |
+| Thermal                         | 354 deep-cap applications and 315 guided episodes whole boot (353 drops, 314 exits: the last episode of each kind never ended); 9 guided episodes 07:00->cut, 8 exited; DEEP ENTER 09:44:46 @ 98 °C, never exited |
+| OOM                             | none in the death window (the boot's one kill: Nov 27 06:31:24, llama-server, 10.4 GB anon-rss)                                                                                                                   |
+| Anchor                          | intact: profile `system-1033-link` = `/run/current-system` = booted `init=`                                                                                                                                       |
 
 ## §1 Mechanism chain
 
@@ -41,16 +41,16 @@ Nothing was deployed, stopped or masked by this session. Changes: the evidence f
 2. The stop happens at the first 5-minute check that finds no live bridge and a backend at least 10 min old. Clients that poll every 30 s (`llama-chat.socket: Too many incoming connections (4), dropping connection` at 10:33:15, 10:41:45, 10:42:15, 10:42:45, 10:43:16) rarely have a bridge live at that instant.
 3. Timeline of the crash morning (journal, `-u llama-chat.service -u llama-vlm-cap.service`):
 
-| Time     | Event                                                                                              |
-| -------- | -------------------------------------------------------------------------------------------------- |
-| 09:07:15 | Started (load 1)                                                                                   |
-| 09:18:00 | idle-check stop ("Is a directory"), 10 m 45 s after the start                                      |
-| 09:18:15 | load 2 -> 09:32:36 control process exit 22 (23.3 GB read, 19.3 GB peak)                            |
-| 09:32:47 | load 3, gate admits 09:36:17 -> Started 09:45:32 (22 GB read, 32.9 GB peak)                        |
-| 09:58:00 | idle-check stop, 12 m 28 s after Started, 9 s after a bridge had served                            |
-| 09:58:15 | load 4, gate admits 10:04:45 -> 10:18:07 exit 22 (13.8 GB read, 9.8 GB peak)                       |
-| 10:18:17 | load 5, gate admits 10:19:47 -> 10:33:09 exit 22 (15.8 GB read, 15.9 GB peak)                      |
-| 10:33:33 | load 6, gate admits at once, still loading at 10:42:50 (21 MB/s in the guard's sample) -> cut     |
+| Time     | Event                                                                                         |
+| -------- | --------------------------------------------------------------------------------------------- |
+| 09:07:15 | Started (load 1)                                                                              |
+| 09:18:00 | idle-check stop ("Is a directory"), 10 m 45 s after the start                                 |
+| 09:18:15 | load 2 -> 09:32:36 control process exit 22 (23.3 GB read, 19.3 GB peak)                       |
+| 09:32:47 | load 3, gate admits 09:36:17 -> Started 09:45:32 (22 GB read, 32.9 GB peak)                   |
+| 09:58:00 | idle-check stop, 12 m 28 s after Started, 9 s after a bridge had served                       |
+| 09:58:15 | load 4, gate admits 10:04:45 -> 10:18:07 exit 22 (13.8 GB read, 9.8 GB peak)                  |
+| 10:18:17 | load 5, gate admits 10:19:47 -> 10:33:09 exit 22 (15.8 GB read, 15.9 GB peak)                 |
+| 10:33:33 | load 6, gate admits at once, still loading at 10:42:50 (21 MB/s in the guard's sample) -> cut |
 
 4. "Control process exited, code=exited, status=22" is the start contract: `ExecStartPost = curl -sf --max-time 3 --retry 400 --retry-delay 2 --retry-all-errors …/health` (curl's 22 is an HTTP error under `-f`; 400 retries at 2 s is about 13.3 min). A load that needs longer than that under the storm is killed and `Restart = "on-failure"` remaps 23.4 GB from byte 0. The module comment records the same failure on 2026-10-12 with the 240-retry budget; the budget grew, the storm grew with it.
 5. The guard could not touch the engine: `IO-PAUSE skip: pgid 3772897 in system.slice/llama-chat.service was not I/O-stalled in the trip sample (0 of 8 passes with a thread in D state)`. An mmap page-in has no long-lived D-state thread, so the pausability test skips it. Two escalations followed (10:40:07, 10:42:38: "4 zone-6 trips with driver trees already paused, the writer is outside the pausable set").

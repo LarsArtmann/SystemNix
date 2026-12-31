@@ -14,13 +14,13 @@ Queue facts (`tq show`, pool journal):
 
 ## 2. Live verification of the landed fix (re-dispatch protocol step 2)
 
-| Claim | Probe | Result |
-| --- | --- | --- |
-| The fix is at HEAD | `git show HEAD:modules/nixos/services/media-atlas.nix` | `MemoryMax = "6G"` at line 451; HEAD `c988b0865`; no commit after `7ee8dfa0c` touches the module or `scripts/deploy.sh` |
-| The fix is live | cgroup of the running hub, `/sys/fs/cgroup/system.slice/media-atlas.service` (01:44:35) | NO. `memory.max 1073741824`, `memory.high 858992640`: the 1G bound. Running generation is 1034 (profile 16:59:26 on 11-28, equal to `/run/current-system`) |
-| The old bound still evicts the journal | same cgroup | `memory.peak 861466624` (on the mark), `memory.events high 16735`, `memory.swap.peak 1288904704`, `pswpout 1203196` pages (4.9 GB), `pswpin 889756` pages (3.6 GB) |
-| The journal is re-read from disk, not from cache | `io.stat` + `findmnt -T /var/lib/media-atlas` | 259:3 (nvme0n1 = Lexar NQ790 QLC by `/dev/disk/by-id`, this boot) `rbytes=2177290240`: 2.18 GB read by this one instance, while `memory.stat file` is 30 MB at rest |
-| The check passes now | hub journal `--since "2026-11-28 17:20"` | 1474 `GET /` since 17:33:20, all 200, slowest 949.7 ms; `/health/ready` 200 every 30 s |
+| Claim                                            | Probe                                                                                   | Result                                                                                                                                                              |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The fix is at HEAD                               | `git show HEAD:modules/nixos/services/media-atlas.nix`                                  | `MemoryMax = "6G"` at line 451; HEAD `c988b0865`; no commit after `7ee8dfa0c` touches the module or `scripts/deploy.sh`                                             |
+| The fix is live                                  | cgroup of the running hub, `/sys/fs/cgroup/system.slice/media-atlas.service` (01:44:35) | NO. `memory.max 1073741824`, `memory.high 858992640`: the 1G bound. Running generation is 1034 (profile 16:59:26 on 11-28, equal to `/run/current-system`)          |
+| The old bound still evicts the journal           | same cgroup                                                                             | `memory.peak 861466624` (on the mark), `memory.events high 16735`, `memory.swap.peak 1288904704`, `pswpout 1203196` pages (4.9 GB), `pswpin 889756` pages (3.6 GB)  |
+| The journal is re-read from disk, not from cache | `io.stat` + `findmnt -T /var/lib/media-atlas`                                           | 259:3 (nvme0n1 = Lexar NQ790 QLC by `/dev/disk/by-id`, this boot) `rbytes=2177290240`: 2.18 GB read by this one instance, while `memory.stat file` is 30 MB at rest |
+| The check passes now                             | hub journal `--since "2026-11-28 17:20"`                                                | 1474 `GET /` since 17:33:20, all 200, slowest 949.7 ms; `/health/ready` 200 every 30 s                                                                              |
 
 The gatus API answered 401 to an unauthenticated loopback read, so "passes now" rests on the hub's own request log for the gatus traffic (`client_ip=192.168.1.200`, one `GET /` per 60 s), not on gatus's stored statuses.
 

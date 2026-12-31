@@ -13,14 +13,14 @@ session** (not one command that changed a running service, a file outside
 
 ## 0. Where everything is
 
-| What | Where | State |
-| --- | --- | --- |
-| This wave's code (7 files, +446/-13) | worktree `~/.cache/helium-passkeys/wt-launch` (detached at `19ef07a5f`, UNCOMMITTED) | drafts, see sections a and b |
-| Selftest build log (the green one) | `~/.cache/helium-passkeys/wg/build-4.log` | `wayland-wait-gate selftest: 10/10 scenarios passed`, rc 0 |
-| Eval probe (4 cases) and its outputs | `~/.cache/helium-passkeys/wg/probe.nix`, `probe-{none,bare,novault,noreload}.{json,err}` | all four red, on a probe bug (section b) |
-| Rendered gate script for host runs | `~/.cache/helium-passkeys/wg/rendered.sh` | 10/10 on the host |
-| README addendum of the 2026-12-12 04:58 report | `docs/status/README.md` | written at session start, committed by the daemon (heading present once, report link resolves) |
-| Main checkout | `git status --short` empty at 07:27, HEAD `edfa93660` | nothing of this wave in it |
+| What                                           | Where                                                                                    | State                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| This wave's code (7 files, +446/-13)           | worktree `~/.cache/helium-passkeys/wt-launch` (detached at `19ef07a5f`, UNCOMMITTED)     | drafts, see sections a and b                                                                   |
+| Selftest build log (the green one)             | `~/.cache/helium-passkeys/wg/build-4.log`                                                | `wayland-wait-gate selftest: 10/10 scenarios passed`, rc 0                                     |
+| Eval probe (4 cases) and its outputs           | `~/.cache/helium-passkeys/wg/probe.nix`, `probe-{none,bare,novault,noreload}.{json,err}` | all four red, on a probe bug (section b)                                                       |
+| Rendered gate script for host runs             | `~/.cache/helium-passkeys/wg/rendered.sh`                                                | 10/10 on the host                                                                              |
+| README addendum of the 2026-12-12 04:58 report | `docs/status/README.md`                                                                  | written at session start, committed by the daemon (heading present once, report link resolves) |
+| Main checkout                                  | `git status --short` empty at 07:27, HEAD `edfa93660`                                    | nothing of this wave in it                                                                     |
 
 Live state read at 05:42 and 07:27 (it had moved since the handover):
 
@@ -58,8 +58,8 @@ Live state read at 05:42 and 07:27 (it had moved since the handover):
    - the probe's output path was not exported, so the probe wrote nowhere;
    - the probe's `#!/usr/bin/env bash` has no interpreter in the build sandbox
      (now the running shell's `#!$BASH`).
-   What the sandbox run also proves: `systemd-socket-activate` listeners and
-   `ss -xlH` see each other inside a nix sandbox.
+     What the sandbox run also proves: `systemd-socket-activate` listeners and
+     `ss -xlH` see each other inside a nix sandbox.
 3. **The polkit fix is redesigned on evidence, not written into the tree.**
    Read from the locked nixpkgs and polkit's source:
    - `nixos/modules/system/boot/systemd.nix:572` warns when a unit has both
@@ -100,13 +100,13 @@ Live state read at 05:42 and 07:27 (it had moved since the handover):
      is never a substring);
    - both assertions now read the effective unit through one helper that
      accepts a list or a string.
-   The four-case probe (untouched, bare start, vault missing, reload off) ran
-   red four times, each time on a bug in the probe, not in the draft: HM's unit
-   set names the attributes `Service.ExecStart` (not `serviceConfig`), and the
-   start limit sits under the unit's `Unit` block. In the last run the error
-   moved past `execStart` in all four cases, so the new `ExecStart` evaluates;
-   no value of any case has been read yet. **The assertions are therefore NOT
-   proven to fire.**
+     The four-case probe (untouched, bare start, vault missing, reload off) ran
+     red four times, each time on a bug in the probe, not in the draft: HM's unit
+     set names the attributes `Service.ExecStart` (not `serviceConfig`), and the
+     start limit sits under the unit's `Unit` block. In the last run the error
+     moved past `execStart` in all four cases, so the new `ExecStart` evaluates;
+     no value of any case has been read yet. **The assertions are therefore NOT
+     proven to fire.**
 2. **Negative legs: designed, not written.** Group `keepassxcunit` (two
    `eval_case` legs that delete the gate element and the vault element of the
    list), group `polkitreload` (one leg that flips `reloadIfChanged` to false

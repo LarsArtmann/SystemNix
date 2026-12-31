@@ -4,25 +4,25 @@
 
 ## a) FULLY DONE
 
-| # | Item | Evidence |
-| - | ---- | -------- |
-| a1 | Root cause of the 2026-12-06 05:04:45 crash pinned: ~59 parallel `/attachments/<id>/file` requests each blocked in `os.Stat` on the slow pool disk; one OS thread per goroutine in a syscall; unit `TasksMax = 64` (upstream `nixos-module.nix`); kernel refused the 65st thread: `fakecgo: pthread_create failed: 11`, SIGABRT, exit 2 | journal excerpts + `crash.log` under `~/.cache/discordsync-responding/`; live `pids.peak=64` |
-| a2 | Owner ruling captured: do NOT raise `TasksMax`; bound the threads in the daemon instead | recorded in `docs/services/discordsync.md` "Known traps" |
-| a3 | Fix in DiscordSync, pushed to master (`b5e31232` … `b82d6175`): `internal/web/local_content_limit.go` (16 permits, permit taken before the first blocking call, 5 s wait then 503 + `Retry-After: 1`); `internal/threadbudget` (9+4+16+4+14 = 47 < 64 headroom 8, GOMAXPROCS clamped to 4); guard tests (AST route guard, budget surfaces, worker drift, startup clamp); nix comment; docs | source read at `b82d6175`; targeted `go test` green; subagent full-suite log green |
-| a4 | DiscordSync issue #36 filed (bug, open): thread-cap abort, root cause, fix state, pending live verification | `gh issue view` |
-| a5 | DiscordSync issue #38 filed (bug, open): `GET /api/integrity/orphans` answers 200 with an empty list while a sweep is already running (CAS skip returns `nil, nil`, startup wiring turns nil into `[]`); related: the orphan gauge is set to 0 on a sweep error | detached-worktree repro logs under `~/.cache/discordsync-orphans/`; voice checker 0 FAIL / 0 WARN on both bodies |
-| a6 | SystemNix runbook `docs/services/discordsync.md` carries the trap, the ruling, the fix state (lock at `7e11b264`, NOT deployed) and the post-deploy verification steps | file read after edit; daemon-committed |
-| a7 | Throwaway worktrees removed (`~/.cache/discordsync-36-verify/wt`, `~/.cache/discordsync-orphans/wt`); evidence caches kept under `~/.cache/` | `git worktree list` |
+| #  | Item                                                                                                                                                                                                                                                                                                                                                                                       | Evidence                                                                                                         |
+| -- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| a1 | Root cause of the 2026-12-06 05:04:45 crash pinned: ~59 parallel `/attachments/<id>/file` requests each blocked in `os.Stat` on the slow pool disk; one OS thread per goroutine in a syscall; unit `TasksMax = 64` (upstream `nixos-module.nix`); kernel refused the 65st thread: `fakecgo: pthread_create failed: 11`, SIGABRT, exit 2                                                    | journal excerpts + `crash.log` under `~/.cache/discordsync-responding/`; live `pids.peak=64`                     |
+| a2 | Owner ruling captured: do NOT raise `TasksMax`; bound the threads in the daemon instead                                                                                                                                                                                                                                                                                                    | recorded in `docs/services/discordsync.md` "Known traps"                                                         |
+| a3 | Fix in DiscordSync, pushed to master (`b5e31232` … `b82d6175`): `internal/web/local_content_limit.go` (16 permits, permit taken before the first blocking call, 5 s wait then 503 + `Retry-After: 1`); `internal/threadbudget` (9+4+16+4+14 = 47 < 64 headroom 8, GOMAXPROCS clamped to 4); guard tests (AST route guard, budget surfaces, worker drift, startup clamp); nix comment; docs | source read at `b82d6175`; targeted `go test` green; subagent full-suite log green                               |
+| a4 | DiscordSync issue #36 filed (bug, open): thread-cap abort, root cause, fix state, pending live verification                                                                                                                                                                                                                                                                                | `gh issue view`                                                                                                  |
+| a5 | DiscordSync issue #38 filed (bug, open): `GET /api/integrity/orphans` answers 200 with an empty list while a sweep is already running (CAS skip returns `nil, nil`, startup wiring turns nil into `[]`); related: the orphan gauge is set to 0 on a sweep error                                                                                                                            | detached-worktree repro logs under `~/.cache/discordsync-orphans/`; voice checker 0 FAIL / 0 WARN on both bodies |
+| a6 | SystemNix runbook `docs/services/discordsync.md` carries the trap, the ruling, the fix state (lock at `7e11b264`, NOT deployed) and the post-deploy verification steps                                                                                                                                                                                                                     | file read after edit; daemon-committed                                                                           |
+| a7 | Throwaway worktrees removed (`~/.cache/discordsync-36-verify/wt`, `~/.cache/discordsync-orphans/wt`); evidence caches kept under `~/.cache/`                                                                                                                                                                                                                                               | `git worktree list`                                                                                              |
 
 ## b) PARTIALLY DONE
 
-| # | Item | State |
-| - | ---- | ----- |
-| b1 | Thread-cap fix live | Code done and pushed; SystemNix `flake.lock` still at `7e11b264`; live binary `discordsync-60cf3d5` is the OLD one. Not deployed |
-| b2 | Verification of the fix | Unit and guard tests green. NOT run: `-race`, browser e2e, golangci-lint, the nix build of the new rev, the stale `vendorHash` preview |
-| b3 | Issue #36 close-out | Filed with a "live-verify" item that only a deploy can answer |
-| b4 | Issue #38 | Filed from an off-tree reproduction; the live host was not shown answering the empty list (periodic sweep is off, `ORPHAN_DETECTION_INTERVAL` unset, so the window is the 10–15 s startup sweep) |
-| b5 | Library harvest of this report | One `[blocked:deploy]` row added to `docs/todo/services.md`; no queue row (intake rule: deploy-blocked work goes to the library only) |
+| #  | Item                           | State                                                                                                                                                                                            |
+| -- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| b1 | Thread-cap fix live            | Code done and pushed; SystemNix `flake.lock` still at `7e11b264`; live binary `discordsync-60cf3d5` is the OLD one. Not deployed                                                                 |
+| b2 | Verification of the fix        | Unit and guard tests green. NOT run: `-race`, browser e2e, golangci-lint, the nix build of the new rev, the stale `vendorHash` preview                                                           |
+| b3 | Issue #36 close-out            | Filed with a "live-verify" item that only a deploy can answer                                                                                                                                    |
+| b4 | Issue #38                      | Filed from an off-tree reproduction; the live host was not shown answering the empty list (periodic sweep is off, `ORPHAN_DETECTION_INTERVAL` unset, so the window is the 10–15 s startup sweep) |
+| b5 | Library harvest of this report | One `[blocked:deploy]` row added to `docs/todo/services.md`; no queue row (intake rule: deploy-blocked work goes to the library only)                                                            |
 
 ## c) NOT STARTED
 
@@ -55,22 +55,22 @@
 
 ## f) Next tasks (ranked; up to 50, 14 real)
 
-| # | Task | Owner / route |
-| - | ---- | ------------- |
-| f1 | Float SystemNix `flake.lock` discordsync `7e11b264` → `b82d6175`, deploy, verify `pids.current` stays < 64 and no `pids.events max` growth; then close DiscordSync#36 | `docs/todo/services.md` row [blocked:deploy] |
-| f2 | Verify the 503 + `Retry-After: 1` path under a real attachment burst after deploy | part of f1 |
-| f3 | DiscordSync#38: make `/api/integrity/orphans` answer 409 while a sweep runs (or return `running: true`), and keep the orphan gauge unchanged on sweep error | DiscordSync issue |
-| f4 | Alert rule on `pids.events max` for the discordsync unit | SystemNix monitoring library, after f1 |
-| f5 | CHANGELOG row for the thread-cap fix | SystemNix, after f1 |
-| f6 | `-race` run of the limiter and threadbudget packages | DiscordSync, before f1 deploy if cheap |
-| f7 | golangci-lint + nix build gates on `b82d6175` | DiscordSync CI |
-| f8 | Limiter per route class (attachments vs HTML) | DiscordSync, design call |
-| f9 | Put the event-store stall that caused the burst into the budget model or a separate arrival cap | DiscordSync, needs measurement |
-| f10 | Reconcile the `go.sum` flip-flop seen across the fix commits | DiscordSync |
-| f11 | Decide whether periodic orphan detection stays off (startup-sweep-only hides #38's window) | owner |
-| f12 | PR-less master commits on DiscordSync: decide whether the fix needs a backfill PR or the issues suffice as provenance | owner |
-| f13 | 43 gitignored `*_templ.go` files must be copied into every worktree for `internal/api` tests: add a make/flake target or a doc line | DiscordSync |
-| f14 | Update `docs/services/discordsync.md` trap bullet with the post-deploy numbers once f1 lands | SystemNix |
+| #   | Task                                                                                                                                                                  | Owner / route                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| f1  | Float SystemNix `flake.lock` discordsync `7e11b264` → `b82d6175`, deploy, verify `pids.current` stays < 64 and no `pids.events max` growth; then close DiscordSync#36 | `docs/todo/services.md` row [blocked:deploy] |
+| f2  | Verify the 503 + `Retry-After: 1` path under a real attachment burst after deploy                                                                                     | part of f1                                   |
+| f3  | DiscordSync#38: make `/api/integrity/orphans` answer 409 while a sweep runs (or return `running: true`), and keep the orphan gauge unchanged on sweep error           | DiscordSync issue                            |
+| f4  | Alert rule on `pids.events max` for the discordsync unit                                                                                                              | SystemNix monitoring library, after f1       |
+| f5  | CHANGELOG row for the thread-cap fix                                                                                                                                  | SystemNix, after f1                          |
+| f6  | `-race` run of the limiter and threadbudget packages                                                                                                                  | DiscordSync, before f1 deploy if cheap       |
+| f7  | golangci-lint + nix build gates on `b82d6175`                                                                                                                         | DiscordSync CI                               |
+| f8  | Limiter per route class (attachments vs HTML)                                                                                                                         | DiscordSync, design call                     |
+| f9  | Put the event-store stall that caused the burst into the budget model or a separate arrival cap                                                                       | DiscordSync, needs measurement               |
+| f10 | Reconcile the `go.sum` flip-flop seen across the fix commits                                                                                                          | DiscordSync                                  |
+| f11 | Decide whether periodic orphan detection stays off (startup-sweep-only hides #38's window)                                                                            | owner                                        |
+| f12 | PR-less master commits on DiscordSync: decide whether the fix needs a backfill PR or the issues suffice as provenance                                                 | owner                                        |
+| f13 | 43 gitignored `*_templ.go` files must be copied into every worktree for `internal/api` tests: add a make/flake target or a doc line                                   | DiscordSync                                  |
+| f14 | Update `docs/services/discordsync.md` trap bullet with the post-deploy numbers once f1 lands                                                                          | SystemNix                                    |
 
 ## g) Questions only the owner can answer
 
