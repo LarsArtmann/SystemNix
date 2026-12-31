@@ -36,6 +36,9 @@
 # grimmory_db_password (MariaDB credential, LoadCredential) and
 # grimmory_admin_password (initial local admin / break-glass, read only by
 # grimmory-provision via LoadCredential; never in the unit's environment).
+# When storbi is also enabled, a third key (storbi_grimmory_password in
+# platforms/nixos/secrets/storbi.yaml) feeds the dedicated `storbi` account
+# that the same provisioner creates/converges as `storbi-password`.
 #
 # BACKUP: the nightly MariaDB dump is implemented here (plan T06):
 # grimmory-backup-dir creates the pool leaf, grimmory-backup (root oneshot)
@@ -644,7 +647,7 @@
           # at boot (see below) and explicitly started by scripts/deploy.sh,
           # so it never holds the boot transaction behind the JVM start.
           grimmory-provision = {
-            description = "Bootstrap Grimmory admin/library and converge Pocket ID OIDC";
+            description = "Bootstrap Grimmory admin/library/Storbi account and converge Pocket ID OIDC";
             after = [
               "grimmory.service"
               "pocket-id.service"
@@ -661,13 +664,12 @@
                 Type = "oneshot";
                 RemainAfterExit = true;
                 ExecStart = lib.getExe provisionScript;
-                LoadCredential =
-                  [
-                    "admin-password:${config.sops.secrets.grimmory_admin_password.path}"
-                  ]
-                  ++ lib.optionals storbiOn [
-                    "storbi-password:${config.sops.secrets.storbi_grimmory_password.path}"
-                  ];
+                LoadCredential = [
+                  "admin-password:${config.sops.secrets.grimmory_admin_password.path}"
+                ]
+                ++ lib.optionals storbiOn [
+                  "storbi-password:${config.sops.secrets.storbi_grimmory_password.path}"
+                ];
                 TimeoutStartSec = "10min";
               }
               # The script only talks to the loopback API; no pool writes.
