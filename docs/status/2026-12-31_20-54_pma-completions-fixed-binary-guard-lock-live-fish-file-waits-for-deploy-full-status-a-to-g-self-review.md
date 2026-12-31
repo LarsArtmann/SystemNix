@@ -120,3 +120,9 @@ Nineteen real items; I did not pad to fifty. Ranked by impact.
 - f.4, f.5, f.7, f.8, f.9, f.12, f.14, f.15, f.17, f.18 and f.19 are deliberately NOT minted into `TODO_LIST.md`: this session minted one library row and closed none, and the queue's intake rule asks a session to close at least as many rows as it mints (the open-row ratchet already warns: 3648 against a cap of 3555). f.4 and f.5 wait on question 2; the pma items (f.7, f.8, f.17) belong in pma's own list, which I did not open tonight.
 
 — Waiting for instructions. The deploy is the only thing standing between the tree and a clean fish prompt.
+
+## Addendum (21:05, same session)
+
+- The report and its index row were taken by the auto-commit daemon (`8e2a8b391`, `ea58f4814`, 21:01). The three repositories' heads have not moved since: SystemNix `693057c19` → `174396e7a` (other sessions' commits only).
+- Noticed in passing, not touched: `bash scripts/check-doc-links.sh` answers `FAIL: 12 broken link(s)/anchor(s)`, all in `docs/agents/nix-flakes.md` (eleven anchors into that file and one from `AGENTS.md`), since the daemon's `01c4c8f4e` (20:26, 517 files, another session's). The hook's link check refuses every hand commit in the tree while it stands; a fix is theirs or a one-minute `rg` of the renamed headings.
+- A correction of my own tooling: the first backtick-parity count in this session read blank lines as odd (an `awk` field-count slip, the same class as the lessons above); recounted, every line I wrote this evening has an even count.

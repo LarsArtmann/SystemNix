@@ -8,29 +8,29 @@
 
 ## 0. TL;DR — evidence-first
 
-| # | Claim                                                                                                    | Evidence                                                                                                                  |
-| - | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1 | Repo large slot = `zai/glm-5.4 --think --reasoning-effort xhigh`                                         | `git show HEAD:.crushrc` (`.crushrc:19`), commits `68485320e`, `8cd07b98e`                                                |
-| 2 | Thinking in crush v0.102.0 is switched by the **slot's `--think`**, not by `model add --thinking always` | 6 logged request bodies to `/v1/zai/chat/completions` (§0.1)                                                              |
-| 3 | `model add … --can-reason true` **overwrites** `--thinking always` → `toggleable`                        | source: `charmbracelet/crush` `internal/shellconfig/model.go:105-113` (flag apply, THEN can_reason translation)           |
-| 4 | `.crushrc` model line survives `tq bootstrap` re-rendering                                               | real `tq 0.4.2` bootstrap run on a scratch git repo (§a.5)                                                                |
-| 5 | SystemNix's bootstrap invocation no longer pins a model (else it would clobber `--think`)                | `nix eval` renders `… tq bootstrap SystemNix --projects-dir … --verify 'SystemNix=nix flake check --no-build' --no-run`   |
-| 6 | Tests/eval green                                                                                         | `checks.x86_64-linux.tq-agent-pool` rc=0 · `nixosConfigurations.evo-x2…toplevel.drvPath` rc=0 · `crush-rc-test` load-safe |
-| 7 | CV + go-taskqueue large slots are **also** thinking-disabled (flash, no `--think`)                       | `~/projects/CV/.crushrc:7`, `~/projects/go-taskqueue/.crushrc:15` — **deliberate or bug? owner question §g.1**            |
+| # | Claim | Evidence |
+| - | ----- | -------- |
+| 1 | Repo large slot = `zai/glm-5.4 --think --reasoning-effort xhigh` | `git show HEAD:.crushrc` (`.crushrc:19`), commits `68485320e`, `8cd07b98e` |
+| 2 | Thinking in crush v0.102.0 is switched by the **slot's `--think`**, not by `model add --thinking always` | 6 logged request bodies to `/v1/zai/chat/completions` (§0.1) |
+| 3 | `model add … --can-reason true` **overwrites** `--thinking always` → `toggleable` | source: `charmbracelet/crush` `internal/shellconfig/model.go:105-113` (flag apply, THEN can_reason translation) |
+| 4 | `.crushrc` model line survives `tq bootstrap` re-rendering | real `tq 0.4.2` bootstrap run on a scratch git repo (§a.5) |
+| 5 | SystemNix's bootstrap invocation no longer pins a model (else it would clobber `--think`) | `nix eval` renders `… tq bootstrap SystemNix --projects-dir … --verify 'SystemNix=nix flake check --no-build' --no-run` |
+| 6 | Tests/eval green | `checks.x86_64-linux.tq-agent-pool` rc=0 · `nixosConfigurations.evo-x2…toplevel.drvPath` rc=0 · `crush-rc-test` load-safe |
+| 7 | CV + go-taskqueue large slots are **also** thinking-disabled (flash, no `--think`) | `~/projects/CV/.crushrc:7`, `~/projects/go-taskqueue/.crushrc:15` — **deliberate or bug? owner question §g.1** |
 
 ### 0.1 The wire evidence (this is the whole session's pivot)
 
 Probes ran with an isolated `XDG_CONFIG_HOME` (global `~/.config/crush/crushrc` copied, then modified), `--debug`, and request bodies read from `.crush/logs/crush.log`.
 
-| Log time (2026-11-25)    | Config under test                                                                 | Model in body | `thinking.type` | Outcome                              |
-| ------------------------ | --------------------------------------------------------------------------------- | ------------- | --------------- | ------------------------------------ |
-| 00:02:07                 | global rc + `model large zai/glm-5.4 --reasoning-effort xhigh`                    | glm-5.4       | **disabled**    | answered RC-54                       |
-| 00:03:29                 | same + `--think` on the slot                                                      | glm-5.4       | **enabled**     | answered RC-54T (rc=0)               |
-| 00:03:49                 | idem (retry/2nd call)                                                             | glm-5.4       | **enabled**     | same run                             |
-| 00:06:26/31              | fresh `model add … --thinking always` (no `--can-reason`), slot without `--think` | glm-5.4       | **disabled**    | —                                    |
-| 00:07:28                 | same + empty `CRUSH_GLOBAL_DATA` (no picker store)                                | glm-5.4       | **disabled**    | 429                                  |
-| 00:14:23                 | **final repo `.crushrc`** merged with global rc                                   | glm-5.4       | **enabled**     | 429 (rate limit, body still emitted) |
-| 23:55:12 (prev. session) | SystemNix `.crushrc` of that moment (glm-5.3, no `--think`)                       | glm-5.3       | enabled         | sibling session — store/catalog path |
+| Log time (2026-11-25) | Config under test | Model in body | `thinking.type` | Outcome |
+| --------------------- | ----------------- | ------------- | --------------- | ------- |
+| 00:02:07 | global rc + `model large zai/glm-5.4 --reasoning-effort xhigh` | glm-5.4 | **disabled** | answered RC-54 |
+| 00:03:29 | same + `--think` on the slot | glm-5.4 | **enabled** | answered RC-54T (rc=0) |
+| 00:03:49 | idem (retry/2nd call) | glm-5.4 | **enabled** | same run |
+| 00:06:26/31 | fresh `model add … --thinking always` (no `--can-reason`), slot without `--think` | glm-5.4 | **disabled** | — |
+| 00:07:28 | same + empty `CRUSH_GLOBAL_DATA` (no picker store) | glm-5.4 | **disabled** | 429 |
+| 00:14:23 | **final repo `.crushrc`** merged with global rc | glm-5.4 | **enabled** | 429 (rate limit, body still emitted) |
+| 23:55:12 (prev. session) | SystemNix `.crushrc` of that moment (glm-5.3, no `--think`) | glm-5.3 | enabled | sibling session — store/catalog path |
 
 Note the asymmetry: glm-5.3 (a CATALOG model, `"reasoning": {"thinking": "toggleable"}` in `~/.local/share/crush/providers.json`) had thinking enabled in a sibling session; glm-5.4 (declared only via `model add`) did not — hence the trap.
 
@@ -46,11 +46,11 @@ Note the asymmetry: glm-5.3 (a CATALOG model, `"reasoning": {"thinking": "toggle
 6. **Docs corrected at the source of the lie.** `docs/services/crush.md` gained §Default Models: slot-resolution order, per-slot/per-repo table, the wire-probe finding, the `--can-reason` ordering bug, why the line lives outside the block, the accepted `tq doctor` WARN, the deploy requirement, and (in the verification suite) a 6-step wire-check recipe. The old claim ("thinking rides the model declaration, surviving slot routing") is deleted.
 7. **Sibling surfaces de-drifted.** `docs/services/tq.md` (two mechanisms + doctor WARN + glm-5.4 tier), `docs/agents/secrets.md` (two custom models, not "the ONE"), `platforms/nixos/users/home.nix` (old "--thinking always rides only the glm-5.3-flash declaration" rationale replaced with the slot truth), two `docs/todo/upstream.md` rows (bootstrap `--think`/`--slot-flag`; crush `--can-reason` override bug), `docs/todo/services.md` + `docs/todo/upstream.md` model-name drift (glm-5.3 → 5.4).
 8. **Stale doc fixed on sight:** `docs/services/tq.md` still claimed the go-taskqueue input was `git+file INTERIM`; the flake and lock are `github:LarsArtmann/go-taskqueue?ref=master` (verified in `flake.nix` + `flake.lock`).
-9. **CHANGELOG entry written** (the auto-commit daemon does not author these): a top-of-file bullet recording the slot-flag root cause, the two-mechanism pin design, the accepted doctor WARN, and the eval pin.
-10. **§f follow-ups harvested at authoring time** (TODO-system rule, not deferred): `docs/todo/services.md` gained `[blocked:deploy]` (deploy + 4-point convergence battery), `[blocked:user]` (CV/go-taskqueue thinking decision), and `[ready]` (extract `scripts/crush-thinking-probe.sh` + eval-pin the default slot + sweep every `~/projects/*/.crushrc`) rows, each with a Source pointer to this report.
-11. **Probe-date wording corrected** in `.crushrc` + `crush.md` (`2026-11-24` → `2026-11-24/25`; the decisive probes ran 00:02-00:14 on 11-25).
-12. **Scratch cleanup done:** the 13 probe/simulation dirs I created under `~/.cache` were trashed (the 5 remaining `~/.cache/crush-*` entries predate this session).
-13. **Verifications run:** `bash -n .crushrc` OK · merged-rc load `EXTRA="$(cat .crushrc)" scripts/crush-rc-test.sh --expect-model zai/glm-5.4` PASS · `nix fmt -- <9 files>` clean · `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` rc=0 · `scripts/check-todo-system.sh` rc=0 (structure clean; 102 pre-existing unharvested-report WARNs).
+10. **CHANGELOG entry written** (the auto-commit daemon does not author these): a top-of-file bullet recording the slot-flag root cause, the two-mechanism pin design, the accepted doctor WARN, and the eval pin.
+11. **§f follow-ups harvested at authoring time** (TODO-system rule, not deferred): `docs/todo/services.md` gained `[blocked:deploy]` (deploy + 4-point convergence battery), `[blocked:user]` (CV/go-taskqueue thinking decision), and `[ready]` (extract `scripts/crush-thinking-probe.sh` + eval-pin the default slot + sweep every `~/projects/*/.crushrc`) rows, each with a Source pointer to this report.
+12. **Probe-date wording corrected** in `.crushrc` + `crush.md` (`2026-11-24` → `2026-11-24/25`; the decisive probes ran 00:02-00:14 on 11-25).
+13. **Scratch cleanup done:** the 13 probe/simulation dirs I created under `~/.cache` were trashed (the 5 remaining `~/.cache/crush-*` entries predate this session).
+14. **Verifications run:** `bash -n .crushrc` OK · merged-rc load `EXTRA="$(cat .crushrc)" scripts/crush-rc-test.sh --expect-model zai/glm-5.4` PASS · `nix fmt -- <9 files>` clean · `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` rc=0 · `scripts/check-todo-system.sh` rc=0 (structure clean; 102 pre-existing unharvested-report WARNs).
 
 ## b) PARTIALLY DONE
 
@@ -141,17 +141,17 @@ Ordered roughly by value. `[ready]` = agent-actionable without owner input; `[bl
 
 ## h) FILES CHANGED (mine only)
 
-| File                                       | Change                                                                                                                            | Commit(s)                             |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `.crushrc`                                 | model slot → `zai/glm-5.4 --think` @ xhigh, outside the managed block, with the mechanism comment                                 | `68485320e`, `8cd07b98e`              |
-| `modules/nixos/services/tq-agent-pool.nix` | SystemNix bootstrap drops `--model`; two-mechanism comments (header, poolSettings, ExecStart)                                     | `68485320e`, `19ca6f05e`              |
-| `tests/test-tq-agent-pool.nix`             | `bootstrap-model-split-systemnix-repo-owned-others-flash` (no `--model`, verify kept, `../.crushrc` pin asserted)                 | `68485320e`, `19ca6f05e`, `2a63696b8` |
-| `docs/services/crush.md`                   | new §Default Models (mechanism, probe table, deploy note, doctor WARN), verification steps 5-6, providers table, crush-debug note | `d38466003`, `19ca6f05e`, `82f1e880e` |
-| `docs/services/tq.md`                      | model tiers, two pin mechanisms, stale `git+file INTERIM` note fixed                                                              | `d38466003`, `19ca6f05e`              |
-| `docs/agents/secrets.md`                   | "the ONE custom model" → two models (glm-5.3-flash + glm-5.4)                                                                     | `19ca6f05e`                           |
-| `platforms/nixos/users/home.nix`           | small-slot rationale corrected (slot flag, not declaration) + model-declaration mention                                           | `19ca6f05e`                           |
-| `docs/todo/upstream.md`                    | 2 new rows (bootstrap `--think`; crush `--can-reason`) + glm-5.4 drift fix                                                        | `19ca6f05e`, `b8d642a0e`              |
-| `docs/todo/services.md`                    | budget-row model name glm-5.3 → glm-5.4                                                                                           | `19ca6f05e`                           |
+| File | Change | Commit(s) |
+| ---- | ------ | --------- |
+| `.crushrc` | model slot → `zai/glm-5.4 --think` @ xhigh, outside the managed block, with the mechanism comment | `68485320e`, `8cd07b98e` |
+| `modules/nixos/services/tq-agent-pool.nix` | SystemNix bootstrap drops `--model`; two-mechanism comments (header, poolSettings, ExecStart) | `68485320e`, `19ca6f05e` |
+| `tests/test-tq-agent-pool.nix` | `bootstrap-model-split-systemnix-repo-owned-others-flash` (no `--model`, verify kept, `../.crushrc` pin asserted) | `68485320e`, `19ca6f05e`, `2a63696b8` |
+| `docs/services/crush.md` | new §Default Models (mechanism, probe table, deploy note, doctor WARN), verification steps 5-6, providers table, crush-debug note | `d38466003`, `19ca6f05e`, `82f1e880e` |
+| `docs/services/tq.md` | model tiers, two pin mechanisms, stale `git+file INTERIM` note fixed | `d38466003`, `19ca6f05e` |
+| `docs/agents/secrets.md` | "the ONE custom model" → two models (glm-5.3-flash + glm-5.4) | `19ca6f05e` |
+| `platforms/nixos/users/home.nix` | small-slot rationale corrected (slot flag, not declaration) + model-declaration mention | `19ca6f05e` |
+| `docs/todo/upstream.md` | 2 new rows (bootstrap `--think`; crush `--can-reason`) + glm-5.4 drift fix | `19ca6f05e`, `b8d642a0e` |
+| `docs/todo/services.md` | budget-row model name glm-5.3 → glm-5.4 | `19ca6f05e` |
 
 ## i) CONCURRENCY NOTE (not mine — flagged, untouched)
 

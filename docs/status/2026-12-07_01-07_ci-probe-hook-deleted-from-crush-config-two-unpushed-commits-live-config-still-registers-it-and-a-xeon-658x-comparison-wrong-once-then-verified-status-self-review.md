@@ -12,13 +12,13 @@ Intel Xeon 658X (ARK SKU 244337) with this host, (2) "get rid of" the Crush
   both `fetch` and `agentic_fetch`; the latter then died on a provider usage
   limit. **The Intel page itself was never read.**
 - The removal in `~/projects/crush-config`: `git show --stat` of `abc0883` (code
-  - deletions) and `a942fec` (docs/page/README/FEATURES/TODO), `git status`,
-    `grep -c '^| [a-z]' docs/hooks.md` = **9** hook rows, and five flake checks
-    built with real exit codes (table below).
+  + deletions) and `a942fec` (docs/page/README/FEATURES/TODO), `git status`,
+  `grep -c '^| [a-z]' docs/hooks.md` = **9** hook rows, and five flake checks
+  built with real exit codes (table below).
 - That the **live configuration still registers the hook**:
   `~/.config/crush/crushrc:180-181` (store path
   `p49nrra5qv8nhjxk79las0qgmj30ifxq-ci-probe.sh`) against `flake.lock`
-  `crush-config` rev **`9b0bfa111e9e`** — the commit immediately _before_
+  `crush-config` rev **`9b0bfa111e9e`** — the commit immediately *before*
   `abc0883`.
 
 **NOT verified, and why:**
@@ -45,18 +45,18 @@ authoring); crush-config `a942fec`. Unrelated dirty files in SystemNix
 
 My first answer was wrong (see (d)); the second pass produced:
 
-|                 | Xeon 658X (verified)                                       | evo-x2 (Ryzen AI Max+ 395)   |
-| --------------- | ---------------------------------------------------------- | ---------------------------- |
-| Cores / threads | 24 / 48 (Redwood Cove P)                                   | 16 / 32 (Zen 5)              |
-| Clock           | 3.0 GHz base, 4.3 all-core, 4.9 max turbo                  | 5.1 GHz boost                |
-| Cache           | 144 MB                                                     | 2 × 32 MB L3                 |
-| ISA extras      | AVX-512, AMX (FP16), TSX                                   | AVX-512, no AMX              |
-| Memory          | 8-channel DDR5-6400 RDIMM, 4 TB, **no MRDIMM on this SKU** | 128 GB LPDDR5X-8000 soldered |
-| Bandwidth       | ~410 GB/s                                                  | ~256 GB/s                    |
-| GPU             | none listed                                                | Radeon 8060S, 40 CU on GTT   |
-| TDP / socket    | 250 W, LGA 4710 (Granite Rapids-WS, launched 2026-02-02)   | 55 W class, soldered         |
-| PCIe            | 128 lanes PCIe 5.0                                         | 16                           |
-| Price           | $1,699 CPU only                                            | whole box                    |
+| | Xeon 658X (verified) | evo-x2 (Ryzen AI Max+ 395) |
+|---|---|---|
+| Cores / threads | 24 / 48 (Redwood Cove P) | 16 / 32 (Zen 5) |
+| Clock | 3.0 GHz base, 4.3 all-core, 4.9 max turbo | 5.1 GHz boost |
+| Cache | 144 MB | 2 × 32 MB L3 |
+| ISA extras | AVX-512, AMX (FP16), TSX | AVX-512, no AMX |
+| Memory | 8-channel DDR5-6400 RDIMM, 4 TB, **no MRDIMM on this SKU** | 128 GB LPDDR5X-8000 soldered |
+| Bandwidth | ~410 GB/s | ~256 GB/s |
+| GPU | none listed | Radeon 8060S, 40 CU on GTT |
+| TDP / socket | 250 W, LGA 4710 (Granite Rapids-WS, launched 2026-02-02) | 55 W class, soldered |
+| PCIe | 128 lanes PCIe 5.0 | 16 |
+| Price | $1,699 CPU only | whole box |
 
 ### a.2 MRDIMM explained (the second half of the ask)
 
@@ -74,30 +74,30 @@ is irrelevant to the 658X.
 
 In `~/projects/crush-config`, now HEAD `a942fec`:
 
-| Change                                                                                                                                                                                          | Evidence               |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `hooks/ci-probe.sh` deleted (202 lines)                                                                                                                                                         | `abc0883` stat         |
-| `scripts/test-ci-probe.sh` deleted (350 lines)                                                                                                                                                  | `abc0883` stat         |
-| `modules/home-manager/crush.nix`: `ciProbe` option, `ciProbeGroup`, `ciProbeLine`, `ciProbeHookScript`, the `groups` entry                                                                      | `abc0883` (`-36`)      |
-| `flake.nix`: `rcNoCiProbe`, the presence/absence assertions, `all_hooks` token, `keep_other_hooks rc-no-ci-probe`, the shellcheck hook list, the `scripts-verify` list, the `hook-fixtures` leg | `abc0883` (`-32`)      |
-| `docs/hooks.md` row deleted, "ten hooks" → "nine hooks", option list corrected                                                                                                                  | `a942fec`; `grep -c '^ |
-| `hooks.html` card (19 lines)                                                                                                                                                                    | `a942fec`              |
-| `README.md` CI-probe bullet (9 lines)                                                                                                                                                           | `a942fec`              |
-| `FEATURES.md` "Ten registered hooks" → "Nine", shellcheck evidence reworded                                                                                                                     | `a942fec`              |
-| `TODO_LIST.md` "Retarget ci-probe at Forgejo Actions" row (moot)                                                                                                                                | `a942fec` (`-7`)       |
+| Change | Evidence |
+|---|---|
+| `hooks/ci-probe.sh` deleted (202 lines) | `abc0883` stat |
+| `scripts/test-ci-probe.sh` deleted (350 lines) | `abc0883` stat |
+| `modules/home-manager/crush.nix`: `ciProbe` option, `ciProbeGroup`, `ciProbeLine`, `ciProbeHookScript`, the `groups` entry | `abc0883` (`-36`) |
+| `flake.nix`: `rcNoCiProbe`, the presence/absence assertions, `all_hooks` token, `keep_other_hooks rc-no-ci-probe`, the shellcheck hook list, the `scripts-verify` list, the `hook-fixtures` leg | `abc0883` (`-32`) |
+| `docs/hooks.md` row deleted, "ten hooks" → "nine hooks", option list corrected | `a942fec`; `grep -c '^| [a-z]'` = 9 |
+| `hooks.html` card (19 lines) | `a942fec` |
+| `README.md` CI-probe bullet (9 lines) | `a942fec` |
+| `FEATURES.md` "Ten registered hooks" → "Nine", shellcheck evidence reworded | `a942fec` |
+| `TODO_LIST.md` "Retarget ci-probe at Forgejo Actions" row (moot) | `a942fec` (`-7`) |
 
 ### a.4 Verification actually run (real exit codes)
 
-| Command                                                            | rc | Note                             |
-| ------------------------------------------------------------------ | -- | -------------------------------- |
-| `nix-instantiate --parse flake.nix` + module                       | 0  | after edits                      |
-| `nix build --no-link .#checks.x86_64-linux.module-render-defaults` | 0  | hook presence/pairing assertions |
-| `… .#checks.x86_64-linux.scripts-verify`                           | 0  | script/hook inventory lists      |
-| `… .#checks.x86_64-linux.scripts-shellcheck`                       | 0  | all hooks + scripts              |
-| `… .#checks.x86_64-linux.hook-fixtures`                            | 0  | every `scripts/test-*.sh` matrix |
-| `… .#checks.x86_64-linux.hooks-html`                               | 0  | page-vs-tree consistency         |
-| `nix flake check --no-build`                                       | 0  | "all checks passed"              |
-| `nix fmt -- flake.nix modules/home-manager/crush.nix`              | 0  | 2 files traversed, 0 changed     |
+| Command | rc | Note |
+|---|---|---|
+| `nix-instantiate --parse flake.nix` + module | 0 | after edits |
+| `nix build --no-link .#checks.x86_64-linux.module-render-defaults` | 0 | hook presence/pairing assertions |
+| `… .#checks.x86_64-linux.scripts-verify` | 0 | script/hook inventory lists |
+| `… .#checks.x86_64-linux.scripts-shellcheck` | 0 | all hooks + scripts |
+| `… .#checks.x86_64-linux.hook-fixtures` | 0 | every `scripts/test-*.sh` matrix |
+| `… .#checks.x86_64-linux.hooks-html` | 0 | page-vs-tree consistency |
+| `nix flake check --no-build` | 0 | "all checks passed" |
+| `nix fmt -- flake.nix modules/home-manager/crush.nix` | 0 | 2 files traversed, 0 changed |
 
 ### a.5 Locating the source without guessing
 
@@ -125,7 +125,7 @@ reports). No second copy exists anywhere.
    checks) against the new rc.
 4. **Xeon figures.** Corrected and sourced, but the source is a secondary table
    (ARN 403), and the two turbo numbers rest on merged cells.
-5. **No absence assertion.** `module-render-defaults` now asserts the _nine_
+5. **No absence assertion.** `module-render-defaults` now asserts the *nine*
    surviving hooks and nothing asserts that `ci-probe` is gone, so a stray
    option or a bad render could resurrect it silently.
 6. **No retirement note.** `docs/hooks.md` has a paragraph recording wired and
@@ -160,7 +160,7 @@ reports). No second copy exists anywhere.
 
 1. **I fabricated the first Xeon 658X answer.** I answered "64 cores / 128
    threads, 12-channel, MRDIMM-8800, 300 W+, server socket, ~845 GB/s" from
-   memory of the Xeon 6 family, on a prompt that _included the SKU URL_. The
+   memory of the Xeon 6 family, on a prompt that *included the SKU URL*. The
    real part is a 24-core Granite Rapids-WS chip with 8 channels, no MRDIMM,
    250 W and $1,699. The user had to say "double check once" to surface it. Root
    cause: answering a spec question from family-level memory, and treating "asap"
@@ -298,9 +298,9 @@ reports). No second copy exists anywhere.
 32. Content-pin (`rev-parse HEAD` + `status --short` + `log --stat`) before the
     first edit in any daemon-run repo.
 33. Do a logical change in one batch: all edits, then all verification.
-34. Ask push _and_ squash as one question.
+34. Ask push *and* squash as one question.
 35. Always name the verification source in a spec answer (page, table, date).
-36. When a fetch 403s, say "Intel page 403; figures from <mirror>" _before_ the
+36. When a fetch 403s, say "Intel page 403; figures from <mirror>" *before* the
     numbers, not after.
 37. Keep `?action=raw` in the toolbelt for Wikipedia; avoid the rendered page.
 38. Never restate family-level memory as a SKU spec, even under "asap".

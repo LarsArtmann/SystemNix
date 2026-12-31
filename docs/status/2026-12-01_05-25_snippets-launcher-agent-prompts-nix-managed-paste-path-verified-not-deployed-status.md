@@ -16,35 +16,35 @@ report time: `8ca99ace9` (the daemon had already auto-committed the two snippet 
 
 ## a) Fully done
 
-| #  | Item                                                                                                                                                                                                              | Evidence                                                                                                                                                                                                          |
-| -- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1  | Snippet `agent-execute-steps` written (READ / UNDERSTAND / RESEARCH / REFLECT loop), mode 600                                                                                                                     | `~/.local/share/snippets/agent-execute-steps.txt`, 243 bytes                                                                                                                                                      |
-| 2  | Snippet `agent-full-status-update` written (the full status-update prompt), mode 600                                                                                                                              | `~/.local/share/snippets/agent-full-status-update.txt`, 650 bytes                                                                                                                                                 |
-| 3  | Both snippets moved into the repo at `platforms/nixos/desktop/snippets/*.txt`                                                                                                                                     | committed by the daemon in `8ca99ace9`                                                                                                                                                                            |
-| 4  | `home.file` wiring in `platforms/nixos/desktop/quickshell.nix` (`config` block, after `programs.dms-paste.enable`): every `.txt` in that directory becomes a store symlink under `.local/share/snippets/`         | `nix-instantiate --parse` OK, `nix fmt -- <file>` applied, eval lists both entries pointing at `/nix/store/a2kf6dgs…/platforms/nixos/desktop/snippets/*.txt`                                                      |
-| 5  | Paste-on-select path read and confirmed in the plugin source: Enter runs `printf '%s' "$1" \| setsid dms cl copy; sleep 0.3; dms cl send-paste` via `Quickshell.execDetached`; Shift+Enter is copy-only by design | `plugins/snippets/SnippetsLauncher.qml:220-257`                                                                                                                                                                   |
-| 6  | Deployed plugin matches source                                                                                                                                                                                    | `cmp` SAME on `plugin.json`, `SnippetsLauncher.qml`, `SnippetsLogic.js`, `SnippetsSettings.qml`; dms-paste HEAD `e8928d2` == SystemNix `flake.lock` rev `e8928d21`                                                |
-| 7  | Plugin is enabled at runtime                                                                                                                                                                                      | `dms ipc call plugins list` → `paste-snippets [loaded]`; `plugin_settings.json` → `enabled: true`, `snippetsDir: ~/.local/share/snippets`                                                                         |
-| 8  | Clipboard leg proven live                                                                                                                                                                                         | `dms cl copy` rc 0; `dms cl paste` returned the probe text; `dms cl history` listed it as ID 381                                                                                                                  |
-| 9  | Keystroke leg proven to dispatch                                                                                                                                                                                  | `dms cl send-paste` rc 0 with `WAYLAND_DISPLAY=wayland-1` (same env as the DMS process, read from `/proc/10801/environ`); outside the session it fails `wayland connect … /run/user/1000/wayland-0: no such file` |
-| 10 | No paste errors in the DMS journal                                                                                                                                                                                | `journalctl --user -u dms --since "14 days ago"` grep for `snippet                                                                                                                                                |
+| # | Item | Evidence |
+| - | ---- | -------- |
+| 1 | Snippet `agent-execute-steps` written (READ / UNDERSTAND / RESEARCH / REFLECT loop), mode 600 | `~/.local/share/snippets/agent-execute-steps.txt`, 243 bytes |
+| 2 | Snippet `agent-full-status-update` written (the full status-update prompt), mode 600 | `~/.local/share/snippets/agent-full-status-update.txt`, 650 bytes |
+| 3 | Both snippets moved into the repo at `platforms/nixos/desktop/snippets/*.txt` | committed by the daemon in `8ca99ace9` |
+| 4 | `home.file` wiring in `platforms/nixos/desktop/quickshell.nix` (`config` block, after `programs.dms-paste.enable`): every `.txt` in that directory becomes a store symlink under `.local/share/snippets/` | `nix-instantiate --parse` OK, `nix fmt -- <file>` applied, eval lists both entries pointing at `/nix/store/a2kf6dgs…/platforms/nixos/desktop/snippets/*.txt` |
+| 5 | Paste-on-select path read and confirmed in the plugin source: Enter runs `printf '%s' "$1" \| setsid dms cl copy; sleep 0.3; dms cl send-paste` via `Quickshell.execDetached`; Shift+Enter is copy-only by design | `plugins/snippets/SnippetsLauncher.qml:220-257` |
+| 6 | Deployed plugin matches source | `cmp` SAME on `plugin.json`, `SnippetsLauncher.qml`, `SnippetsLogic.js`, `SnippetsSettings.qml`; dms-paste HEAD `e8928d2` == SystemNix `flake.lock` rev `e8928d21` |
+| 7 | Plugin is enabled at runtime | `dms ipc call plugins list` → `paste-snippets [loaded]`; `plugin_settings.json` → `enabled: true`, `snippetsDir: ~/.local/share/snippets` |
+| 8 | Clipboard leg proven live | `dms cl copy` rc 0; `dms cl paste` returned the probe text; `dms cl history` listed it as ID 381 |
+| 9 | Keystroke leg proven to dispatch | `dms cl send-paste` rc 0 with `WAYLAND_DISPLAY=wayland-1` (same env as the DMS process, read from `/proc/10801/environ`); outside the session it fails `wayland connect … /run/user/1000/wayland-0: no such file` |
+| 10 | No paste errors in the DMS journal | `journalctl --user -u dms --since "14 days ago"` grep for `snippet|send-paste|virtual-keyboard`: only `Plugin loaded: paste-snippets` lines |
 
 ## b) Partially done
 
-| # | Item                            | What is missing                                                                                                                                                                                                               |
-| - | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 | NixOS-managed snippets          | In tree and eval-green, **not deployed**. Until the next `nix run .#deploy` the manual copies in `~/.local/share/snippets/` serve the picker; activation will replace them with store symlinks (HM backs up the plain files). |
-| 2 | "Selecting a snippet pastes it" | Copy leg and keystroke dispatch proven; the keystroke landing in the focused window is not observable from an agent shell. Needs one manual Enter on a snippet in a text field.                                               |
+| # | Item | What is missing |
+| - | ---- | --------------- |
+| 1 | NixOS-managed snippets | In tree and eval-green, **not deployed**. Until the next `nix run .#deploy` the manual copies in `~/.local/share/snippets/` serve the picker; activation will replace them with store symlinks (HM backs up the plain files). |
+| 2 | "Selecting a snippet pastes it" | Copy leg and keystroke dispatch proven; the keystroke landing in the focused window is not observable from an agent shell. Needs one manual Enter on a snippet in a text field. |
 
 ## c) Not started
 
-| # | Item                                                                                                        | Why                                                                                                             |
-| - | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 1 | Deploy of the `quickshell.nix` change                                                                       | Not requested; deploy gates on this box refuse for 60 min after a guard trip and parallel sessions were active. |
-| 2 | Migrating the two pre-existing manual snippets (`git-undo-commit.txt`, `nix-flake-check.txt`) into the repo | Out of the request's scope ("add these two"); they stay runtime-managed.                                        |
-| 3 | `nix flake check` / negative tests                                                                          | Not run; the change is one `home.file` attrmap, covered by the targeted eval.                                   |
-| 4 | CHANGELOG entry for the managed-snippets wiring                                                             | Not written (change is not deployed).                                                                           |
-| 5 | `docs/agents/desktop.md` update (snippets dir now has a Nix-managed subset)                                 | Not written.                                                                                                    |
+| # | Item | Why |
+| - | ---- | --- |
+| 1 | Deploy of the `quickshell.nix` change | Not requested; deploy gates on this box refuse for 60 min after a guard trip and parallel sessions were active. |
+| 2 | Migrating the two pre-existing manual snippets (`git-undo-commit.txt`, `nix-flake-check.txt`) into the repo | Out of the request's scope ("add these two"); they stay runtime-managed. |
+| 3 | `nix flake check` / negative tests | Not run; the change is one `home.file` attrmap, covered by the targeted eval. |
+| 4 | CHANGELOG entry for the managed-snippets wiring | Not written (change is not deployed). |
+| 5 | `docs/agents/desktop.md` update (snippets dir now has a Nix-managed subset) | Not written. |
 
 ## d) Totally fucked up
 
@@ -79,17 +79,17 @@ session; the text is a harmless marker.
 Honest list for this session's scope; there are not 50 real items here, and padding the list
 would be ROADMAP noise.
 
-| # | Task                                                                                                                                                                         | Size | Gate           |
-| - | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | -------------- |
-| 1 | Deploy (`nix run .#deploy`) so the two snippets become store symlinks; verify with `readlink ~/.local/share/snippets/agent-execute-steps.txt` and that `:s` still lists them | S    | next deploy    |
-| 2 | Manually press Enter on a snippet in a text field and confirm the paste lands                                                                                                | S    | owner, 30 s    |
-| 3 | Add "managed snippets: no secrets, delete returns on next activation" to `docs/agents/desktop.md` § Clipboard + Snippets                                                     | S    | none           |
-| 4 | Commit the `quickshell.nix` edit with a proper message once the daemon sweeps it (check `git show --stat HEAD` first)                                                        | S    | none           |
-| 5 | Decide whether `git-undo-commit` and `nix-flake-check` migrate into the repo too (full Nix management of the dir)                                                            | S    | owner          |
-| 6 | CHANGELOG entry after the deploy                                                                                                                                             | S    | deploy         |
-| 7 | dms-paste: replace `sleep 0.3` with a focus-conditional wait before `send-paste`                                                                                             | M    | dms-paste repo |
-| 8 | dms-paste: show the "Pasted" toast only after `send-paste` exits 0, an error toast otherwise                                                                                 | S    | dms-paste repo |
-| 9 | dms-paste: mark store-backed (managed) rows in the picker/settings so a delete is visibly futile                                                                             | M    | dms-paste repo |
+| # | Task | Size | Gate |
+| - | ---- | ---- | ---- |
+| 1 | Deploy (`nix run .#deploy`) so the two snippets become store symlinks; verify with `readlink ~/.local/share/snippets/agent-execute-steps.txt` and that `:s` still lists them | S | next deploy |
+| 2 | Manually press Enter on a snippet in a text field and confirm the paste lands | S | owner, 30 s |
+| 3 | Add "managed snippets: no secrets, delete returns on next activation" to `docs/agents/desktop.md` § Clipboard + Snippets | S | none |
+| 4 | Commit the `quickshell.nix` edit with a proper message once the daemon sweeps it (check `git show --stat HEAD` first) | S | none |
+| 5 | Decide whether `git-undo-commit` and `nix-flake-check` migrate into the repo too (full Nix management of the dir) | S | owner |
+| 6 | CHANGELOG entry after the deploy | S | deploy |
+| 7 | dms-paste: replace `sleep 0.3` with a focus-conditional wait before `send-paste` | M | dms-paste repo |
+| 8 | dms-paste: show the "Pasted" toast only after `send-paste` exits 0, an error toast otherwise | S | dms-paste repo |
+| 9 | dms-paste: mark store-backed (managed) rows in the picker/settings so a delete is visibly futile | M | dms-paste repo |
 
 **Harvest note:** rows 3, 7, 8 and 9 are deliberately NOT harvested into `TODO_LIST.md` in this
 session: the user asked for a report and then to wait, and the queue's intake rules (at most 3

@@ -38,17 +38,17 @@ it, and hand you the two owner steps with the exact command.
 
 ## a) Fully done
 
-| # | Item                                                                                                                                                                                                                                                                                                                                                                                                         | Evidence                                                                                                               |
-| - | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
-| 1 | The DAV 403 is root-caused: pim-sync talks to the wrong host. The deployed unit carries `PIMSYNC_DAV_URL=https://pbx.artmann.tech` (the upstream module default, `nix/module.nix:147`). That vhost is the telephony app now ("WebPhone" title, `csrf_token` cookie) and answers every `PROPFIND` with `403 [rejection:csrf_invalid] invalid or missing CSRF token`, also with a deliberately wrong password. | `systemctl cat pim-sync.service`; `dav-headers.sh` at 20:36                                                            |
-| 2 | The right host answers the whole first hop of the discovery chain with the bot credential: `https://mail.artmann.tech`, `GET /.well-known/carddav` 307 to `/dav/card`, `PROPFIND /dav/card/` 207 naming the principal `/dav/pal/bot.pim-sync%40larsartmann.cloud/`, the home set `/dav/card/<user>/`, one addressbook "Stalwart Address Book" at `/dav/card/<user>/default/`                                 | `dav-probe.sh` with `BASE=https://mail.artmann.tech`, 20:40                                                            |
-| 3 | The 2026-12-03 17:59 diagnosis ("Stalwart refuses the DAV root to a non-admin account, upstream needs a principal-path fallback") is disproved: the request never reached Stalwart.                                                                                                                                                                                                                          | same probes                                                                                                            |
-| 4 | The Google `invalid_grant` is dated to the minute: last `people api 400` at 2026-12-06 06:23:36, first `invalid_grant` at 06:30:22; the four access tokens carry `expiry` 2026-11-29T07:24:22 to 07:28:38, so the grants were made 06:24 to 06:28 on 11-29. Seven days later is 06:24 to 06:28 on 12-06.                                                                                                     | journal lines 20466 to 20497; `token-census.sh`                                                                        |
-| 5 | The dashboard's empty state is explained: "nothing observed yet" means no receipts AND no leg metrics (`internal/ui/health.go:57-63`). `PIMSYNC_METRICS` is unset because `services.pim-sync.metricsFile` is set nowhere (upstream default is empty = disabled). "No runs recorded" is by ruling: receipts record live runs only (owner ruling 2026-11-18).                                                  | `health.go`, `ui.go:214-223`, the module option                                                                        |
-| 6 | Upstream fix committed locally, `429367a` (27 files, +555 −92), described in §b.2.                                                                                                                                                                                                                                                                                                                           | `git show --stat HEAD`                                                                                                 |
-| 7 | Upstream gates at that commit: vet OK, test suite green, `golangci-lint` 0 issues.                                                                                                                                                                                                                                                                                                                           | `~/.cache/pim-sync-fix/upstream-gates.log`; buildflow run 03:54                                                        |
-| 8 | The lock already points at upstream `a686001` (another session's daemon commit `7b5b0b515`, 2026-12-06 21:51); the live units still run the `3584889` build, generation 1041.                                                                                                                                                                                                                                | `flake.lock`; `systemctl show -p ExecStart`                                                                            |
-| 9 | The OnFailure path is rate limited: `notify-failure@` sends one desktop toast per unit per hour and logs the rest. The "Discord alert every 5 minutes" of the 2026-12-03 report is not what this wiring does.                                                                                                                                                                                                | `platforms/nixos/system/scheduled-tasks.nix:289-309`; journal lines "desktop notification suppressed (rate limit 1/h)" |
+| # | Item | Evidence |
+|---|------|----------|
+| 1 | The DAV 403 is root-caused: pim-sync talks to the wrong host. The deployed unit carries `PIMSYNC_DAV_URL=https://pbx.artmann.tech` (the upstream module default, `nix/module.nix:147`). That vhost is the telephony app now ("WebPhone" title, `csrf_token` cookie) and answers every `PROPFIND` with `403 [rejection:csrf_invalid] invalid or missing CSRF token`, also with a deliberately wrong password. | `systemctl cat pim-sync.service`; `dav-headers.sh` at 20:36 |
+| 2 | The right host answers the whole first hop of the discovery chain with the bot credential: `https://mail.artmann.tech`, `GET /.well-known/carddav` 307 to `/dav/card`, `PROPFIND /dav/card/` 207 naming the principal `/dav/pal/bot.pim-sync%40larsartmann.cloud/`, the home set `/dav/card/<user>/`, one addressbook "Stalwart Address Book" at `/dav/card/<user>/default/` | `dav-probe.sh` with `BASE=https://mail.artmann.tech`, 20:40 |
+| 3 | The 2026-12-03 17:59 diagnosis ("Stalwart refuses the DAV root to a non-admin account, upstream needs a principal-path fallback") is disproved: the request never reached Stalwart. | same probes |
+| 4 | The Google `invalid_grant` is dated to the minute: last `people api 400` at 2026-12-06 06:23:36, first `invalid_grant` at 06:30:22; the four access tokens carry `expiry` 2026-11-29T07:24:22 to 07:28:38, so the grants were made 06:24 to 06:28 on 11-29. Seven days later is 06:24 to 06:28 on 12-06. | journal lines 20466 to 20497; `token-census.sh` |
+| 5 | The dashboard's empty state is explained: "nothing observed yet" means no receipts AND no leg metrics (`internal/ui/health.go:57-63`). `PIMSYNC_METRICS` is unset because `services.pim-sync.metricsFile` is set nowhere (upstream default is empty = disabled). "No runs recorded" is by ruling: receipts record live runs only (owner ruling 2026-11-18). | `health.go`, `ui.go:214-223`, the module option |
+| 6 | Upstream fix committed locally, `429367a` (27 files, +555 −92), described in §b.2. | `git show --stat HEAD` |
+| 7 | Upstream gates at that commit: vet OK, test suite green, `golangci-lint` 0 issues. | `~/.cache/pim-sync-fix/upstream-gates.log`; buildflow run 03:54 |
+| 8 | The lock already points at upstream `a686001` (another session's daemon commit `7b5b0b515`, 2026-12-06 21:51); the live units still run the `3584889` build, generation 1041. | `flake.lock`; `systemctl show -p ExecStart` |
+| 9 | The OnFailure path is rate limited: `notify-failure@` sends one desktop toast per unit per hour and logs the rest. The "Discord alert every 5 minutes" of the 2026-12-03 report is not what this wiring does. | `platforms/nixos/system/scheduled-tasks.nix:289-309`; journal lines "desktop notification suppressed (rate limit 1/h)" |
 
 ## b) Partially done
 
@@ -157,13 +157,13 @@ it, and hand you the two owner steps with the exact command.
 
 ## Diagnosis as it stands (first-hand)
 
-| # | Symptom                                                        | Cause                                                                                                             | Evidence | Fix                                                                                                               | State                 |
-| - | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- | --------------------- |
-| 1 | `PROPFIND /dav/card/: status 403`                              | `PIMSYNC_DAV_URL` is `https://pbx.artmann.tech`, a telephony vhost; Stalwart lives at `https://mail.artmann.tech` | a.1, a.2 | set `davUrl` in SystemNix; upstream default fixed in `429367a`                                                    | designed, not written |
-| 2 | `oauth2: "invalid_grant" "Token has been expired or revoked."` | grants expired 7 x 24 h after consent: the OAuth app is in Testing status (inference, see §c.2)                   | a.4      | publish the app (console), re-consent four grants, re-seed the runtime copies                                     | owner gate            |
-| 3 | `people api 400: Request contains an invalid argument`         | unknown; request shape, not the grant                                                                             | b.3      | bisect with a live token; upstream now keeps Google's detail                                                      | blocked on #2         |
-| 4 | dashboard: "PIMSYNC_METRICS is unset", "nothing observed yet"  | `metricsFile` never set (plan step 3 deferred it to the live flip); receipts are live-only by ruling              | a.5      | wire `metricsFile` + a textfile copy for node_exporter now; with that, health reads "no receipts, legs reporting" | designed, not written |
-| 5 | a re-consent would change nothing                              | seed script fills only empty slots; runtime copies hold the dead tokens                                           | c.3      | explicit re-seed step + runbook                                                                                   | not started           |
+| # | Symptom | Cause | Evidence | Fix | State |
+|---|---------|-------|----------|-----|-------|
+| 1 | `PROPFIND /dav/card/: status 403` | `PIMSYNC_DAV_URL` is `https://pbx.artmann.tech`, a telephony vhost; Stalwart lives at `https://mail.artmann.tech` | a.1, a.2 | set `davUrl` in SystemNix; upstream default fixed in `429367a` | designed, not written |
+| 2 | `oauth2: "invalid_grant" "Token has been expired or revoked."` | grants expired 7 x 24 h after consent: the OAuth app is in Testing status (inference, see §c.2) | a.4 | publish the app (console), re-consent four grants, re-seed the runtime copies | owner gate |
+| 3 | `people api 400: Request contains an invalid argument` | unknown; request shape, not the grant | b.3 | bisect with a live token; upstream now keeps Google's detail | blocked on #2 |
+| 4 | dashboard: "PIMSYNC_METRICS is unset", "nothing observed yet" | `metricsFile` never set (plan step 3 deferred it to the live flip); receipts are live-only by ruling | a.5 | wire `metricsFile` + a textfile copy for node_exporter now; with that, health reads "no receipts, legs reporting" | designed, not written |
+| 5 | a re-consent would change nothing | seed script fills only empty slots; runtime copies hold the dead tokens | c.3 | explicit re-seed step + runbook | not started |
 
 ## e) WHAT WE SHOULD IMPROVE
 
@@ -221,7 +221,7 @@ it, and hand you the two owner steps with the exact command.
    High, S, Documentation.
 10. **f.11 Annotate the 2026-12-03 17:59 report**: its 403 inference and its "Discord every 5
     minutes" line are wrong. Medium, S, Documentation. Existing library row "Docs-health freshness
-    - annotate pass over pim-sync/crm/paperless service docs".
+    + annotate pass over pim-sync/crm/paperless service docs".
 11. **f.12 Push `429367a` upstream and re-float the lock** (`nix flake update pim-sync`, then the
     vendorHash check), after your ruling. High, S, Feature.
 12. **f.13 AGENTS.md lesson** for e.1 and e.3. Medium, S, Documentation.
@@ -242,11 +242,11 @@ it, and hand you the two owner steps with the exact command.
     Medium, M, Quality. Existing library row.
 21. **f.22 Record the OAuth publishing status as a dated fact** in the runbook once you confirm it.
     Low, S, Documentation.
-22. **f.23 Revoke the three wrong-account grants of the first consent run** (read-only, still
+23. **f.23 Revoke the three wrong-account grants of the first consent run** (read-only, still
     listed in the 2026-11-29 10:16 report). Low, S, Security. Owner console; no agent step.
-23. **f.24 A README addendum row** for this report in `docs/status/README.md`. Low, S,
+24. **f.24 A README addendum row** for this report in `docs/status/README.md`. Low, S,
     Documentation.
-24. **f.25 Decide the fate of `~/.cache/pim-sync-fix/`** (probe scripts worth keeping as a
+25. **f.25 Decide the fate of `~/.cache/pim-sync-fix/`** (probe scripts worth keeping as a
     runbook recipe; a 7 MB Stalwart source tree to trash). Low, S, Cleanup.
 
 Report self-consistency check: no item in §f is listed as done in §a. f.12, f.15 and f.16 concern
