@@ -33,8 +33,8 @@ let
   src = fetchFromGitHub {
     owner = "LarsArtmann";
     repo = "ciview";
-    rev = "83270eb0b20e1cffb2c5bb5abeb7792d33aabc4a";
-    hash = "sha256-Ykykho4qz8+/jsSl6Ayk1VRPdQuXOhYpIlGnii9IzZU=";
+    rev = "aefdd353122cb2b527347d3f1477330c69c42736";
+    hash = "sha256-0CPnVDw2CrOrc2qXtH1D2KEqhOKObVufXTuve+l4cXo=";
     name = "ciview-${version}-src";
   };
   pnpm = pnpm_10;
