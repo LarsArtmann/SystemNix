@@ -1,6 +1,6 @@
 # stargazer-log (the GitHub stars log of the fleet's public repositories)
 
-**In tree since 2026-12-30: enabled on evo-x2 behind `stargazer-log.<domain>`, with a liveness check, a census check and a dashboard tile. NOT live at authoring (deploy pending). The census check is KNOWN-RED by design until the owner sets the GitHub token (it pages nobody until then): [The token](#the-token-owner-step).** `stargazer-log` (github:LarsArtmann/stargazer-log, public) is a small dashboard that answers one question about the `LarsArtmann` account: who starred what, and when. It sweeps the GitHub API once, keeps the census, and renders the newest star events in one feed, the per-repository rollup beside GitHub's own counts, and the totals. SystemNix adds three things to the repository's own tool: the unit, the token, and the vHost.
+**In tree since 2026-12-30, live on evo-x2 since 2026-12-31 (the unit's first start 06:56 CET; generation 1104 of 09:33, the tree at `0474a4b52`, anchored): behind `stargazer-log.<domain>`, with a liveness check, a census check and a dashboard tile ([what is live](#live-on-evo-x2-read-2026-12-31)). The census check is KNOWN-RED by design until the owner sets the GitHub token (it pages nobody until then): [The token](#the-token-owner-step).** `stargazer-log` (github:LarsArtmann/stargazer-log, public) is a small dashboard that answers one question about the `LarsArtmann` account: who starred what, and when. It sweeps the GitHub API once, keeps the census, and renders the newest star events in one feed, the per-repository rollup beside GitHub's own counts, and the totals. SystemNix adds three things to the repository's own tool: the unit, the token, and the vHost.
 
 ## How it works
 
@@ -59,6 +59,24 @@ curl -fsS http://127.0.0.1:8131/api/stars | jq '{owner, repoCount, starCount, fe
 
 A rotation is the same steps without the last one. A token that was revoked reads like a missing one: the census check red, `401` in the journal, the page with its banner.
 
+## Live on evo-x2 (read 2026-12-31)
+
+The unit's first start was 2026-12-31 06:56 CET, carried by another session's deploy (the service's commits were in the tree since the evening before). Generation 1104 (switched 09:33, the tree at `0474a4b52`, boot entry anchored) is the first generation with the final shape: the known-red census check and the launcher's wording. The live unit's command line equals the one the tree builds (read at 13:10: the launcher and the package, by store path).
+
+| Read on 2026-12-31 (13:10) | Value                                                                                                                                                                                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| unit                       | active since 08:01:33 (one restart by a switch at 08:01: a 5 s drain, a clean stop), no crash restarts                                                                                                                                                                                 |
+| watchdog                   | pinged every 15 s (the stamp was 13 s old at the read, under a 30 s `WatchdogSec`)                                                                                                                                                                                                    |
+| memory                     | 19 MB resident, 34 MB at its peak, under the 256M cap                                                                                                                                                                                                                                 |
+| loopback                   | `/healthz`, `/readyz`, `/startupz`, `/version`, `/api/status` and `/health` 200; the page 200 with its banner; a missing path 404                                                                                                                                                     |
+| census                     | `/api/stars` 503 to the Gatus probe (76 probes in 6.3 hours, one per 5 minutes): the anonymous sweep fails, which is the known-red state                                                                                                                                              |
+| the door                   | `https://stargazer-log.<domain>` 200 from the LAN through Caddy with HSTS and nosniff; the post-deploy battery's auth-gateway leg reads `stargazer-log.home.lan → 200`                                                                                                                                                 |
+| the name                   | resolves to the host's LAN address                                                                                                                                                                                                                                                     |
+| the tile                   | group Development in the rendered `services.json`, its mark in the icon pack                                                                                                                                                                                                            |
+| Gatus                      | the census check in the live configuration under its KNOWN-RED name, with the tag `known-red` and no Discord alert; the gatus journal holds no alert for either check                                                                                                                                                  |
+
+The checks of the tree at `0474a4b52` (a clean worktree): `stargazer-log`, `stargazer-log-bin`, `stargazer-log-vm`, `features-drift` and `registry-matrix-drift` green.
+
 ## Ops
 
 ```bash
@@ -87,6 +105,7 @@ systemctl show -p LoadCredential -p WatchdogUSec -p MemoryMax -p DynamicUser sta
 - **The census check red while liveness is green**: that pair is the design. Liveness says the process answers; the census says GitHub answered. Read the journal for the sweep's own error before touching the unit.
 - **`GET /` answers 500 after 30 seconds, or an empty reply**: a sweep is hanging (a rate-limited IP waits for the window to reset, bounded by the app's three-minute budget) and the server's write timeout ends the response first. `/healthz` stays green throughout. The sweep sits on the request path of the page and the census API (the service's mutex is held while it runs), so a hanging GitHub slows exactly those two paths. Restart the unit to drop a stuck sweep; the rate limit lifts on its own.
 - **A sweep that outlasts 30 seconds behind a valid token** (a large fleet, a cold cache) would meet the same write timeout on the page: an upstream question (the server's write timeout against a sweep on the request path), queued against the repository ([docs/todo/upstream.md](../todo/upstream.md)).
+- **`GET /health` every second and a half in the journal**: an open page of the health hub, which fetches every remote fresh on each of its own reads (its design, [health-dashboard](health-dashboard.md)). Nothing to fix on this side: the render takes about a hundred microseconds and never touches the sweep (12,350 reads in 6.3 hours on the first day).
 - **`status=500` in the access log for `/api/stars` during a deploy**: the unit restarted and the first request swept; it answers 200 on the next request once the census is in memory.
 - **A broken upstream tip** (owner-pin doctrine: the input is never pinned): fix it in the repository, push, and re-float.
 - **The launcher's shapes are a guard, not a validator**: any `github_pat_…`, `ghp_…` or `gho_…` value is handed to GitHub as it is; GitHub says whether it is valid (401).
