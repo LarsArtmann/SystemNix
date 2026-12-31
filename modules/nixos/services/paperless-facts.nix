@@ -356,6 +356,16 @@
               inherit (cfg) port;
               subdomain = "paperless-facts";
               vHost.layer = "protected";
+              # The service is an API: its repository lists a browser UI as a
+              # non-goal and `/` answers its 404 by design (ROADMAP.md,
+              # "Non-goals"; smoke scripts pin it). The dashboard tile's href
+              # is the root, so from the first day every click on "Paperless
+              # Facts" and every typed URL ended in "Page not found" (8
+              # browser visits and 29,502 tile probes between 2026-12-20 and
+              # 2026-12-31), while both checks were green: they probe the
+              # loopback port and never the door. The edge sends the root to
+              # the one page a person can read: the census as text.
+              vHost.rootRedirect = "/api/census?format=text";
               checks = [
                 {
                   name = "Paperless Facts health";
@@ -394,6 +404,32 @@
                     "[BODY] == pat(*\"documents\"*)"
                   ];
                   alert = "Paperless Facts cannot open its ledger: /api/review no longer answers the document list. Check: journalctl -u paperless-facts-sync -n 50 (the hourly snapshot + sweep), then ls /var/lib/paperless-facts.";
+                }
+                {
+                  # The door a person uses, through the vHost: the root's
+                  # redirect, the edge, and the census route to its text. The
+                  # two checks above probe the loopback port alone, so a door
+                  # that ends in a 404 (2026-12-20 to 2026-12-31) or an edge
+                  # that serves an older configuration (2026-12-19, sixteen
+                  # hours) read green everywhere. Gatus follows the 302, so
+                  # the conditions name what the door ends in, never the
+                  # redirect. No response-time bound: the census counts the
+                  # whole ledger on the first read after a sweep (up to 21 s
+                  # for the sibling route under IO pressure), and slowness is
+                  # that check's leg, not this one's; the client timeout is
+                  # the only ceiling.
+                  name = "Paperless Facts page";
+                  group = "Finance";
+                  url = "https://paperless-facts.${config.networking.domain}/";
+                  interval = "5m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*Documents:*)"
+                  ];
+                  client = {
+                    timeout = "30s";
+                  };
+                  alert = "Paperless Facts door closed: https://paperless-facts.home.lan/ no longer ends in the text census (its 404 again, or the edge or the census route is down). Check: the vHost root redirect in modules/nixos/services/paperless-facts.nix, journalctl -u caddy -n 50, journalctl -u paperless-facts -n 50.";
                 }
               ];
               homepage = {
