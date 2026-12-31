@@ -446,7 +446,7 @@ fi
 # toplevel eval, so the pristine copy must eval green. Also pulled in by
 # CASES=memory / CASES=inputpin so the audit's group never runs without
 # its control.
-if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]] || [[ ",$FILTER," == *,authlayer,* ]] || [[ ",$FILTER," == *,mediaatlasoidc,* ]]; then
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]] || [[ ",$FILTER," == *,authlayer,* ]] || [[ ",$FILTER," == *,mediaatlasoidc,* ]] || [[ ",$FILTER," == *,rootredirect,* ]]; then
   dir=$(make_copy "pristine-toplevel-eval")
   out=$(eval_toplevel "$dir") || status=$? || true
   status=${status:-0}
@@ -934,6 +934,24 @@ eval_case tcpcheck connected-stripped fail 'tcp:// checks must carry explicit' \
 # behind `protected`; the eval must name the assertion.
 eval_case authlayer native-oidc-reprotected fail 'register a native OIDC client \(oidc\) behind vHost.layer = "protected"' \
   'sed:modules/nixos/services/immich.nix:s|^            vHost.layer = "plain";$|            vHost.layer = "protected";|'
+
+# ── integration root redirect: a page the entry's own vHost serves
+# (integration.nix, 2026-12-31) ──
+# vHost.rootRedirect sends a vHost's root to a page on the same host (an
+# API-only backend has no page at /). The registry refuses a target anywhere
+# else — another host would turn every root into an open redirector — the
+# slash alone (a loop), a token-breaking character, a static root and layer
+# "none" (no vHost answers it). Each leg puts one refused form on the live
+# paperless-facts entry; the eval must name the assertion. The layer-"none"
+# leg is the isolated one: no other registry assertion reads that pair.
+eval_case rootredirect off-origin fail 'vHost.rootRedirect must be a same-origin path' \
+  'sed:modules/nixos/services/paperless-facts.nix:s|^              vHost.rootRedirect = "/api/census?format=text";$|              vHost.rootRedirect = "https://elsewhere.invalid/census";|'
+eval_case rootredirect slash-alone fail 'vHost.rootRedirect must be a same-origin path' \
+  'sed:modules/nixos/services/paperless-facts.nix:s|^              vHost.rootRedirect = "/api/census?format=text";$|              vHost.rootRedirect = "/";|'
+eval_case rootredirect token-break fail 'vHost.rootRedirect must be a same-origin path' \
+  'sed:modules/nixos/services/paperless-facts.nix:s|^              vHost.rootRedirect = "/api/census?format=text";$|              vHost.rootRedirect = "/api/census?format=text x";|'
+eval_case rootredirect on-layer-none fail 'vHost.rootRedirect must be a same-origin path' \
+  'sed:modules/nixos/services/paperless-facts.nix:s|^              vHost.layer = "protected";$|              vHost.layer = "none";|'
 
 # ── hot-user-caches ⇄ disko cross-guard (2026-10-27 plan S20) ──
 # A cache entry whose subvol is missing from the disko geometry would mount
