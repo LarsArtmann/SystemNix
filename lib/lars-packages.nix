@@ -85,7 +85,7 @@ lib.filterAttrs (_: v: v != null) {
   # /var/log/systemnix-deploys/2026-12-13_04-21-06.log with scripts/fod-hash-diff.sh.
   buildflow =
     flakePkgShim inputs.buildflow "default"
-      "sha256-xRra4AvQ/E4E6SZVHr7crpjPZV7mdTTaIFJEwzwxUCU=";
+      "sha256-ShiEST6hGyjy+vayE3De5sHb8mvBHjNF0jxa0aok2so=";
   # The birthday-driven networking CLI (`bn`), and `bn web`, which
   # modules/nixos/services/business-networking.nix serves on loopback behind
   # the protected bn.<domain> vHost (runbook docs/services/business-networking.md).
@@ -180,10 +180,10 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-YZI574bvkhOLS+iPEITqKCy1TxdapmQI4lF5Ki+DgBE=";
+      "sha256-Fi7mnIj2o+xogbAhpStpemWbHWucJebYyD8XONlX9TQ=";
   library-policy =
     flakePkgShim inputs.library-policy "default"
-      "sha256-14kA6j415Xrp8DwtQs0tbtkNCpapLZ1i2mlG7xCjaEo=";
+      "sha256-t0QEFq2HEwC0v/U2OtiJD2Hi+zYLVR/SQEXJqeJmVGo=";
   # The sales-lead engine CLI (ingest, enrich, review, sync, serve;
   # github:LarsArtmann/lead-engine), the binary lead-engine.service also runs.
   lead-engine = flakePkg inputs.lead-engine;
