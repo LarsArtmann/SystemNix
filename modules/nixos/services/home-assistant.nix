@@ -188,6 +188,226 @@ _: {
       # alone, and a host without services.grimmory gets no integration.
       grimmoryEnabled = options ? services.grimmory && (config.services.grimmory.enable or false);
       grimmoryUrl = "http://127.0.0.1:${toString ports.grimmory}";
+      grimmoryAdminPasswordPath = lib.attrByPath [
+        "sops"
+        "secrets"
+        "grimmory_admin_password"
+        "path"
+      ] null config;
+      grimmoryEntryEnabled = grimmoryEnabled && grimmoryAdminPasswordPath != null;
+      grimmoryAdminUsername = "lars";
+      grimmoryEntryTitle = "Grimmory";
+      # Seed the Grimmory integration's config entry into Home Assistant's
+      # config-entry store, before Home Assistant reads it. The integration
+      # has no YAML configuration and its config flow sends an OIDC user
+      # through Pocket ID; the local admin account of the sops secret is the
+      # one credential the deployment can use without a person at the
+      # browser. Existing entries are left alone (Home Assistant rotates
+      # their refresh tokens); a Grimmory that does not answer leaves the
+      # store untouched so Home Assistant still starts.
+      grimmoryEntryScript = pkgs.writeText "home-assistant-grimmory-entry.py" ''
+        """Seed the Grimmory integration's config entry into Home Assistant's store.
+
+        Usage: python home-assistant-grimmory-entry.py <config dir> --host <url>
+                 --username <name> --password-file <file> --title <name> [--wait <seconds>]
+
+        Reads Home Assistant's config-entry store, and when no grimmory entry
+        exists yet, logs in to Grimmory's API with the local admin account
+        (the sops secret) and adds the entry the integration's config flow
+        would create: host, username, access and refresh token, all libraries
+        (library_id null) and Grimmory as the progress source, version 2.
+        An existing entry is left untouched; a Grimmory that does not answer
+        leaves the store untouched and exits 0 so Home Assistant starts
+        without it. A store Home Assistant cannot read fails the step (exit 1)
+        and changes nothing. Nothing prints the password or a token.
+        """
+
+        import argparse
+        import json
+        import os
+        import secrets
+        import sys
+        import time
+        import urllib.error
+        import urllib.request
+        from datetime import datetime, timezone
+        from pathlib import Path
+
+        STORE_KEY = "core.config_entries"
+        DOMAIN = "grimmory"
+        ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+        def note(message):
+            print(f"home-assistant-grimmory: {message}", flush=True)
+
+
+        def ulid():
+            """A config entry id in Home Assistant's ULID form."""
+            value = (int(time.time() * 1000) << 80) | secrets.randbits(80)
+            return "".join(ALPHABET[(value >> (5 * (25 - index))) & 31] for index in range(26))
+
+
+        def read_store(store):
+            if not store.exists():
+                return {"version": 1, "minor_version": 5, "key": STORE_KEY, "data": {"entries": []}}
+            try:
+                document = json.loads(store.read_text())
+                assert document["key"] == STORE_KEY
+                assert isinstance(document["data"]["entries"], list)
+            except (ValueError, KeyError, TypeError, AssertionError) as error:
+                print(
+                    f"home-assistant-grimmory: {store} is not a config-entry store Home Assistant can read ({error!r}); nothing was changed",
+                    file=sys.stderr,
+                )
+                return None
+            return document
+
+
+        def find_entry(document, host):
+            for entry in document["data"]["entries"]:
+                if entry.get("domain") != DOMAIN:
+                    continue
+                if entry.get("unique_id") == host or (entry.get("data") or {}).get("host") == host:
+                    return entry
+            return None
+
+
+        def login(host, username, password, wait):
+            url = host.rstrip("/") + "/api/v1/auth/login"
+            payload = json.dumps({"username": username, "password": password}).encode()
+            deadline = time.monotonic() + max(0.0, wait)
+            last = None
+            while True:
+                try:
+                    request = urllib.request.Request(
+                        url,
+                        data=payload,
+                        headers={"Content-Type": "application/json"},
+                        method="POST",
+                    )
+                    with urllib.request.urlopen(request, timeout=5) as response:
+                        body = json.loads(response.read())
+                    token = body.get("accessToken")
+                    refresh = body.get("refreshToken")
+                    if not isinstance(token, str) or not token or not isinstance(refresh, str) or not refresh:
+                        raise ValueError("the login answer carries no token pair")
+                    return token, refresh
+                except urllib.error.HTTPError as error:
+                    if error.code in (400, 401, 403):
+                        print(
+                            f"home-assistant-grimmory: Grimmory refused the admin login at {url} (HTTP {error.code}); the config entry was not seeded",
+                            file=sys.stderr,
+                        )
+                        return None
+                    last = f"HTTP {error.code}"
+                except (urllib.error.URLError, OSError, ValueError) as error:
+                    last = error
+                if time.monotonic() >= deadline:
+                    break
+                time.sleep(2)
+            print(
+                f"home-assistant-grimmory: Grimmory at {url} did not answer ({last}); the config entry was not seeded and Home Assistant starts without it",
+                file=sys.stderr,
+            )
+            return None
+
+
+        def add_entry(document, host, username, token, refresh, title):
+            now = datetime.now(timezone.utc).isoformat()
+            document["data"]["entries"].append(
+                {
+                    "created_at": now,
+                    "data": {
+                        "host": host,
+                        "username": username,
+                        "token": token,
+                        "refresh_token": refresh,
+                        "library_id": None,
+                        "progress_source": "grimmory",
+                    },
+                    "disabled_by": None,
+                    "discovery_keys": {},
+                    "domain": DOMAIN,
+                    "entry_id": ulid(),
+                    "minor_version": 1,
+                    "modified_at": now,
+                    "options": {},
+                    "pref_disable_new_entities": False,
+                    "pref_disable_polling": False,
+                    "source": "user",
+                    "subentries": [],
+                    "title": title,
+                    "unique_id": host,
+                    "version": 2,
+                }
+            )
+
+
+        def main(argv):
+            parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+            parser.add_argument("config_dir")
+            parser.add_argument("--host", required=True)
+            parser.add_argument("--username", required=True)
+            parser.add_argument("--password-file", required=True)
+            parser.add_argument("--title", required=True)
+            parser.add_argument("--wait", type=float, default=60.0)
+            options = parser.parse_args(argv[1:])
+
+            config_dir = Path(options.config_dir)
+            store = config_dir / ".storage" / STORE_KEY
+            document = read_store(store)
+            if document is None:
+                return 1
+            if find_entry(document, options.host) is not None:
+                return 0
+            try:
+                password = Path(options.password_file).read_text().strip()
+            except OSError as error:
+                print(
+                    f"home-assistant-grimmory: the admin password file is not readable ({error!r}); the config entry was not seeded",
+                    file=sys.stderr,
+                )
+                return 0
+            if not password or password.startswith("PLACEHOLDER"):
+                print(
+                    "home-assistant-grimmory: the admin password is empty or a placeholder; the config entry was not seeded",
+                    file=sys.stderr,
+                )
+                return 0
+            tokens = login(options.host, options.username, password, options.wait)
+            if tokens is None:
+                return 0
+            add_entry(document, options.host, options.username, tokens[0], tokens[1], options.title)
+            storage = store.parent
+            storage.mkdir(parents=True, exist_ok=True)
+            temporary = store.with_name(store.name + ".tmp")
+            temporary.write_text(json.dumps(document, indent=2) + "\n")
+            os.chmod(temporary, 0o600)
+            owner = config_dir.stat()
+            if os.geteuid() == 0:
+                os.chown(temporary, owner.st_uid, owner.st_gid)
+            temporary.replace(store)
+            note("the Grimmory config entry was seeded from the local admin account")
+            return 0
+
+
+        if __name__ == "__main__":
+            sys.exit(main(sys.argv))
+      '';
+      grimmoryEntryStep = [
+        "${pkgs.python3}/bin/python"
+        "${grimmoryEntryScript}"
+        cfg.configDir
+        "--host"
+        grimmoryUrl
+        "--username"
+        grimmoryAdminUsername
+        "--password-file"
+        grimmoryAdminPasswordPath
+        "--title"
+        grimmoryEntryTitle
+      ];
 
       # Announcements (services.home-assistant.announcements): the Google
       # Cast speaker as a media player, speech from a local Piper server
@@ -3174,6 +3394,19 @@ _: {
         '';
       };
 
+      options.services.home-assistant.grimmoryEntryScript = lib.mkOption {
+        type = lib.types.package;
+        internal = true;
+        readOnly = true;
+        default = grimmoryEntryScript;
+        description = ''
+          The script that seeds the Grimmory integration's config entry into
+          Home Assistant's config-entry store from the sops admin account.
+          Internal: the selftest in flake/parts/checks/selftests.nix runs it
+          directly.
+        '';
+      };
+
       options.services.home-assistant.overviewScript = lib.mkOption {
         type = lib.types.package;
         internal = true;
@@ -3946,6 +4179,14 @@ _: {
                 "XIAOMI_BLE_LYWSD03MMC_INTERVAL=${toString cfg.xiaomiMonitor.pollIntervalSeconds}"
               ];
             }
+            (lib.mkIf grimmoryEntryEnabled {
+              # Root, before Home Assistant reads its config-entry store: seed
+              # the Grimmory integration's entry when it is missing. The
+              # television pairing step sets its own entry the same way.
+              ExecStartPre = lib.mkAfter [
+                "+${lib.concatStringsSep " " grimmoryEntryStep}"
+              ];
+            })
           ];
         };
 
