@@ -140,11 +140,15 @@
         };
       };
 
-      config = lib.mkIf cfg.enable {
+      config = lib.mkIf cfg.enable [
         # Service-integration registry entry: fans out to the Caddy vHost,
         # the Gatus checks and the dashboard tile. No `backup` block: the
-        # census is rebuilt by every sweep (see the header).
-        services.integration.${unit} = lib.optionalAttrs (options ? services.integration) {
+        # census is rebuilt by every sweep (see the header). The whole path
+        # sits in optionalAttrs (the registry's guard, the shape of every
+        # sibling module): on a host without the integration module nothing
+        # is defined, so no option is named.
+        (lib.optionalAttrs (options ? services.integration) {
+          services.integration.${unit} = {
           enable = true;
           inherit subdomain;
           # The bare unit name, the convention of the registry (`unitOf`
@@ -209,8 +213,9 @@
             checkUrl = "http://127.0.0.1:${toString cfg.port}/healthz";
           };
           monitored = true;
-        };
-
+          };
+        })
+        {
         systemd.services.${unit} = {
           description = "stargazer-log: the GitHub stars log of the fleet's public repositories";
           wantedBy = [ "multi-user.target" ];
@@ -247,6 +252,7 @@
             ioTier.service
           ];
         };
-      };
+        }
+      ];
     };
 }
