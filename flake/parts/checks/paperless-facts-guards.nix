@@ -8,7 +8,9 @@
 #     the registry port over the ledger of its own state dir; the sync unit
 #     takes the token the mint writes, resumes, and binds the roster; the
 #     mint stays active and keeps its runtime directory; the vHost is
-#     protected and the subdomain resolves locally.
+#     protected, the subdomain resolves locally, and the door a person
+#     uses opens: the vHost's root redirects to the text census, a Gatus
+#     check proves it through the vHost, and the tile leads there.
 #
 #   paperless-facts-cli: the locked package's binary names the three verbs
 #     and the flags the units pass.
@@ -36,6 +38,13 @@
           timer = host.systemd.timers."paperless-facts-sync".timerConfig;
           entry = host.services.integration.paperless-facts;
           localSubdomains = (import ../../../platforms/common/dns-local.nix).localSubdomains;
+          domain = host.networking.domain;
+          # The rendered site the running Caddy loads, and the tile the
+          # dashboard serves: the two surfaces a person meets.
+          site = host.services.caddy.virtualHosts."paperless-facts.${domain}".extraConfig;
+          doorUrl = "https://paperless-facts.${domain}/";
+          door = lib.findFirst (c: c.url == doorUrl) null entry.checks;
+          tile = lib.findFirst (t: t.name == "Paperless Facts") null host.services.papdashboard.extraTiles;
 
           stateDir = "/var/lib/paperless-facts";
           tokenFile = "/run/paperless-facts/token";
@@ -45,8 +54,13 @@
 
           pin =
             cond: msg:
+            # The message is a shell word whatever it holds: a bare
+            # `echo 'FAIL: ${msg}'` split on an apostrophe of the message
+            # ("the sync unit's state directory") and the builder died on a
+            # syntax error instead of the reason, on the one run that
+            # needed it.
             lib.optionalString (!cond) ''
-              echo 'FAIL: ${msg}' >&2
+              printf '%s\n' ${lib.escapeShellArg "FAIL: ${msg}"} >&2
               exit 1
             '';
           pins =
