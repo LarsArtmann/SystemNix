@@ -83,6 +83,7 @@ in
         broadwell.staticAddress.enable = true;
         broadwell.crush.enable = true;
         broadwell.forgejoRunner.enable = forgejoRunner;
+        broadwell.forgejoRunner.extraJobTools = lib.optional forgejoRunner inputs.self.packages.x86_64-linux.buildflow;
         broadwell.netbird.enable = netbird;
         broadwell.watchdog.enable = watchdog;
       }
