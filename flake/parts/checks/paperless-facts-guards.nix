@@ -113,7 +113,24 @@
               entry.vHost.layer == "protected"
             ) "the vHost must stay protected (the API has no sign-in of its own and shows the owner's invoices)"
             + pin (entry.homepage != null) "the registry entry lost its dashboard tile"
-            + pin (lib.elem "paperless-facts" localSubdomains) "paperless-facts is missing from the local subdomains: dnsblockd cannot resolve the vHost";
+            + pin (lib.elem "paperless-facts" localSubdomains) "paperless-facts is missing from the local subdomains: dnsblockd cannot resolve the vHost"
+            # The door (2026-12-31): the API has no page at / by upstream
+            # design, so the edge sends the root to the text census, and the
+            # tile, a typed URL and one Gatus check all go through it.
+            + pin (
+              entry.vHost.rootRedirect == "/api/census?format=text"
+            ) "the vHost root no longer redirects to the text census: the dashboard tile and a typed URL end in the 404 of the service"
+            + pin (
+              lib.hasInfix ''redir @rootRedirect "/api/census?format=text" 302'' site
+            ) "the rendered vHost carries no redirect of its root to the text census: the link of the tile is a dead end again"
+            + pin (
+              door != null
+              && builtins.elem "[STATUS] == 200" door.conditions
+              && builtins.elem "[BODY] == pat(*Documents:*)" door.conditions
+            ) "no Gatus check opens the door a person uses through the vHost (the root, 200, the census text): a closed door is seen by nobody"
+            + pin (
+              tile != null && (tile.href == "https://paperless-facts.${domain}" || lib.hasPrefix doorUrl tile.href)
+            ) "the dashboard tile no longer leads to the vHost of the service: it misses the root redirect";
         in
         pkgs.runCommand "paperless-facts-units" { inherit apiWait; } ''
           ${pins}
