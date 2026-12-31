@@ -45,6 +45,7 @@ const (
 	maxBodyBytes    = 8 << 10
 	shutdownBudget  = 5 * time.Second
 	heldLogInterval = 10 * time.Minute
+	maxMuteHours    = 72
 )
 
 // version is stamped by the Nix build (-X main.version).
@@ -122,6 +123,18 @@ type delivery struct {
 type reachability struct {
 	ok   atomic.Bool
 	note atomic.Value // the version, or the error with its time
+}
+
+// app carries what the HTTP routes need. deliverNow hands one action to
+// the delivery worker and waits for its verdict (the drill's path); the
+// page route only enqueues.
+type app struct {
+	cfg        serverConfig
+	pager      *Pager
+	webphone   *Webphone
+	reach      *reachability
+	enqueue    func(delivery) bool
+	deliverNow func(Action) error
 }
 
 func main() {
@@ -217,7 +230,62 @@ func run(cfg serverConfig) error {
 		}
 	}()
 
+	a := &app{
+		cfg:      cfg,
+		pager:    pager,
+		webphone: webphone,
+		reach:    &reach,
+		enqueue:  enqueue,
+		deliverNow: func(action Action) error {
+			done := make(chan error, 1)
+			if !enqueue(delivery{action: action, done: done}) {
+				return errors.New("shutting down")
+			}
+			return <-done
+		},
+	}
+
+	listener, err := net.Listen("tcp", cfg.listen)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.listen, err)
+	}
+	log.Printf("pager listening on %s version=%s (webphone %s, owner %s, armed=%v, ring-for %s, cooldown %s, remind %s, cap %d/h)",
+		cfg.listen, version, cfg.webphoneOrigin, cfg.owner, pager.Armed(), cfg.rules.RingFor, cfg.rules.Cooldown, cfg.rules.RemindEvery, cfg.rules.MaxRingsPerHour)
+	for _, incident := range pager.OpenIncidents() {
+		log.Printf("pager state=open incident=%q label=%s since=%s (carried over from the state file)", incident.Key, incident.Label, incident.FirstSeen.Format(time.RFC3339))
+	}
+	if !pager.Armed() {
+		log.Printf("pager state=unarmed reason=the webhook secret is missing, empty or a PLACEHOLDER — page-tier incidents are recorded and journaled, none rings")
+	}
+	srv := &http.Server{
+		Handler:           a.router(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.Serve(listener) }()
+
+	select {
+	case err := <-serveErr:
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("serve: %w", err)
+		}
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownBudget)
+	defer cancel()
+	_ = srv.Shutdown(shutdownCtx)
+	stop()
+	wg.Wait()
+	return pager.Persist(cfg.statePath)
+}
+
+// router builds the HTTP surface over one pager. It is a method so the
+// tests drive the real handlers over a stand-in webphone.
+func (a *app) router() http.Handler {
 	mux := http.NewServeMux()
+	pager := a.pager
 	mux.HandleFunc("POST /page/{label}", func(w http.ResponseWriter, r *http.Request) {
 		label := r.PathValue("label")
 		if !labelPattern.MatchString(label) {
@@ -241,9 +309,9 @@ func run(cfg serverConfig) error {
 		log.Printf("pager event=%s incident=%q label=%s open=%d armed=%v actions=%d", strings.ToLower(event.State), event.Key(), label, len(pager.OpenIncidents()), pager.Armed(), len(actions))
 		for _, action := range actions {
 			log.Printf("pager decision=%s call_id=%s incident=%q label=%s", action.Kind, action.CallID, event.Key(), label)
-			enqueue(delivery{action: action})
+			a.enqueue(delivery{action: action})
 		}
-		if err := pager.Persist(cfg.statePath); err != nil {
+		if err := pager.Persist(a.cfg.statePath); err != nil {
 			log.Printf("pager state=save-failed error=%v", err)
 		}
 		// Acknowledged the way the stack's ring hook answers the
@@ -265,13 +333,8 @@ func run(cfg serverConfig) error {
 		}
 		callID := fmt.Sprintf("drill-%d", time.Now().Unix())
 		incident := Incident{Key: "drill/" + label, Label: label}
-		done := make(chan error, 1)
-		if !enqueue(delivery{action: Action{Kind: ActionRing, Label: label, CallID: callID, Incident: incident}, done: done}) {
-			http.Error(w, "shutting down", http.StatusServiceUnavailable)
-			return
-		}
-		err := <-done
-		if err != nil {
+		ring := Action{Kind: ActionRing, Label: label, CallID: callID, Incident: incident}
+		if err := a.deliverNow(ring); err != nil {
 			log.Printf("pager decision=drill call_id=%s label=%s verdict=failed error=%v", callID, label, err)
 			writeJSON(w, http.StatusBadGateway, map[string]any{"drill": "failed", "call_id": callID, "error": err.Error()})
 			return
@@ -280,25 +343,21 @@ func run(cfg serverConfig) error {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"drill":            "delivered",
 			"call_id":          callID,
-			"ring_for_seconds": int(cfg.rules.RingFor.Seconds()),
+			"ring_for_seconds": int(a.cfg.rules.RingFor.Seconds()),
 			"note":             "webphone took the ring; only the phone ringing proves the rest of the lane",
 		})
 		// The drill rings like a page and is stood down the same way.
 		go func() {
-			select {
-			case <-time.After(cfg.rules.RingFor):
-			case <-ctx.Done():
-				return
-			}
-			enqueue(delivery{action: Action{Kind: ActionEnd, Label: label, CallID: callID, Incident: incident}})
+			time.Sleep(a.cfg.rules.RingFor)
+			a.enqueue(delivery{action: Action{Kind: ActionEnd, Label: label, CallID: callID, Incident: incident}})
 		}()
 	})
 	mux.HandleFunc("POST /mute", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Hours float64 `json:"hours"`
 		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes)).Decode(&body); err != nil || body.Hours < 0 || body.Hours > 72 {
-			http.Error(w, "body must be {\"hours\": N} with N between 0 and 72", http.StatusBadRequest)
+		if err := json.NewDecoder(io.LimitReader(r.Body, maxBodyBytes)).Decode(&body); err != nil || body.Hours < 0 || body.Hours > maxMuteHours {
+			http.Error(w, fmt.Sprintf("body must be {\"hours\": N} with N between 0 and %d", maxMuteHours), http.StatusBadRequest)
 			return
 		}
 		until := time.Time{}
@@ -306,63 +365,27 @@ func run(cfg serverConfig) error {
 			until = time.Now().UTC().Add(time.Duration(body.Hours * float64(time.Hour)))
 		}
 		pager.SetMutedUntil(until, time.Now().UTC())
-		if err := pager.Persist(cfg.statePath); err != nil {
+		if err := pager.Persist(a.cfg.statePath); err != nil {
 			log.Printf("pager state=save-failed error=%v", err)
 		}
 		log.Printf("pager decision=mute hours=%g until=%s", body.Hours, until.Format(time.RFC3339))
-		writeHealth(w, pager, webphone, cfg, &reach)
+		writeHealth(w, a)
 	})
 	mux.HandleFunc("DELETE /mute", func(w http.ResponseWriter, _ *http.Request) {
 		pager.SetMutedUntil(time.Time{}, time.Now().UTC())
-		if err := pager.Persist(cfg.statePath); err != nil {
+		if err := pager.Persist(a.cfg.statePath); err != nil {
 			log.Printf("pager state=save-failed error=%v", err)
 		}
 		log.Printf("pager decision=unmute")
-		writeHealth(w, pager, webphone, cfg, &reach)
+		writeHealth(w, a)
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeHealth(w, pager, webphone, cfg, &reach)
+		writeHealth(w, a)
 	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
-		writeHealth(w, pager, webphone, cfg, &reach)
+		writeHealth(w, a)
 	})
-
-	srv := &http.Server{
-		Addr:              cfg.listen,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      15 * time.Second,
-	}
-	serveErr := make(chan error, 1)
-	listener, err := net.Listen("tcp", cfg.listen)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", cfg.listen, err)
-	}
-	log.Printf("pager listening on %s version=%s (webphone %s, owner %s, armed=%v, ring-for %s, cooldown %s, remind %s, cap %d/h)",
-		cfg.listen, version, cfg.webphoneOrigin, cfg.owner, pager.Armed(), cfg.rules.RingFor, cfg.rules.Cooldown, cfg.rules.RemindEvery, cfg.rules.MaxRingsPerHour)
-	open := pager.OpenIncidents()
-	for _, incident := range open {
-		log.Printf("pager state=open incident=%q label=%s since=%s (carried over from the state file)", incident.Key, incident.Label, incident.FirstSeen.Format(time.RFC3339))
-	}
-	if !pager.Armed() {
-		log.Printf("pager state=unarmed reason=the webhook secret is missing, empty or a PLACEHOLDER — page-tier incidents are recorded and journaled, none rings")
-	}
-	go func() { serveErr <- srv.Serve(listener) }()
-
-	select {
-	case err := <-serveErr:
-		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			return fmt.Errorf("serve: %w", err)
-		}
-	case <-ctx.Done():
-	}
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownBudget)
-	defer cancel()
-	_ = srv.Shutdown(shutdownCtx)
-	stop()
-	wg.Wait()
-	return pager.Persist(cfg.statePath)
+	return mux
 }
 
 // deliver performs one action and records its verdict in the pager.
@@ -413,12 +436,12 @@ func probeReachable(ctx context.Context, webphone *Webphone, every time.Duration
 	}
 }
 
-func writeHealth(w http.ResponseWriter, pager *Pager, webphone *Webphone, cfg serverConfig, reach *reachability) {
-	health := pager.Health()
+func writeHealth(w http.ResponseWriter, a *app) {
+	health := a.pager.Health()
 	health.Version = version
-	health.Webphone = cfg.webphoneOrigin
-	health.WebphoneReachable = reach.ok.Load()
-	if note, ok := reach.note.Load().(string); ok {
+	health.Webphone = a.cfg.webphoneOrigin
+	health.WebphoneReachable = a.reach.ok.Load()
+	if note, ok := a.reach.note.Load().(string); ok {
 		if health.WebphoneReachable {
 			health.WebphoneVersion = note
 		} else {
