@@ -224,9 +224,7 @@ let
       # in block form, ahead of everything the layer renders (on "protected"
       # the forward-auth handle comes first); entries without the option
       # render none.
-      caddy-root-redirect-rendered =
-        lib.hasInfix ''@rootRedirect { method GET path / } redir @rootRedirect "/api/census?format=text" 302''
-          protectedTokens;
+      caddy-root-redirect-rendered = lib.hasInfix ''@rootRedirect { method GET path / } redir @rootRedirect "/api/census?format=text" 302'' protectedTokens;
       caddy-root-redirect-ahead-of-auth =
         let
           parts = lib.splitString ''redir @rootRedirect "/api/census?format=text" 302'' protectedCfg;
@@ -241,11 +239,20 @@ let
       # fan-out (without it a slow census fails on the 10 s default).
       gatus-door-url-verbatim = doorCheck != null && doorCheck.url == "https://graph.home.lan/";
       gatus-door-conditions =
-        doorCheck != null && doorCheck.conditions == [ "[STATUS] == 200" "[BODY] == pat(*Documents:*)" ];
-      gatus-door-client-timeout = doorCheck != null && (doorCheck.client or null) == {
-        timeout = "30s";
-      };
-      gatus-door-alert = doorCheck != null && (lib.head doorCheck.alerts).description == "demo door closed";
+        doorCheck != null
+        &&
+          doorCheck.conditions == [
+            "[STATUS] == 200"
+            "[BODY] == pat(*Documents:*)"
+          ];
+      gatus-door-client-timeout =
+        doorCheck != null
+        &&
+          (doorCheck.client or null) == {
+            timeout = "30s";
+          };
+      gatus-door-alert =
+        doorCheck != null && (lib.head doorCheck.alerts).description == "demo door closed";
       # Pin the demo entry's checks by NAME, not by total count: the
       # registry legitimately grows (parallel fan-out entries add their own
       # endpoints), so exact-count assertions go stale on every registry
