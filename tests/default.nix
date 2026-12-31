@@ -227,7 +227,9 @@ in
   # vendorHash fails `nix flake check` here instead of the deploy. It runs
   # the binary once.
   stargazer-log-bin = pkgs.runCommand "stargazer-log-bin-check" { } ''
-    ${inputs.stargazer-log.packages.${system}.default}/bin/stargazer-log version | grep -x 'stargazer-log .*'
+    ${
+      inputs.stargazer-log.packages.${system}.default
+    }/bin/stargazer-log version | grep -x 'stargazer-log .*'
     touch "$out"
   '';
   # Realises dotgen through the locked input's own pins (its go-modules

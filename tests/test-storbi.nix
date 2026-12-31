@@ -101,8 +101,7 @@ let
     storbi-currency-is-eur = both.services.storbi.environment.STORBI_GRIMMORY_CURRENCY == "EUR";
     storbi-password-not-in-environment = !(both.services.storbi.environment ? STORBI_GRIMMORY_PASSWORD);
     storbi-env-file-is-template =
-      both.services.storbi.environmentFile == template.path
-      && envFileOnUnit == [ template.path ];
+      both.services.storbi.environmentFile == template.path && envFileOnUnit == [ template.path ];
     storbi-env-on-unit =
       lib.elem "STORBI_GRIMMORY_URL=http://127.0.0.1:${toString ports.grimmory}" storbiUnitEnv
       && lib.elem "STORBI_GRIMMORY_USERNAME=storbi" storbiUnitEnv
@@ -114,10 +113,11 @@ let
       && secret.owner == "root"
       && secret.group == "root"
       && secret.mode == "0400"
-      && secret.restartUnits == [
-        "grimmory-provision.service"
-        "storbi.service"
-      ];
+      &&
+        secret.restartUnits == [
+          "grimmory-provision.service"
+          "storbi.service"
+        ];
     template-declared-root-only =
       builtins.hasAttr "storbi-env" both.sops.templates
       && template.owner == "root"
@@ -151,7 +151,8 @@ let
       !(builtins.hasAttr "storbi_grimmory_password" grimmoryOnly.sops.secrets)
       && !(builtins.hasAttr "storbi-env" grimmoryOnly.sops.templates);
     grimmory-only-gets-admin-credential-only =
-      provisionOnlyCredentials == [ "admin-password:${toString grimmoryOnly.sops.secrets.grimmory_admin_password.path}" ];
+      provisionOnlyCredentials
+      == [ "admin-password:${toString grimmoryOnly.sops.secrets.grimmory_admin_password.path}" ];
   };
 
   failed = lib.filterAttrs (_: value: !value) checks;
