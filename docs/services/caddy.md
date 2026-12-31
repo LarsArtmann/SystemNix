@@ -258,7 +258,44 @@ printf 'GET / HTTP/1.1\r\nHost: <vhost>\r\nConnection: close\r\n\r\n' \
 - Validate config without restarting: `caddy validate --config
   /etc/caddy/caddy_config` (rendered Caddyfile is at `/etc/caddy/caddy_config`,
   a store-path symlink — the upstream `/etc/caddy/Caddyfile` path is NOT
-  used).
+  used). **Run it as the `caddy` user, never as root** (2026-12-31, 6 min 25 s
+  with every vHost down): `validate` loads the configuration in its own
+  process, and loading opens every access log — so a vHost whose log file
+  does not exist yet gets it from the validating user. Validated as root,
+  the two files of a new vHost were `root:root 640`, the next
+  `systemctl restart caddy.service` died at `loading initial config: …
+  setting up custom log 'log113': opening log writer … permission denied`,
+  and the edge was down until `chown caddy:caddy` of those files and a
+  `start`. The form that is safe:
+  `sudo -u caddy env HOME=/var/lib/caddy caddy validate --config /etc/caddy/caddy_config --adapter caddyfile`
+  (proven 2026-12-31 13:36: Valid configuration, nothing created as root).
+  `caddy adapt` alone opens nothing and may run as any user. If a start
+  failed this way: `sudo find /var/log/caddy -maxdepth 1 ! -user caddy`
+  names the files, `chown caddy:caddy` of them, `systemctl start caddy`.
+  The unit's own `+`-privileged pre-start (`caddy-logdir-own`, the
+  hot-tier module's `healOwnership`) chowns the directory alone, not its
+  files (row in `docs/todo/upstream.md`).
+- **A Caddy that answers an older configuration than the rendered file
+  (2026-12-19, 2026-12-31).** When a switch stops Caddy and the stop runs
+  into its five-second timeout, `Restart=always` starts it again five
+  seconds later — which can be BEFORE the activation reaches `setting up
+  /etc`, so the new process loads the PREVIOUS generation's file (the
+  journal: `Stopped Caddy` 06:53:50, `Started Caddy` 06:54:18, `setting up
+  /etc...` 06:54:40 on 2026-12-31). A later switch whose Caddyfile equals the
+  running generation's leaves the unit alone, so nothing corrects it: on
+  2026-12-31 the process served generation 1101's sites (129 hosts, without
+  the redirect and without `stargazer-log`) under generations 1102 and 1103
+  for two and a half hours. Detection, ten seconds, no sudo for the first
+  half: `caddy adapt --config /etc/caddy/caddy_config --adapter caddyfile | jq -S .`
+  against `sudo cat /var/lib/caddy/.config/caddy/autosave.json | jq -S .`
+  (the copy of what the process loaded at its start; equal key-sorted
+  means the process serves the rendered file; `systemctl show caddy.service
+  -p ExecMainStartTimestamp` older than the last switch is the tell).
+  Repair: `sudo systemctl restart caddy.service` (about 6 s without the
+  edge; every stream through it is cut) — with the restart READ BACK, in
+  the same command: `systemctl is-active caddy.service` and the unit's
+  journal for `level\":\"error`, because `restart` answers 0 for a unit
+  that then dies on the first start (2026-12-31 09:15:53).
 - Bind posture: `default_bind <lan-ip>` — caddy listens ONLY on the LAN IP
   (never 0.0.0.0), so dnsblockd's block-page server on the blockIP
   (`:80`/`:443`) and caddy coexist. NetBird VPN needs no extra bind: the
