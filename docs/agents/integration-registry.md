@@ -260,7 +260,7 @@ drift red. Regenerate after any registry change:
 | paperless | paperless | 2892 | none | paperless | 2 | /mnt/pool/services/paperless/export |
 | paperless-consumer | — | — | none | paperless-consumer | — | — |
 | paperless-db | — | — | none | paperless-db | — | /mnt/pool/backups/paperless |
-| paperless-facts | paperless-facts | 8124 | protected | paperless-facts | 2 | — |
+| paperless-facts | paperless-facts | 8124 | protected | paperless-facts | 3 | — |
 | paperless-gpt | — | 8106 | none | paperless-gpt | 1 | — |
 | paperless-scheduler | — | — | none | paperless-scheduler | — | — |
 | paperless-task-queue | — | — | none | paperless-task-queue | — | — |
