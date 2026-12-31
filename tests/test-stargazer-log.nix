@@ -226,7 +226,7 @@ else
   pkgs.runCommand "stargazer-log-test"
     {
       inherit json;
-      bash = pkgs.bash;
+      bash = "${pkgs.bash}/bin/bash";
       # The whole ExecStart line: its context carries both store paths.
       execStart = lib.elemAt (lib.toList svc.ExecStart) 0;
       service = "${lib.getExe package} serve";
@@ -245,7 +245,12 @@ else
     [ "$args" = "$service" ] || fail "the launcher runs '$args', not '$service'"
     handed='printf "[%s]" "''${GITHUB_TOKEN-}"'
     work="$(mktemp -d)"
-    run() { CREDENTIALS_DIRECTORY="$1" "$launcher" "$bash" -c "$handed" 2>>"$work/launcher.log"; }
+    run() {
+      CREDENTIALS_DIRECTORY="$1" "$launcher" "$bash" -c "$handed" 2>>"$work/launcher.log" || {
+        cat "$work/launcher.log" >&2
+        fail "the launcher did not run"
+      }
+    }
 
     # A token shape is derived here, never written into the tree.
     hex="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
