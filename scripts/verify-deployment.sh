@@ -157,17 +157,29 @@ fi
 echo ""
 echo "--- Gatus Verification ---"
 
-if curl -sf --max-time 10 --compressed http://localhost:9410/api/v1/endpoints/status 2>/dev/null | grep -q "status"; then
-  log_pass "Gatus API reachable on localhost:9410"
+# The status API is gated by the sign-in: /api/v1/endpoints/status answered
+# 401 to the probe that stood here, a FAIL on every run. Liveness is /health;
+# the checks are read from the store through scripts/lib/gatus-store.sh.
+# shellcheck source=lib/gatus-store.sh disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/gatus-store.sh"
+GATUS_DB="${GATUS_DB:-/var/lib/gatus/gatus.db}"
+
+if [[ "$(curl -sf --max-time 10 --compressed http://localhost:9410/health 2>/dev/null)" == *'"status"'* ]]; then
+  log_pass "Gatus reachable on localhost:9410 (/health)"
 else
   log_fail "Gatus not reachable on localhost:9410"
 fi
 
-# Check TLS cert expiry monitoring
-if curl -sf --max-time 10 --compressed http://localhost:9410/api/v1/endpoints/status 2>/dev/null | grep -qi "tls\|cert\|expiry"; then
-  log_pass "TLS certificate checks present in Gatus"
+# TLS certificate expiry monitoring, read from the store as the collector reads it
+TLS_ENDPOINTS="$(gatus_tls_endpoint_count "$GATUS_DB")" || TLS_ENDPOINTS=""
+if [ -n "$TLS_ENDPOINTS" ]; then
+  if [ "$TLS_ENDPOINTS" -gt 0 ]; then
+    log_pass "TLS certificate expiry checks in Gatus: $TLS_ENDPOINTS endpoint(s) in the newest results"
+  else
+    log_warn "No TLS certificate expiry check in Gatus's newest results"
+  fi
 else
-  log_warn "TLS certificate expiry check not found in Gatus"
+  log_warn "Gatus store not readable, certificate checks not read: $GATUS_DB (run with sudo)"
 fi
 
 echo ""

@@ -280,7 +280,7 @@ api_call() {
 # body_snippet: API_SNIPPET gets the head of the last response body, for error
 # messages that would otherwise dump a whole document.
 body_snippet() {
-  API_SNIPPET=$(head -c 300 "${API_BODY}")
+  API_SNIPPET=${API_BODY:0:300}
   return 0
 }
 
@@ -529,9 +529,9 @@ patch_document() {
   tags_json=$(jq -c --argjson add "[${tags_csv}]" '(.tags // []) + $add | unique' <<<"${current}")
   cf_json=$(jq -c --argjson planned "${planned}" '
     (.custom_fields // []) as $existing
-    | ($planned | map(.field)) as $fields
-    | ($existing | map(select(.field as $f | ($fields | index($f)) == null))) + $planned
-    | sort_by(.field)' <<<"${current}")
+    | ($existing | map(.field)) as $have
+    | ($planned | map(select(.field as $f | ($have | index($f)) == null))) as $add
+    | ($existing + $add) | sort_by(.field)' <<<"${current}")
   same=$(jq -cn --argjson cur "${current}" --argjson tags "${tags_json}" --argjson cf "${cf_json}" '
     (($cur.tags // []) | sort) == ($tags | sort)
     and (($cur.custom_fields // []) | sort_by(.field)) == ($cf | sort_by(.field))')
