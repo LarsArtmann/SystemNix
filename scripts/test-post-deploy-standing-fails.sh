@@ -144,6 +144,8 @@ run_block() { # run_block <fail-count> -> RC, OUT (the battery's own summary blo
     # The sandbox: these must not leave the subshell.
     # shellcheck disable=SC2031
     export HOME="$scratch/real/home" XDG_STATE_HOME="$scratch/real/state"
+    export SYSTEMNIX_SMOKE_RECEIPT="$scratch/receipt"
+    : > "$SYSTEMNIX_SMOKE_RECEIPT"
     # shellcheck source=/dev/null
     source "$LIB"
     eval "$BLOCK"
@@ -155,6 +157,7 @@ run_block() { # run_block <fail-count> -> RC, OUT (the battery's own summary blo
 names "Check A" "Check B"
 run_block 2
 [ "$RC" = "1" ] || fail "real read 1: a first battery with no baseline adopts its FAIL set (exit 1), got $RC: $(tr '\n' ';' <<<"$OUT" | cut -c1-300)"
+[ "$(<"$scratch/receipt")" = advisory ] || fail "real read 1: missing advisory receipt"
 grep -q 'STANDING: 0' <<<"$OUT" || fail "real read 1: the summary line lacks STANDING: 0"
 grep -q 'STANDING FAILURES' <<<"$OUT" && fail "real read 1: a standing block was printed on the first battery"
 
@@ -174,6 +177,7 @@ grep -qxF "$(printf '  %3d batteries   %s' 3 'Check B')" <<<"$OUT" || fail "real
 names "Check A" "Check B" "Check C"
 run_block 3
 [ "$RC" = "3" ] || fail "real read 4: a NEW failure must exit 3, got $RC"
+[ "$(<"$scratch/receipt")" = regression ] || fail "real read 4: missing regression receipt"
 grep -q 'STANDING: 2' <<<"$OUT" || fail "real read 4: the summary line lacks STANDING: 2"
 grep -qxF "$(printf '  %3d batteries   %s' 4 'Check A')" <<<"$OUT" || fail "real read 4: the standing block lacks Check A at 4"
 grep -qxF '  - Check C' <<<"$OUT" || fail "real read 4: Check C is not named under the NEW failures"
@@ -184,6 +188,7 @@ new_at="$(grep -n 'NEW failures vs' "$scratch/real.out" | head -1 | cut -d: -f1)
 : >"$NAMES"
 run_block 0
 [ "$RC" = "0" ] || fail "real read 5: a passing battery must exit 0, got $RC"
+[ "$(<"$scratch/receipt")" = passed ] || fail "real read 5: missing passing receipt"
 grep -q 'STANDING: 0' <<<"$OUT" || fail "real read 5: a passing battery must report STANDING: 0"
 [ ! -s "$scratch/real/state/systemnix/smoke-fail-streaks.txt" ] || fail "real read 5: a passing battery left a streak file: $(tr '\t' ' ' <"$scratch/real/state/systemnix/smoke-fail-streaks.txt" | tr '\n' ';')"
 

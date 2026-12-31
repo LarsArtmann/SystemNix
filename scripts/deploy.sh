@@ -1639,7 +1639,7 @@ if nix run .#pre-deploy-check; then
   smoke_rc=0
   if smoke_receipt=$(mktemp); then
     SYSTEMNIX_SMOKE_RECEIPT="$smoke_receipt" nix run .#post-deploy-check || smoke_rc=$?
-    smoke_verdict=$(<"$smoke_receipt")
+    smoke_verdict=$(<"$smoke_receipt") || smoke_verdict=
     unlink "$smoke_receipt" || true
     case "$smoke_rc:$smoke_verdict" in
       0:passed) echo "✅ Post-deploy smoke test passed" ;;
@@ -1684,7 +1684,12 @@ if nix run .#pre-deploy-check; then
   esac
 
   case "$smoke_rc" in
-    3|70) exit "$smoke_rc" ;;
+  3)
+    exit 3
+    ;;
+  70)
+    exit 70
+    ;;
   esac
 else
   echo ""

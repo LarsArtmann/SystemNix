@@ -128,6 +128,45 @@ else
   no "a dead log reader produced no failure record (rc=$rc)"
 fi
 
+smoke_block=$(awk '
+  /^  phase "Post-Deploy Smoke Test ==="$/ { inblock = 1 }
+  /^  # Anchor assertion LAST/ { inblock = 0 }
+  inblock { print }
+' "$DEPLOY")
+smoke_exit=$(awk '
+  /^  case "\$smoke_rc" in$/ { inblock = 1 }
+  inblock { print }
+  inblock && /^  esac$/ { exit }
+' "$DEPLOY")
+if [[ -z $smoke_block || -z $smoke_exit || $(wc -l <<< "$smoke_block") -gt 40 || $(wc -l <<< "$smoke_exit") -ne 3 ]]; then
+  echo "FAIL: could not safely isolate deploy smoke handling" >&2
+  exit 1
+fi
+
+for fixture in '0 passed 0' '1 advisory 0' '3 regression 3' '1 absent 70' '0 absent 70' '3 absent 70' '143 absent 70' '1 passed 70' '1 missing 70'; do
+  read -r child_rc receipt expected <<< "$fixture"
+  rc=$(run_case "smoke-$child_rc-$receipt" "
+phase() { :; }
+nix() {
+  case $receipt in
+    absent) : ;;
+    missing) unlink \"\$SYSTEMNIX_SMOKE_RECEIPT\" ;;
+    *) printf '%s\\n' $receipt > \"\$SYSTEMNIX_SMOKE_RECEIPT\" ;;
+  esac
+  return $child_rc
+}
+$smoke_block
+printf '%s\\n' 'anchor checks reached'
+$smoke_exit
+DEPLOY_REACHED_END=1")
+  if [[ $rc == "$expected" ]]; then
+    ok "smoke exit $child_rc with $receipt receipt yields deploy exit $expected"
+  else
+    no "smoke exit $child_rc with $receipt receipt yielded $rc, expected $expected"
+  fi
+  check_has "$WORK/smoke-$child_rc-$receipt/stdout" 'anchor checks reached' "anchor checks still follow smoke exit $child_rc/$receipt"
+done
+
 echo ""
 printf '=== %d passed, %d failed ===\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

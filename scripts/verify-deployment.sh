@@ -52,7 +52,11 @@ else
 fi
 
 # Check hermes git remote access
-if [ -f /home/hermes/.ssh/id_ed25519 ]; then
+# The key sits in a directory only hermes reads (0700): the caller's own -f
+# reads an installed key as missing whenever the caller is not hermes or
+# root (2026-12-31, a FAIL on every run from the primary user's shell), so
+# hermes answers the read.
+if [ -f /home/hermes/.ssh/id_ed25519 ] || sudo -n -u hermes test -f /home/hermes/.ssh/id_ed25519 2>/dev/null; then
   log_pass "hermes SSH key installed"
   _ssh_out=$(sudo -u hermes ssh -o ConnectTimeout=5 -T git@github.com 2>&1 || true)
   if echo "$_ssh_out" | grep -q "successfully authenticated"; then
