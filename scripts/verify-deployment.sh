@@ -69,16 +69,16 @@ else
 fi
 
 # Check essential Hermes env vars (Discord token is required for the bot gateway)
-if [ -f /home/hermes/.env ] && grep -q "DISCORD_BOT_TOKEN" /home/hermes/.env; then
+if sudo -n -u hermes grep -q '^[[:space:]]*DISCORD_BOT_TOKEN=' /home/hermes/.env 2>/dev/null; then
   log_pass "DISCORD_BOT_TOKEN present in hermes .env"
 else
   log_warn "DISCORD_BOT_TOKEN missing from hermes .env — check sops template + redeploy"
 fi
 
 # Check fallback_model config
-if [ -f /home/hermes/config.yaml ] && grep -q "fallback_model" /home/hermes/config.yaml; then
+if sudo -n -u hermes grep -q '^fallback_model' /home/hermes/config.yaml 2>/dev/null; then
   log_pass "fallback_model configured in hermes config.yaml"
-  grep "fallback_model" /home/hermes/config.yaml | head -1
+  sudo -n -u hermes grep '^fallback_model' /home/hermes/config.yaml | head -1
 else
   log_warn "fallback_model not set in config.yaml — run: sudo -u hermes hermes config set fallback_model <model>"
 fi
@@ -124,29 +124,23 @@ else
   log_fail "SigNoz not reachable on localhost:8080"
 fi
 
-# Check Discord alert channel
-if [ -f /var/lib/signoz/discord-webhook.url ]; then
-  WEBHOOK=$(cat /var/lib/signoz/discord-webhook.url)
-  if curl -sf --max-time 15 -X POST -H "Content-Type: application/json" -d '{"content":"SigNoz test alert"}' "$WEBHOOK" 2>/dev/null; then
-    log_pass "Discord webhook delivery works"
-  else
-    log_warn "Discord webhook test failed — check URL validity"
-  fi
-else
-  log_warn "Discord webhook URL file missing"
-fi
+# Check the Discord alert channel: the provisioner deploys it into SigNoz (the
+# sops key of the channel, `signoz-provision`), no design writes a webhook file
+# under /var/lib/signoz any more, and a validator posts no test alert. The
+# channel's delivery is not read here (queue: the SigNoz block of this script).
+log_info "SigNoz Discord channel: deployed by signoz-provision, its delivery not read by this script"
 
-# Check provisioned dashboards exist
-log_info "Checking SigNoz dashboards..."
-# (`|| true`, NOT `|| echo "0"`: wc already printed 0 when curl found nothing —
-# the echo would double-emit "0\n0" and abort the [ -gt ] under set -e.)
-DASH_COUNT=$(curl -sf --max-time 10 --compressed http://localhost:8080/api/v1/dashboards 2>/dev/null | grep -o '"id"' | wc -l) || true
-DASH_COUNT="${DASH_COUNT:-0}"
-if [ "$DASH_COUNT" -gt 0 ]; then
-  log_pass "SigNoz dashboards provisioned: $DASH_COUNT"
-else
-  log_warn "No SigNoz dashboards found — check provision logs"
-fi
+# Check provisioned dashboards: every live dashboard is the one its file
+# renders (the provisioner's own test, shared with the post-deploy battery).
+# The v1 path stood here and answered the frontend's HTML, so the count was 0
+# on every run (2026-12-31); the list is the v2 API on the SigNoz port.
+# shellcheck source=lib/signoz-dashboards-drift.sh disable=SC1091
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/signoz-dashboards-drift.sh"
+PORT_SIGNOZ="${PORT_SIGNOZ:-8080}"
+report_pass() { log_pass "$*"; }
+report_fail() { log_fail "$*"; }
+report_skip() { log_warn "$*"; }
+systemnix_signoz_dashboards_drift
 
 # Check alert rules
 log_info "Checking SigNoz alert rules..."

@@ -1036,8 +1036,11 @@ derive_meta() {
   D_TAG_NAMES=()
   D_TAGS_CSV=""
   add_tag "${META_STAG[${p}]:-${SOURCE_TAG}}"
+  # The entity tag: a metadata row is the operator's word, and its empty entity
+  # column means no entity (a file of the root); only a file without a row
+  # takes the first folder of its path.
   entity=${META_ENTITY[${p}]:-}
-  if [[ -z ${entity} && ${p} == */* ]]; then
+  if [[ ! -v META_ENTITY[${p}] && ${p} == */* ]]; then
     entity=${p%%/*}
   fi
   if [[ -n ${entity} ]]; then
