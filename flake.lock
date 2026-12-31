@@ -616,11 +616,11 @@
     "cmdguard_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1798748603,
-        "narHash": "sha256-CkgrhlpDnanWXitXyXDUaN0IaJyKJHkup1/vETCHUM4=",
+        "lastModified": 1798749213,
+        "narHash": "sha256-rPLKMw6s4c5QREdaOX/3ohb/gog/sNG2bBAdtttp2qo=",
         "owner": "LarsArtmann",
         "repo": "cmdguard",
-        "rev": "f7054a3a2aa006d7e64801d4a33a0872d6f30f2c",
+        "rev": "daa9062e54594639e26ea6e3f06a8896389e5798",
         "type": "github"
       },
       "original": {
@@ -6126,11 +6126,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798748808,
-        "narHash": "sha256-oDzrAbO6xYKeVpVypDVuLVUPvZOOsBLJiZrQrWTnUtM=",
+        "lastModified": 1798749811,
+        "narHash": "sha256-rBnVpKcZz4n+HwJpyU+8ElNbH69zyu+0wvTtYFk9Hpg=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "e0f1cfb1b735b25a6dd0fb0aa6dfbadd38aee716",
+        "rev": "beb10d0967acd52d7e5eab1f645b5edbd506dcdd",
         "type": "github"
       },
       "original": {
@@ -6200,11 +6200,11 @@
     "homebrew-cask": {
       "flake": false,
       "locked": {
-        "lastModified": 1798749269,
-        "narHash": "sha256-QOUE1W1axwAZiVmt973G9bdQ2iQt0Qjrz+muR+Q61Rg=",
+        "lastModified": 1798749854,
+        "narHash": "sha256-1cpO0ceZZHD5mMfbQbe8ZhtsdRRAkHjr4PdbTGNC18I=",
         "owner": "homebrew",
         "repo": "homebrew-cask",
-        "rev": "732740e2ed7e9ac75b2c1c1945fedac67c63f88e",
+        "rev": "f155de78c7e533aaf4095555911e4d5b84d881b6",
         "type": "github"
       },
       "original": {
@@ -6469,11 +6469,11 @@
         "templ-components": "templ-components_6"
       },
       "locked": {
-        "lastModified": 1798748235,
-        "narHash": "sha256-1DfNbGcxpd3QGBFIMhqd5pmjEnVCbQVSzvbWtfnKgjE=",
+        "lastModified": 1798748918,
+        "narHash": "sha256-I4s+NxDS7drJuIa9Dc9wE6gbDh/0N2DZRwL72WE3a1Q=",
         "ref": "refs/heads/master",
-        "rev": "e7be2bb39f9180fdb26fc1babb3a852ce31a6eb3",
-        "revCount": 2520,
+        "rev": "33c05c922f27bcbcdabae138c965914e6547ab06",
+        "revCount": 2522,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/journal"
       },
@@ -7617,11 +7617,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798748765,
-        "narHash": "sha256-wUPOVGSm5MmcGW2O/b/Tx8dP/sE9LWs8H92U7pqU7WY=",
+        "lastModified": 1798750877,
+        "narHash": "sha256-EW54ugus8Nmo5VeoMaRfegRSoo4FXzzl3VyaoZ0EuRM=",
         "owner": "nix-community",
         "repo": "NUR",
-        "rev": "acc2fcb2cc01163ee54e008a63b6a7e402f3a4f9",
+        "rev": "101205cb1c9d97818d5d2e0cd91ee7dfc6af7f96",
         "type": "github"
       },
       "original": {
@@ -9574,11 +9574,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798746070,
-        "narHash": "sha256-/wkUTO3LdVRA/qVzVokEnP8rBWFDGRLxDxW6B/ktOgU=",
+        "lastModified": 1798748273,
+        "narHash": "sha256-oLTCrj38moO3YYnbqpmXk4Gl59rDb21YJYtzOagDuPk=",
         "ref": "refs/heads/master",
-        "rev": "f26c677636740a5b4cd9064e4b13f15cc0c01826",
-        "revCount": 1568,
+        "rev": "a24afbca7a2a55cad98ff4d48dfe9dc55ebe43b0",
+        "revCount": 1569,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/timesheets"
       },

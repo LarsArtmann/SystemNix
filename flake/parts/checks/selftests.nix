@@ -4686,6 +4686,31 @@
           touch $out
         '';
 
+        # scripts/verify-deployment.sh reads Gatus's certificate checks from
+        # the store: its probe of the status API was answered 401 on every run
+        # (the route is gated by the sign-in), a FAIL that hid the state it
+        # stood for. Runs the SAME scripts/lib/gatus-store.sh the script
+        # sources (never a copy) against a scratch store, and pins the wiring.
+        verify-deployment-gatus-selftest =
+          pkgs.runCommand "verify-deployment-gatus-selftest"
+            {
+              nativeBuildInputs = with pkgs; [
+                bash
+                coreutils
+                gnugrep
+                sqlite
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-gatus-store.sh "$scratch/scripts/test-gatus-store.sh"
+              cp ${root}/scripts/lib/gatus-store.sh "$scratch/scripts/lib/gatus-store.sh"
+              cp ${root}/scripts/verify-deployment.sh "$scratch/scripts/verify-deployment.sh"
+              bash "$scratch/scripts/test-gatus-store.sh"
+              touch $out
+            '';
+
         # The SigNoz dashboard drift verdict of post-deploy-check.sh must tell
         # an identical dashboard, one edited by hand, one the API does not
         # serve and a silent API apart: on 2026-11-26 the ai-meter dashboard
