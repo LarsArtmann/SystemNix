@@ -37,10 +37,10 @@ let
   bankSyncWrapper =
     ((import ../modules/nixos/services/bank-sync.nix) { inherit inputs; }).flake.nixosModules.bank-sync;
 
-  # Stub for the UPSTREAM bank-sync module's options (the wrapper only reads
+  # Stub for the UPSTREAM bank-sync module's options (the wrapper reads
   # enable/package/dataDir and sets addr/wiseApiKeyFile/mercuryApiKeyFile/
-  # encryptionKeyFile — mercury rides the same shared env file, empty until
-  # the owner token lands).
+  # encryptionKeyFile/legalEntities — mercury rides the same shared env file,
+  # empty until the owner token lands).
   upstreamStub = _: {
     options.services.bank-sync = {
       enable = lib.mkOption {
@@ -71,6 +71,10 @@ let
       encryptionKeyFile = lib.mkOption {
         type = lib.types.nullOr lib.types.path;
         default = null;
+      };
+      legalEntities = lib.mkOption {
+        type = lib.types.listOf lib.types.attrs;
+        default = [ ];
       };
     };
   };

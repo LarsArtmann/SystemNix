@@ -204,6 +204,45 @@
             mercuryApiKeyFile = config.sops.templates."bank-sync-env".path;
             encryptionKeyFile = config.sops.templates."bank-sync-env".path;
 
+            # The `entities:` block (ADR-024 upstream) is config-file-only,
+            # so it is declared here: the upstream module renders the list
+            # into a store file and the unit starts with `--config <file>`
+            # (upstream 37b5feca, 2026-12-30; until then the block reached no
+            # NixOS deployment, and `bank-sync run` dropped the registry even
+            # with a file). An id is the slug the dashboard puts in its
+            # links; the two names are the entities this tree already names
+            # (the Qonto import below). A provider's profile name is not one
+            # of them (owner, 2026-12-14): its accounts stay under
+            # Unassigned, so that row is expected to remain. A balance id is
+            # the `id` column of the `balances` table in the data directory.
+            # Read-only `configFile` is the rendered file (for
+            # `bank-sync config validate`); `checks.bank-sync-legal-entities`
+            # validates it on every evaluation of this tree.
+            legalEntities = [
+              {
+                id = "artmann-holding-gmbh";
+                name = "Artmann Holding GmbH";
+                kind = "holding";
+                balanceIds = [
+                  108989341
+                  108989445
+                  108989474
+                ];
+              }
+              {
+                id = "artmann-technologies-gmbh";
+                name = "Artmann Technologies GmbH";
+                kind = "operating";
+                balanceIds = [
+                  50739256
+                  50739434
+                  57978904
+                  118084224
+                  54255095370649615
+                ];
+              }
+            ];
+
             # Explicit package pin: SystemNix's nixpkgs carries no bank-sync
             # attr, so the module's mkPackageOption default cannot resolve.
             # vendorHash shim DROPPED 2026-10-07: upstream 4890be63's
@@ -232,11 +271,13 @@
             # ~/.cache/grimmory-deploy-console.log). Mirror at
             # systems/evo-x2.nix programs.bank-sync or HM and the daemon build
             # different package drvs.
-            package = lib.mkDefault (
-              inputs.bank-sync.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs {
-                vendorHash = "sha256-E9UkmprP+YTAss86m6f8IcglfXshL8lZ/7YrJ6sYL58=";
-              }
-            );
+            # DROPPED again 2026-12-31, with the lock float to 37b5feca: that
+            # rev's upstream flake carries the hash of its own module tree
+            # (lV9kIzR5, flake.nix:372 there), so the e51d76a shim no longer
+            # matched the source and the package builds un-shimmed
+            # (checks.x86_64-linux.bank-sync-legal-entities builds it). The
+            # mirror in systems/evo-x2.nix went in the same change: one drv.
+            package = lib.mkDefault inputs.bank-sync.packages.${pkgs.stdenv.hostPlatform.system}.default;
           };
 
           # The pool mounts nofail — systemd-tmpfiles could create the dir on the
@@ -1241,9 +1282,10 @@
           };
         })
         # Service-integration registry entry: fans out to the Caddy vHost
-        # (Layer 2 — money data minimum exposure), the two Gatus checks
-        # (dashboard + sync health), and the homepage tile. Replaces rows in
-        # caddy.nix / gatus-config.nix / homepage.nix.
+        # (Layer 2 — money data minimum exposure), the Gatus checks
+        # (dashboard, sync health, SCA sentinels, legal entities), and the
+        # homepage tile. Replaces rows in caddy.nix / gatus-config.nix /
+        # homepage.nix.
         (lib.optionalAttrs (options ? services.integration) {
           services.integration = lib.mkIf cfg.enable {
             bank-sync = {
@@ -1364,6 +1406,28 @@
                     "[BODY] == pat(*\nbank_sync_sync_sustained_failure 0\n*)"
                   ];
                   alert = "Bank-Sync sustained-failure sentinel is red; two possible causes, tell them apart before acting. (1) GAUGE: bank_sync_sync_sustained_failure is 1, syncs failing >= 4 consecutive cycles (~1h), a sustained provider outage behind a green dashboard; check journalctl -u bank-sync -n 100 and read bank_sync_sync_consecutive_failures per provider on /metrics. (2) SCRAPE: the /metrics request itself failed (timeout or non-200); the exporter was starved (IO/thermal-storm class) and no sync failed; its cgroup also sits pinned at the 410M MemoryHigh throttle under load. SCRAPE is the verdict when the streak reads 0 once the endpoint answers and the sibling /metrics checks (Sync Health, SCA Tokenless Streak) went red in the same minutes; the 2026-12-04 06:43 case: all three fired together with every cycle green. Procedure: docs/services/bank-sync.md.";
+                }
+                # Legal-entities tripwire (2026-12-30). The `entities:` block
+                # reached production twice late (no NixOS option for a
+                # file-only block, then `bank-sync run` dropping the
+                # registry even with the file), and both times the dashboard
+                # stayed green with every account under one Unassigned row.
+                # The entities fragment is the observable that needs no
+                # account: with a loaded registry it lists every configured
+                # entity, without one it is the "No entity data yet" empty
+                # state. One condition per configured entity, so an entity
+                # that loses its row pages on its own.
+                {
+                  name = "Bank-Sync Legal Entities";
+                  group = "Finance";
+                  url = "http://localhost:${toString ports.bank-sync}/partials/entities";
+                  interval = "5m";
+                  conditions = [
+                    "[STATUS] == 200"
+                    "[BODY] == pat(*data-entity-name=\"Artmann Holding GmbH\"*)"
+                    "[BODY] == pat(*data-entity-name=\"Artmann Technologies GmbH\"*)"
+                  ];
+                  alert = "Bank-Sync lists a configured legal entity no more: the entities file is not loaded or the registry is not wired, while the dashboard stays green with every account under Unassigned. Check: systemctl show -p ExecStart bank-sync.service names --config; nix eval --raw .#nixosConfigurations.evo-x2.config.services.bank-sync.configFile, then bank-sync config validate --config <that path>; runbook docs/services/bank-sync.md.";
                 }
               ];
               homepage = {

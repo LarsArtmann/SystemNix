@@ -81,9 +81,10 @@ nixpkgs.lib.nixosSystem {
             # carries the stale vendorHash (got E9UkmprP); mirrored with
             # modules/nixos/services/bank-sync.nix so HM and the daemon build
             # the same package drv.
-            package = inputs.bank-sync.packages.x86_64-linux.default.overrideAttrs {
-              vendorHash = "sha256-E9UkmprP+YTAss86m6f8IcglfXshL8lZ/7YrJ6sYL58=";
-            };
+            # DROPPED again the same day, with the lock float to 37b5feca (its
+            # upstream flake carries the matching hash); mirrored with the
+            # module again.
+            package = inputs.bank-sync.packages.x86_64-linux.default;
           };
           services.docs-archive-stats = {
             enable = true;

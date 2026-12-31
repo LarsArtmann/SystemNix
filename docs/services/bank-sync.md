@@ -18,7 +18,7 @@
 
 **Daemon-side gauges** (exported on `/metrics` by bank-sync master after the 2026-10-07 sentinel commits): `bank_sync_sca_approval_pending` (1 while any balance waits on a Wise SCA approval), `bank_sync_sync_consecutive_failures{provider}` (streak; success resets), `bank_sync_sync_sustained_failure` (1 once any streak reaches 4 cycles ≈ 1h at the 15m default; streaks re-seed after daemon restarts so the sentinel survives them).
 
-**Gatus checks** (registry `services.integration.bank-sync.checks`): `Bank-Sync SCA Approval` and `Bank-Sync Sync Sustained` probe `/metrics` every 5m and require the anchored value line `pat(*\n<metric> 0\n*)` — HELP/TYPE comments can never satisfy the pattern (phantom-green guard). Gatus default failure-threshold adds ~15m debounce before the Discord push. Alerting on these replaces the "ratio > 0.9 over 1h" PromQL idea — the daemon owns the windowing, gatus only reads the text.
+**Gatus checks** (registry `services.integration.bank-sync.checks`): `Bank-Sync SCA Approval` and `Bank-Sync Sync Sustained` probe `/metrics` every 5m and require the anchored value line `pat(*\n<metric> 0\n*)` — HELP/TYPE comments can never satisfy the pattern (phantom-green guard). Gatus default failure-threshold adds ~15m debounce before the Discord push. Alerting on these replaces the "ratio > 0.9 over 1h" PromQL idea — the daemon owns the windowing, gatus only reads the text. `Bank-Sync Legal Entities` (since 2026-12-30) probes `/partials/entities` every 5m and requires one `data-entity-name` line per configured entity: the tripwire of the legal-entities block (the paragraph below).
 
 **`Bank-Sync Sync Sustained` has two failure modes (2026-12-04 06:43 false alarm):** the anchored zero line, and a 200 from `/metrics` inside gatus's default 10s client timeout (gatus 5.38.0 `client/config.go`; the check pins no `client.timeout`). The second mode says nothing about syncs. On 2026-12-04 the check fired after three consecutive probes over the ten minutes before 06:43:26, during the IO/thermal storm (CPU Thermal Alert 05:16, 07:05, 07:13, 07:49; twelve unrelated checks red in 05:00-08:30), while every scheduled cycle succeeded (05:13:46 to 06:16:01 and 06:31:01 to 07:34:22, 1h02m and 1h03m under the storm) and `bank_sync_sync_consecutive_failures{provider="wise"}` read 0. `Sync Health` and `SCA Tokenless Streak` fired in the same minute and the liveness check ten minutes earlier: the scrape, not the gauge (the 05:28 pair fired the same way). The alert text names both causes. **Discriminate:** siblings red in the same minutes plus a streak of 0 once the endpoint answers = scrape. **Why the exporter stalls under load** (cgroup read 2026-12-05 10:20, unit up since 2026-12-02 14:47): `MemoryMax = "512M"` puts `MemoryHigh` at 410 MiB and the cgroup is pinned there (`memory.peak` 410 MiB, `memory.events` `high 8088`, `memory.swap.peak` 632 MiB, 8.2M file refaults, about 34 GB re-read), so the SQLite page cache keeps being recycled through the storm's IO queue. The `/metrics` handler itself is in-memory and bounded (about 2s: one storage probe and one projection probe, 1s deadline each), so the latency is process stalls, not the render. A dispatched fix task needs the journal and the sibling checks for this class, not a Wise investigation. Raising the cap is not changed here: the watermark change belongs to the open [§17 memory-watermark tuning sweep](../todo/stability.md) row, which already names bank-sync (2,981 high events at the gen-1018 battery, 8,088 at this reading).
 
@@ -245,23 +245,45 @@ secret keys and never the entity behind them; a name read from the dashboard,
 an export or the mesh log is "a business profile" in every file here
 (owner, 2026-12-14).
 
-**Prod shows one "Unassigned" row and no entity, and that is construction,
-not drift (read 2026-12-30).** `/banks` (ADR-028) always renders the card
-and rolls every account into `Unassigned` (28 accounts, 4 closed) because
-the daemon loads NO config file: the unit passes no `--config` and sets
-`WorkingDirectory` to the data directory, which holds no `bank-sync.yaml`;
-the upstream module (`deploy/nixos/bank-sync.nix`) configures the daemon
-through environment files alone and declares no option for a config file;
-and the `entities:` block is config-file only by design (`pkg/config`: a
-list of structs has no environment seam, unlike `BANK_SYNC_MESH_NATS_URL`).
-The eight mappings of `~/books/journal.yaml` never reach bank-sync, and
-neither repository carries a row for the gap. An entity with accounts is a
-deploy change: a module option that renders a config file into the store
-and passes `--config` (the two entities of the books are already named in
-this tree; every other account stays Unassigned under the ruling above), or
-an environment seam upstream (`BANK_SYNC_ENTITIES_FILE`, the shape the demo
-takes through `BANK_SYNC_DEMO_ENTITIES`). Until one exists the card counts
-unowned accounts.
+**Prod showed one "Unassigned" row and no entity for seven weeks: two gaps,
+both closed 2026-12-30.** `/banks` (ADR-028) rolled every account (28, 4
+closed) into `Unassigned` because (1) the daemon loaded NO config file: the
+`entities:` block is config-file only by design (`pkg/config`: a list of
+structs has no environment seam, unlike `BANK_SYNC_MESH_NATS_URL`), and the
+upstream NixOS module configured the daemon through environment files alone
+and declared no option for a file; and (2) `bank-sync run`, the command the
+module starts, built its own server option list without
+`server.WithEntities`, so a correct file on `--config` changed nothing while
+`config validate` passed it. The second gap was found by rehearsing the fix
+on a copy of the production database: the file alone left one Unassigned
+row, the fixed command listed the two entities beside it. Both are fixed
+upstream (`37b5feca`): `services.bank-sync.legalEntities` renders the list
+into a store file and the unit starts with `--config <file>`, and `run`
+wires the registry (`TestEveryDashboardServerWiresEntities` pins every
+`server.New` call site). This tree declares the two entities of the books
+through that option (`modules/nixos/services/bank-sync.nix`, ids
+`artmann-holding-gmbh` and `artmann-technologies-gmbh`); a provider's
+profile name is not one of them (ruling above), so its accounts stay under
+`Unassigned` and that row is expected to remain (3 + 5 owned, 20 unowned on
+2026-12-30). Three guards hold it:
+
+- `checks.x86_64-linux.bank-sync-legal-entities`: the host's unit starts
+  with the file, every entity owns accounts and carries no registration
+  number, the registry carries the tripwire, and the daemon's own validator
+  accepts the rendered file after `test -s` (it prints `configuration is
+  valid` for a path that does not exist) while refusing a double-mapped
+  control.
+- The upstream module's eval check (real validator, four eval-throw legs)
+  and its VM test (`entities` node, red on the unfixed command).
+- The Gatus check "Bank-Sync Legal Entities": `/partials/entities` must
+  list both entities. The fragment is the observable that needs no account;
+  the page's own card shows only once a profile exists.
+
+Proof on the host: `nix eval --raw
+.#nixosConfigurations.evo-x2.config.services.bank-sync.configFile`, then
+`bank-sync config validate --config <that path>`, and
+`curl -s http://127.0.0.1:8097/partials/entities | grep -c data-entity-name`
+(2). Status: in tree, live from the next deploy.
 
 **The unit's `BANK_SYNC_SYNC_INTERVAL=5m` reaches no config key
 (2026-12-30).** The key is `sync.sync_interval`, whose environment name is

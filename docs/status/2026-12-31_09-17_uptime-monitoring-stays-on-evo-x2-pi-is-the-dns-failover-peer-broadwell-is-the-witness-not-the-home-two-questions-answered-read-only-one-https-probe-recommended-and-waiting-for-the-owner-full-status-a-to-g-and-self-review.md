@@ -2,7 +2,7 @@
 
 ## Scope
 
-Two questions were put to this session on 2026-12-31 and answered from live reads and the tree: whether website uptime monitoring (Gatus, on evo-x2) should move to the Pi (`rpi3-dns`), and then whether it should move to broadwell. Nothing was built, changed or deployed: before this report no file of the tree was touched, no unit was started or stopped, no host was written to, and no queue row was minted. The tree was clean at 08:52 (`git status --short` printed nothing) on `13cf0fd1d`; this file was placed at 09:17 CET with HEAD at `c1c9daf95`. At placement the working tree held six modified files of another session (`flake/parts/checks/selftests.nix`, `modules/nixos/services/llama-rag.nix`, `modules/nixos/services/nsfw-classifier.nix`, `modules/nixos/services/post-crash-calm-gate.nix`, `pkgs/post-crash-calm-gate.nix` and `platforms/nixos/secrets/pim-sync.yaml`, the last one staged); none is this session's and none was read.
+Two questions were put to this session on 2026-12-31 and answered from live reads and the tree: whether website uptime monitoring (Gatus, on evo-x2) should move to the Pi (`rpi3-dns`), and then whether it should move to broadwell. Nothing was built, changed or deployed: before this report no file of the tree was touched, no unit was started or stopped, no host was written to, and no queue row was minted. The tree was clean at 08:52 (`git status --short` printed nothing) on `13cf0fd1d`; this file was placed at 09:17 CET with HEAD at `c1c9daf95`. At placement the working tree held six modified files of another session (`flake/parts/checks/selftests.nix`, `modules/nixos/services/llama-rag.nix`, `modules/nixos/services/nsfw-classifier.nix`, `modules/nixos/services/post-crash-calm-gate.nix`, `pkgs/post-crash-calm-gate.nix` and `platforms/nixos/secrets/pim-sync.yaml`, the last one staged); none is this session's and none was read. One file of the tree was changed by a check of this report and restored: (d) item 5.
 
 **Verified here** (all read-only, run in the minutes before 08:52 CET; the outputs are quoted as they came):
 
@@ -52,6 +52,7 @@ Nothing is broken. The session changed nothing, so it broke nothing. What was wr
 2. **A documented count was quoted as current.** 370 endpoints is the figure of 2026-12-25. Severity: low.
 3. **The session-start discipline was skipped.** No `scripts/session-start-probe.sh`, no boot id and no HEAD pin at the start; HEAD was pinned at report time only. Severity: low for a read-only session; still a miss of the rule of 2026-11-26.
 4. **"Move broadwell?" was read as "move Gatus to broadwell", and that reading was not confirmed.** If the question meant something else, item 2 of (a) answers a question that was not asked. Severity: low; the owner can correct it.
+5. **A check of this report overwrote a tracked ledger of another session.** `docs-gates freshness . --pre-flight`, run to learn how the gate judges a section (f) line, rewrites `.docs-gates-preflight.json`, the land-parity ledger of the last SAFE pre-flight batch (local editor state by the gate's own note, but tracked since before this session: commits of 2026-12-30 at 18:14 and 19:32). My call replaced the record of 2026-12-16 (six rows of the memory review) with my test line, and the auto-commit daemon committed that at 09:29:16 (`98ccb88a9`). Severity: medium while it stood (a `--land-parity` run of that session would have named its rows missing). Root cause: a state-writing tool run in the shared tree to learn a marker. Mitigation: my diff reverse-applied at about 09:33 and verified identical to the record before the call (`git diff --quiet '98ccb88a9^' -- .docs-gates-preflight.json`); the daemon carries the restore. The tracked state of the file is older than this session and stays: (f) item 13.
 
 ## e) WHAT WE SHOULD IMPROVE
 
@@ -64,7 +65,7 @@ Nothing is broken. The session changed nothing, so it broke nothing. What was wr
 
 ## f) UP TO 50 THINGS TO GET DONE NEXT
 
-Twelve, all from this session; the first four are the probe, the rest hang on the owner's answers. None is harvested (see (c) item 5).
+Thirteen, all from this session; the first four are the probe, the rest hang on the owner's answers. None is harvested (see (c) item 5).
 
 1. **Add one HTTPS probe to `scripts/broadwell-watchdog.sh`**: a TLS handshake against Caddy on the LAN address of evo-x2 with the server name of one canonical vHost and a short timeout; a new verdict word in `last-run`; a line in the page that names the probe. Impact: High. Effort: S. Category: Feature. Gated on (g) question 1.
 2. **Add two scenario legs to the watchdog's test**: a stand-in that answers port 80 and hangs the 443 handshake (a bad run), and one that completes the handshake (a good run). Impact: High. Effort: S. Category: Quality.
@@ -78,6 +79,7 @@ Twelve, all from this session; the first four are the probe, the rest hang on th
 10. **If 9 is yes: choose the vantage and the alert route** (a hosted probe, its cost, which names it watches). Impact: Medium. Effort: M. Category: Feature. Owner.
 11. **Read the Pi's memory per process**: 231 MiB available and 117 MiB in swap at rest on an 886 MiB board, with a memory-capped Helium in tree and labwc. A read-only breakdown first. Impact: Medium. Effort: S. Category: Investigation.
 12. **Read whether the Pi's swap is zram or on the card**, and its write class: the swap is a second writer on the SD card the first answer wants to protect. Impact: Low. Effort: S. Category: Verification.
+13. **Untrack `.docs-gates-preflight.json` and add it to `.gitignore`**: the land-parity ledger is local editor state (the gate's own note), and while it is tracked every session's pre-flight overwrites the last record and the daemon commits it ((d) item 5). Impact: Medium. Effort: S. Category: Cleanup.
 
 ## g) QUESTIONS FOR THE OWNER (up to 3)
 
@@ -95,6 +97,7 @@ Twelve, all from this session; the first four are the probe, the rest hang on th
 - The one thing in favour of the Pi: its own dnsblockd would let a Gatus there resolve names during an evo-x2 outage. The answer dismissed the host without saying what it had going for it.
 - The open decision row at `docs/todo/monitoring.md:176` (the page storm), which is where the deduplication question of the probe belongs; the answers did not know of it.
 - The session-start probe and a HEAD pin at the start.
+- That `docs-gates freshness --pre-flight` writes a ledger into the tree: run as a probe for a marker, it overwrote another session's record ((d) item 5).
 
 **What could you have done better?**
 
@@ -103,6 +106,7 @@ Twelve, all from this session; the first four are the probe, the rest hang on th
 - Open the watchdog's script instead of trusting its header.
 - Read the Pi's swap type and its process list while on the box; both were one more line in the same ssh.
 - Confirm what "Move broadwell?" meant before answering it.
+- Read the gate's usage to the end before running it: `--land-parity` names the ledger the pre-flight writes; I ran it in the shared tree without weighing what it writes.
 
 **What could you still improve?**
 
@@ -115,3 +119,4 @@ Twelve, all from this session; the first four are the probe, the rest hang on th
 - `modules/nixos/services/gatus-config.nix` lines 54, 300 to 310, 331, 501, 533, 539, 555.
 - `platforms/nixos/broadwell/watchdog.nix` lines 9, 10, 20.
 - `docs/agents/monitoring.md` line 41; `docs/todo/monitoring.md` line 176; `docs/todo/storage.md` line 160; `docs/DOMAIN_LANGUAGE.md` (Gatus, rpi3-dns, SD card discipline, off-box watchdog).
+- `.docs-gates-preflight.json`: read in its three states (before my call, after it, restored); commits `8b035ad86` and `6bcffac3e` (2026-12-30), `98ccb88a9` (2026-12-31 09:29:16).

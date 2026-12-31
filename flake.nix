@@ -2275,6 +2275,7 @@
         ./flake/parts/checks/paperless-facts-guards.nix
         ./flake/parts/checks/ciview-guards.nix
         ./flake/parts/checks/touchbase-guards.nix
+        ./flake/parts/checks/bank-sync-guards.nix
         ./flake/parts/checks/browser-policy-guards.nix
         ./flake/parts/checks/dms-lock-pam-guards.nix
         ./flake/parts/checks/nix-import-lint.nix

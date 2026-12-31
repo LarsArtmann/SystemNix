@@ -196,7 +196,7 @@ drift red. Regenerate after any registry change:
 | audiblesync | audiblesync | 8481 | protected | audiblesync | 2 | /mnt/pool/backups/audiblesync |
 | auth | auth | 1411 | — | — | — | — |
 | backup-coordination | — | — | none | backup-coordination | 1 | — |
-| bank-sync | banksync | 8097 | protected | bank-sync | 5 | — |
+| bank-sync | banksync | 8097 | protected | bank-sync | 6 | — |
 | browser-history | history | 8087 | plain | browser-history | 3 | /mnt/pool/backups/browser-history |
 | browser-history-agent | — | — | none | browser-history-agent | — | — |
 | btrfs-balance-watch | — | — | none | btrfs-balance-watch | 1 | — |
