@@ -395,6 +395,16 @@ in
       default = 4;
       description = "How many threads one build gets (this machine has four: two cores, hyperthreading).";
     };
+
+    extraJobTools = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = [ ];
+      description = ''
+        Additional packages placed on the job PATH beside jobTools (the
+        installed machine adds the fleet BuildFlow binary so jobs can call
+        `buildflow` without installing it).
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable (
@@ -511,7 +521,7 @@ in
         # the word is a key systemd does not know: it logs "Unknown key
         # 'path'" for every line and ignores them, and a job then finds no
         # tool (the first deploy, 2026-12-16).
-        path = jobTools;
+        path = jobTools ++ cfg.extraJobTools;
         serviceConfig = {
           Restart = lib.mkForce "always";
           # Slow enough that the default start limit (five in ten seconds) is

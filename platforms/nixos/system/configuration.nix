@@ -1641,6 +1641,12 @@ in
             name = "paperless-facts";
             repo = "${config.users.primaryUser}/paperless-facts";
           }
+          # BuildFlow's own flake checks (build, test, format, treefmt,
+          # vendor-hash) on every push into its Forgejo repository.
+          {
+            name = "buildflow";
+            repo = "${config.users.primaryUser}/BuildFlow";
+          }
         ];
       };
       # The screen of the owner's television at tv.<domain>: the time, the
