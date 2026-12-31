@@ -134,6 +134,7 @@ Files changed by this session: `docs/services/lg-tv.md` (one new section, rewrit
 - Write the probe for the box it runs on: BusyBox without `join`, `read` taking one line, a `case` pattern without a space; `bash -n` on evo-x2 caught one of the three.
 - Not publish the first answer's two wrong readings in chat before the rest reading existed; say "three figures are open" instead of closing the story.
 - Keep the probes to one ssh session and builtins; the morning's two sessions forked about 1,200 processes on a set with 25 MB free.
+- Read every generated row back before it goes into a tracked file, as the queue header asks: the narrowed library row was built with a shell suffix pattern whose `**` was a glob and not the literal `**Source:**`, so the installed line held the source alone (the title and the body gone); the count of the diff's lines was what I expected (3), the content was not read, and the next read (19:08) found it. Repaired at 19:14 by line number, head and tail read back. The gates after the repair are in the close-out of this report.
 
 **What is still open?**
 
