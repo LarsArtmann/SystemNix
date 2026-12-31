@@ -1355,6 +1355,7 @@ tx_day() {
 
 load_transactions() {
   local line id provider balance amount currency desc ref merchant ts i
+  TX_EXCLUDED=0
   while IFS= read -r line || [[ -n ${line} ]]; do
     split_tsv "${line}"
     id=${COLS[0]}
@@ -1367,6 +1368,13 @@ load_transactions() {
     merchant=${COLS[7]:-}
     ts=${COLS[8]:-}
     [[ -n ${id} ]] || continue
+    # A fee, a conversion, a direct debit or a bank-detail check is no purchase:
+    # it never carries a receipt, and its text names the transfer it belongs
+    # to, so keeping it would make that transfer's receipt ambiguous.
+    if [[ ${id,,} == fee-* || ${id,,} == balance-* || ${id,,} == direct_debit* || ${id,,} == bank_details* ]]; then
+      TX_EXCLUDED=$((TX_EXCLUDED + 1))
+      continue
+    fi
     i=${#TX_ID[@]}
     TX_ID+=("${id}")
     TX_PROVIDER+=("${provider}")
@@ -1389,7 +1397,7 @@ load_transactions() {
     normalize_text "${desc} ${merchant} ${ref}"
     TX_TEXT[i]=${NORM}
   done <"${TMPDIR_RUN}/tx.tsv"
-  log "transactions: ${#TX_ID[@]} rows from ${TX}"
+  log "transactions: ${#TX_ID[@]} rows from ${TX} (${TX_EXCLUDED} fee, balance, direct-debit and bank-detail rows left out of the matching)"
 }
 
 # match_receipt <eligible index>: MATCH_HOW gets the strategy that linked
