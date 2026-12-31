@@ -1507,11 +1507,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798648955,
-        "narHash": "sha256-74oYphbFMJ7T8vgSp2DTN/Poz5xYpYFVw8qHkVwXzEM=",
+        "lastModified": 1798680215,
+        "narHash": "sha256-rJQoxS9ktMpnD9HTpGutr0HoM1N2rp9I43kvZ0N3DTw=",
         "owner": "LarsArtmann",
         "repo": "emeet-pixyd",
-        "rev": "7d5b4cea45a109bd6f07437c6e4a100e8864dcc7",
+        "rev": "9b9ff49830ae277516ec4097ab6f368b26a72b02",
         "type": "github"
       },
       "original": {
