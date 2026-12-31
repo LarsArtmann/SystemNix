@@ -502,7 +502,7 @@ upload_document() {
 # in a patch, [{"field": id, "value": v}, ...], built by jq so every value is
 # escaped once and correctly.
 cf_json() {
-  jq -cn --args '[$ARGS.positional | _nwise(2) | {field: (.[0] | tonumber), value: .[1]}]' "$@"
+  jq -cn --args '$ARGS.positional | [range(0; length; 2) as $i | {field: (.[$i] | tonumber), value: .[$i + 1]}]' "$@"
 }
 
 PATCH_RC=0
@@ -530,7 +530,7 @@ patch_document() {
   cf_json=$(jq -c --argjson planned "${planned}" '
     (.custom_fields // []) as $existing
     | ($planned | map(.field)) as $fields
-    | ($existing | map(select(.field as $f | $fields | index($f) | not))) + $planned
+    | ($existing | map(select(.field as $f | ($fields | index($f)) == null))) + $planned
     | sort_by(.field)' <<<"${current}")
   same=$(jq -cn --argjson cur "${current}" --argjson tags "${tags_json}" --argjson cf "${cf_json}" '
     (($cur.tags // []) | sort) == ($tags | sort)
@@ -1150,7 +1150,7 @@ for p in "${FILES[@]}"; do
       # The extension tells the staging step which converter is missing; an
       # extension-less name is counted under "(none)" (an empty key would be
       # an invalid associative-array subscript).
-      ext_key=${EXT:-(none)}
+      ext_key=${EXT:-none}
       OTHER_EXT[${ext_key}]=$(( ${OTHER_EXT[${ext_key}]:-0} + 1 ))
       printf 'SKIP-other %s %s (%s)\n' "${sha:0:12}" "${p}" "${ext_key}"
     else
@@ -1741,7 +1741,7 @@ fi
 SUMMARY_LINE="# files=${#FILES[@]} planned=${COUNT[planned]:-0} document=${COUNT[document]:-0}"
 SUMMARY_LINE+=" upload=${COUNT[upload]:-0} exists=${COUNT[exists]:-0} duplicate=${COUNT[duplicate]:-0}"
 SUMMARY_LINE+=" tagged=${COUNT[tagged]:-0} converged=${COUNT[converged]:-0} skip-limit=${COUNT[skip-limit]:-0}"
-SUMMARY_LINE+=" failed=${COUNT[failed]:-0}"
+SUMMARY_LINE+=" failed=${#FAILED_ITEMS[@]}"
 printf '%s\n' "${SUMMARY_LINE}"
 SUMMARY_LINE="# skip: junk=${COUNT[skip-junk]:-0} secret=${COUNT[skip-secret]:-0} media=${COUNT[skip-media]:-0}"
 SUMMARY_LINE+=" web-source=${COUNT[skip-web-source]:-0} asset=${COUNT[skip-asset]:-0} container=${COUNT[skip-container]:-0}"
