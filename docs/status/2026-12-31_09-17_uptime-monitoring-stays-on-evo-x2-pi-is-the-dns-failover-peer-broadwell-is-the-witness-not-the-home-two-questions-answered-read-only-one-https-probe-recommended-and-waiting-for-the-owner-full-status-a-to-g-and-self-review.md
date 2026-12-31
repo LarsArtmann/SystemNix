@@ -2,7 +2,7 @@
 
 ## Scope
 
-Two questions were put to this session on 2026-12-31 and answered from live reads and the tree: whether website uptime monitoring (Gatus, on evo-x2) should move to the Pi (`rpi3-dns`), and then whether it should move to broadwell. Nothing was built, changed or deployed: before this report no file of the tree was touched, no unit was started or stopped, no host was written to, and no queue row was minted. The tree was clean at 08:52 (`git status --short` printed nothing) on `13cf0fd1d`; this file was placed at 09:17 CET with HEAD at `c1c9daf95`.
+Two questions were put to this session on 2026-12-31 and answered from live reads and the tree: whether website uptime monitoring (Gatus, on evo-x2) should move to the Pi (`rpi3-dns`), and then whether it should move to broadwell. Nothing was built, changed or deployed: before this report no file of the tree was touched, no unit was started or stopped, no host was written to, and no queue row was minted. The tree was clean at 08:52 (`git status --short` printed nothing) on `13cf0fd1d`; this file was placed at 09:17 CET with HEAD at `c1c9daf95`. At placement the working tree held six modified files of another session (`flake/parts/checks/selftests.nix`, `modules/nixos/services/llama-rag.nix`, `modules/nixos/services/nsfw-classifier.nix`, `modules/nixos/services/post-crash-calm-gate.nix`, `pkgs/post-crash-calm-gate.nix` and `platforms/nixos/secrets/pim-sync.yaml`, the last one staged); none is this session's and none was read.
 
 **Verified here** (all read-only, run in the minutes before 08:52 CET; the outputs are quoted as they came):
 
