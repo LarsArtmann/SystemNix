@@ -8,8 +8,11 @@
 # answers nothing and fails, a missing store path is refused by name, and the
 # verification script is wired to the library and no longer to the
 # sign-in-gated status route (which answered 401 to the probe that stood
-# there: a FAIL on every run). Exits non-zero on the first violated
-# expectation. Wired as checks.<system>.verify-deployment-gatus-selftest.
+# there: a FAIL on every run), reads the hermes files through hermes (a 0700
+# home read as missing on every run) and the dashboards through the drift
+# library (the v1 path answered the frontend's HTML: a count of 0 on every
+# run). Exits non-zero on the first violated expectation. Wired as
+# checks.<system>.verify-deployment-gatus-selftest.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
