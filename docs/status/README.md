@@ -1,3 +1,9 @@
+## Physical books from Immich photos added to Grimmory and Storbi — full status a to g + self-review
+
+Report: [./2026-12-31_05-02_physical-books-from-immich-photos-added-to-grimmory-and-storbi-full-status-a-to-g-self-review.md](./2026-12-31_05-02_physical-books-from-immich-photos-added-to-grimmory-and-storbi-full-status-a-to-g-self-review.md)
+
+Written at 05:02 on `f2ef488f4` on the owner's request (a full status update with a self-review, then wait). Covers this session's task: reading 37 Immich photos of the owner's physical books, creating 15 physical-book records in Grimmory's `Kanyu Library` (ids 73–87), importing them into Storbi through the lock-revision Grimmory integration binary (15 total / 15 imported / 0 failed), correcting two transliterated Polish names, restoring the old `storbi.service`, the blocked deploy observations, the scratch-DB mistake, and three owner questions (notebooks, Nietzsche set shape, deploy + covers).
+
 ## ARTEX and Strix evaluated for the LAN surface: nothing installed, nothing scanned; an unverified third-party binary ran for `--help` without asking; full status a to g and self-review
 
 Report: [./2026-12-30_22-53_artex-and-strix-evaluated-for-the-lan-surface-nothing-installed-nothing-scanned-unverified-binary-run-without-asking-full-status-a-to-g-self-review.md](./2026-12-30_22-53_artex-and-strix-evaluated-for-the-lan-surface-nothing-installed-nothing-scanned-unverified-binary-run-without-asking-full-status-a-to-g-self-review.md)
