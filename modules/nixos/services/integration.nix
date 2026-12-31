@@ -332,6 +332,24 @@ _: {
                 '';
               };
 
+              vHost.rootRedirect = lib.mkOption {
+                type = lib.types.nullOr lib.types.str;
+                default = null;
+                description = ''
+                  Path on this vHost that a request for its root is sent to:
+                  the edge answers `GET /` with a 302 to it, ahead of the
+                  proxy, on every layer. For an API-only service whose
+                  backend has no page at `/` (its own 404 is by design):
+                  the dashboard tile's default href and a typed URL both land
+                  on the root, and without this they end in that 404
+                  (paperless-facts, 2026-12-20 to 2026-12-31: 29,502 tile
+                  probes and 8 browser visits). A same-origin path with an
+                  optional query (`/api/census?format=text`); refused on an
+                  entry with `vHost.root` (the static root serves its own
+                  index) and on layer "none" (no vHost answers it).
+                '';
+              };
+
               vHost.lanOnly = lib.mkOption {
                 type = lib.types.bool;
                 default = false;
