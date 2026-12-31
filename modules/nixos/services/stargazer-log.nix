@@ -140,7 +140,9 @@
         };
       };
 
-      config = lib.mkIf cfg.enable [
+      config = lib.mkIf cfg.enable (
+        lib.mkMerge
+        [
         # Service-integration registry entry: fans out to the Caddy vHost,
         # the Gatus checks and the dashboard tile. No `backup` block: the
         # census is rebuilt by every sweep (see the header). The whole path
@@ -253,6 +255,7 @@
             ];
           };
         }
-      ];
+        ]
+      );
     };
 }
