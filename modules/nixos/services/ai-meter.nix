@@ -469,7 +469,10 @@
       # one knows persistentKey (the host's half of the unit, see the header).
       mintScript = pkgs.writeShellApplication {
         name = "ai-meter-keys-mint";
-        runtimeInputs = [ pkgs.coreutils ];
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.diffutils
+        ];
         text = ''
           umask 077
           mkdir -p ${keysDir}
@@ -879,6 +882,13 @@
           # Both units (ordering, start limits, the service user and state
           # directory, OnFailure from the option above) are upstream's. This
           # is the host's fragment on top.
+          # A changed mint script (a new client, a fixed step) must re-run
+          # at the switch: the unit is a oneshot with RemainAfterExit, so it
+          # stays active (exited) on the old script and the new client's
+          # key is never written; ai-meter then refuses to start on the
+          # missing key_file (2026-12-31, paperless-ai).
+          systemd.services.ai-meter-keys.restartTriggers = [ mintScript ];
+
           systemd.services.ai-meter-keys.serviceConfig = lib.mkMerge [
             {
               # The persistent-key mint replaces upstream's (see the
