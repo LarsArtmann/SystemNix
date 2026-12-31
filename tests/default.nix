@@ -209,6 +209,7 @@ in
   overview = import ./test-overview.nix { inherit pkgs inputs system; };
   touchbase = import ./test-touchbase.nix { inherit pkgs inputs system; };
   grimmory = import ./test-grimmory.nix { inherit pkgs inputs system; };
+  storbi = import ./test-storbi.nix { inherit pkgs inputs system; };
   business-networking = import ./test-business-networking.nix { inherit pkgs inputs system; };
   # The two services under their real units: the daemon's dry run, its
   # arming gate, its nightly copy; the dashboard's real start out of the
