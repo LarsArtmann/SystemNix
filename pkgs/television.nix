@@ -120,7 +120,7 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/share/television" "$out/bin"
     substitute 50-systemnix "$out/share/television/50-systemnix" --subst-var dns --subst-var ownerBox --subst-var browserFlags --subst-var bootTarget
     chmod 755 "$out/share/television/50-systemnix"
-    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh read-page.py btop-run "$out/share/television/"
+    cp dnsblockd-ca.pem host-key.sha256 install-browser.sh read-page.py btop-run profile "$out/share/television/"
     chmod 755 "$out/share/television/btop-run"
     ${lib.optionalString (browserPackage != null) ''
       ln -s "${browserPackage}" "$out/share/television/browser.ipk"
@@ -184,6 +184,14 @@ stdenvNoCC.mkDerivation {
       exit 1
     fi
     "${busybox}/bin/busybox" sh -n "$launcher"
+    # The login profile runs under the set's BusyBox ash too, and names no store path.
+    profile_file="$out/share/television/profile"
+    if grep -q '/nix/store' "$profile_file"; then
+      echo "the profile names a store path, and none exists on the television:" >&2
+      grep -n '/nix/store' "$profile_file" >&2
+      exit 1
+    fi
+    "${busybox}/bin/busybox" sh -n "$profile_file"
     # The reader is Python: the interpreter of the package that ships it must be able to parse it.
     "${reader}/bin/python" -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$out/share/television/read-page.py"
     check_arm_elf() {

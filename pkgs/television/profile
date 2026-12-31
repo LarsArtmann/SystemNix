@@ -1,0 +1,7 @@
+# SystemNix: the login shell of the set reads /etc/profile, whose PATH does not name the directory the tree's user
+# tools live in (hwid, btop in /home/root/.local/bin): add it, once (docs/services/lg-tv.md, "btop").
+case ":$PATH:" in
+*:/home/root/.local/bin:*) ;;
+*) PATH="/home/root/.local/bin:$PATH" ;;
+esac
+export PATH

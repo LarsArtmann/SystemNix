@@ -11,13 +11,14 @@ television-apply: the rooted television, as SystemNix declares it
   --check             compare only: write nothing, exit 1 on any difference
   -h, --help          this text
 
-It puts the boot hook, the dnsblockd certificate, the public keys, the hwid CLI and btop on the television, asks
-the Homebrew Channel to keep LG's updates blocked, starts the hook the way the boot does (BusyBox's run-parts) and
-reads each of them back, with the proof that the hook ran since the kernel of the television started and with the
-entry of the certificate authority in the database of the set's browser (where the browser decides). The key file on
-the television holds exactly the keys named here: one given by hand is replaced. The hwid CLI runs on the set alone:
-the line it prints is the set's fingerprint, a note and not a comparison. btop runs through a launcher in the set's
-PATH (/home/root/.local/bin/btop) that gives it the locale the set lacks.
+It puts the boot hook, the dnsblockd certificate, the public keys, the login profile, the hwid CLI and btop on the
+television, asks the Homebrew Channel to keep LG's updates blocked, starts the hook the way the boot does
+(BusyBox's run-parts) and reads each of them back, with the proof that the hook ran since the kernel of the
+television started and with the entry of the certificate authority in the database of the set's browser (where
+the browser decides). The key file on the television holds exactly the keys named here: one given by hand is
+replaced. The hwid CLI runs on the set alone: the line it prints is the set's fingerprint, a note and not a
+comparison. btop runs through a launcher in the set's PATH (/home/root/.local/bin/btop) that gives it the locale
+the set lacks; the login profile (/home/root/.profile) puts that directory on the PATH of the set's login shell.
 USAGE
 }
 
@@ -58,7 +59,7 @@ done
 ((${#identities[@]} > 0)) || identities=("${HOME}/.ssh/id_ed25519")
 
 files="${TELEVISION_FILES:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../share/television}"
-[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 && -r $files/install-browser.sh && -r $files/btop-run ]] || die "missing files beside the script: $files"
+[[ -r $files/50-systemnix && -r $files/dnsblockd-ca.pem && -r $files/host-key.sha256 && -r $files/install-browser.sh && -r $files/btop-run && -r $files/profile ]] || die "missing files beside the script: $files"
 # The second browser's package (pkgs/television.nix, `browserPackage`): there when the tree pins one.
 browser_version='@browserVersion@'
 browser_ipk=""
@@ -161,10 +162,14 @@ btop_sha=$(sha256sum /var/lib/webosbrew/systemnix/btop 2>/dev/null | cut -c1-64)
 [ -n "$btop_sha" ] || btop_sha=none
 btop_run_sha=$(sha256sum /home/root/.local/bin/btop 2>/dev/null | cut -c1-64)
 [ -n "$btop_run_sha" ] || btop_run_sha=none
+profile_sha=$(sha256sum /home/root/.profile 2>/dev/null | cut -c1-64)
+[ -n "$profile_sha" ] || profile_sha=none
+hwid_path=$(readlink /home/root/.local/bin/hwid 2>/dev/null)
+[ -n "$hwid_path" ] || hwid_path=none
 arch=$(uname -m)
-printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\nhwid %s\nbtop %s\nbtop_run %s\narch %s\n' \
+printf 'hook %s\nca %s\nstamp %s\nshebang %s\nran_uptime %s\nuptime %s\nrules %s\ntelnet_rule %s\ndns_rule %s\ndropbear %s\ninsecure %s\nbrowser_ca %s\nupdates %s\nupdate_hosts %s\nkeys %s\nbrowser2_ca %s\nbrowser2_flags %s\nbrowser2_version %s\nhwid %s\nhwid_path %s\nbtop %s\nbtop_run %s\nprofile %s\narch %s\n' \
     "$hook_sha" "$ca_sha" "$stamp" "$shebang" "$ran_uptime" "$uptime" "$rules" "$telnet_rule" "$dns_rule" "$dropbear" "$insecure" "$browser_ca" "$updates" "$update_hosts" "$key_sha" "$browser2_ca" "$browser2_flags" "$browser2_version" \
-    "$hwid_sha" "$btop_sha" "$btop_run_sha" "$arch"
+    "$hwid_sha" "$hwid_path" "$btop_sha" "$btop_run_sha" "$profile_sha" "$arch"
 REMOTE
 }
 
@@ -369,12 +374,14 @@ if [[ $mode == apply ]]; then
   # set alone (the hardware-identity input of a lock may be older than the output): it is named below, not removed.
   if [[ -n $hwid_file ]]; then
     on_television 'cat > /var/lib/webosbrew/systemnix/hwid && chmod 755 /var/lib/webosbrew/systemnix/hwid' <"$hwid_file"
+    on_television 'mkdir -p /home/root/.local/bin && ln -sf /var/lib/webosbrew/systemnix/hwid /home/root/.local/bin/hwid'
   fi
   if [[ -n $btop_file ]]; then
     on_television 'cat > /var/lib/webosbrew/systemnix/btop && chmod 755 /var/lib/webosbrew/systemnix/btop' <"$btop_file"
     on_television 'mkdir -p /home/root/.local/bin && cat > /home/root/.local/bin/btop && chmod 755 /home/root/.local/bin/btop' <"$files/btop-run"
   fi
   on_television 'cat > /var/lib/webosbrew/init.d/50-systemnix && chmod 755 /var/lib/webosbrew/init.d/50-systemnix' <"$files/50-systemnix"
+  on_television 'cat > /home/root/.profile && chmod 644 /home/root/.profile' <"$files/profile"
   on_television 'umask 077 && cat > /home/root/.ssh/authorized_keys.new && mv /home/root/.ssh/authorized_keys.new /home/root/.ssh/authorized_keys' <"$work/authorized_keys"
   on_television "luna-send -f -n 1 luna://org.webosbrew.hbchannel.service/setConfiguration '{\"blockUpdates\": true}' > /dev/null 2>&1 || true"
   # Started the way the boot starts it: run-parts executes the file through its shebang. A shebang that named an
@@ -402,8 +409,10 @@ expect hook "$(sha256sum "$files/50-systemnix" | cut -c1-64)"
 expect shebang '#!/bin/sh'
 ran_this_boot check
 expect ca "$(sha256sum "$files/dnsblockd-ca.pem" | cut -c1-64)"
+expect profile "$(sha256sum "$files/profile" | cut -c1-64)"
 if [[ -n $hwid_file ]]; then
   expect hwid "$(sha256sum "$hwid_file" | cut -c1-64)"
+  expect hwid_path /var/lib/webosbrew/systemnix/hwid
 elif [[ ${state[hwid]-} != none && -n ${state[hwid]-} ]]; then
   printf 'note  %-13s the tree carries none; the set keeps its file (%s)\n' "hwid" "${state[hwid]}"
 fi
