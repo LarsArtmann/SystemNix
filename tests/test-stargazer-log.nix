@@ -118,8 +118,7 @@ let
     notifies = svc.Type == "notify";
     watchdog = svc.WatchdogSec == "30s";
     dynamic-user = svc.DynamicUser == true && !(svc ? User) && !(svc ? Group);
-    no-directory =
-      !(svc ? StateDirectory) && !(svc ? CacheDirectory) && !(svc ? LogsDirectory);
+    no-directory = !(svc ? StateDirectory) && !(svc ? CacheDirectory) && !(svc ? LogsDirectory);
     credential = svc.LoadCredential == [ "github_token:${secretPath}" ];
     token-file-default = cfg.tokenFile == secretPath;
     no-credential-without-a-file =
@@ -135,7 +134,8 @@ let
     memory-high-below-the-cap =
       svc.MemoryHigh != null && svc.MemoryHigh != "infinity" && svc.MemoryHigh != svc.MemoryMax;
     wanted-at-boot = unit.wantedBy == [ "multi-user.target" ];
-    waits-for-the-network = lib.elem "network-online.target" unit.after && lib.elem "network-online.target" unit.wants;
+    waits-for-the-network =
+      lib.elem "network-online.target" unit.after && lib.elem "network-online.target" unit.wants;
 
     # 2. The registry fan-out
     entry = enabled.services.integration.stargazer-log.enable;
@@ -151,28 +151,32 @@ let
     vhost-has-forward-auth = lib.hasInfix "forward_auth" vhost;
     vhost-proxies-the-port = lib.hasInfix "reverse_proxy localhost:${toString ports.stargazer-log}" vhost;
     gatus-liveness-check = livenessCheck != null;
-    gatus-liveness-url = livenessCheck.url == "http://127.0.0.1:${toString ports.stargazer-log}/healthz";
-    gatus-liveness-conditions = livenessCheck.conditions == [
-      "[STATUS] == 200"
-      "[BODY] == pat(*\"status\":\"pass\"*)"
-    ];
+    gatus-liveness-url =
+      livenessCheck.url == "http://127.0.0.1:${toString ports.stargazer-log}/healthz";
+    gatus-liveness-conditions =
+      livenessCheck.conditions == [
+        "[STATUS] == 200"
+        "[BODY] == pat(*\"status\":\"pass\"*)"
+      ];
     # Liveness never touches the sweep: a health path, no census path.
-    gatus-liveness-cheap = lib.hasSuffix "/healthz" livenessCheck.url && !lib.hasInfix "/api/stars" livenessCheck.url;
+    gatus-liveness-cheap =
+      lib.hasSuffix "/healthz" livenessCheck.url && !lib.hasInfix "/api/stars" livenessCheck.url;
     gatus-census-check = censusCheck != null;
     gatus-census-url = censusCheck.url == "http://127.0.0.1:${toString ports.stargazer-log}/api/stars";
-    gatus-census-conditions = censusCheck.conditions == [
-      "[STATUS] == 200"
-      "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
-    ];
+    gatus-census-conditions =
+      censusCheck.conditions == [
+        "[STATUS] == 200"
+        "[BODY] == pat(*\"owner\":\"LarsArtmann\"*)"
+      ];
     gatus-census-outwaits-the-server = censusCheck.client.timeout == "45s";
     # The threshold rides the alert entry (gatus failure-threshold).
     gatus-census-pages-after-three = (lib.head censusCheck.alerts)."failure-threshold" == 3;
-    gatus-rides-the-pipeline = builtins.all (
-      name: builtins.any (e: e.name == name) enabled.services.gatus.settings.endpoints
-    ) [
-      "stargazer-log"
-      "stargazer-log census"
-    ];
+    gatus-rides-the-pipeline =
+      builtins.all (name: builtins.any (e: e.name == name) enabled.services.gatus.settings.endpoints)
+        [
+          "stargazer-log"
+          "stargazer-log census"
+        ];
     tile-present = tile != null;
     tile-group = tile.group == "Development";
     tile-href = tile.href == "https://stargazer-log.home.lan";
@@ -232,44 +236,44 @@ else
       service = "${lib.getExe package} serve";
     }
     ''
-    fail() { echo "FAIL: $*" >&2; exit 1; }
-    grep -q '"name": "stargazer-log"' "$json" || fail "the stargazer-log tile is missing from the rendered services.json"
-    grep -q '"name": "Development"' "$json" || fail "the Development group is missing from the rendered services.json"
-    grep -q '"icon": "stargazer-log.svg"' "$json" || fail "the stargazer-log tile icon is missing from the rendered services.json"
+      fail() { echo "FAIL: $*" >&2; exit 1; }
+      grep -q '"name": "stargazer-log"' "$json" || fail "the stargazer-log tile is missing from the rendered services.json"
+      grep -q '"name": "Development"' "$json" || fail "the Development group is missing from the rendered services.json"
+      grep -q '"icon": "stargazer-log.svg"' "$json" || fail "the stargazer-log tile icon is missing from the rendered services.json"
 
-    # The launcher: the first word of ExecStart, run against a bash that
-    # prints what it was handed.
-    launcher=''${execStart%% *}
-    args="''${execStart#* }"
-    [ -x "$launcher" ] || fail "the launcher is not executable: $launcher"
-    [ "$args" = "$service" ] || fail "the launcher runs '$args', not '$service'"
-    handed='printf "[%s]" "''${GITHUB_TOKEN-}"'
-    work="$(mktemp -d)"
-    run() {
-      CREDENTIALS_DIRECTORY="$1" "$launcher" "$bash" -c "$handed" 2>>"$work/launcher.log" || {
-        cat "$work/launcher.log" >&2
-        fail "the launcher did not run"
+      # The launcher: the first word of ExecStart, run against a bash that
+      # prints what it was handed.
+      launcher=''${execStart%% *}
+      args="''${execStart#* }"
+      [ -x "$launcher" ] || fail "the launcher is not executable: $launcher"
+      [ "$args" = "$service" ] || fail "the launcher runs '$args', not '$service'"
+      handed='printf "[%s]" "''${GITHUB_TOKEN-}"'
+      work="$(mktemp -d)"
+      run() {
+        CREDENTIALS_DIRECTORY="$1" "$launcher" "$bash" -c "$handed" 2>>"$work/launcher.log" || {
+          cat "$work/launcher.log" >&2
+          fail "the launcher did not run"
+        }
       }
-    }
 
-    # A token shape is derived here, never written into the tree.
-    hex="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
-    mkdir "$work/real" "$work/fine" "$work/placeholder" "$work/empty"
-    printf 'ghp_%s\n' "$hex" >"$work/real/github_token"
-    printf 'github_pat_%s\r\n' "$hex" >"$work/fine/github_token"
-    printf 'PLACEHOLDER\n' >"$work/placeholder/github_token"
-    : >"$work/empty/github_token"
+      # A token shape is derived here, never written into the tree.
+      hex="$(head -c 18 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+      mkdir "$work/real" "$work/fine" "$work/placeholder" "$work/empty"
+      printf 'ghp_%s\n' "$hex" >"$work/real/github_token"
+      printf 'github_pat_%s\r\n' "$hex" >"$work/fine/github_token"
+      printf 'PLACEHOLDER\n' >"$work/placeholder/github_token"
+      : >"$work/empty/github_token"
 
-    out="$(run "$work/real")"
-    [ "$out" = "[ghp_$hex]" ] || fail "a classic token with a line feed is not exported trimmed: $out"
-    out="$(run "$work/fine")"
-    [ "$out" = "[github_pat_$hex]" ] || fail "a fine-grained token with CRLF is not exported trimmed: $out"
-    out="$(run "$work/placeholder")"
-    [ "$out" = "[]" ] || fail "a placeholder is exported: $out"
-    grep -q "holds no GitHub token" "$work/launcher.log" || fail "the placeholder run says nothing in the journal"
-    out="$(run "$work/empty")"
-    [ "$out" = "[]" ] || fail "an empty file is exported: $out"
-    out="$(run "$work/missing")"
-    [ "$out" = "[]" ] || fail "a missing credential directory is exported: $out"
-    touch "$out"
-  ''
+      out="$(run "$work/real")"
+      [ "$out" = "[ghp_$hex]" ] || fail "a classic token with a line feed is not exported trimmed: $out"
+      out="$(run "$work/fine")"
+      [ "$out" = "[github_pat_$hex]" ] || fail "a fine-grained token with CRLF is not exported trimmed: $out"
+      out="$(run "$work/placeholder")"
+      [ "$out" = "[]" ] || fail "a placeholder is exported: $out"
+      grep -q "holds no GitHub token" "$work/launcher.log" || fail "the placeholder run says nothing in the journal"
+      out="$(run "$work/empty")"
+      [ "$out" = "[]" ] || fail "an empty file is exported: $out"
+      out="$(run "$work/missing")"
+      [ "$out" = "[]" ] || fail "a missing credential directory is exported: $out"
+      touch "$out"
+    ''
