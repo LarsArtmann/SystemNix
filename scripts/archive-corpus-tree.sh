@@ -1079,7 +1079,8 @@ verify_uploaded() {
 
 declare -a FAILED_ITEMS=()
 declare -A OTHER_EXT=()
-N_UPLOADED=0
+# Uploads of this run: done, or merely planned in a dry run; the limit counts both.
+N_UPLOADS=0
 
 # Receipts and invoices are the link pass's input; the archive pass remembers
 # them with their metadata so the second pass needs no second walk.
@@ -1127,7 +1128,7 @@ for p in "${FILES[@]}"; do
   derive_meta "${p}" "${sha}"
   D_CORR_DISPLAY=${D_ISSUER}
   docid=${STATE_ID[${sha}]:-}
-  if [[ -z ${docid} ]] && ((LIMIT > 0 && N_UPLOADED >= LIMIT)); then
+  if [[ -z ${docid} ]] && ((LIMIT > 0 && N_UPLOADS >= LIMIT)); then
     # The limit counts uploads only. Files the state file already knows are
     # still reported as EXISTS; files that would need a Paperless lookup or an
     # upload wait for the next run, so a limited run stays small.
@@ -1169,6 +1170,11 @@ for p in "${FILES[@]}"; do
   if ((DRY_RUN)); then
     bump upload
     print_doc_line UPLOAD "${sha}" -
+    # A write run learns from the state, after the first upload, that the next
+    # path with the same bytes is the same document; the plan records that now,
+    # so the second twin is reported as EXISTS and the limit counts it once.
+    STATE_ID[${sha}]=-
+    N_UPLOADS=$((N_UPLOADS + 1))
     remember_eligible
     continue
   fi
@@ -1185,7 +1191,7 @@ for p in "${FILES[@]}"; do
     docid=${UPLOAD_ID}
     record_state "${sha}" "${docid}" uploaded
     UPLOADED_THIS_RUN[${sha}]=1
-    N_UPLOADED=$((N_UPLOADED + 1))
+    N_UPLOADS=$((N_UPLOADS + 1))
     verify_uploaded "${docid}"
     if ((VERIFY_OK)); then
       bump upload
@@ -1216,10 +1222,10 @@ for p in "${FILES[@]}"; do
     print_doc_line FAILED "${sha}" -
     ;;
   esac
-  if ((N_UPLOADED % 25 == 0 && N_UPLOADED > 0)); then
+  if ((N_UPLOADS % 25 == 0 && N_UPLOADS > 0)); then
     n_exists=${COUNT[exists]:-0}
     n_failed=${COUNT[failed]:-0}
-    log "progress: uploaded=${N_UPLOADED} exists=${n_exists} failed=${n_failed}"
+    log "progress: uploaded=${N_UPLOADS} exists=${n_exists} failed=${n_failed}"
   fi
 done
 
