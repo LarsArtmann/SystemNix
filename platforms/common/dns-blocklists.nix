@@ -253,6 +253,7 @@ in
     "pubads.g.doubleclick.net"
     "licensing.bitmovin.com"
     "smetrics.sbs.com.au"
+    "artmann.tech"
     "baidu.com"
     "www.be"
     "www.cl"
