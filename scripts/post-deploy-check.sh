@@ -3954,6 +3954,12 @@ if [ "$STORM_SUSPECT" -gt 0 ]; then
   echo -e "${YELLOW}Storm mode was active (io PSI some avg60=${STORM_IO_AVG60}% > 20%): $STORM_SUSPECT load-sensitive check(s) downgraded from FAIL to STORM-SUSPECT - treat those as UNVERIFIED and re-run when the box is calm${NC}"
 fi
 
+write_smoke_verdict() {
+  if [[ -n ${SYSTEMNIX_SMOKE_RECEIPT:-} ]]; then
+    printf '%s\n' "$1" > "$SYSTEMNIX_SMOKE_RECEIPT"
+  fi
+}
+
 if [ "$FAIL" -gt 0 ]; then
   echo ""
   echo -e "${RED}❌ $FAIL check(s) failed - investigate before proceeding${NC}"
@@ -3988,6 +3994,7 @@ if [ "$FAIL" -gt 0 ]; then
     echo ""
     echo -e "${RED}NEW failures vs the previous run's baseline (regression signal, exit 3):${NC}"
     printf '  - %s\n' "$new_fails"
+    write_smoke_verdict regression
     exit 3
   fi
   if [ "$had_baseline" -eq 1 ]; then
@@ -3995,10 +4002,12 @@ if [ "$FAIL" -gt 0 ]; then
   else
     echo "First run with a fail baseline - adopting this run's FAIL set (advisory, exit 1). Baseline: $baseline_file"
   fi
+  write_smoke_verdict advisory
   exit 1
 else
   echo ""
   echo -e "${GREEN}✅ All checks passed${NC}"
   smoke_fail_streaks_clear "$state_dir" || true
+  write_smoke_verdict passed
   exit 0
 fi

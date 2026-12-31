@@ -1637,14 +1637,22 @@ if nix run .#pre-deploy-check; then
   echo ""
   phase "Post-Deploy Smoke Test ==="
   smoke_rc=0
-  if nix run .#post-deploy-check; then
-    echo "✅ Post-deploy smoke test passed"
+  if smoke_receipt=$(mktemp); then
+    SYSTEMNIX_SMOKE_RECEIPT="$smoke_receipt" nix run .#post-deploy-check || smoke_rc=$?
+    smoke_verdict=$(<"$smoke_receipt")
+    unlink "$smoke_receipt" || true
+    case "$smoke_rc:$smoke_verdict" in
+      0:passed) echo "✅ Post-deploy smoke test passed" ;;
+      1:advisory) echo "⚠ Post-deploy smoke test completed with baseline failures — review above" ;;
+      3:regression) echo "❌ NEW smoke failures vs the previous run's baseline — deploy exits 3 (regression signal)" ;;
+      *)
+        echo "❌ Post-deploy verification did not complete (check exit $smoke_rc). The system already switched; review the log and retry: nix run .#post-deploy-check"
+        smoke_rc=70
+        ;;
+    esac
   else
-    smoke_rc=$?
-    echo "⚠ Some smoke checks failed — review above"
-    if [ "$smoke_rc" -eq 3 ]; then
-      echo "❌ NEW smoke failures vs the previous run's baseline — deploy exits 3 (regression signal)"
-    fi
+    echo "❌ Could not create the post-deploy verification receipt. The system already switched; retry: nix run .#post-deploy-check"
+    smoke_rc=70
   fi
 
   # Anchor assertion LAST (2026-09-20): an unanchored generation is more
@@ -1675,9 +1683,9 @@ if nix run .#pre-deploy-check; then
   *) echo "⚠ Boot-entry anchor not verified ($boot_entry_status) — before any planned reboot run: nix run .#pre-reboot-check" ;;
   esac
 
-  if [ "$smoke_rc" -eq 3 ]; then
-    exit 3
-  fi
+  case "$smoke_rc" in
+    3|70) exit "$smoke_rc" ;;
+  esac
 else
   echo ""
   echo "❌ Deploy aborted — fix pre-deploy failures first"
