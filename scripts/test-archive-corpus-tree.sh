@@ -49,8 +49,6 @@ checks=0
 # check <label> <command...>: the one pass/fail helper. Every assertion is
 # one counted check; the first command that fails ends the test with its
 # label (the leg it names is the one that broke) and, when set, $DETAIL.
-# The command's stdin is the caller's, so a file can be handed over with
-# `< file`.
 DETAIL=""
 check() {
   local label=$1
@@ -65,22 +63,13 @@ check() {
 }
 absent() { ! grep -qF -- "$1"; }
 absent_in() { ! grep -qF -- "$1" "$2"; }
-# has / lacks / matches <label> <needle> <text>, or without the text with
-# the text on stdin; *_in take a file instead.
-has() {
-  if [[ $# -gt 2 ]]; then check "$1: has '$2'" grep -qF -- "$2" <<<"$3"
-  else check "$1: has '$2'" grep -qF -- "$2"; fi
-}
+# has / lacks / matches <label> <needle> <text>; *_in take a file instead of
+# the text.
+has() { check "$1: has '$2'" grep -qF -- "$2" <<<"$3"; }
 has_in() { check "$1: has '$2' in $3" grep -qF -- "$2" "$3"; }
-lacks() {
-  if [[ $# -gt 2 ]]; then check "$1: lacks '$2'" absent "$2" <<<"$3"
-  else check "$1: lacks '$2'" absent "$2"; fi
-}
+lacks() { check "$1: lacks '$2'" absent "$2" <<<"$3"; }
 lacks_in() { check "$1: lacks '$2' in $3" absent_in "$2" "$3"; }
-matches() {
-  if [[ $# -gt 2 ]]; then check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"
-  else check "$1: matches '$2'" grep -qE -- "$2"; fi
-}
+matches() { check "$1: matches '$2'" grep -qE -- "$2" <<<"$3"; }
 eq() { # <label> <got> <want>: got and want are shown when they differ
   DETAIL="got '$2', want '$3'"
   check "$1" test "$2" = "$3"
