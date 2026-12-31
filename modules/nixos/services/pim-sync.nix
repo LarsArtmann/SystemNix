@@ -199,14 +199,18 @@
       # once its stamp is older than the max age, so the Gatus presence
       # check on that stamp fails instead. It touches only the collector
       # copy: the 0600 snapshot the dashboard reads stays where it is.
-      # Directory and max age are arguments, so the built script runs
-      # against fixture dirs the same way the publisher does.
+      # Directory, publish max age and leg-success max age are arguments,
+      # so the built script runs against fixture dirs the same way the
+      # publisher does. The leg-success arm (2026-12-31) watches the
+      # sync's OUTCOME once live: the 2026-12-31 grant death sat 10 hours
+      # green on the publish stamp alone.
       metricsExpirer = pkgs.writeShellApplication {
         name = "pim-sync-metrics-expire";
         runtimeInputs = [ pkgs.coreutils ];
         text = ''
           dstDir=$1
           maxAge=$2
+          legMaxAge=$3
           target=$dstDir/pim-sync.prom
           [ -f "$target" ] || exit 0
 
@@ -232,7 +236,39 @@
           if [ "$age" -gt "$maxAge" ]; then
             rm -f "$target"
             echo "pim-sync: published metrics expired (age ''${age}s, max ''${maxAge}s): removed $target"
+            exit 0
           fi
+
+          # The outcome watch (2026-12-31): the third argument is the
+          # leg-success max age, armed only when the sync is live (the
+          # module passes 0 under dry-run, where the stamps read 0 by
+          # design and a watch on them would page forever). When armed,
+          # ONE success stamp older than it expires the copy, so the
+          # pim-sync-metrics-published presence check pages on the
+          # sync's outcome (a dead grant, a down Stalwart) and not only
+          # on its liveness. The stamps are collected before anything is
+          # removed, so the read of the file and the removal never share
+          # a loop (SC2094).
+          [ "$legMaxAge" -gt 0 ] || exit 0
+          now=$(date +%s)
+          legs=""
+          while IFS=' ' read -r name value _; do
+            case $name in
+              pimsync_leg_last_success_unix*) legs="$legs $value" ;;
+            esac
+          done < "$target"
+          for value in $legs; do
+            case $value in
+              "" | *[!0-9]*) continue ;;
+            esac
+            legAge=$(( now - value ))
+            if [ "$legAge" -gt "$legMaxAge" ]; then
+              rm -f "$target"
+              echo "pim-sync: published metrics expired (leg success ''${legAge}s old, max ''${legMaxAge}s): removed $target"
+              exit 0
+            fi
+          done
+          exit 0
         '';
       };
 
@@ -295,6 +331,23 @@
           five minutes; the default lets six runs go missing before the
           published copy reads as absent and the Gatus presence check
           pages, instead of a stale file staying green forever.
+        '';
+      };
+
+      options.services.pim-sync.legSuccessMaxAgeSeconds = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 1800;
+        description = ''
+          Age in seconds after which a leg success stamp
+          (pimsync_leg_last_success_unix in the published copy) reads as
+          stale: when the sync is live, one stamp older than this expires
+          the published copy the same way a dead publish stamp does, so
+          the pim-sync-metrics-published presence check pages on the
+          sync's outcome and not only on its liveness. The sync timer
+          runs every five minutes; the default lets six runs go by
+          without a green leg before the alert fires. Under dry-run the
+          module passes 0 (disarmed), because the stamps read 0 there by
+          design; the positive type refuses a configured 0.
         '';
       };
 
@@ -423,7 +476,7 @@
                 Type = "oneshot";
                 User = "pim-sync";
                 Group = "pim-sync";
-                ExecStart = "${lib.getExe metricsExpirer} ${metricsCollectorDir} ${toString cfg.metricsMaxAgeSeconds}";
+                ExecStart = "${lib.getExe metricsExpirer} ${metricsCollectorDir} ${toString cfg.metricsMaxAgeSeconds} ${toString (if cfg.live then cfg.legSuccessMaxAgeSeconds else 0)}";
                 TimeoutStartSec = "1min";
               }
               (harden {
@@ -437,7 +490,7 @@
           };
 
           systemd.timers.pim-sync-metrics-expire = {
-            description = "pim-sync: expire published leg metrics older than ${toString cfg.metricsMaxAgeSeconds}s";
+            description = "pim-sync: expire published leg metrics older than ${toString cfg.metricsMaxAgeSeconds}s or whose live legs stopped going green ${toString cfg.legSuccessMaxAgeSeconds}s ago";
             wantedBy = [ "timers.target" ];
             timerConfig = {
               OnBootSec = "15min";
@@ -486,9 +539,14 @@
           # went green and stays 0 until the live flip, because a dry-run
           # never settles it. A freshness check on the first holds under
           # dry-run (pim-sync-metrics-published, since 2026-12-08); one on
-          # the second only after it. The expirer removes the published
-          # copy once its stamp is older than metricsMaxAgeSeconds, so a
-          # sync that stopped publishing reads as absent, never as green.
+          # the second landed 2026-12-31 as the live-only leg-success arm
+          # of the SAME expirer: when live, one stale success stamp expires
+          # the published copy exactly like a dead publish stamp, so this
+          # one presence check pages on the sync's outcome (a dead grant,
+          # a down Stalwart) and not only on the timer's liveness. The
+          # expirer removes the published copy once its stamp is older
+          # than metricsMaxAgeSeconds, so a sync that stopped publishing
+          # reads as absent, never as green.
           services.integration = lib.optionalAttrs (options ? services.integration) {
             pim-sync = {
               unit = "pim-sync.service";
@@ -518,7 +576,7 @@
                     "[STATUS] == 200"
                     "[BODY] == pat(*\npimsync_metrics_published_unix *)"
                   ];
-                  alert = "pim-sync no longer publishes its leg metrics: node-exporter stopped serving pimsync_metrics_published_unix. First read the timer (systemctl is-active pim-sync.timer): inactive means it was stopped by hand (the kill switch), and this alert is expected until systemctl start pim-sync.timer. Active means the timer runs but has not published for longer than the configured max age, or the publisher failed: check journalctl -u pim-sync.service and journalctl -u pim-sync-metrics-expire.service, then the collector file pim-sync.prom in the node-exporter textfile dir. Runbook: docs/services/pim-sync.md.";
+                  alert = "pim-sync no longer publishes its leg metrics: node-exporter stopped serving pimsync_metrics_published_unix. First read the timer (systemctl is-active pim-sync.timer): inactive means it was stopped by hand (the kill switch), and this alert is expected until systemctl start pim-sync.timer. Active means the timer runs but has not published for longer than the configured max age, or the publisher failed: check journalctl -u pim-sync.service and journalctl -u pim-sync-metrics-expire.service, then the collector file pim-sync.prom in the node-exporter textfile dir. Since 2026-12-31 (live only) the copy is also expired while NO leg has gone green for services.pim-sync.legSuccessMaxAgeSeconds: the sync runs but its outcome fails (a dead Google grant, a down Stalwart) and the journal names the leg. Runbook: docs/services/pim-sync.md.";
                 }
               ];
               monitored = true;
