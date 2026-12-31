@@ -16,9 +16,13 @@
 # ceiling, the background I/O tier, and the registry entry (vHost, Gatus
 # checks, dashboard tile).
 #
-# SECRET-LESS: STORBI_INTAKE_TOKEN unset means the machine intake routes
-# (/api/intake/*) do not exist; the pages and the pasted-mail flow need
-# no secret. No sops file, no env template.
+# SECRETS: STORBI_INTAKE_TOKEN is still unset (the machine intake routes
+# do not exist); the pages and pasted-mail flow need no secret. When
+# Grimmory is also enabled, storbi receives STORBI_GRIMMORY_PASSWORD through
+# the sops-rendered storbi-env EnvironmentFile and talks to Grimmory's
+# loopback API with the dedicated `storbi` account (created by
+# grimmory-provision). Without Grimmory the integration stays off and no
+# sops file or env template is declared.
 #
 # NO BACKUP UNIT YET: the SQLite store in /var/lib/storbi/storbi.db is
 # the TRUTH for inventory data, and nothing copies it off-box (storbi
@@ -40,6 +44,7 @@
     }:
     let
       cfg = config.services.storbi;
+      grimmoryOn = (config.services.grimmory.enable or false);
       inherit (import ../../../lib/default.nix lib)
         harden
         serviceDefaults
@@ -75,6 +80,18 @@
           # packages.default (buildGoModule with the baked vendorHash)
           # is the only buildable source.
           package = inputs.storbi.packages.x86_64-linux.default;
+        }
+        // lib.optionalAttrs grimmoryOn {
+          # Optional Grimmory physical-books integration (storbi docs/
+          # GRIMMORY_INTEGRATION.md). The loopback URL avoids Caddy/DNS on
+          # the same host; the password never enters the store and is
+          # supplied by the sops template declared in sops.nix.
+          environmentFile = config.sops.templates."storbi-env".path;
+          environment = {
+            STORBI_GRIMMORY_URL = "http://127.0.0.1:${toString ports.grimmory}";
+            STORBI_GRIMMORY_USERNAME = "storbi";
+            STORBI_GRIMMORY_CURRENCY = "EUR";
+          };
         };
 
         systemd.services.storbi = {

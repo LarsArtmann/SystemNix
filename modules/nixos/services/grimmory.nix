@@ -245,6 +245,17 @@
       adminName = "Lars Artmann";
       libraryName = "Kanyu Library";
 
+      # Storbi's dedicated local library account. Grimmory's OIDC force-only
+      # mode rejects local login for every non-admin account (AuthenticationService
+      # .loginUser), so the account carries the admin flag and every other
+      # permission stays false: it is loopback-only input for storbi's physical-
+      # book import and never a browser login. When storbi is disabled the
+      # account, secret and LoadCredential are left out.
+      storbiOn = (config.services.storbi.enable or false);
+      storbiUsername = "storbi";
+      storbiName = "Storbi inventory service";
+      storbiEmail = "storbi@larsartmann.cloud";
+
       # Java does not read the NixOS system CA bundle: its bundled truststore
       # has only public roots, so OIDC discovery/JWKS against auth.<domain>
       # (dnsblockd-CA-signed) fails PKIX. Build a private truststore at start
@@ -290,6 +301,10 @@
           audio_library_name=${lib.escapeShellArg audibleLibraryName}
           audio_library_path=${lib.escapeShellArg audibleBooksDir}
           issuer_uri=${lib.escapeShellArg "https://auth.${domain}"}
+          storbi_user=${lib.escapeShellArg storbiUsername}
+          storbi_name=${lib.escapeShellArg storbiName}
+          storbi_email=${lib.escapeShellArg storbiEmail}
+          manage_storbi=${if storbiOn then "1" else "0"}
           admin_password="$(cat "''${CREDENTIALS_DIRECTORY}/admin-password")"
 
           # A fresh JVM migrates the schema before the health endpoint can
@@ -360,6 +375,32 @@
           user_update_payload="$(jq -n --arg name "$admin_profile_name" --arg email "$admin_profile_email" --argjson libraries "$assigned_libraries" '{name:$name,email:$email,assignedLibraries:$libraries}')"
           curl -fsS --max-time 15 -X PUT "$api/api/v1/users/$admin_id" -H "$auth_header" -H 'Content-Type: application/json' --data "$user_update_payload" >/dev/null
           echo "grimmory-provision: mapped admin user to libraries ($library_id, $audio_library_id)"
+
+          if [ "$manage_storbi" = "1" ]; then
+            storbi_password="$(cat "''${CREDENTIALS_DIRECTORY}/storbi-password")"
+            users="$(curl -fsS --max-time 15 -H "$auth_header" "$api/api/v1/users")"
+            storbi_id="$(jq -r --arg u "$storbi_user" '[.[] | select(.username == $u) | .id][0] // empty' <<<"$users")"
+            if [ -z "$storbi_id" ]; then
+              storbi_create="$(jq -n --arg u "$storbi_user" --arg p "$storbi_password" --arg n "$storbi_name" --arg e "$storbi_email" --argjson library "$library_id" --argjson audio "$audio_library_id" '{username:$u,password:$p,name:$n,email:$e,permissionAdmin:true,selectedLibraries:[$library,$audio]}')"
+              curl -fsS --max-time 15 -X POST "$api/api/v1/auth/register" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_create" >/dev/null
+              echo "grimmory-provision: created storbi service account ($storbi_user)"
+              users="$(curl -fsS --max-time 15 -H "$auth_header" "$api/api/v1/users")"
+              storbi_id="$(jq -r --arg u "$storbi_user" '[.[] | select(.username == $u) | .id][0] // empty' <<<"$users")"
+            fi
+            if [ -z "$storbi_id" ]; then
+              echo "grimmory-provision: could not resolve the storbi service account" >&2
+              exit 1
+            fi
+            storbi_update="$(jq -n --arg n "$storbi_name" --arg e "$storbi_email" --argjson library "$library_id" --argjson audio "$audio_library_id" '{name:$n,email:$e,permissions:{admin:true},assignedLibraries:[$library,$audio]}')"
+            curl -fsS --max-time 15 -X PUT "$api/api/v1/users/$storbi_id" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_update" >/dev/null
+            storbi_login="$(jq -n --arg u "$storbi_user" --arg p "$storbi_password" '{username:$u,password:$p}')"
+            if ! curl -fsS --max-time 15 -X POST "$api/api/v1/auth/login" -H 'Content-Type: application/json' --data "$storbi_login" >/dev/null 2>&1; then
+              storbi_password_update="$(jq -n --argjson id "$storbi_id" --arg p "$storbi_password" '{userId:$id,newPassword:$p}')"
+              curl -fsS --max-time 15 -X PUT "$api/api/v1/users/change-user-password" -H "$auth_header" -H 'Content-Type: application/json' --data "$storbi_password_update" >/dev/null
+              echo "grimmory-provision: reset the storbi service account password from sops"
+            fi
+            echo "grimmory-provision: converged storbi service account ($storbi_user, libraries $library_id $audio_library_id)"
+          fi
 
           provider_payload="$(jq -n --arg issuer "$issuer_uri" '{providerName:"Pocket ID",clientId:"grimmory",issuerUri:$issuer,scopes:"openid profile email groups offline_access",claimMapping:{username:"preferred_username",email:"email",name:"name",groups:"groups"}}')"
           auto_payload="$(jq -n --argjson library "$library_id" --argjson audio "$audio_library_id" '{enableAutoProvisioning:true,allowLocalAccountLinking:true,defaultPermissions:["permissionDownload","permissionAccessOpds","permissionAccessLibraryStats","permissionAccessUserStats"],defaultLibraryIds:[$library,$audio]}')"
@@ -620,9 +661,13 @@
                 Type = "oneshot";
                 RemainAfterExit = true;
                 ExecStart = lib.getExe provisionScript;
-                LoadCredential = [
-                  "admin-password:${config.sops.secrets.grimmory_admin_password.path}"
-                ];
+                LoadCredential =
+                  [
+                    "admin-password:${config.sops.secrets.grimmory_admin_password.path}"
+                  ]
+                  ++ lib.optionals storbiOn [
+                    "storbi-password:${config.sops.secrets.storbi_grimmory_password.path}"
+                  ];
                 TimeoutStartSec = "10min";
               }
               # The script only talks to the loopback API; no pool writes.
