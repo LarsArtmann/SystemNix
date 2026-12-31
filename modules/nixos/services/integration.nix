@@ -714,9 +714,16 @@ _: {
                 target:
                 lib.hasPrefix "/" target
                 && builtins.substring 1 (lib.stringLength target - 1) target != ""
-                && !builtins.any (
-                  c: builtins.elem c (lib.stringToCharacters target)
-                ) [ "\"" "'" "{" "}" "\\" " " "\t" "\n" ];
+                && !builtins.any (c: builtins.elem c (lib.stringToCharacters target)) [
+                  "\""
+                  "'"
+                  "{"
+                  "}"
+                  "\\"
+                  " "
+                  "\t"
+                  "\n"
+                ];
               rootRedirectMisplaced =
                 e:
                 e.enable

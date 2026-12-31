@@ -626,12 +626,14 @@ _: {
               };
         in
         {
-          extraConfig = rootRedirectBlock (v.rootRedirect or null) + (
-            if (v.probePaths or [ ]) == [ ] then
-              base.extraConfig
-            else
-              syntheticProbeBlock v.probePaths + base.extraConfig
-          );
+          extraConfig =
+            rootRedirectBlock (v.rootRedirect or null)
+            + (
+              if (v.probePaths or [ ]) == [ ] then
+                base.extraConfig
+              else
+                syntheticProbeBlock v.probePaths + base.extraConfig
+            );
         };
 
       dnsLocalSubdomains = (import ../../../platforms/common/dns-local.nix).localSubdomains;
