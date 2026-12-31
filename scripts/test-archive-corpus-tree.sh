@@ -349,7 +349,7 @@ calls() { grep -cF -- "METHOD $1 $2" "${log}" || true; }
 # inv_calls <text>: numbers of the invocations whose block contains the text
 inv_calls() {
   awk -v pat="$1" '
-    /^INV #[0-9]+ BEGIN$/ { split($2, a, "#"); n = a[1]; hit = 0; next }
+    /^INV #[0-9]+ BEGIN$/ { n = substr($2, 2); hit = 0; next }
     index($0, pat) > 0 { hit = 1 }
     /^INV END$/ { if (hit) print n }
   ' "${log}"
