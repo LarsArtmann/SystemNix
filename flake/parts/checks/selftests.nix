@@ -4434,6 +4434,37 @@
               touch $out
             '';
 
+        # Section 8's chunk-headroom line (scripts/lib/disk-headroom-gate.sh):
+        # the unallocated space of the root and of the filesystem that holds
+        # the nix store. On 2027-01-01 the root had 1.00 MiB of it while
+        # 4.5 GiB were free inside its chunks, and section 8, which reads
+        # free bytes, passed. The legs answer btrfs and df from stubs (under
+        # and over the floor, the store on its own filesystem and on the
+        # root, a command missing, failing or saying nothing usable, the
+        # floor itself and one KiB under it, four units, a caller's floor),
+        # pin the battery's wiring and fail on two planted defects. The
+        # battery is copied for the wiring leg alone.
+        pre-deploy-disk-headroom-selftest =
+          pkgs.runCommand "pre-deploy-disk-headroom-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.gawk
+                pkgs.diffutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-pre-deploy-disk-headroom.sh "$scratch/scripts/"
+              cp ${root}/scripts/pre-deploy-check.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/disk-headroom-gate.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-pre-deploy-disk-headroom.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
