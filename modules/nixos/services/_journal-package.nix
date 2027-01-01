@@ -18,6 +18,9 @@
 # REUSED in cache, so the old gate never saw it). Drop when upstream bakes
 # 2piQtqwo; a future re-stale edits the `vendorHash` line below on
 # first-hand FOD proof, never by hand.
+# RE-STALE 2027-01-01 journal@7d2c6775 got b2XeqzvJ… (new imports changed
+# the vendored package set although go.mod/go.sum did not; first-hand build
+# of `.#packages.x86_64-linux.journal`).
 #
 # NOTE: lib/lars-packages.nix's `journal` entry (the PATH CLI surface) is a
 # separate consumer — a shim here is mirrored there (TWO sites total: this
@@ -28,5 +31,5 @@
   system,
 }:
 inputs.journal.packages.${system}.default.overrideAttrs (_: {
-  vendorHash = "sha256-CqNeWEdHePM1jWGiUnQpcueD5XQKIC4Pp3FLK1hmoOk=";
+  vendorHash = "sha256-b2XeqzvJ4ZRf8vVnLWPCMEwkNmFZFKda49ygsXOmxqo=";
 })
