@@ -193,12 +193,12 @@ fi
 # gone. A module-wide `grep -q walk_cached` cannot see one route falling
 # back to walk_journal.
 declare -A ROUTES=(
-  [forgejo - auth]=forgejo.service
-  [flm - coredumps]=fastflowlm.service
-  [pma - fb]=projects-management-automation.service
-  [pma - timeouts]=projects-management-automation.service
-  [pma - commits]=projects-management-automation.service
-  [pocket - id]=pocket-id.service
+  ["forgejo-auth"]=forgejo.service
+  ["flm-coredumps"]=fastflowlm.service
+  ["pma-fb"]=projects-management-automation.service
+  ["pma-timeouts"]=projects-management-automation.service
+  ["pma-commits"]=projects-management-automation.service
+  ["pocket-id"]=pocket-id.service
 )
 for key in forgejo-auth flm-coredumps pma-fb pma-timeouts pma-commits pocket-id; do
   if grep -Fq "walk_cached \"\$WALK_DIR/$key\" \"$key\" ${ROUTES[$key]} \"-24h\"" "$MODULE"; then
