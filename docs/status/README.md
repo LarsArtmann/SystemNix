@@ -1,3 +1,9 @@
+## Re-verification of the done prompt for the five-task window of 2026-12-23 to 2026-12-31: the landings of the report of 2026-12-31 07-46 rechecked at HEAD and on the host, the outage of the 31st is over and ai-meter with Paperless is live again — a to h
+
+Report: [./2027-01-01_14-45_re-verification-done-prompt-five-task-window-20261224-20261230-same-window-second-pass-landings-rechecked-at-head-outage-of-2026-12-31-over-ai-meter-and-paperless-live-again-a-to-h.md](./2027-01-01_14-45_re-verification-done-prompt-five-task-window-20261224-20261230-same-window-second-pass-landings-rechecked-at-head-outage-of-2026-12-31-over-ai-meter-and-paperless-live-again-a-to-h.md)
+
+Written at 2027-01-01_14-45 CET on `2928ddaec` by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its ninth claim: the claim that wrote the report of 2026-12-31 07-46 was released without a verdict, and six later claims ended in a rate-limit requeue. The same five-task window, so this pass re-verifies that report instead of deriving a second one: a) to d) by citation, each headline landing re-grepped at HEAD and read on the host, band drift read fresh from the journal, the re-dispatch recorded as a finding.
+
 ## Wise statement archive import, done prompt: the archive is in bank-sync (14 files, 11 balances, 5,125 facts) and everything but the browser is verified; what was forgotten, what went wrong, thirty-two next steps and three questions — full status a to g and self-review
 
 Report: [./2027-01-01_09-30_wise-statement-archive-import-done-prompt-full-status-a-to-g-what-was-forgotten-next-steps-three-questions-self-review.md](./2027-01-01_09-30_wise-statement-archive-import-done-prompt-full-status-a-to-g-what-was-forgotten-next-steps-three-questions-self-review.md)
