@@ -344,7 +344,7 @@ let
         builtins.elem "-/run/bank-sync-paperless/env" files
         &&
           builtins.elem
-            "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString archivalOn.services.paperless.port}"
+            "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892"
             (unit.serviceConfig.Environment or [ ])
         && builtins.elem "bank-sync-paperless-token.service" unit.after
         && builtins.elem "bank-sync-paperless-token.service" unit.wants;
