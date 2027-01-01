@@ -568,7 +568,15 @@ patch_document() {
 # ── small helpers ──────────────────────────────────────────────────────────
 
 declare -A COUNT=()
-bump() { COUNT[$1]=$((${COUNT[$1]:-0} + 1)); }
+# A key of the counters carries no hyphen: bump replaces every hyphen of the
+# name it is given by an underscore, and a read spells the key that way. The
+# tree's shell formatter spaces a hyphen inside a subscript as an arithmetic
+# minus, and `${COUNT[skip - junk]:-0}` then reads another key and prints 0
+# (2027-01-01; the fixture test's summary legs pin it).
+bump() {
+  local key=${1//-/_}
+  COUNT[${key}]=$(( ${COUNT[${key}]:-0} + 1 ))
+}
 
 # check_date <YYYY-MM-DD>: DATE_OK gets 1 for a real calendar date, else 0.
 # Done in the shell because every file name is probed; a wrong date would
@@ -1679,7 +1687,7 @@ if ((LINK)); then
       done
     } >"${LINKS_OUT}"
     n_linked=${COUNT[linked]:-0}
-    n_already=${COUNT[already - linked]:-0}
+    n_already=${COUNT[already_linked]:-0}
     log "links written to ${LINKS_OUT} (${n_linked} new, ${n_already} already linked)"
   fi
   if [[ -n ${UNMATCHED_OUT} ]]; then
@@ -1805,12 +1813,12 @@ fi
 # printf argument list would hide the exit status of the command within it.
 SUMMARY_LINE="# files=${#FILES[@]} planned=${COUNT[planned]:-0} document=${COUNT[document]:-0}"
 SUMMARY_LINE+=" upload=${COUNT[upload]:-0} exists=${COUNT[exists]:-0} duplicate=${COUNT[duplicate]:-0}"
-SUMMARY_LINE+=" tagged=${COUNT[tagged]:-0} converged=${COUNT[converged]:-0} skip-limit=${COUNT[skip - limit]:-0}"
+SUMMARY_LINE+=" tagged=${COUNT[tagged]:-0} converged=${COUNT[converged]:-0} skip-limit=${COUNT[skip_limit]:-0}"
 SUMMARY_LINE+=" failed=${#FAILED_ITEMS[@]}"
 printf '%s\n' "${SUMMARY_LINE}"
-SUMMARY_LINE="# skip: junk=${COUNT[skip - junk]:-0} secret=${COUNT[skip - secret]:-0} media=${COUNT[skip - media]:-0}"
-SUMMARY_LINE+=" web-source=${COUNT[skip - web - source]:-0} asset=${COUNT[skip - asset]:-0} container=${COUNT[skip - container]:-0}"
-SUMMARY_LINE+=" bank-data=${COUNT[skip - bank - data]:-0} other=${COUNT[skip - other]:-0}"
+SUMMARY_LINE="# skip: junk=${COUNT[skip_junk]:-0} secret=${COUNT[skip_secret]:-0} media=${COUNT[skip_media]:-0}"
+SUMMARY_LINE+=" web-source=${COUNT[skip_web_source]:-0} asset=${COUNT[skip_asset]:-0} container=${COUNT[skip_container]:-0}"
+SUMMARY_LINE+=" bank-data=${COUNT[skip_bank_data]:-0} other=${COUNT[skip_other]:-0}"
 if ((${#OTHER_EXT[@]})); then
   SUMMARY_LINE+=" ("
   sep=""
@@ -1820,18 +1828,18 @@ if ((${#OTHER_EXT[@]})); then
   done
   SUMMARY_LINE+=")"
 fi
-SUMMARY_LINE+=" unreadable=${COUNT[skip - unreadable]:-0} skipped=${COUNT[skip - skipped]:-0}"
+SUMMARY_LINE+=" unreadable=${COUNT[skip_unreadable]:-0} skipped=${COUNT[skip_skipped]:-0}"
 printf '%s\n' "${SUMMARY_LINE}"
 SUMMARY_LINE="# links: linked=${COUNT[linked]:-0}"
 for how in reference reference+amount anchored-id amount+date amount+date+name; do
-  SUMMARY_LINE+=" ${how}=${COUNT[how - ${how}]:-0}"
+  SUMMARY_LINE+=" ${how}=${COUNT[how_${how}]:-0}"
 done
-SUMMARY_LINE+=" already-linked=${COUNT[already - linked]:-0} unmatched=${COUNT[unmatched]:-0}"
+SUMMARY_LINE+=" already-linked=${COUNT[already_linked]:-0} unmatched=${COUNT[unmatched]:-0}"
 for why in no-amount no-date no-candidate ambiguous; do
-  SUMMARY_LINE+=" ${why}=${COUNT[why - ${why}]:-0}"
+  SUMMARY_LINE+=" ${why}=${COUNT[why_${why}]:-0}"
 done
 printf '%s\n' "${SUMMARY_LINE}"
-printf '# ledger: rows=%s missing=%s\n' "${COUNT[ledger]:-0}" "${COUNT[ledger - missing]:-0}"
+printf '# ledger: rows=%s missing=%s\n' "${COUNT[ledger]:-0}" "${COUNT[ledger_missing]:-0}"
 if ((${#FAILED_ITEMS[@]})); then
   printf '# failed items:\n'
   for item in "${FAILED_ITEMS[@]}"; do
