@@ -48,6 +48,13 @@
       # same condition; the assertion below keeps the misconfig loud.
       paperlessPresent = options ? services.paperless;
       paperlessEnabled = paperlessPresent && config.services.paperless.enable;
+      # The dashboard reads the archive for the documents an owner linked
+      # to a transaction (bank-sync ADR-032: the archive answers the keys of
+      # the transaction's bank_sync_receipt field). Upstream wires that read
+      # only while its archive is configured, so the dashboard unit needs the
+      # address and the token too; without them the row lists the ledger's
+      # documents and none of the archive's (read 2027-01-01).
+      archiveWired = cfg.paperlessArchive.enable && paperlessEnabled;
       # Idempotent DRF token mint for the archival oneshot. drf_create_token
       # is get_or_create (rest_framework/authtoken management command): the
       # SAME admin token comes back on every run, so the unit is convergent
@@ -405,11 +412,11 @@
             after = [
               "bank-sync-storage-dir.service"
               "nats.service"
-            ];
+            ] ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
             wants = [
               "bank-sync-storage-dir.service"
               "nats.service"
-            ];
+            ] ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
             # docs/agents/integration-registry.md step 5: every service sets start-limit bounds + onFailure.
             startLimitBurst = 5;
             startLimitIntervalSec = 300;
@@ -442,6 +449,14 @@
                 # panel. If a future break-glass window ever needs an env
                 # token again, it MUST be removed in the same session.
               }
+              # The archive's address and token for the dashboard (see
+              # archiveWired). The leading dash keeps a missing file from
+              # stopping the dashboard: a failed mint at boot leaves the link
+              # forms hidden and nothing else.
+              (lib.optionalAttrs archiveWired {
+                Environment = [ "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString ports.paperless}" ];
+                EnvironmentFile = [ "-/run/bank-sync-paperless/env" ];
+              })
               (harden {
                 MemoryMax = "512M";
               })
