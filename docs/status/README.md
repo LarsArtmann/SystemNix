@@ -1,3 +1,9 @@
+## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, sixteenth pass: a same-window dispatch, SKELETON of — the landings to be re-read at HEAD, band drift — self-review
+
+Report: [./2027-01-02_00-05_re-verification-sixteenth-pass-five-task-window-20261224-20261230-same-window-landings-re-read-at-head-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-02_00-05_re-verification-sixteenth-pass-five-task-window-20261224-20261230-same-window-landings-re-read-at-head-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
+
+Written at 2027-01-02_00-05 CET (skeleton) by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`): a same-window dispatch after fifteen reports of this task set (one full, fourteen re-verifications). SKELETON until the fill commit: sections a) to h) carry placeholders; the fifteenth-pass report of 23-36 is the earlier report this pass names.
+
 ## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, fifteenth pass: every landing green at HEAD, the twenty-second claim, the pool's eleventh death after the fourteenth pass ran, that death's alert accepted, two CV tasks bouncing on the clean-tree preflight — band drift, self-review
 
 Report: [./2027-01-01_23-36_re-verification-fifteenth-pass-five-task-window-20261224-20261230-landings-green-twenty-second-claim-pool-died-an-eleventh-time-two-cv-tasks-bounce-on-the-clean-preflight-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-01_23-36_re-verification-fifteenth-pass-five-task-window-20261224-20261230-landings-green-twenty-second-claim-pool-died-an-eleventh-time-two-cv-tasks-bounce-on-the-clean-preflight-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
