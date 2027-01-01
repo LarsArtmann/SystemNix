@@ -901,7 +901,7 @@ eqc "leg8: every document is VERIFY-OK" 4 count_re '^VERIFY-OK doc=' "${out}"
 eqc "leg8: no VERIFY-DIFF line" 0 count_re '^VERIFY-DIFF' "${out}"
 has "leg8: the duplicate needs no source_path field" "VERIFY-OK doc=602" "${out}"
 has "leg8: the source_path check only reads the first 40 characters" "VERIFY-OK doc=603" "${out}"
-has "leg8: the summary counts" "# verify: planned=4 ok=4 differs=0 unreadable=0" "${out}"
+has "leg8: the summary counts" "# verify: planned=4 ok=4 differs=0 unreadable=0 notes=0" "${out}"
 
 has_in "leg8: the progress names the plan" "verify: 4 planned document(s)" "${err}"
 
@@ -917,12 +917,12 @@ run -- --verify "${plan_forms}" "${COMMON[@]}"
 eq "leg8g: exit status" "${rc}" 2
 has "leg8g: EXISTS+tag is read back as an existing document" "VERIFY-OK doc=600" "${out}"
 has "leg8g: EXISTS(tagging failed) is read back, and its missing tag is the difference" "VERIFY-DIFF doc=610 tag-missing:Docs" "${out}"
-has "leg8g: the summary counts" "# verify: planned=2 ok=1 differs=1 unreadable=0" "${out}"
+has "leg8g: the summary counts" "# verify: planned=2 ok=1 differs=1 unreadable=0 notes=0" "${out}"
 plan_diff="${scratch}/plan-diff.txt"
 {
   printf 'UPLOAD aaa111bbb222 doc=610 tag missing | created=2024-02-29T12:00:00+01:00 type=- correspondent=- tags=google-drive,Docs source_path=Receipts/r.pdf\n'
   printf 'UPLOAD bbb333ccc444 doc=611 no field | created=2024-04-01T12:00:00+02:00 type=- correspondent=- tags=google-drive source_path=Receipts/f.pdf\n'
-  printf 'EXISTS ccc555ddd666 doc=612 moved | created=2024-03-05T12:00:00+01:00 type=- correspondent=- tags=google-drive source_path=Receipts/m.pdf\n'
+  printf 'UPLOAD ddd777eee888 doc=612 moved | created=2024-03-05T12:00:00+01:00 type=- correspondent=- tags=google-drive source_path=Receipts/m.pdf\n'
 } >"${plan_diff}"
 run -- --verify "${plan_diff}" "${COMMON[@]}"
 eq "leg8b: exit status is 2" "${rc}" 2
@@ -931,14 +931,29 @@ has "leg8b: no source_path field at all" "VERIFY-DIFF doc=611 no-source-path" "$
 has "leg8b: created differs with both timestamps" \
   "VERIFY-DIFF doc=612 created-differs:2024-03-06T09:30:00+01:00|2024-03-05T12:00:00+01:00" "${out}"
 eqc "leg8b: no VERIFY-OK line" 0 count_re '^VERIFY-OK' "${out}"
-has "leg8b: the summary counts" "# verify: planned=3 ok=0 differs=3 unreadable=0" "${out}"
+has "leg8b: the summary counts" "# verify: planned=3 ok=0 differs=3 unreadable=0 notes=0" "${out}"
 plan_sp="${scratch}/plan-sp.txt"
 printf 'UPLOAD eee999fff000 doc=613 elsewhere | created=2024-06-01T12:00:00+02:00 type=- correspondent=- tags=google-drive source_path=Receipts/x.pdf\n' >"${plan_sp}"
 run -- --verify "${plan_sp}" "${COMMON[@]}"
 eq "leg8c: exit status is 2" "${rc}" 2
 has "leg8c: a source_path that does not start with the planned path" \
   "VERIFY-DIFF doc=613 source-path-differs" "${out}"
-has "leg8c: the summary counts" "# verify: planned=1 ok=0 differs=1 unreadable=0" "${out}"
+has "leg8c: the summary counts" "# verify: planned=1 ok=0 differs=1 unreadable=0 notes=0" "${out}"
+
+# leg8h: the archive pass leaves the day of a document that existed before it,
+# so a differing day on an EXISTS line is a note and the run still converges.
+plan_note="${scratch}/plan-note.txt"
+{
+  printf 'EXISTS ccc555ddd666 doc=612 moved | created=2024-03-05T12:00:00+01:00 type=- correspondent=- tags=google-drive source_path=Receipts/m.pdf\n'
+} >"${plan_note}"
+reset_log
+run -- --verify "${plan_note}" "${COMMON[@]}"
+eq "leg8h: exit status" "${rc}" 0
+has "leg8h: the differing day of an existing document is a note with both timestamps" \
+  "VERIFY-NOTE doc=612 created-differs:2024-03-06T09:30:00+01:00|2024-03-05T12:00:00+01:00" "${out}"
+has "leg8h: the document is still VERIFY-OK" "VERIFY-OK doc=612" "${out}"
+eqc "leg8h: no VERIFY-DIFF line" 0 count_re '^VERIFY-DIFF' "${out}"
+has "leg8h: the summary counts the note" "# verify: planned=1 ok=1 differs=0 unreadable=0 notes=1" "${out}"
 plan_dead="${scratch}/plan-dead.txt"
 printf 'UPLOAD ddd777eee888 doc=620 gone | created=2024-05-01T12:00:00+02:00 type=- correspondent=- tags=google-drive source_path=Receipts/g.pdf\n' >"${plan_dead}"
 run -- --verify "${plan_dead}" "${COMMON[@]}"
@@ -946,7 +961,7 @@ eq "leg8d: exit status is 2" "${rc}" 2
 has "leg8d: the unreadable document is VERIFY-UNREADABLE" "VERIFY-UNREADABLE doc=620" "${out}"
 lacks "leg8d: unreadable is never a VERIFY-DIFF" "VERIFY-DIFF doc=620" "${out}"
 eqc "leg8d: no VERIFY-OK line" 0 count_re '^VERIFY-OK' "${out}"
-has "leg8d: the summary counts it under unreadable" "# verify: planned=1 ok=0 differs=0 unreadable=1" "${out}"
+has "leg8d: the summary counts it under unreadable" "# verify: planned=1 ok=0 differs=0 unreadable=1 notes=0" "${out}"
 # the same matching run again, now watched: GET requests only
 reset_log
 run -- --verify "${plan_ok}" "${COMMON[@]}"

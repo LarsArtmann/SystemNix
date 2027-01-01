@@ -40,8 +40,9 @@
 # starts with the planned path (UPLOAD and EXISTS only), created on the
 # planned day -- and prints VERIFY-OK or VERIFY-DIFF per document plus a
 # "# verify" summary. A document that cannot be read is counted as
-# unreadable, never as a difference. GET requests only; --root and --state
-# are not needed and not read.
+# unreadable, never as a difference; a differing day on a document that
+# existed before the run is a VERIFY-NOTE and counts as none. GET requests
+# only; --root and --state are not needed and not read.
 #
 # Usage:
 #   archive-corpus-tree.sh --root DIR --state FILE [options]
@@ -973,12 +974,21 @@ verify_pass() {
         n_reasons=$((n_reasons + 1))
       fi
     fi
-    # The created day must be the document's created day.
+    # The created day must be the document's created day. The archive pass
+    # sets that day for a document it uploads and leaves the day of a document
+    # that existed before it, so a differing day on an existing document is a
+    # note (VERIFY-NOTE), never a difference.
     live_created=$(jq -r '.created // ""' <<<"${doc_body}")
     if [[ ${live_created} != "${V_CREATED[${i}]:0:10}"* ]]; then
-      printf 'VERIFY-DIFF doc=%s created-differs:%s|%s\n' \
-        "${docid}" "${live_created}" "${V_CREATED[${i}]}"
-      n_reasons=$((n_reasons + 1))
+      if [[ ${action} == UPLOAD ]]; then
+        printf 'VERIFY-DIFF doc=%s created-differs:%s|%s\n' \
+          "${docid}" "${live_created}" "${V_CREATED[${i}]}"
+        n_reasons=$((n_reasons + 1))
+      else
+        printf 'VERIFY-NOTE doc=%s created-differs:%s|%s\n' \
+          "${docid}" "${live_created}" "${V_CREATED[${i}]}"
+        bump noted
+      fi
     fi
     if ((n_reasons == 0)); then
       printf 'VERIFY-OK doc=%s\n' "${docid}"
@@ -987,8 +997,9 @@ verify_pass() {
       bump differs
     fi
   done
-  printf '# verify: planned=%s ok=%s differs=%s unreadable=%s\n' \
-    "${#V_DOCID[@]}" "${COUNT[ok]:-0}" "${COUNT[differs]:-0}" "${COUNT[unreadable]:-0}"
+  printf '# verify: planned=%s ok=%s differs=%s unreadable=%s notes=%s\n' \
+    "${#V_DOCID[@]}" \
+    "${COUNT[ok]:-0}" "${COUNT[differs]:-0}" "${COUNT[unreadable]:-0}" "${COUNT[noted]:-0}"
   if ((${COUNT[differs]:-0} > 0 || ${COUNT[unreadable]:-0} > 0)); then
     VERIFY_RC=2
   fi
