@@ -55,6 +55,12 @@
       # address and the token too; without them the row lists the ledger's
       # documents and none of the archive's (read 2027-01-01).
       archiveWired = cfg.paperlessArchive.enable && paperlessEnabled;
+      # The archive's address for a browser: the vHost paperless.nix serves
+      # (the page's anchors, bank-sync ADR-032 D9). Empty where the host names
+      # no domain, and the anchors then keep the API address.
+      paperlessPublicUrl = lib.optionalString (
+        config.networking.domain != null
+      ) "https://paperless.${config.networking.domain}";
       # Idempotent DRF token mint for the archival oneshot. drf_create_token
       # is get_or_create (rest_framework/authtoken management command): the
       # SAME admin token comes back on every run, so the unit is convergent
@@ -454,9 +460,15 @@
               # The archive's address and token for the dashboard (see
               # archiveWired). The leading dash keeps a missing file from
               # stopping the dashboard: a failed mint at boot leaves the link
-              # forms hidden and nothing else.
+              # forms hidden and nothing else. The API address stays on the
+              # loopback (what the dashboard calls); the page's anchors take
+              # the public vHost (bank-sync ADR-032 D9: an anchor built from
+              # the API address sends a browser to its own machine).
               (lib.optionalAttrs archiveWired {
-                Environment = [ "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString ports.paperless}" ];
+                Environment = [
+                  "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString ports.paperless}"
+                ]
+                ++ lib.optional (paperlessPublicUrl != "") "BANK_SYNC_PAPERLESS_PUBLIC_URL=${paperlessPublicUrl}";
                 EnvironmentFile = [ "-/run/bank-sync-paperless/env" ];
               })
               (harden {
