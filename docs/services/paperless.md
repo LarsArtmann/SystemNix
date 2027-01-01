@@ -666,6 +666,16 @@ a manifest inside it is corpus and gets archived. Then:
 4. `--link` (receipts to transactions), then `--statement-ledger … --db …`
    (the statements in bank-sync's own table), then `--tag-existing` for the
    documents that were archived before this run.
+5. `--verify <plan file>` with the saved output of the upload passes, at the
+   end and again whenever the archive is doubted: a read-back that makes GET
+   requests only. Every document the plan names (`UPLOAD`, `EXISTS` and
+   `DUPLICATE` lines; dry-run lines with `doc=-` name none) is read and
+   printed as `VERIFY-OK`, `VERIFY-DIFF <reason>` or `VERIFY-UNREADABLE`, then
+   `# verify: planned=… ok=… differs=… unreadable=… notes=…`; the exit is 2
+   on a difference or an unreadable document. A reason is a planned tag the
+   document lacks, a missing or differing `source_path`, or, for an upload,
+   another `created` day; a differing day on a document that existed before
+   the run is a `VERIFY-NOTE`, because the run never re-dates it.
 
 **What a file becomes.** Checksums decide: a file whose sha256 is in the state
 file (`--state`) or in the instance is never uploaded again. A file is skipped
@@ -696,7 +706,10 @@ that are a fee, a conversion, a direct debit or a bank-detail check are no
 purchase and are left out of the matching, because their text names the
 transfer they belong to and made that transfer's receipt ambiguous. Two
 different candidates with nothing that names one leave the receipt
-`bank-sync-unmatched` (`--unmatched-out` lists them with the reason).
+`bank-sync-unmatched` (`--unmatched-out` lists them with the reason; a real
+run without it writes the list under
+`${XDG_STATE_HOME:-~/.local/state}/archive-corpus-tree/unmatched-<UTC
+stamp>.tsv` and names the file in a `# unmatched-out:` summary line).
 
 **Facts of this instance that the script depends on.** A `string` custom field
 holds 128 characters and a path of a corpus is longer: `source_path` is created
