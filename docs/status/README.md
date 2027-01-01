@@ -1,3 +1,9 @@
+## The Drive export of the business folder is one with Paperless: 159 uploads, 550 documents read back, 11 receipts tied to bank-sync transactions, 5 statements in its ledger, the journal's evidence links closed; the Office consume path of Paperless found broken
+
+Report: [./2027-01-01_06-25_drive-business-export-reconciled-into-paperless-159-uploads-11-receipt-links-5-ledger-rows-journal-evidence-linked-office-consume-path-found-broken-full-status-a-to-g-self-review.md](./2027-01-01_06-25_drive-business-export-reconciled-into-paperless-159-uploads-11-receipt-links-5-ledger-rows-journal-evidence-linked-office-consume-path-found-broken-full-status-a-to-g-self-review.md)
+
+Written at 06-25 CET on `fc9323ea0`. Covers the import of the owner's Drive export of 2026-12-30 into Paperless with the new reconciler `archive-corpus-tree` (script, its 188-check test, the flake app, the runbook): three upload passes, the tag pass, the link pass, the ledger pass, the journal evidence links, and the finding that the Office consume path of Paperless is broken (Tika 4.3.0 answers 404 on the route tika-client 1.0.0 calls).
+
 ## Deploy smoke checks: false success fixed in source, packaged and live proof pending
 
 Report: [./2027-01-01_03-29_deploy-smoke-false-success-fixed-packaged-and-live-proof-pending.md](./2027-01-01_03-29_deploy-smoke-false-success-fixed-packaged-and-live-proof-pending.md)
