@@ -57,13 +57,14 @@ bytes_of() {
 
 # suite: the four paths of one script. $3 = the label of the script under test.
 suite() {
+  local under=$1
   local label=$3
   local file="$work/$label/reserve"
   local out rc
   mkdir -p "$work/$label"
 
   # 1. No file: made, whole, mode 644.
-  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$script" 2>&1)
+  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$under" 2>&1)
   rc=$?
   check "$label: created (rc 0)" [ "$rc" -eq 0 ]
   check "$label: created (size)" [ "$(bytes_of "$file")" -eq "$size" ]
@@ -74,7 +75,7 @@ suite() {
   local before
   before=$(stat -c '%i %Y %s' "$file")
   sleep 1
-  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$script" 2>&1)
+  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$under" 2>&1)
   rc=$?
   check "$label: present (rc 0)" [ "$rc" -eq 0 ]
   check "$label: present (line)" grep -q '^btrfs-emergency-reserve: already exists (64 MiB)$' <<<"$out"
@@ -83,7 +84,7 @@ suite() {
   # 3. Spent (truncated to 0 bytes): made whole again.
   truncate -s 0 "$file"
   check "$label: spent (the truncation emptied it)" [ "$(bytes_of "$file")" -eq 0 ]
-  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$script" 2>&1)
+  out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$under" 2>&1)
   rc=$?
   check "$label: spent (rc 0)" [ "$rc" -eq 0 ]
   check "$label: spent (line)" grep -q '^btrfs-emergency-reserve: spent (0 GiB left of 64 MiB), making it whole' <<<"$out"
@@ -91,7 +92,7 @@ suite() {
 
   # 4. Not enough room beside it: refused, rc 1, nothing made.
   local big="$work/$label/too-big"
-  out=$(RESERVE_FILE="$big" RESERVE_BYTES=$((1024 ** 6)) "$script" 2>&1)
+  out=$(RESERVE_FILE="$big" RESERVE_BYTES=$((1024 ** 6)) "$under" 2>&1)
   rc=$?
   check "$label: no room (rc 1)" [ "$rc" -eq 1 ]
   check "$label: no room (line)" grep -q '^btrfs-emergency-reserve: insufficient free space (' <<<"$out"
@@ -117,16 +118,22 @@ chmod +x "$m1"
 check_not "mutant 1 was made" cmp -s "$script" "$m1"
 before=$failed
 suite "$m1" "$work" mutant-present
-check "mutant 1 (a spent file reads as present) fails the suite" [ "$failed" -gt "$before" ]
+# A mutant's own failed legs are its verdict, not the suite's.
+killed=$((failed - before))
+check "mutant 1 (a spent file reads as present) fails the suite" [ "$killed" -gt 0 ]
+failed=$((failed - killed))
 
 # Planted defect 2: no headroom check (exit 0 where the script must refuse).
 m2="$work/mutants/m2"
-sed 's/^        exit 1$/        exit 0/' "$script" > "$m2"
+sed 's/^ *exit 1$/  exit 0/' "$script" > "$m2"
 chmod +x "$m2"
 check_not "mutant 2 was made" cmp -s "$script" "$m2"
 before=$failed
 suite "$m2" "$work" mutant-no-room
-check "mutant 2 (no refusal without room) fails the suite" [ "$failed" -gt "$before" ]
+# A mutant's own failed legs are its verdict, not the suite's.
+killed=$((failed - before))
+check "mutant 2 (no refusal without room) fails the suite" [ "$killed" -gt 0 ]
+failed=$((failed - killed))
 
 echo "btrfs-emergency-reserve selftest: $passed checks passed, $failed failed"
 [ "$failed" -eq 0 ]
