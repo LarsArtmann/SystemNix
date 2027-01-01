@@ -192,6 +192,16 @@ re-read after the scratch was purged); the exact start time of the session
     read before an edit that a script of mine had just rewritten.
 15. **The 813 MB pre-import backup** sits beside the store in the pool's
     snapshot set with no expiry; it is the owner's to trash.
+16. **Landing this report took three more tries of my own making** (09:34 to
+    09:45): the wrapper copied `AGENTS.md` for its before-and-after check
+    only after applying the edit, so its own safeguard refused a correct
+    edit; the index row's link carried a double slash (a slice at eleven
+    characters against a twelve-character prefix); and the queue row's new
+    source note tripped the todo gate's first-link rule (the row names
+    `docs/todo/services.md` in its prose before its `pipeline.md` link, so
+    a source cited at its end is looked up in the wrong library). Each was
+    caught by a check and none reached a commit uncorrected; the lesson is
+    item 9's, and a row's anatomy is read before anything is appended to it.
 
 ## e) WHAT WE SHOULD IMPROVE
 
