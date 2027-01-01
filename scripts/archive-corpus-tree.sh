@@ -29,7 +29,8 @@
 #     never overwritten; ledger rows are INSERT OR IGNORE.
 #
 # Non-document files are classified (junk, secret, media, web-source, asset,
-# container, bank-data, other) and listed as SKIP-<class>. Secrets are never
+# container, bank-data, other, and skipped by a metadata row of kind "skip")
+# and listed as SKIP-<class>. Secrets are never
 # uploaded. In --dry-run nothing is written anywhere except --links-out and
 # --unmatched-out; Paperless is not contacted and no token is read.
 #
@@ -1819,7 +1820,7 @@ if ((${#OTHER_EXT[@]})); then
   done
   SUMMARY_LINE+=")"
 fi
-SUMMARY_LINE+=" unreadable=${COUNT[skip-unreadable]:-0}"
+SUMMARY_LINE+=" unreadable=${COUNT[skip-unreadable]:-0} skipped=${COUNT[skip-skipped]:-0}"
 printf '%s\n' "${SUMMARY_LINE}"
 SUMMARY_LINE="# links: linked=${COUNT[linked]:-0}"
 for how in reference reference+amount anchored-id amount+date amount+date+name; do
