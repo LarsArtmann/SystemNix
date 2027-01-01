@@ -8996,11 +8996,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798763813,
-        "narHash": "sha256-lC8Q83TWBWRqSKWtlnNidYEGDeN766f2RIaZL8jwnk4=",
+        "lastModified": 1798791996,
+        "narHash": "sha256-scKpe4dErq+4XSmscnsQKBXDRdd/Eb+BPjTCFewi2jo=",
         "owner": "LarsArtmann",
         "repo": "stargazer-log",
-        "rev": "fe0158ef36dc7ed850e5c54461b19587b329b428",
+        "rev": "17d0390f69300869f96ebbc8e68747762e7b6298",
         "type": "github"
       },
       "original": {
