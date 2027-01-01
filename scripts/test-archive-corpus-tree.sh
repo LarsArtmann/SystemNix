@@ -445,7 +445,7 @@ eqc "leg1: three UPLOAD lines" 3 count_re '^UPLOAD ' "${out}"
 has "leg1: summary counts" \
   "# files=9 planned=9 document=4 upload=3 exists=1 duplicate=0 tagged=0 converged=0 skip-limit=0 failed=0" "${out}"
 has "leg1: skip counts" \
-  "# skip: junk=1 secret=1 media=1 web-source=0 asset=1 container=0 bank-data=0 other=1 (tsv=1) unreadable=0" "${out}"
+  "# skip: junk=1 secret=1 media=1 web-source=0 asset=1 container=0 bank-data=0 other=1 (tsv=1) unreadable=0 skipped=0" "${out}"
 has_in "leg1: the dry run says so" "dry-run complete (no Paperless, state or database writes)" "${err}"
 lacks "leg1: the token is not in the output" "stubtoken" "${out}"
 # negative: without --asset-dirs the image is a document
@@ -456,6 +456,17 @@ has "leg1b: without --asset-dirs the png is a document" \
 has "leg1b: nothing is an asset then" "asset=0 container=0 bank-data=0 other=1 (tsv=1)" "${out}"
 eqc "leg1b: four UPLOAD lines" 4 count_re '^UPLOAD ' "${out}"
 eqc "leg1b: the tree is still unchanged" "${before}" tree_digest "${tree}"
+# negative: a metadata row with kind "skip" keeps a document out of the archive
+meta_skip="${scratch}/meta-skip.tsv"
+{
+  row path sha256 kind doc_date issuer recipient amount currency invoice_no title notes entity source_tag
+  row "Photos/${JPG}" "" skip "" "" "" "" "" "" "" "" "" ""
+} >"${meta_skip}"
+run -- --dry-run --root "${tree}" --metadata "${meta_skip}" --state "${state1}" --asset-dirs Branding "${COMMON[@]}"
+eq "leg1c: exit status" "${rc}" 0
+has "leg1c: a row of kind skip keeps the file out" "SKIP-skipped ${sha_jpg:0:12} Photos/${JPG}" "${out}"
+lacks "leg1c: the skipped file is not uploaded" "UPLOAD ${sha_jpg:0:12}" "${out}"
+has "leg1c: the summary counts the class" "unreadable=0 skipped=1" "${out}"
 
 echo "== leg 2: write run against the stub =="
 state2="${scratch}/state-write.tsv"
