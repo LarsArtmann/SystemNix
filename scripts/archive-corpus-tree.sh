@@ -34,6 +34,15 @@
 # uploaded. In --dry-run nothing is written anywhere except --links-out and
 # --unmatched-out; Paperless is not contacted and no token is read.
 #
+# With --verify FILE the script is a pure read-back: it compares every
+# document a saved plan output names (UPLOAD, EXISTS, DUPLICATE lines) with
+# what Paperless holds now -- every planned tag present, a source_path that
+# starts with the planned path (UPLOAD and EXISTS only), created on the
+# planned day -- and prints VERIFY-OK or VERIFY-DIFF per document plus a
+# "# verify" summary. A document that cannot be read is counted as
+# unreadable, never as a difference. GET requests only; --root and --state
+# are not needed and not read.
+#
 # Usage:
 #   archive-corpus-tree.sh --root DIR --state FILE [options]
 #
@@ -65,24 +74,35 @@
 #                                total_amount_value type status description reference
 #                                merchant_name date related_transaction_id
 #     --links-out FILE           TSV of matched links (written in --dry-run too)
-#     --unmatched-out FILE       TSV of unmatched receipts (written in --dry-run too)
+#     --unmatched-out FILE       TSV of unmatched receipts (written in --dry-run too);
+#                                --link without it writes one to
+#                                ${XDG_STATE_HOME:-~/.local/state}/archive-corpus-tree/
+#                                and names it in the summary
 #     --bank-sync-url URL        dashboard base for bank_sync_tx_url (default https://banksync.home.lan)
 #     --statement-ledger FILE    TSV with header provider balance_id window_start window_end
 #                                currency relpath; records each statement in --db
 #     --db PATH                  bank-sync sqlite database, written only with --statement-ledger
 #     --dry-run                  print the plan and every write it would make
+#     --verify FILE              read-back mode: compare every document the saved plan
+#                                output FILE names with what the server holds now;
+#                                GET requests only, --root and --state are not
+#                                needed; exit 0 when everything matches, 2 on a
+#                                difference or an unreadable document, 1 for a plan
+#                                without document lines
 #
 # Output: one plan line per file on stdout (UPLOAD, EXISTS, DUPLICATE, FAILED,
 # SKIP-<class>, then LINK / UNMATCHED / ALREADY-LINKED / LEDGER for the later
-# passes), followed by a summary prefixed with "# ". Progress goes to stderr.
+# passes; in --verify VERIFY-OK / VERIFY-DIFF / VERIFY-UNREADABLE), followed
+# by a summary prefixed with "# ". Progress goes to stderr.
 #
-# Exit codes: 0 converged or everything planned was done; 1 usage or
-# configuration error; 2 one or more uploads or patches failed (listed in the
-# summary).
+# Exit codes: 0 converged or everything planned was done, and in --verify no
+# difference and nothing unreadable; 1 usage or configuration error; 2 one or
+# more uploads or patches failed (listed in the summary), or --verify found a
+# difference or an unreadable document.
 set -euo pipefail
 
 usage() {
-  sed -n '2,80p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,101p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 log() {
@@ -122,6 +142,8 @@ BANK_SYNC_URL=${DEFAULT_BANK_SYNC_URL}
 STATEMENT_LEDGER=""
 DB=""
 DRY_RUN=0
+VERIFY_PLAN=""
+UNMATCHED_DEFAULT_OUT=""
 
 while (($#)); do
   case "$1" in
@@ -201,6 +223,10 @@ while (($#)); do
     DRY_RUN=1
     shift
     ;;
+  --verify)
+    VERIFY_PLAN=${2:?}
+    shift 2
+    ;;
   -h | --help)
     usage
     exit 0
@@ -213,9 +239,15 @@ URL=${URL%/}
 # --only is a path prefix relative to the root: one spelling for all.
 ONLY=${ONLY#./}
 ONLY=${ONLY%/}
-[[ -n ${ROOT} ]] || die "--root is required"
-[[ -d ${ROOT} ]] || die "--root is not a directory: ${ROOT}"
-[[ -n ${STATE} ]] || die "--state is required"
+if [[ -n ${VERIFY_PLAN} ]]; then
+  # --verify reads back what the server holds: the plan file is the only
+  # input, --root, the corpus and the state are not touched.
+  [[ -r ${VERIFY_PLAN} ]] || die "verify plan not readable: ${VERIFY_PLAN}"
+else
+  [[ -n ${ROOT} ]] || die "--root is required"
+  [[ -d ${ROOT} ]] || die "--root is not a directory: ${ROOT}"
+  [[ -n ${STATE} ]] || die "--state is required"
+fi
 [[ ${LIMIT} =~ ^[0-9]+$ ]] || die "--limit must be a non-negative integer: ${LIMIT}"
 command -v jq >/dev/null || die "jq not found"
 command -v sha256sum >/dev/null || die "sha256sum not found"
@@ -231,14 +263,26 @@ if [[ -n ${STATEMENT_LEDGER} ]]; then
   [[ -n ${DB} ]] || die "--statement-ledger needs --db"
   command -v sqlite3 >/dev/null || die "sqlite3 not found"
 fi
-if ((DRY_RUN == 0)); then
-  command -v curl >/dev/null || die "curl not found"
-  [[ -r ${TOKEN_FILE} ]] || die "paperless token file not readable: ${TOKEN_FILE}"
+
+# read_token: TOKEN gets BANK_SYNC_PAPERLESS_TOKEN out of the env-style file.
+read_token() {
   TOKEN=$(sed -n 's/^BANK_SYNC_PAPERLESS_TOKEN=//p' "${TOKEN_FILE}")
   # An env-style file may quote its value; the quotes belong to the syntax.
   TOKEN=${TOKEN#[\"\']}
   TOKEN=${TOKEN%[\"\']}
   [[ -n ${TOKEN} ]] || die "no BANK_SYNC_PAPERLESS_TOKEN in ${TOKEN_FILE}"
+}
+
+if [[ -n ${VERIFY_PLAN} ]]; then
+  # --verify reads back what the server holds: the plan file is the only
+  # input, --root, the corpus and the state are not touched. Curl and the
+  # token are demanded later, in verify_pass, so a plan without document
+  # lines is reported first.
+  [[ -r ${VERIFY_PLAN} ]] || die "verify plan not readable: ${VERIFY_PLAN}"
+elif ((DRY_RUN == 0)); then
+  command -v curl >/dev/null || die "curl not found"
+  [[ -r ${TOKEN_FILE} ]] || die "paperless token file not readable: ${TOKEN_FILE}"
+  read_token
   # Only the write passes need the state file to be appendable; checked here
   # so a read-only location fails before the first upload, not after it.
   if [[ -e ${STATE} ]]; then
@@ -804,6 +848,157 @@ classify() {
   esac
   return 0
 }
+
+# ── verify pass (--verify) ────────────────────────────────────────────
+
+declare -a V_ACTION=() V_DOCID=() V_CREATED=() V_TAGS=() V_PATH=()
+declare -A TAG_NAME_BY_ID=()
+VERIFY_RC=0
+
+# load_verify_plan <file>: the UPLOAD, EXISTS (also EXISTS+tag and
+# EXISTS(tagging failed)) and DUPLICATE lines that name a
+# numeric document id are the verify targets. Title, type and correspondent
+# may contain spaces, so every group runs up to the next separator and the
+# greedy match takes the last one. Everything else a saved output carries
+# (SKIP, LINK, FAILED, the "# " summary) and dry-run lines with doc=- name
+# no document and are not verified.
+load_verify_plan() {
+  local line
+  local re='^(UPLOAD|EXISTS|EXISTS\+tag|EXISTS\(tagging failed\)|DUPLICATE) ([0-9a-f]{12}) doc=([0-9]+) (.*) \| created=([^[:space:]]+) type=(.*) correspondent=(.*) tags=(.*) source_path=(.*)$'
+  local act
+  while IFS= read -r line || [[ -n ${line} ]]; do
+    line=${line%$'\r'}
+    [[ ${line} =~ ${re} ]] || continue
+    # EXISTS+tag and EXISTS(tagging failed) are the archive pass's two forms
+    # of an existing document; both are read back as EXISTS.
+    act=${BASH_REMATCH[1]}
+    act=${act%%+*}
+    act=${act%%(*}
+    V_ACTION+=("${act}")
+    V_DOCID+=("${BASH_REMATCH[3]}")
+    V_CREATED+=("${BASH_REMATCH[5]}")
+    V_TAGS+=("${BASH_REMATCH[8]}")
+    V_PATH+=("${BASH_REMATCH[9]}")
+  done <"$1"
+}
+
+# load_tag_names: TAG_NAME_BY_ID maps every tag id of the listing to its name,
+# one paged GET over /api/tags/; an id the listing does not know stays
+# unmapped and is then compared as its number.
+load_tag_names() {
+  local page rows id name
+  for ((page = 1; ; page++)); do
+    api_call GET "/api/tags/?page_size=100&page=${page}"
+    if [[ ${API_CODE} != 200 ]]; then
+      body_snippet
+      die "GET /api/tags/ -> HTTP ${API_CODE}: ${API_SNIPPET}"
+    fi
+    rows=$(jq -r '.results[]? | [(.id | tostring), (.name // "")] | @tsv' <<<"${API_BODY}")
+    while IFS=$'\t' read -r id name; do
+      [[ -n ${id} ]] || continue
+      TAG_NAME_BY_ID["${id}"]=${name}
+    done <<<"${rows}"
+    if [[ $(jq -r '.next // ""' <<<"${API_BODY}") == "" ]]; then
+      break
+    fi
+  done
+}
+
+# verify_pass: reads every planned document back and prints one line per
+# reason (VERIFY-DIFF) or one VERIFY-OK, then the "# verify" summary. A
+# document that cannot be read is counted as unreadable, never as a
+# difference. GET requests only; the run exits 2 when a difference or an
+# unreadable document was found, 0 otherwise.
+verify_pass() {
+  local i docid action name fid n_reasons live_val live_created doc_body
+  local tags_file="${TMPDIR_RUN}/verify-tags"
+  local -a planned_tags=()
+  load_verify_plan "${VERIFY_PLAN}"
+  if ((${#V_DOCID[@]} == 0)); then
+    die "verify: no document line (UPLOAD, EXISTS or DUPLICATE with doc=<id>) in ${VERIFY_PLAN}"
+  fi
+  # The read-back talks to Paperless even when --dry-run is also given:
+  # comparing with the server is the point of the mode.
+  command -v curl >/dev/null || die "curl not found"
+  [[ -r ${TOKEN_FILE} ]] || die "paperless token file not readable: ${TOKEN_FILE}"
+  read_token
+  log "verify: ${#V_DOCID[@]} planned document(s) in ${VERIFY_PLAN}"
+  load_tag_names
+  for i in "${!V_DOCID[@]}"; do
+    docid=${V_DOCID[${i}]}
+    action=${V_ACTION[${i}]}
+    api_call GET "/api/documents/${docid}/?truncate_content=true"
+    if [[ ${API_CODE} != 200 ]]; then
+      bump unreadable
+      printf 'VERIFY-UNREADABLE doc=%s\n' "${docid}"
+      continue
+    fi
+    # The document is read from a snapshot: the source_path lookup below
+    # overwrites API_BODY with its own answer.
+    doc_body=${API_BODY}
+    n_reasons=0
+    # Every planned tag name must be among the document's tag names.
+    : >"${tags_file}"
+    while IFS= read -r id; do
+      [[ -n ${id} ]] || continue
+      name=${TAG_NAME_BY_ID["${id}"]:-}
+      [[ -n ${name} ]] || name=${id}
+      printf '%s\n' "${name}" >>"${tags_file}"
+    done < <(jq -r '(.tags // [])[]?' <<<"${doc_body}")
+    IFS=',' read -r -a planned_tags <<<"${V_TAGS[${i}]}"
+    for name in "${planned_tags[@]}"; do
+      [[ -n ${name} ]] || continue
+      if ! grep -qFx -- "${name}" "${tags_file}"; then
+        printf 'VERIFY-DIFF doc=%s tag-missing:%s\n' "${docid}" "${name}"
+        n_reasons=$((n_reasons + 1))
+      fi
+    done
+    # The source_path field must start with the planned path's first 40
+    # characters; a DUPLICATE names no planned path of its own and is not
+    # checked.
+    if [[ ${action} == UPLOAD || ${action} == EXISTS ]]; then
+      lookup_named custom_fields source_path
+      fid=${NAME_ID}
+      live_val=""
+      if [[ -n ${fid} ]]; then
+        live_val=$(jq -r --argjson f "${fid}" \
+          '[(.custom_fields // [])[]? | select(.field == $f) | (.value // "")] | first // ""' \
+          <<<"${doc_body}")
+      fi
+      if [[ -z ${live_val} ]]; then
+        printf 'VERIFY-DIFF doc=%s no-source-path\n' "${docid}"
+        n_reasons=$((n_reasons + 1))
+      elif [[ ${live_val} != "${V_PATH[${i}]:0:40}"* ]]; then
+        printf 'VERIFY-DIFF doc=%s source-path-differs\n' "${docid}"
+        n_reasons=$((n_reasons + 1))
+      fi
+    fi
+    # The created day must be the document's created day.
+    live_created=$(jq -r '.created // ""' <<<"${doc_body}")
+    if [[ ${live_created} != "${V_CREATED[${i}]:0:10}"* ]]; then
+      printf 'VERIFY-DIFF doc=%s created-differs:%s|%s\n' \
+        "${docid}" "${live_created}" "${V_CREATED[${i}]}"
+      n_reasons=$((n_reasons + 1))
+    fi
+    if ((n_reasons == 0)); then
+      printf 'VERIFY-OK doc=%s\n' "${docid}"
+      bump ok
+    else
+      bump differs
+    fi
+  done
+  printf '# verify: planned=%s ok=%s differs=%s unreadable=%s\n' \
+    "${#V_DOCID[@]}" "${COUNT[ok]:-0}" "${COUNT[differs]:-0}" "${COUNT[unreadable]:-0}"
+  if ((${COUNT[differs]:-0} > 0 || ${COUNT[unreadable]:-0} > 0)); then
+    VERIFY_RC=2
+  fi
+  return 0
+}
+
+if [[ -n ${VERIFY_PLAN} ]]; then
+  verify_pass
+  exit "${VERIFY_RC}"
+fi
 
 # ── corpus index ───────────────────────────────────────────────────────────
 
@@ -1561,6 +1756,19 @@ match_receipt() {
   return 0
 }
 
+# write_unmatched_tsv <file>: the unmatched-receipts TSV, header included;
+# used for an explicit --unmatched-out and for the default file under the
+# state home.
+write_unmatched_tsv() {
+  local row
+  {
+    printf 'sha256\tdocument_id\treason\tdoc_date\tamount\tcurrency\trelpath\n'
+    for row in "${UNMATCHED_ROWS[@]}"; do
+      printf '%s\n' "${row}"
+    done
+  } >"$1"
+}
+
 declare -a LINK_ROWS=() UNMATCHED_ROWS=()
 FIELD_RECEIPT=""
 FIELD_TXURL=""
@@ -1691,14 +1899,28 @@ if ((LINK)); then
     log "links written to ${LINKS_OUT} (${n_linked} new, ${n_already} already linked)"
   fi
   if [[ -n ${UNMATCHED_OUT} ]]; then
-    {
-      printf 'sha256\tdocument_id\treason\tdoc_date\tamount\tcurrency\trelpath\n'
-      for row in "${UNMATCHED_ROWS[@]}"; do
-        printf '%s\n' "${row}"
-      done
-    } >"${UNMATCHED_OUT}"
+    write_unmatched_tsv "${UNMATCHED_OUT}"
     n_unmatched=${COUNT[unmatched]:-0}
     log "unmatched receipts written to ${UNMATCHED_OUT} (${n_unmatched})"
+  elif ((DRY_RUN == 0)); then
+    # No --unmatched-out: the report goes to the state home so the operator
+    # finds it without re-running anything. A location that cannot be written
+    # is a warning, never a failed run.
+    unmatched_stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    unmatched_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/archive-corpus-tree"
+    UNMATCHED_DEFAULT_OUT="${unmatched_dir}/unmatched-${unmatched_stamp}.tsv"
+    if mkdir -p -- "${unmatched_dir}" 2>/dev/null; then
+      if write_unmatched_tsv "${UNMATCHED_DEFAULT_OUT}"; then
+        n_unmatched=${COUNT[unmatched]:-0}
+        log "unmatched receipts written to ${UNMATCHED_DEFAULT_OUT} (${n_unmatched})"
+      else
+        warn "cannot write ${UNMATCHED_DEFAULT_OUT}"
+        UNMATCHED_DEFAULT_OUT=""
+      fi
+    else
+      warn "cannot create ${unmatched_dir}; the unmatched receipts are only in this log"
+      UNMATCHED_DEFAULT_OUT=""
+    fi
   fi
 fi
 
@@ -1842,6 +2064,9 @@ for why in no-amount no-date no-candidate ambiguous; do
 done
 printf '%s\n' "${SUMMARY_LINE}"
 printf '# ledger: rows=%s missing=%s\n' "${COUNT[ledger]:-0}" "${COUNT[ledger_missing]:-0}"
+if [[ -n ${UNMATCHED_DEFAULT_OUT} ]]; then
+  printf '# unmatched-out: %s\n' "${UNMATCHED_DEFAULT_OUT}"
+fi
 if ((${#FAILED_ITEMS[@]})); then
   printf '# failed items:\n'
   for item in "${FAILED_ITEMS[@]}"; do
