@@ -1,3 +1,9 @@
+## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, ninth pass: the landings re-read at HEAD, the sixteenth claim after the pool's fifth death, and the eighth pass's named report did not close the task
+
+Report: [./2027-01-01_20-31_re-verification-ninth-pass-five-task-window-20261224-20261230-landings-at-head-sixteenth-claim-pool-died-a-fifth-time-eighth-pass-named-report-did-not-close-the-task-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-01_20-31_re-verification-ninth-pass-five-task-window-20261224-20261230-landings-at-head-sixteenth-claim-pool-died-a-fifth-time-eighth-pass-named-report-did-not-close-the-task-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
+
+Written at 20-31 CET (skeleton on `00fd9ecd2`) and filled in place by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its sixteenth claim: the claim of 20:21:01 followed the eighth pass by a `lease-expiry` release, although that pass named its report for the done preflight. SKELETON until filled.
+
 ## Wise statement import, the third done prompt: what the import did downstream — the mesh seam drops the books' main EUR account (1 MiB server ceiling against 16 MiB declared), the stream grows 110 MB a day on a full root, and the books received the same history twice under two id laws (303 double fee entries) — full status and four decisions
 
 Report: [./2027-01-01_20-02_wise-import-downstream-mesh-seam-drops-the-main-eur-account-stream-grows-110-mb-a-day-books-hold-the-history-twice-303-double-fee-entries-full-status-four-decisions-self-review.md](./2027-01-01_20-02_wise-import-downstream-mesh-seam-drops-the-main-eur-account-stream-grows-110-mb-a-day-books-hold-the-history-twice-303-double-fee-entries-full-status-four-decisions-self-review.md)
