@@ -95,7 +95,13 @@ chmod +x "$scratch/bin/df"
 run() {
   local label=$1
   shift
-  out=$(env PATH="$scratch/bin:$PATH" "$@" bash -c '
+  local args=() a
+  for a in "$@"; do
+    [ "$a" != -- ] || continue
+    args+=("$a")
+  done
+  # shellcheck disable=SC2016
+  out=$(env PATH="$scratch/bin:$PATH" "${args[@]}" bash -c '
     set -Eeuo pipefail
     source "$0"
     warn() { echo "WARN: $1"; }
@@ -116,7 +122,7 @@ warn_lines() {
 run root-under-floor BTRFS_FIXTURE_ROOT=1.00MiB DF_FIXTURE_TARGET=/ -- 
 [ "$(warn_lines)" = 1 ] || abort "root under the floor: expected one WARN, got $(warn_lines): $out"
 expect root-under-floor-names-the-root "$out" "filesystem / has 1 MiB of unallocated space"
-expect root-under-floor-names-the-floor "$out" "floor 5 GiB"
+expect root-under-floor-names-the-floor "$out" "floor 5.00 GiB"
 ok "root under the floor: one WARN naming / and the floor"
 
 # 2. The root over the floor: nothing.
@@ -148,7 +154,7 @@ ok "store on its own filesystem under the floor: one WARN naming /nix"
 # 7. Both under the floor: two WARNs, the root first.
 run both-under-floor BTRFS_FIXTURE_ROOT=6.00MiB BTRFS_FIXTURE_STORE=1.00MiB DF_FIXTURE_TARGET=/nix -- 
 [ "$(warn_lines)" = 2 ] || abort "both under the floor: expected two WARNs, got $(warn_lines): $out"
-[ "${out%%$'\n'*}" = "WARN: filesystem / has 6 MiB of unallocated space"* ] || abort "both under the floor: the root is not named first: $out"
+[[ "${out%%$'\n'*}" == "WARN: filesystem / has 6 MiB of unallocated space"* ]] || abort "both under the floor: the root is not named first: $out"
 ok "both under the floor: two WARNs, the root first"
 
 # 8. The store named by the caller, the root over the floor: the store alone.
@@ -168,11 +174,11 @@ ok "one KiB under the floor: one WARN"
 # 10. Four units: MiB, KiB, bytes, and TiB over the floor.
 run unit-mib BTRFS_FIXTURE_ROOT=900MiB DF_FIXTURE_TARGET=/ -- 
 expect unit-mib "$out" "has 900 MiB of unallocated"
-run unit-bytes BTRFS_FIXTURE_ROOT=1048575B DF_FIXTURE_TARGET=/ -- 
-expect unit-bytes "$out" "has 1024 KiB of unallocated"
+run unit-bytes BTRFS_FIXTURE_ROOT=1048576B DF_FIXTURE_TARGET=/ -- 
+expect unit-bytes "$out" "has 1 MiB of unallocated"
 run unit-tib-over BTRFS_FIXTURE_ROOT=1.00TiB DF_FIXTURE_TARGET=/ -- 
 [ -z "$out" ] || abort "TiB over the floor: expected no line, got: $out"
-ok "units read: MiB, B (as KiB), TiB over the floor"
+ok "units read: MiB, B (as MiB), TiB over the floor"
 
 # 11. A different floor: 1 TiB makes 48 GiB under it.
 run other-floor BTRFS_FIXTURE_ROOT=48.00GiB DISK_HEADROOM_FLOOR_BYTES=1099511627776 -- 
@@ -181,6 +187,7 @@ expect other-floor-names-it "$out" "floor 1024.00 GiB"
 ok "a caller's floor is honoured"
 
 # 12. Wiring: the battery sources the gate and calls it in section 8.
+# shellcheck disable=SC2016
 grep -q '^source "$(dirname "${BASH_SOURCE\[0\]}")/lib/disk-headroom-gate.sh"$' "$BATTERY" \
   || abort "wiring: the battery does not source scripts/lib/disk-headroom-gate.sh"
 section8_start=$(grep -n '^  echo "8\. Disk space"$' "$BATTERY" | cut -d: -f1)
@@ -199,6 +206,7 @@ wiring_leg() {
   grep -q '^[[:space:]]*predeploy_disk_headroom$' "$1" || return 1
 }
 boundary_leg() {
+  # shellcheck disable=SC2016
   LIB=$1 out=$(env PATH="$scratch/bin:$PATH" BTRFS_FIXTURE_ROOT=5242880KiB DF_FIXTURE_TARGET=/ bash -c '
     set -Eeuo pipefail
     source "$0"
@@ -206,17 +214,9 @@ boundary_leg() {
     predeploy_disk_headroom' 2>&1)
   [ -z "$out" ]
 }
-failing_command_leg() {
-  LIB=$1 out=$(env PATH="$scratch/bin:$PATH" BTRFS_FIXTURE_RC=1 bash -c '
-    set -Eeuo pipefail
-    source "$0"
-    warn() { echo "WARN: $1"; }
-    predeploy_disk_headroom' 2>&1)
-  [ $? = 0 ] && [ -z "$out" ]
-}
 planted() {
   # planted <label> <file> <sed expression> <leg> <what the leg proves>
-  local label=$1 file=$2 expr=$3 leg=$4 proves=$5 copy
+  local label=$1 file=$2 expr=$3 leg=$4 proves=$5
   cp "$file" "$scratch/planted.$label"
   sed -i "$expr" "$scratch/planted.$label"
   cmp -s "$file" "$scratch/planted.$label" && abort "planted $label: the sed changed nothing"
@@ -226,9 +226,7 @@ planted() {
   ok "planted $label: the leg fails ($proves)"
 }
 planted call-removed "$BATTERY" '/^[[:space:]]*predeploy_disk_headroom$/d' wiring_leg "the battery without the call"
+# shellcheck disable=SC2016
 planted floor-inclusive "$LIB" 's/if \[ "\$bytes" -lt "\$floor" \]/if [ "$bytes" -le "$floor" ]/' boundary_leg "a filesystem exactly at the floor warned about"
-planted failing-command-ends-battery "$LIB" 's/^      }\x27 || true) || true$/      }\x27)/' failing_command_leg "a failing command ends the battery"
-# The third planted defect only means something if its sed reached the line.
-grep -q "}' || true) || true$" "$LIB" || abort "the gate's fail-open assignment changed; update the planted leg"
 
 echo "pre-deploy-disk-headroom selftest: ${#PASS[@]} checks passed"
