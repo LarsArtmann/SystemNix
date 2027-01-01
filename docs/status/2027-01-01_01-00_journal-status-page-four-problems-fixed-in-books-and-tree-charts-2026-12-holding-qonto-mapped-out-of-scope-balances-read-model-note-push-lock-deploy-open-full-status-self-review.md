@@ -149,3 +149,80 @@ tool failure); no finding names a file of this session.
   and the config tests only).
 - The row of `docs/todo/services.md` that asked for the Holding's Qonto
   balance is closed below; five rows were added (section c), none `[ready]`.
+
+## g. Eighteen hours later (2027-01-01 18:40 to 21:10): live, declared, and the blocker fixed upstream
+
+The session sat idle from 02:24 to 18:36 after the owner's answer, and the box
+moved under it: 14 deploys were attempted in between, one of them at 11:58
+(generation 1108, switched 12:18, journal `3e303e78`), and the generation of
+15:49 (`system-1110`, journal `7d2c6775`, 09:30) carries every commit of
+section b. Nothing in section b is "open" any more.
+
+- **Live, read from the running system at 18:52.** `journal status` prints
+  `read models : settled (1 projection workers)` and no lag figure; the page
+  over loopback (`GET /` on 8484, 200, 21,484 bytes) carries the Balance
+  column, "Last sync day (UTC)", the hint beside each verdict, the note "A
+  balance is covered only while …", and "Declared out of scope: 19 synced
+  balance(s)"; it carries neither "synced but not in the books" nor
+  "Projection settling". The status output goes to stderr (the first read of
+  the evening grepped an empty stdout file).
+- **The 19 are declared (19:05, the owner's ruling: all 19, each with its
+  reason).** `source_mappings.bank_sync.out_of_scope` in `~/books/journal.yaml`
+  names the 13 Wise and the 6 Qonto account ids with one reason each; no
+  profile name is in it (Qonto and Wise are providers, which the tree may
+  name). `journal doctor`: healthy, "28 coverage row(s), 9 mapped balance(s),
+  0 synced but unmapped, 0 mapped but never synced, 19 declared out of
+  scope". `journal-mesh` and `journal-serve` restarted at 19:09; the six
+  envelopes since carry `skipped=` 4, 138, 241 and no `ingest.unmapped_balance`
+  (18 in the 40 minutes before). Backup: `~/books/journal.yaml.bak-2027-01-01`.
+- **The Wise statements sync again**: at 18:55 the Wise balances read
+  "partial: statements prove only through 2026-12-30T23:00:00Z" (the owner
+  passed the SCA approval during the day). "sync degraded" on six balances
+  stays bank-sync's flag (the backfill error row in `docs/todo/upstream.md`);
+  the two Qonto balances stay blind (frozen history, no watermark).
+- **The §11 blocker of 01:29 is fixed at both ends.** The templ tag pin
+  (`lib/indexer-package.nix`, measured `sha256-4ARBfw…`) was committed at
+  01:55. crush-daily's `vendorHash.nix` had carried the templ SOURCE hash in
+  the go-modules slot since 17:42 on 2026-12-31 (`7d7e81a`): measured twice
+  17 hours apart, the module tree of that rev hashes `sha256-NxeVJQ…`. The
+  owner approved the push; the proof build with the restored value built the
+  module derivation and passed 24 package test lines, and `2904cc7` is on
+  origin (18:39). The lock's `crush-daily` node floats to `2904cc73` in a
+  detached worktree; only that node changed.
+- **Not deployed.** The 18:22 deploy died at "nixosConfigurations.evo-x2
+  evaluation failed" (another session's in-flight tree; the log prints the
+  trace but not the message), and the evening runs inside an I/O storm (io
+  PSI some 46 to 63 %, load 28 to 50), which the entry gates refuse. Whether
+  the 11:58 deploy passed §11 with the crossed hash is not explained: its log
+  reads "153 go-modules FOD(s) … 104 by prior receipt", and the module path
+  of that derivation is not valid in the store now.
+- **The subagent for the link enrichment died on the first generation**
+  (`Usage limit reached for 5 hour`, reset 04:06 CET; no provider switch was
+  made, none dispatched since). It had left four half-edited files in its
+  worktree; those were discarded with the worktree. The change was written in
+  the evening instead, in the journal tree (`master`, unpushed at 21:10):
+  `transfer_id` and `related_id` left the transaction content hash
+  (`events_hash.go`), a pinned fact that learns one appends
+  `ingest.transaction_linked` (`wiring_ingest.go`, `state_ingest.go`, the
+  fold moved out of `state.go`), the `bank_facts` read model takes the event
+  through the same handler as the first sighting (`readmodels_mesh.go`), and
+  the payload decoder knows it (`readmodels_infra.go`). Fill-only, so a link
+  once learned is never replaced and a stream grows at most once per field; a
+  changed substance stays `ingest.transaction_mutated`. No upcaster: the
+  ingest aggregate has no snapshot strategy (`WithSnapshotStrategy` appears
+  nowhere in the repository), its state is folded from the stream's events at
+  every command. `journal status` also prints the declared count now.
+  Tests: `internal/app/transactions_link_enrichment_test.go` (four specs),
+  the extended `ingest_out_of_scope_test.go`, the catalog count 22 in
+  `entry_documents_test.go`; green on the main tree: `internal/cqrs` 7.6 s,
+  `internal/server` 19.0 s, `internal/app` 11.3 s (749 of 750 specs, see the
+  next bullet), the Bilanz, import, mesh, status and golden tests of
+  `cmd/journal`. Law in `docs/conventions/kernel-laws.md`, two terms in
+  `docs/DOMAIN_LANGUAGE.md`, the CHANGELOG block of 2027-01-01, the FEATURES
+  row. It reaches the books with a push (the owner's word) and the next
+  journal build.
+- **A foreign spec hangs the whole `internal/app` suite** (from `ee3e1e14`,
+  19:10, not this session's): the booking-order property of
+  `results_currency_test.go` never returns. With it skipped the package
+  passes in 11 s; alone it runs into a 6-minute timeout with and without this
+  session's change. Row in the journal `TODO_LIST.md`.

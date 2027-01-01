@@ -150,3 +150,66 @@ The session minted its three rows earlier today (`docs/todo/services.md:101` Off
 - Nothing sensitive is in this file: no account numbers, no tax numbers, no amounts, no transaction descriptions, no names of the export's entity folders. Document ids, tag ids, unit names and vHost names are the only identifiers. One counterparty name appeared in the terminal output of a probe and is not repeated here.
 - Section f mints no row: the session's three were minted at 07:11 (two queue rows) and 15:50 (one library row), and the queue is over its cap.
 - The report was not deployed into any live state: nothing was switched, started or stopped by this session today.
+
+## Addendum (21:15, on `${rev}`): the read-back is in the tree, 576 is reconciled, the Tika pairing is in the tree, nothing is deployed
+
+**D, done.** `scripts/archive-corpus-tree.sh` has `--verify FILE` (`00fd9ecd2`,
+`5d82e080c`): a read-back of a saved plan with GET requests only, one line per
+document (`VERIFY-OK`, `VERIFY-DIFF <reason>`, `VERIFY-UNREADABLE`; a differing
+day on a document that existed before the run is a `VERIFY-NOTE`, because the
+run never re-dates it), the summary `# verify: planned=… ok=… differs=…
+unreadable=… notes=…`, exit 2 on a difference. A real `--link` run without
+`--unmatched-out` writes the unmatched list under the state home and names it
+in the summary. The fixture suite is at 243 checks (35 new, one inversion of
+the tag comparison shown red); `checks.x86_64_linux.archive-corpus-tree-selftest`
+green in the main tree. The live read-back of pass 3's plan at 20:31:
+`planned=644 ok=643 differs=1 unreadable=0 notes=101`. The one difference is
+document 1007390, which I re-dated and untagged by hand at 05:41, after that
+plan was written; the 101 notes are documents that existed before the run and
+keep their own day.
+
+**B, resolved.** Pass 3's plan names 578 distinct documents (644 lines: a file
+that lies in two folders is printed twice): 510 existed before the run and 68
+were uploaded in it. 576 of the 578 carry `google-drive`; the other two are two
+files at the top of the staging root, outside the Drive folder, planned without
+the Drive tag. The 550 of the 05:58 read-back were the distinct documents of
+the plans of passes 1 and 2, before pass 3 ran. Nothing is missing.
+
+**A correction of section b, row 2.** The renderings are 18 documents uploaded
+from a folder named `converted` of the staged tree, ids 1007376 to 1007393:
+16 text files, one PDF and one PNG. They stand in for 17 distinct Office
+originals (18 files; two folders hold one of them twice).
+
+**E, in the tree (`9c78bde4f`).** `services.tika.package` is
+`pkgs/tika-server-standard.nix`: the runnable jar of Tika 3.3.1, the release
+paperless-ngx 3.6.2 pairs with, wrapped the way nixpkgs wraps its own build. A
+module assertion fails every evaluation of a host whose Tika is not of the 3.x
+line; `checks.x86_64-linux.paperless-tika-routes` starts the paired server
+inside the build and reads a marker through the three routes the client calls
+(green on 3.3.1; red on 4.3.0 on the two text routes, which answer 404 there);
+the post-deploy battery reads the route on the running server. Proven from the
+main tree: the assertion fires on a configuration pinned back to nixpkgs' Tika
+(the error names both versions), the evo-x2 toplevel evaluates, the check
+builds, `statix` is green; the three findings of `nix-import-lint` are two
+other sessions' untracked sops files. The runbook is
+[paperless.md](../services/paperless.md), "The Tika pairing"; the integration
+checklist has the rule of the two addresses (item 14).
+
+**A, open.** The memory guard tripped every ten minutes all evening (ten trips
+in the hour before 20:36), so the deploy's entry gate refused every window
+between 15:10 and 21:15; nothing was switched by this session. A waiter reports
+the first calm hour until 00:30.
+
+**E4, prepared.** `meta/all-office.tsv` (session scratch) restores the kinds
+the staging step gave the 18 Office files; a dry run with it plans
+`document=662 upload=17 exists=645`: nine Word and eight Excel uploads, the
+eighteenth file being the twin of another. After the deploy, in this order: the
+upload, the read of each new document's text, the deletion of the 18 renderings
+(ids 1007376 to 1007393), and the removal of `converted/` from the staged tree,
+so that no later run uploads the renderings again.
+
+**Self-review.** Every number of this addendum was read in this pass (the
+commit ids from `git log`, the plan from the dry run of 20:48, the read-back
+from its own output). Nothing sensitive is in it. The queue row of the Office
+consume path left the queue when its fix reached the tree; its library row
+(`docs/todo/services.md`) is `[blocked:deploy]`.
