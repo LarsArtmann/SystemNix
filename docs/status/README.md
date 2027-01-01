@@ -1,3 +1,9 @@
+## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, eleventh pass: every landing green at HEAD, the eighteenth claim, the pool's seventh death fifteen minutes after the tenth pass's fill commit, that death's worker-death alert fired and failed, and the facts flag two passes read as an epoch
+
+Report: [./2027-01-01_21-42_re-verification-eleventh-pass-five-task-window-20261224-20261230-landings-green-at-head-pool-died-a-seventh-time-worker-death-alert-failed-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-01_21-42_re-verification-eleventh-pass-five-task-window-20261224-20261230-landings-green-at-head-pool-died-a-seventh-time-worker-death-alert-failed-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
+
+Written at 21-42 CET (skeleton `7556fcb83` on `94c8e9501`) and filled in place by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its eighteenth claim. Sections a) to c) by citation of the ten earlier reports; the landings re-grepped at HEAD; band drift read fresh (none recorded).
+
 ## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, tenth pass: every landing green at HEAD, the seventeenth claim, the pool's sixth death minutes after the ninth pass's fill commit, and the in-repo half of the loop's fix found in an open row
 
 Report: [./2027-01-01_21-15_re-verification-tenth-pass-five-task-window-20261224-20261230-landings-green-at-head-seventeenth-claim-pool-died-a-sixth-time-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-01_21-15_re-verification-tenth-pass-five-task-window-20261224-20261230-landings-green-at-head-seventeenth-claim-pool-died-a-sixth-time-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
