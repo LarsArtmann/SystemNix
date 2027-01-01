@@ -98,24 +98,39 @@ month or the following charge month. Unmatched documents are still archived;
 they carry `qonto/receipt-local/<hash>` or `qonto/invoice/<hash>` and the
 `bank-sync-unmatched` tag, so nothing is silently misfiled.
 
-**Both directions since 2027-01-01 (in tree, live from the next deploy)**: the
-Paperless side carries the custom fields above (the address field is
-clickable). The dashboard's transaction row reads the archive live for the
-documents whose `bank_sync_receipt` names the transaction (bank-sync ADR-032,
-upstream since 2026-12-19: the row lists them as `Linked`, and its forms link
-and unlink a document). That read exists only while the dashboard's archive is
-configured, so the unit carries the address and the minted token since
-2027-01-01 (`modules/nixos/services/bank-sync.nix`, `archiveWired`:
-`BANK_SYNC_PAPERLESS_URL` and `-/run/bank-sync-paperless/env`; pinned by
+**Both directions since 2027-01-01 (live since generation 1109, switched at
+12:05 that day)**: the Paperless side carries the custom fields above (the
+address field is clickable). The dashboard's transaction row reads the
+archive live for the documents whose `bank_sync_receipt` names the
+transaction (bank-sync ADR-032, upstream since 2026-12-19: the row lists them
+as `linked`, and its forms link and unlink a document). That read exists only
+while the dashboard's archive is configured, so the unit carries the address
+and the minted token since 2027-01-01 (`modules/nixos/services/bank-sync.nix`,
+`archiveWired`: `BANK_SYNC_PAPERLESS_URL` and
+`-/run/bank-sync-paperless/env`; pinned by
 `checks.x86_64-linux.bank-sync-paperless`, two legs). Before that the row
 listed the ledger's own documents alone: the deployed build of 2026-12-31 had
 the read, the unit had no archive (the link routes answered 404, read
-2027-01-01 06:53). Prove it live: the detail row of a transaction with a
-linked receipt lists the receipt under `Linked`, and
+2027-01-01 06:53). Proven live at 15:15: the row of the Qonto transaction
+behind document 1007301 lists three documents (the bank's attachment and two
+`linked` ones from the archive), and
 `GET /partials/transactions/documents/search?provider=<provider>&id=<transaction id>`
-answers 200. A folder tree of documents (a Drive export) is reconciled into
-the archive and linked here with `nix run .#archive-corpus-tree`
-([paperless.md](./paperless.md), "A Drive export into the archive").
+answers 200.
+
+Two limits read the same hour. (1) An anchor of the page named the loopback
+address of the archive (`http://127.0.0.1:2892/documents/<id>/details`, right
+on this host alone); since 15:20 the unit also carries
+`BANK_SYNC_PAPERLESS_PUBLIC_URL=https://paperless.<domain>` (bank-sync ADR-032
+D9), live from the next deploy. (2) A Wise statement row (`TRANSFER-<id>`)
+looks up documents by its row id alone: upstream derives the bare transfer id
+only from the lower-case ids of the transfer ledger, so a receipt keyed
+`wise/receipt/<transfer id>` — the form bank-sync's own Wise archival writes —
+appears on the row of the transfer ledger and on no statement row; while the
+statements of the Wise balances wait for an approval in the Wise app, such a
+receipt is linked in the archive and invisible in the row. A folder tree of
+documents (a Drive export) is reconciled into the archive and linked here with
+`nix run .#archive-corpus-tree` ([paperless.md](./paperless.md), "A Drive
+export into the archive").
 
 ### Verification
 
