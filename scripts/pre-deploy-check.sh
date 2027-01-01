@@ -130,13 +130,27 @@ PREDEPLOY_EVAL_EXPR='c:
 predeploy_eval_failed() {
   # predeploy_eval_failed <stderr file> - the eval's own words, not a bare
   # "failed" (the 2026-12-16 class: a cause hidden behind 2>/dev/null).
-  local shown=0 line
-  while IFS= read -r line; do
-    printf '      %s\n' "$line" | cut -c1-300
-    shown=$((shown + 1))
-    [ "$shown" -lt 12 ] || break
-  done < <(grep -A 7 '^error' "$1" 2>/dev/null | grep -v '^ *$' | head -n 12)
-  [ "$shown" -gt 0 ] || echo "      (the eval printed no error text)"
+  # nix prints a trace from the outside in and the cause LAST, so the text
+  # kept runs from its last "error" line to the end of the file. The seven
+  # lines that stood here until 2027-01-01 were trace frames only: three
+  # batteries of that day ended "evaluation failed" with no cause shown.
+  # At most twelve lines: the first two and the last nine of a longer text.
+  local text total
+  text=$(awk '/^[[:space:]]*$/ {next} /^error/ {buf=""} {buf = buf $0 "\n"} END {printf "%s", buf}' "$1" 2>/dev/null || true)
+  if [ -z "$text" ]; then
+    echo "      (the eval printed no error text)"
+  else
+    total=$(printf '%s\n' "$text" | wc -l)
+    if [ "$total" -le 12 ]; then
+      printf '%s\n' "$text" | cut -c1-300 | sed 's/^/      /'
+    else
+      {
+        printf '%s\n' "$text" | head -n 2
+        printf '… %s lines of the trace not shown …\n' "$((total - 11))"
+        printf '%s\n' "$text" | tail -n 9
+      } | cut -c1-300 | sed 's/^/      /'
+    fi
+  fi
   fail "nixosConfigurations.evo-x2 evaluation failed"
 }
 predeploy_eval_system() {
