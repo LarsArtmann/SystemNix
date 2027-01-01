@@ -37,6 +37,9 @@
 #      the single auth gate) + the Pocket ID client row (native OIDC, the
 #      registry's `oidc` field: Layer 1) with its secret handed to the
 #      serve unit through a systemd credential.
+#   6. The write-ahead log trim (walTrim: a truncating checkpoint every 15
+#      minutes while atlas.db-wal is over 256 MiB; body and policy in
+#      scripts/media-atlas-wal-trim.sh).
 # Upstream-option surface (services.media-atlas.hub.*): enable, package,
 # user, group, port, auth.{publicUrl,adminEmail,maxUsers,oidc.*},
 # immich.{url,mlUrl,mlModel,keyFile}, pollEmbeddings, umapNightly (incl.
@@ -78,6 +81,15 @@
       # before the hub's FIRST boot so the key exists when serve reads it.
       stateDirName = "media-atlas";
       stateDir = "/var/lib/${stateDirName}";
+
+      # The body of media-atlas-wal-trim.service: the committed script,
+      # shellcheck'd by writeShellApplication and fixture-tested by
+      # checks.<system>.media-atlas-wal-trim-selftest.
+      walTrimScript = pkgs.writeShellApplication {
+        name = "media-atlas-wal-trim";
+        runtimeInputs = [ pkgs.sqlite ];
+        text = builtins.readFile ../../../scripts/media-atlas-wal-trim.sh;
+      };
 
       # The registry vHost and the session login's public URL share one
       # name: the hub derives its passkey RP ID from the URL, so a second
@@ -248,6 +260,39 @@
             type = lib.types.str;
             default = "*-*-* 05:00";
             description = "OnCalendar for the journal dump (after the nightly refresh windows, before restic-app-dumps' 05:45 pickup).";
+          };
+        };
+
+        # Write-ahead log trim (2027-01-01). atlas.db-wal reached 8.76 GiB
+        # on 2026-12-24 and 8.59 GiB on 2027-01-01, four hours after a hub
+        # start: a walker (lane join, embedding poll) reads for up to its
+        # 40-minute timeout while the hub writes, no checkpoint finishes
+        # under it, and when it ends SQLite reuses the log from its first
+        # frame without shrinking the file (the hub's DSN sets no
+        # journal_size_limit). Every snapshot of the root held those bytes.
+        hub.walTrim = {
+          enable = lib.mkOption {
+            type = lib.types.bool;
+            default = true;
+            description = "Write-ahead log trim of the hub's journal: at every calendar tick one truncating checkpoint of atlas.db while its -wal file is over thresholdBytes. On by default.";
+          };
+
+          thresholdBytes = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 268435456;
+            description = "Size of atlas.db-wal in bytes above which the trim runs its checkpoint (256 MiB).";
+          };
+
+          busyTimeoutMs = lib.mkOption {
+            type = lib.types.ints.positive;
+            default = 5000;
+            description = "How long the truncating checkpoint waits for a moment with no writer and every reader on the database file, in milliseconds. While it waits it holds no lock.";
+          };
+
+          calendar = lib.mkOption {
+            type = lib.types.str;
+            default = "*:0/15";
+            description = "OnCalendar of the trim timer (every 15 minutes).";
           };
         };
       };
@@ -679,6 +724,53 @@
               OnCalendar = hubCfg.dbBackup.calendar;
               Persistent = true;
               RandomizedDelaySec = "10m";
+            };
+          };
+
+          # ── Write-ahead log trim (2027-01-01) ───────────────────────────
+          # Every 15 minutes: over thresholdBytes, one truncating
+          # checkpoint as the hub's own user. The checkpoint waits at most
+          # busyTimeoutMs for a quiet moment and takes no lock while it
+          # waits, so the hub writes on; a run that met a walker ends 0
+          # with "busy" in its line and the next run tries again. A size
+          # that stays large is read in the unit's line and in the file,
+          # never a failed unit every fifteen minutes. Body and policy:
+          # scripts/media-atlas-wal-trim.sh.
+          systemd.services.media-atlas-wal-trim = lib.mkIf (
+            cfg.enable && cfg.hub.enable && hubCfg.walTrim.enable
+          ) {
+            description = "MediaAtlas journal DB write-ahead log trim (truncating checkpoint over a threshold)";
+            after = [ "media-atlas.service" ];
+            inherit onFailure;
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = cfg.user;
+                Group = cfg.user;
+                StateDirectory = stateDirName;
+                TimeoutStartSec = "2min";
+                ExecStart = lib.getExe walTrimScript;
+                Environment = [
+                  "MEDIA_ATLAS_WAL_DB=${stateDir}/atlas.db"
+                  "MEDIA_ATLAS_WAL_THRESHOLD_BYTES=${toString hubCfg.walTrim.thresholdBytes}"
+                  "MEDIA_ATLAS_WAL_BUSY_TIMEOUT_MS=${toString hubCfg.walTrim.busyTimeoutMs}"
+                ];
+              }
+              (harden { MemoryMax = "256M"; })
+              ioTier.background
+              (serviceOneshotDefaults { })
+            ];
+          };
+
+          systemd.timers.media-atlas-wal-trim = lib.mkIf (
+            cfg.enable && cfg.hub.enable && hubCfg.walTrim.enable
+          ) {
+            description = "MediaAtlas journal DB write-ahead log trim";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = hubCfg.walTrim.calendar;
+              Persistent = false;
+              RandomizedDelaySec = "30s";
             };
           };
 
