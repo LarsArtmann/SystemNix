@@ -470,3 +470,78 @@ SELECT balance_id, statement_coverage, last_sync_at FROM sync_states
   offsite job backs up).
 - The pre-import backup `data.db.pre-wise-statement-import.20270101-060616.bak`
   (813 MB) sits beside the store until the owner trashes it.
+
+### What the import did downstream (read 2027-01-01 18:10 to 19:50; nothing repaired yet)
+
+The seam of ADR-0009 publishes the WHOLE balance after every sync cycle (one
+`transactions.v1` envelope per balance, up to `exportDefaultLimit` 10,000
+rows, bank-sync `cmd/bank-sync/mesh.go`), and nothing on that path was sized
+for a balance of 2,584 rows. Three findings, each measured:
+
+- **The size ceiling.** The publisher and the journal each declare a stream
+  whose largest message is 16 MiB (`meshMaxMsgSize` in bank-sync,
+  `defaultMaxMsgSize` in the journal's `internal/mesh`), but the NATS server
+  of `journal-mesh.nix` sets no `max_payload` and keeps its 1 MiB default.
+  Since the import every Wise cycle ends `mesh seam published … published=19
+  failed=1` with `WARN mesh publish failed balance_id=50739256 … nats:
+  maximum payload exceeded` (45 of 45 cycles from 06:16 to 18:40). The
+  largest balance (2,584 rows, about 1.5 MB) is the books' main EUR account,
+  so none of its facts reach the journal; 57978904 (1,063 rows, 643,214
+  bytes) still fits. The failure is a WARN in a log: no metric, no check,
+  no sync error (`0 sync failures` beside it all day).
+- **The disk.** `generated_at` differs per cycle, so the message id (a hash
+  of the envelope) is new every time and the two-minute duplicate window
+  dedupes nothing: every cycle stores every envelope again, under `MaxAge`
+  90 days with no `MaxBytes`, in `/var/lib/nats` on the root filesystem.
+  Before the import 2 to 4 files and 17 to 33 MB a day; on 2027-01-01,
+  110.9 MB in 18 files by 18:40, with 4.9 GB free on the root at 19:23.
+  With the largest balance publishing it would be about 290 MB a day, 26 GB
+  at steady state. **Do not raise `max_payload` before the republish is
+  bounded** (the decision rows are in `docs/todo/services.md`).
+- **Two paths, two laws.** The books had received the same statement history
+  on 2026-12-30 through bank-sync's OTHER statement command: `export
+  wise-statement` turns a file into facts directly and qualifies every id by
+  its balance (`<id>@<balance id>`, bank-sync `9d07c1d8` of 12-29, because
+  one multi-currency Wise transaction is one row on each balance's
+  statement). `import wise-statement` keeps the raw ids in the store (a leg
+  is stored as `<id>@<balance id>`), and the mesh publishes store rows as
+  they are. Of the rows the books hold under both laws (same base id, same
+  balance: 1,245) no fact is identical to its twin: `description` differs
+  in 1,163, `reference` in 1,175, `merchant` in 214, `amount` and `fees`
+  in 207, `type` in 12, `date` in 4. The 156 legs whose id both paths share
+  were refused by the journal as `ingest.transaction_mutated`.
+
+What reached the books on 2027-01-01: `journal-mesh` was down from 02:41 to
+15:50 (another session's config mismatch, ended by generation 1110's
+restart), and its replay of 15:51 to 16:14 ingested the import's envelopes
+for six of the seven mapped Wise balances (the seventh is the one that
+fails): 2,104 facts (1,943 Wise
+rows with a raw id, 127 legs, 34 Qonto and Mercury rows). The reconcile that
+followed recorded 414 fee entries (`fee-FEE-CARD-*` 305, `fee-FEE-BALANCE-*`
+74, `fee-FEE-TRANSFER-*` 35) and raised 1,690 exceptions. **303 of the 414
+book the same lines (account, amount, currency; 302 also the same period)
+as the one entry of 12-30 or 12-31 that carries their id plus the balance
+suffix**: double bookings in the live books. Of the rest, 102 raw entries
+have no older twin (`FEE-CARD`, `FEE-TRANSFER`: fees of the deeper history),
+two have two older twins and were not judged, and seven are leg entries.
+The largest balance is spared only by the size ceiling. The
+books are the owner's: nothing there was reversed, waived or repaired.
+
+Rules, each paid for once:
+
+1. Before anything enters the store that the books map, read what the books
+   already hold: `meta_stream_log` of `~/books/journal.db` (read-only) by
+   day and id shape. The import of 06:16 was verified against the store and
+   the dashboard, never against the books.
+2. Two delivery paths of one seam must agree on the id and the content of a
+   row. The journal keys a fact by its id and refuses a mutation, so a
+   second path under another law duplicates or conflicts; it never merges.
+3. A WARN that nothing reads is an outage waiting. After an import, read
+   `journalctl -u bank-sync | grep -E 'mesh seam published|mesh publish
+   failed'` and compare `published=` with `failed=`.
+4. The payloads of the journal's events are deflate-compressed CBOR inside
+   base64 (`value.payload`): `base64 -d | strings` prints nothing. Decode
+   with a small CBOR reader (tag `deflate`, inflate, CBOR) before comparing
+   facts; entry ids are `Entry:<fact id>` with a `fee-` or `bank-` prefix,
+   so a double booking shows as two entry streams whose ids differ by one
+   `@<balance id>` suffix.
