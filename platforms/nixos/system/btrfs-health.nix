@@ -749,9 +749,11 @@ let
   # ── Emergency reserve: pre-allocated space for BTRFS recovery ──────────────
   # A fallocated file in /var/tmp (a nested subvolume: no snapshot of @ holds
   # it). Truncate it to 0 bytes for its space at once when you need to run
-  # balance, repair, or survive metadata ENOSPC. The file is NOT recreated
+  # balance, repair, or survive metadata ENOSPC. The file is NOT made whole
   # automatically after that. Re-provision with:
   #   sudo systemctl start btrfs-emergency-reserve
+  # (a start also makes a spent file, one smaller than the reserve, whole
+  # again; scripts/test-btrfs-emergency-reserve.sh runs the four paths)
   btrfsEmergencyReserve = pkgs.writeShellApplication {
     name = "btrfs-emergency-reserve";
     runtimeInputs = [
@@ -761,26 +763,40 @@ let
     ];
     text = ''
       set -uo pipefail
-      RESERVE_FILE="${emergencyReservePath}"
-      RESERVE_SIZE="10G"
-      RESERVE_BYTES=$((10 * 1024 * 1024 * 1024))
+      # The unit sets neither; the selftest sets both.
+      RESERVE_FILE="''${RESERVE_FILE:-${emergencyReservePath}}"
+      RESERVE_BYTES="''${RESERVE_BYTES:-$((10 * 1024 * 1024 * 1024))}"
+      HEADROOM_BYTES=$((RESERVE_BYTES / 2))
+
+      size_text() {
+        if [ "$(($1 % 1073741824))" -eq 0 ]; then
+          echo "$(($1 / 1073741824)) GiB"
+        else
+          echo "$(($1 / 1048576)) MiB"
+        fi
+      }
 
       if [ -f "$RESERVE_FILE" ]; then
         CURRENT_SIZE=$(stat -c %s "$RESERVE_FILE" 2>/dev/null || echo 0)
-        echo "btrfs-emergency-reserve: already exists ($((CURRENT_SIZE / 1073741824)) GiB)"
-        exit 0
+        if [ "$CURRENT_SIZE" -ge "$RESERVE_BYTES" ]; then
+          echo "btrfs-emergency-reserve: already exists ($(size_text "$CURRENT_SIZE"))"
+          exit 0
+        fi
+        # Truncated to 0 bytes when it was spent: made whole below.
+        echo "btrfs-emergency-reserve: spent ($(size_text "$CURRENT_SIZE") left of $(size_text "$RESERVE_BYTES")), making it whole"
       fi
 
-      # Check free space (reserve + 5 GiB headroom)
-      FREE_BYTES=$(df -B1 / | awk 'NR==2 {print $4}')
-      MIN_FREE=$((RESERVE_BYTES + 5368709120))
+      # The filesystem that holds the file needs the reserve and its own
+      # headroom beside it (half the reserve).
+      FREE_BYTES=$(df -B1 "$(dirname "$RESERVE_FILE")" | awk 'NR==2 {print $4}')
+      MIN_FREE=$((RESERVE_BYTES + HEADROOM_BYTES))
       if [ "$FREE_BYTES" -lt "$MIN_FREE" ]; then
-        echo "btrfs-emergency-reserve: insufficient free space ($((FREE_BYTES / 1073741824)) GiB available, need $((MIN_FREE / 1073741824)) GiB)"
+        echo "btrfs-emergency-reserve: insufficient free space ($(size_text "$FREE_BYTES") available on $(dirname "$RESERVE_FILE"), need $(size_text "$MIN_FREE"))"
         exit 1
       fi
 
-      echo "btrfs-emergency-reserve: creating ''${RESERVE_SIZE} reserve..."
-      fallocate -l "$RESERVE_SIZE" "$RESERVE_FILE"
+      echo "btrfs-emergency-reserve: creating a reserve of $(size_text "$RESERVE_BYTES")..."
+      fallocate -l "$RESERVE_BYTES" "$RESERVE_FILE"
       chmod 644 "$RESERVE_FILE"
       echo "btrfs-emergency-reserve: created at $RESERVE_FILE"
       echo "  To free emergency space: truncate -s 0 $RESERVE_FILE"
