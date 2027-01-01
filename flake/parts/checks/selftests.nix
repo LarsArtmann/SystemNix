@@ -2827,10 +2827,22 @@
         # non-boot, default entry gate present) — wired 2026-11-05 with the
         # module that consumes it; the non-boot legs added 2026-12-31 so a
         # switch during a storm cannot hold the activation for the 60-min wait.
-        post-crash-calm-gate-selftest = pkgs.runCommand "post-crash-calm-gate-selftest" { } ''
-          ${pkgs.post-crash-calm-gate}/bin/post-crash-calm-gate selftest
-          touch $out
-        '';
+        # Linux-only (the wayland-wait-gate-selftest trap above): the gate's
+        # closure carries systemd, which nixpkgs refuses to evaluate on darwin,
+        # and from 2026-12-31 the aarch64-darwin leg of `nix flake check
+        # --all-systems` refused on it — so did the pre-commit walk of every
+        # commit with an eval-relevant diff (read on a pristine master tip,
+        # 2027-01-01). A named no-op keeps the check name set stable.
+        post-crash-calm-gate-selftest =
+          if pkgs.stdenv.hostPlatform.isLinux then
+            pkgs.runCommand "post-crash-calm-gate-selftest" { } ''
+              ${pkgs.post-crash-calm-gate}/bin/post-crash-calm-gate selftest
+              touch $out
+            ''
+          else
+            pkgs.runCommand "post-crash-calm-gate-selftest-linux-only-noop" { } ''
+              touch $out
+            '';
 
         # post-crash-calm-gate wiring pin (2026-12-31): a switch during a storm
         # must not hold its activation for the gate's 60-min wait (2026-11-25,
@@ -5046,22 +5058,20 @@
             storeFs = if sys.config.fileSystems ? "/nix" then "/nix" else "/";
             mustHold = condition: message: lib.throwIfNot condition message true;
             # The unit runs the guard and hands it the given filesystem.
-            guardReads = name: fs:
-              mustHold (lib.hasInfix "-btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name)))
-                "btrfs-gc-guard-target-render: ${name} does not run btrfs-gc-guard: ${execLines (line name)}"
-              && mustHold (lib.hasSuffix " ${fs}" (execLines (line name)))
-                "btrfs-gc-guard-target-render: ${name} hands btrfs-gc-guard ${lastWord (execLines (line name))}, not ${fs}: ${execLines (line name)}";
-            lastWord = text: lib.last (lib.splitString " " (lib.strings.trim (lib.last (lib.splitString "\n" text))));
+            guardReads =
+              name: fs:
+              mustHold (lib.hasInfix "-btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name))) "btrfs-gc-guard-target-render: ${name} does not run btrfs-gc-guard: ${execLines (line name)}"
+              && mustHold (lib.hasSuffix " ${fs}" (execLines (line name))) "btrfs-gc-guard-target-render: ${name} hands btrfs-gc-guard ${lastWord (execLines (line name))}, not ${fs}: ${execLines (line name)}";
+            lastWord =
+              text: lib.last (lib.splitString " " (lib.strings.trim (lib.last (lib.splitString "\n" text))));
             guards = [
               (mustHold (
                 storeFs == "/nix"
               ) "btrfs-gc-guard-target-render: /nix is no filesystem of its own on evo-x2, read ${storeFs}")
               (guardReads "nix-gc" storeFs)
               (guardReads "nix-build-cleanup" storeFs)
-              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-metadata")))))
-                "btrfs-gc-guard-target-render: the metadata balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-metadata")}")
-              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-data")))))
-                "btrfs-gc-guard-target-render: the data balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-data")}")
+              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-metadata"))))) "btrfs-gc-guard-target-render: the metadata balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-metadata")}")
+              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-data"))))) "btrfs-gc-guard-target-render: the data balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-data")}")
             ];
           in
           builtins.deepSeq guards (
