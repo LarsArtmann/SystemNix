@@ -98,11 +98,24 @@ month or the following charge month. Unmatched documents are still archived;
 they carry `qonto/receipt-local/<hash>` or `qonto/invoice/<hash>` and the
 `bank-sync-unmatched` tag, so nothing is silently misfiled.
 
-**Known limit**: the Paperless custom field gives Paperless → bank-sync
-navigation (the URL field is clickable). The reverse click (bank-sync
-dashboard row → Paperless document) needs an upstream bank-sync template
-change; the ledger already carries the document id, but the deployed dashboard
-does not render it yet.
+**Both directions since 2027-01-01 (in tree, live from the next deploy)**: the
+Paperless side carries the custom fields above (the address field is
+clickable). The dashboard's transaction row reads the archive live for the
+documents whose `bank_sync_receipt` names the transaction (bank-sync ADR-032,
+upstream since 2026-12-19: the row lists them as `Linked`, and its forms link
+and unlink a document). That read exists only while the dashboard's archive is
+configured, so the unit carries the address and the minted token since
+2027-01-01 (`modules/nixos/services/bank-sync.nix`, `archiveWired`:
+`BANK_SYNC_PAPERLESS_URL` and `-/run/bank-sync-paperless/env`; pinned by
+`checks.x86_64-linux.bank-sync-paperless`, two legs). Before that the row
+listed the ledger's own documents alone: the deployed build of 2026-12-31 had
+the read, the unit had no archive (the link routes answered 404, read
+2027-01-01 06:53). Prove it live: the detail row of a transaction with a
+linked receipt lists the receipt under `Linked`, and
+`GET /partials/transactions/documents/search?provider=<provider>&id=<transaction id>`
+answers 200. A folder tree of documents (a Drive export) is reconciled into
+the archive and linked here with `nix run .#archive-corpus-tree`
+([paperless.md](./paperless.md), "A Drive export into the archive").
 
 ### Verification
 
@@ -409,7 +422,18 @@ scratch directory outside both repositories, and the order is the point:
    the rehearsal saw `SQLITE_BUSY` failures in read-model handlers of a
    concurrent one-off sync: avoid the collision, do not rely on it.
 7. **Read the result back** with the queries below, per balance, and
-   compare with the dry run's numbers before the next cycle runs.
+   compare with the dry run's numbers before the next cycle runs. Then ask
+   the server itself: `GET /api/v1/transactions?provider=wise&balanceID=<id>&limit=1`
+   on the loopback port answers `total`, and the expected figure is the
+   stored rows minus the fallback rows the read rule hides (a `transfer-in-`
+   row dated at or before the balance's statement coverage):
+
+   ```bash
+   bash -c 'exec 3<>/dev/tcp/127.0.0.1/8097; printf "GET /api/v1/transactions?provider=wise&balanceID=<id>&limit=1 HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n" >&3; cat <&3'
+   ```
+
+   On 2027-01-01 the eleven balances answered 175, 68, 54, 3, 195, 22, 12,
+   2566, 951, 1063 and 18.
 
 ```sql
 SELECT balance_id, amount_currency, count(*) FROM transactions

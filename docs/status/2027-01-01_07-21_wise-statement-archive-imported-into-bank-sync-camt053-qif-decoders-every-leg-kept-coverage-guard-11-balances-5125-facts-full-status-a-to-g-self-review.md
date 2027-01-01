@@ -25,6 +25,12 @@ periods 2020-05-27 to 2026-12-30.
   count of every imported balance, read at 06:44 and at 07:11, equals the
   import's (the first cycle re-served the transfer ledger of three
   balances, 17, 4 and 9 facts that were already present).
+- The live server's own answer (07:27, `GET
+  /api/v1/transactions?provider=wise&balanceID=<id>&limit=1` on the loopback
+  port): the `total` of every imported balance equals its stored rows minus
+  the fallback rows the read rule hides (175, 68, 54, 3, 195, 22, 12, 2566,
+  951, 1063, 18): the dashboard's data path serves the import, and the
+  server is the deployed binary.
 - bank-sync's battery on its tree at `bf87af1e`: `GOEXPERIMENT=jsonv2 go
   vet ./...`, `golangci-lint run` (0 findings in the touched packages),
   `cqrs-lint --strict .`, `go test ./...`, `nix flake check --no-build`
@@ -36,8 +42,8 @@ periods 2020-05-27 to 2026-12-30.
   `805f35192` of 01-01 03:36); the live generation 1108 still runs
   `ab43834f`.
 
-**Not verified here:** the dashboard's rendering of the imported rows in a
-browser; the mesh consumers (the import publishes nothing, see g); the two
+**Not verified here:** the dashboard's pages in a browser (the JSON API
+behind them was read instead, per balance: see above); the mesh consumers (the import publishes nothing, see g); the two
 QIF-only accounts (see b); MT940 and PDF (refused by name, see c).
 
 ## Verdict in seven lines
@@ -238,6 +244,7 @@ deliberately not harvested (reason).
 - The balance ids are the only identifiers of the download in this tree; no
   profile name, account number or payee is in either repository, and the
   transcripts of the cut sessions are not copied anywhere.
-- What this report does not know: whether the dashboard shows the imported
-  rows as the owner expects (never opened in a browser), and whether the
-  two QIF-only accounts matter to the books.
+- What this report does not know: how the dashboard's pages render the
+  imported rows (never opened in a browser; the API behind them answered
+  the expected total for each of the eleven balances), and whether the two
+  QIF-only accounts matter to the books.
