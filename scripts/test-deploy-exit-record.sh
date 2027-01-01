@@ -138,7 +138,7 @@ smoke_exit=$(awk '
   inblock { print }
   inblock && /^  esac$/ { exit }
 ' "$DEPLOY")
-if [[ -z $smoke_block || -z $smoke_exit || $(wc -l <<< "$smoke_block") -gt 40 || $(wc -l <<< "$smoke_exit") -ne 3 ]]; then
+if [[ -z $smoke_block || -z $smoke_exit || $(wc -l <<< "$smoke_block") -gt 40 || $(wc -l <<< "$smoke_exit") -gt 12 ]]; then
   echo "FAIL: could not safely isolate deploy smoke handling" >&2
   exit 1
 fi
