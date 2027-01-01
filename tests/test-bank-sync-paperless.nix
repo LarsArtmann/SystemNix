@@ -342,10 +342,9 @@ let
           files = unit.serviceConfig.EnvironmentFile or [ ];
         in
         builtins.elem "-/run/bank-sync-paperless/env" files
-        &&
-          builtins.elem
-            "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892"
-            (unit.serviceConfig.Environment or [ ])
+        && builtins.elem "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892" (
+          unit.serviceConfig.Environment or [ ]
+        )
         && builtins.elem "bank-sync-paperless-token.service" unit.after
         && builtins.elem "bank-sync-paperless-token.service" unit.wants;
     }
