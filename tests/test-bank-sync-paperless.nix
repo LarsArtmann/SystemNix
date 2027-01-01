@@ -329,6 +329,33 @@ let
         && lib.hasInfix "chown bank-sync:bank-sync " qontoStage.script
         && lib.hasInfix "chmod 0750 " qontoStage.script;
     }
+    {
+      # The dashboard reads the archive for the documents an owner linked to
+      # a transaction (bank-sync ADR-032) only while its archive is
+      # configured: the unit carries the address and the minted token,
+      # ordered after the mint, and a missing file never stops the
+      # dashboard (the leading dash).
+      name = "dashboard-reads-the-archive-with-the-minted-token";
+      pass =
+        let
+          unit = archivalOn.systemd.services.bank-sync;
+          files = unit.serviceConfig.EnvironmentFile;
+        in
+        builtins.elem "-/run/bank-sync-paperless/env" files
+        && builtins.elem "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString archivalOn.services.paperless.port}" unit.serviceConfig.Environment
+        && builtins.elem "bank-sync-paperless-token.service" unit.after
+        && builtins.elem "bank-sync-paperless-token.service" unit.wants;
+    }
+    {
+      name = "dashboard-without-the-archive-carries-no-archive-access";
+      pass =
+        let
+          unit = archivalOff.systemd.services.bank-sync;
+        in
+        !(builtins.any (f: lib.removePrefix "-" f == "/run/bank-sync-paperless/env") unit.serviceConfig.EnvironmentFile)
+        && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_URL=" e) unit.serviceConfig.Environment)
+        && !(builtins.elem "bank-sync-paperless-token.service" unit.after);
+    }
   ];
 
   broken = map (c: c.name) (builtins.filter (c: !c.pass) cases);
