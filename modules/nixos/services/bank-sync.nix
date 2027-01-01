@@ -412,11 +412,13 @@
             after = [
               "bank-sync-storage-dir.service"
               "nats.service"
-            ] ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
+            ]
+            ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
             wants = [
               "bank-sync-storage-dir.service"
               "nats.service"
-            ] ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
+            ]
+            ++ lib.optionals archiveWired [ "bank-sync-paperless-token.service" ];
             # docs/agents/integration-registry.md step 5: every service sets start-limit bounds + onFailure.
             startLimitBurst = 5;
             startLimitIntervalSec = 300;
