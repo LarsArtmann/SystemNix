@@ -771,8 +771,17 @@
     # from 1a4eb48). go-nix-helpers deliberately NOT followed (bank-sync
     # FOD-mismatch trap): the vendorHash was validated with upstream's
     # locked helper.
+    # git+file INTERIM (2027-01-01, project-meta/overview precedent): the
+    # effort-pin wave (bootstrap emits max, doctor judges the effective pin,
+    # executor classes the stale-pin rejection permanent) sits in UNPUSHED
+    # local commits — origin master is 1f68009a (bootstrap migration only),
+    # HEAD ce9e8891; the installed 0.4.2@8d611cb re-planted xhigh and
+    # classed the stale-pin rejection transient, and the live pool EXECUTES
+    # that binary. Flip back to
+    # github:LarsArtmann/go-taskqueue?ref=master after the owner push lands
+    # past ce9e8891 and re-float.
     go-taskqueue = {
-      url = "github:LarsArtmann/go-taskqueue?ref=master";
+      url = "git+file:///home/lars/projects/go-taskqueue";
     };
 
     # summit-planner — local single-user conference-attendance & budget

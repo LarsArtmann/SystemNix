@@ -5612,18 +5612,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798742802,
-        "narHash": "sha256-oUZorBWpRRXxQXLRm47POT/BRG7omVnEBzupryhlh9A=",
-        "owner": "LarsArtmann",
-        "repo": "go-taskqueue",
-        "rev": "8d611cbc13d6aa61f625abd65ed3773917d099ef",
-        "type": "github"
+        "lastModified": 1798818826,
+        "narHash": "sha256-K8QIfau/xiWw7Y2zcJHLXyqsybw5p/65LHSfxeBw43c=",
+        "ref": "refs/heads/master",
+        "rev": "ce9e88918bf9c1b49bfeb5db011b8bac885e33c7",
+        "revCount": 5657,
+        "type": "git",
+        "url": "file:///home/lars/projects/go-taskqueue"
       },
       "original": {
-        "owner": "LarsArtmann",
-        "ref": "master",
-        "repo": "go-taskqueue",
-        "type": "github"
+        "type": "git",
+        "url": "file:///home/lars/projects/go-taskqueue"
       }
     },
     "go-verdict": {
