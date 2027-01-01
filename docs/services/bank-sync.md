@@ -497,7 +497,12 @@ for a balance of 2,584 rows. Three findings, each measured:
   110.9 MB in 18 files by 18:40, with 4.9 GB free on the root at 19:23.
   With the largest balance publishing it would be about 290 MB a day, 26 GB
   at steady state. **Do not raise `max_payload` before the republish is
-  bounded** (the decision rows are in `docs/todo/services.md`).
+  bounded** (the decision rows are in `docs/todo/services.md`). bank-sync
+  `1af9a337` (in its master since 2027-01-01 20:58, not yet in this
+  lock) ends the republish: a balance goes out only when its rows or
+  coverage changed, or on a new UTC day, and the failure line names
+  the envelope's bytes and the server's `max_payload`; live here from
+  the first deploy that floats it.
 - **Two paths, two laws.** The books had received the same statement history
   on 2026-12-30 through bank-sync's OTHER statement command: `export
   wise-statement` turns a file into facts directly and qualifies every id by

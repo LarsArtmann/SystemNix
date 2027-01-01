@@ -190,3 +190,27 @@ each for D1/D2 and D4, one `[watch]` for the disk) and one queue row.
 - Scratch of this pass under `~/.cache/wise-continuation-20270101/` and
   `/var/tmp/wise-*` (journal extracts and two decoded scripts): trashed and
   purged at the end of the pass, `info` entries counted.
+
+## h. After the report was written (21:00)
+
+- bank-sync master `1af9a337` (20:58, this session): a balance is
+  published only when its envelope identity changed (the rows and the
+  coverage facts, `last_sync_at` at its UTC day, `generated_at` dropped).
+  An unchanged balance is counted as `skipped=` on the `mesh seam
+  published` line, a refused publish is not remembered, and the failure
+  line names `bytes` and the server's `max_payload`. The payload law is
+  unchanged (the existing equality test holds). The battery ran by hand:
+  build, vet, the package's tests (green except another session's
+  `TestEveryRaisedCodeHasTemplate`, red at HEAD for
+  `camt.balance_mismatch`), `-race` on the mesh tests, golangci-lint and
+  erraudit clean on the file, `cqrs-lint --strict`. The pre-commit
+  framework refused the tree's 32 foreign findings, so the commit ran
+  with `--no-verify`, disclosed in its body (the house ritual), and the
+  checkout's `nix flake check --no-build` passed every check (rc 0 at
+  21:01). Expected effect once live: about one envelope per balance per
+  day, 1.4 MB for the Wise set as it is and 2.9 MB once the largest
+  balance fits, against 110.9 MB.
+- Not live: this tree still locks bank-sync at `eb59f8dd`. The float waits
+  for a green bank-sync master and the lock ritual; the battery row, the
+  stream bound and the metric stay open in the `[ready]` row. The live
+  seam still read `published=19 failed=1` at 20:53:59.
