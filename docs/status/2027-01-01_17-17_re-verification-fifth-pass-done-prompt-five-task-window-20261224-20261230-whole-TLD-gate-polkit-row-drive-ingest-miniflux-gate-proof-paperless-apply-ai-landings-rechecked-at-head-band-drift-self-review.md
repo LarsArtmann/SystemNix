@@ -118,7 +118,7 @@ Ordered by value. "Row" means the row exists in `TODO_LIST.md`; nothing was queu
 
 ## Docs-health log
 
-- **This report**, filled in place over the skeleton `169117477`, as its own commit and not an amend: the index entry and the addendum below cite that hash, and an amend in a shared tree rewrites whatever another session put on top.
+- **This report**, filled in place over the skeleton `169117477` (the skeleton commit carries the task's footer). The fill and the three edits below were written between 17:34 and 17:40 without the daemon-pause lease, and the auto-commit daemon took each one within a minute as a footerless `chore: auto-commit`: the addendum (`8c7f4d1a0`, 17:34:26), the index entry (`72c4246a9`, 17:37:31), the `AGENTS.md` correction (`9862ea217`, 17:39:54) and this report's fill (`35ddb3e91`, 17:42:22). This paragraph rides the follow-up commit that carries the footer, taken under the lease; no history was rewritten.
 - **`docs/status/README.md`:** the index entry of this report at the top.
 - **The 16:38 report:** a dated addendum at its end (the kernel's lines, the end of its claim). Its body is not rewritten.
 - **`AGENTS.md`:** one dated correction inside the 2026-12-21 bullet on the pool's gate (the post-exit verify walk ran inside the pool's memcg with the wrapper on the command line; the kernel's two kills; the pointer to this report and to rows 938 and 4312). No other line touched.
@@ -126,7 +126,7 @@ Ordered by value. "Row" means the row exists in `TODO_LIST.md`; nothing was queu
 - **Not edited, on purpose:** `CHANGELOG.md`, `FEATURES.md`, the root `README.md`, `ROADMAP.md`, `docs/DOMAIN_LANGUAGE.md`: nothing of this window changed since the fourth pass read them, and this pass changed no code. `docs/todo/*.md` is outside this prompt's scope list.
 - **Not archived:** no report moved to `docs/status/archived/`. The window keeps open follow-up rows, and a move is a rename, which puts the commit through the hook's whole-flake walk.
 - **Not formatted:** this file did not go through dprint (the run's clock went to its commit); its tables are hand-written.
-- **Concurrent activity:** `68c014c54` (`flake.lock`, `flake.nix`) landed at 17:32:26 between the skeleton and this fill; it is not this run's and touches none of the cited files.
+- **Concurrent activity:** `68c014c54` (`flake.lock`, `flake.nix`) landed at 17:32:26 between the skeleton and this fill; it is not this run's and touches none of the cited files. The four `chore: auto-commit` commits named above are this run's own files, each taken by the daemon within a minute of its write.
 
 ## Self-review
 
@@ -134,6 +134,6 @@ Ordered by value. "Row" means the row exists in `TODO_LIST.md`; nothing was queu
 - **Not verified by this run:** the first three reports' bodies beyond what the fourth cites; the three closeouts; the VM tests and negative legs (none rebuilt); which gates the verify wrapper covers and why the killed walk stayed in the pool's memcg; the condition that held the pool's restart from 17:04:48 to 17:11:00; the releases before 16:33 beyond their journal lines; the live Gatus configuration; `FEATURES.md` and the root `README.md`; whether the failed smoke checks and the three failed units are owned and still red; whether rows 4299 to 4311 were dispatched since they were queued.
 - **A claim this report makes that a reviewer should check first:** that the two killed `nix` processes are the pool's verify walks of report commits. It rests on their memcg in the kernel's lines, the verify log's last write four seconds after the first kill, and their timing after the fourth pass's exit; no journal line names the gate that ran them.
 - **A claim this report keeps small on purpose:** the chain is read for the release of 17:11:02 alone; that the three earlier `lease-expiry` releases ended the same way is an inference from one line of the pool's journal (its unit had run 31 minutes at 17:04:18, so it was started at 16:33, the minute of the third release).
-- **What this run would do differently:** its first skeleton command died on an unused argument check (no marker was left, the deadman found nothing), and two bus probes used systemd-escape's `\x2d` form where the object path wants `_2d` and `_2e`; both cost a turn and neither changed a reading.
+- **What this run would do differently:** its first skeleton command died on an unused argument check (no marker was left, the deadman found nothing), and two bus probes used systemd-escape's `\x2d` form where the object path wants `_2d` and `_2e`; both cost a turn and neither changed a reading. And it held the lease for the skeleton commit alone: the four writes of the fill went out without it, so each became a footerless commit of the daemon within a minute (docs-health log). The lease belongs to every write of a run, from the first to the commit.
 
 _Attribution:_ written by the status reporter of the done prompt (task `000001a2c98ba4554b7befc489b700000000`), one session, 2027-01-01 17:11 to about 17:48 CET.
