@@ -1,3 +1,9 @@
+## Deploy smoke checks: false success fixed in source, packaged and live proof pending
+
+Report: [./2027-01-01_03-29_deploy-smoke-false-success-fixed-packaged-and-live-proof-pending.md](./2027-01-01_03-29_deploy-smoke-false-success-fixed-packaged-and-live-proof-pending.md)
+
+Written at 03-29 CET on `4011e988f`. Covers the missing deploy-side distinction between an intentional smoke advisory and an aborted check, the new completion receipt, the shell fixtures that passed, and the packaged and live checks not run.
+
 ## The second pass of the bank-sync entities session: five blind checks of the deployment validator fixed and pinned, a whole-tree format run that deleted words from 31 documents repaired, the storm starts measured, and the whole-flake walk still not run because the box never went quiet — full status a to g and self-review
 
 Report: [./2027-01-01_01-31_second-pass-banksync-entities-validator-five-blind-checks-fixed-and-pinned-whole-tree-format-run-deleted-words-from-31-documents-repaired-storm-starts-measured-flake-walk-still-not-run-full-status-a-to-g-self-review.md](./2027-01-01_01-31_second-pass-banksync-entities-validator-five-blind-checks-fixed-and-pinned-whole-tree-format-run-deleted-words-from-31-documents-repaired-storm-starts-measured-flake-walk-still-not-run-full-status-a-to-g-self-review.md)
