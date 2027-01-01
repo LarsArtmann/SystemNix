@@ -93,6 +93,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/port-gate.sh"
 # shellcheck source=scripts/lib/tree-distance-gate.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/tree-distance-gate.sh"
 
+# Section 8's chunk-headroom line (fixture-tested by
+# scripts/test-pre-deploy-disk-headroom.sh and the
+# pre-deploy-disk-headroom-selftest flake check): the unallocated space of
+# the root and of the filesystem that holds the nix store. On 2027-01-01
+# the root had 1.00 MiB of it while 4.5 GiB were free inside its chunks.
+# shellcheck source=scripts/lib/disk-headroom-gate.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/disk-headroom-gate.sh"
+
 # §2 body, shared by the full battery and --section-9-only: the evo-x2 eval
 # with its 12 h stamp. The JSON it emits holds the toplevel derivation path,
 # the unit names (deploy.sh's race detector reads them) and the port list
@@ -484,6 +492,10 @@ if [ "$SECTION9_ONLY" != true ] && [ "$SECTION10_ONLY" != true ] && [ "$SECTION1
   else
     pass "Root filesystem usage ${ROOT_PCT}% (${ROOT_AVAIL_GB}G free)"
   fi
+  # Free bytes are not chunk headroom: a filesystem can hold free space
+  # inside its chunks and have none left to make a new one (2027-01-01).
+  # WARN only: a deploy may be what repairs the state.
+  predeploy_disk_headroom
   if [ "$STALE_BUILDS" -gt 0 ]; then
     warn "$STALE_BUILDS stale build sandboxes in /nix/var/nix/builds — run 'sudo systemctl start nix-build-cleanup.service' (the same unit the 4h timer fires; removes only sandboxes untouched >1h — do NOT rm -rf blindly, live builds sit there)"
   fi

@@ -36,9 +36,15 @@ disk_headroom_warn() {
   fi
 }
 
-# disk_headroom_gib <bytes> - the amount in GiB with two decimals.
-disk_headroom_gib() {
-  awk -v b="$1" 'BEGIN { printf "%.2f", b / 1073741824 }'
+# disk_headroom_amount <bytes> - the amount in its largest whole unit below
+# GiB, else GiB with two decimals (1 MiB reads as "1 MiB", not "0.00 GiB").
+disk_headroom_amount() {
+  awk -v b="$1" 'BEGIN {
+    if (b >= 1073741824) printf "%.2f GiB", b / 1073741824
+    else if (b >= 1048576) printf "%d MiB", b / 1048576
+    else if (b >= 1024) printf "%d KiB", b / 1024
+    else printf "%d B", b
+  }'
 }
 
 # disk_headroom_unallocated_bytes <filesystem> - its device-unallocated
@@ -84,7 +90,7 @@ predeploy_disk_headroom() {
   for fs in "${filesystems[@]}"; do
     bytes=$(disk_headroom_unallocated_bytes "$fs") || continue
     if [ "$bytes" -lt "$floor" ]; then
-      disk_headroom_warn "filesystem $fs has $(disk_headroom_gib "$bytes") GiB of unallocated space (chunk headroom; floor $(disk_headroom_gib "$floor") GiB): no new data or metadata chunk can be made there. Free extents on it, let its local snapshots expire, then one bounded balance at idle IO (the GC guard's runbook in platforms/nixos/system/btrfs-health.nix; docs/agents/storage.md)"
+      disk_headroom_warn "filesystem $fs has $(disk_headroom_amount "$bytes") of unallocated space (chunk headroom; floor $(disk_headroom_amount "$floor")): no new data or metadata chunk can be made there. Free extents on it, let its local snapshots expire, then one bounded balance at idle IO (the GC guard's runbook in platforms/nixos/system/btrfs-health.nix; docs/agents/storage.md)"
     fi
   done
 }
