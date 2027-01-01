@@ -1393,7 +1393,7 @@ _: {
                     "[BODY] != pat(*btrfs_emergency_reserve_present 0\n*)"
                     "[BODY] == pat(*\nbtrfs_emergency_reserve_present *)"
                   ];
-                  alerts = discordAlert "BTRFS emergency reserve missing — the 10 GiB safety net at /btrfs-emergency-reserve was deleted or never created. Re-provision: 'sudo systemctl start btrfs-emergency-reserve'.";
+                  alerts = discordAlert "BTRFS emergency reserve missing — the 10 GiB safety net at /var/tmp/btrfs-emergency-reserve was removed or could not be created (it needs 15 GiB free: 10 for the file, 5 of headroom). Re-provision: 'sudo systemctl start btrfs-emergency-reserve'.";
                 })
                 (mkHttpCheck {
                   name = "BTRFS Snapshot Canary";
