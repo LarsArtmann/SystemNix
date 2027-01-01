@@ -4535,6 +4535,29 @@
               touch $out
             '';
 
+        # 2027-01-01: a failed configuration evaluation in the deploy
+        # battery printed seven lines after nix's first "error", all trace
+        # frames: three batteries of that day ended "evaluation failed" with
+        # no cause shown. The printer keeps the text from the last "error"
+        # line to the end of the file, twelve lines at most, the cause last.
+        # The function is read out of the script and run on fixtures.
+        pre-deploy-eval-failed-selftest = pkgs.runCommand "pre-deploy-eval-failed-selftest"
+          {
+            nativeBuildInputs = [
+              pkgs.coreutils
+              pkgs.gnugrep
+              pkgs.gnused
+              pkgs.gawk
+            ];
+          }
+          ''
+            scratch=$(mktemp -d)
+            cp ${root}/scripts/test-pre-deploy-eval-failed.sh "$scratch/"
+            cp ${root}/scripts/pre-deploy-check.sh "$scratch/"
+            ${pkgs.bash}/bin/bash "$scratch/test-pre-deploy-eval-failed.sh" "$scratch/pre-deploy-check.sh" "$scratch/work"
+            touch $out
+          '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
