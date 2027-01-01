@@ -120,6 +120,9 @@
             "dnsblockd-cert-mint"
             "geometrikks-backup-dir"
             "geometrikks-db-provision"
+            # gmbhg-backup-dir: mkPoolDirUnit mkdir + chown leaf creator on
+            # the HDD pool (summit-planner-backup-dir class).
+            "gmbhg-backup-dir"
             # home-assistant-backup-dir: mkPoolDirUnit mkdir leaf creator on
             # the HDD pool (browser-history-backup-dir class), metadata-only.
             "home-assistant-backup-dir"

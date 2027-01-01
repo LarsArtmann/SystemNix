@@ -1203,6 +1203,27 @@ in
       # census check is red by design.
       # Runbook: docs/services/stargazer-log.md.
       stargazer-log.enable = true;
+      # gmbhg: the HGB annual-statements engine at gmbhg.<domain>, the
+      # truth of the holding's company register (one SQLite store, backed
+      # up nightly to the pool). Its signing key is the sops file
+      # gmbhg.yaml; the first account is registered in the page.
+      # Runbook: docs/services/gmbhg.md.
+      gmbhg.enable = true;
+      # contract-automation (GBCA): the intercompany contract calculator,
+      # validator and document renderer behind contracts.<domain>, kept to
+      # loopback by the firewall because its binary binds every interface.
+      # No state, no secret. Runbook: docs/services/contract-automation.md.
+      contract-automation.enable = true;
+      # legal-graph: the search API and graph page over the owner's
+      # legal-cases checkout at legal-graph.<domain>; the corpus is bound
+      # read-only, the index is rebuilt at every start, nothing is written.
+      # Runbook: docs/services/legal-graph.md.
+      legal-graph.enable = true;
+      # ksef-sandbox: the stand-in for Poland's KSeF on loopback, for the
+      # invoice tools of this host. Its binary binds every interface and is
+      # kept to loopback by the unit's address filter. No page, no vHost.
+      # Runbook: docs/services/ksef-sandbox.md.
+      ksef-sandbox.enable = true;
       # Explicit, not auto: auto mode requires exactly ONE Pocket ID user and
       # one miniflux user; prod Pocket ID's user count is not guaranteed to
       # stay 1. 'lars' matches both the Pocket ID username and the break-glass

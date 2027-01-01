@@ -495,6 +495,23 @@
         # loopback services of this host sit in this block.
         stargazer-log = 8131;
 
+        # The four services of the 2026-12-31 data-mesh intake, loopback
+        # only (two of them through the cgroup address filter of their
+        # unit, because their binaries bind every interface); Caddy proxies
+        # the first three to their subdomain. Not upstream's 8080 or 8081:
+        # the loopback services of this host sit in this block.
+        # gmbhg: the HGB annual-statements engine (services.gmbhg).
+        gmbhg = 8132;
+        # contract-automation: the intercompany contract calculator and
+        # document renderer (services.contract-automation).
+        contract-automation = 8133;
+        # legal-graph: the e-invoicing law knowledge graph with its search
+        # over the case corpus (services.legal-graph).
+        legal-graph = 8134;
+        # ksef-sandbox: the offline KSeF v2 emulator the invoices CLI is
+        # tested against (services.ksef-sandbox); no vHost.
+        ksef-sandbox = 8135;
+
         # mysql: the local MariaDB database of services.grimmory, its
         # nixpkgs default port, loopback-only.
         mysql = 3306;

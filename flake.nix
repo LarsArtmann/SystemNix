@@ -519,6 +519,52 @@
       url = "github:LarsArtmann/stargazer-log?ref=refs/heads/master";
     };
 
+    # The four services of 2026-12-31 (the data-mesh intake): owner products
+    # that export a package and no NixOS module, so each unit, its vHost, its
+    # checks and its runbook are authored here (the stargazer-log pattern).
+    # All four are PUBLIC repos, so https. Each is consumed for its
+    # `packages.<system>.default` alone.
+
+    # GmbH: the compliance engine for German GmbHs (github:LarsArtmann/GmbH,
+    # Go module github.com/gmbhg/compliance; bin/hgb-engine checks annual
+    # financial statements against HGB §238-§335b and serves the dashboard at
+    # gmbhg.<domain>). Truth store: one SQLite database under /var/lib/gmbhg,
+    # backed up nightly (modules/nixos/services/gmbhg.nix). Proprietary
+    # license: built with a scoped allowUnfreePredicate inside the upstream
+    # flake, never here.
+    GmbH = {
+      url = "github:LarsArtmann/GmbH?ref=refs/heads/master";
+    };
+
+    # german-business-contract-automation: inter-GmbH loan netting and six
+    # German contract documents as Markdown and PDF/A-2b
+    # (github:LarsArtmann/german-business-contract-automation; bin/
+    # business-contract-automation `serve`, at contracts.<domain>). Writes
+    # nothing in `serve`: its state is the input YAML the owner holds.
+    # Proprietary license, allowed inside the upstream flake as above.
+    german-business-contract-automation = {
+      url = "github:LarsArtmann/german-business-contract-automation?ref=refs/heads/master";
+    };
+
+    # legal-graph-ai-system: the e-invoicing law of Poland and the EU as a
+    # curated knowledge graph with hybrid search over the legal-cases corpus
+    # (github:LarsArtmann/legal-graph-ai-system; bin/server at
+    # legal-graph.<domain>). The graph is Go source and the corpus is a
+    # read-only checkout, so the service owns no truth (modules/nixos/
+    # services/legal-graph.nix).
+    legal-graph-ai-system = {
+      url = "github:LarsArtmann/legal-graph-ai-system?ref=refs/heads/master";
+    };
+
+    # ksef-sandbox: the offline emulator of Poland's KSeF v2 API
+    # (github:LarsArtmann/ksef-sandbox; bin/ksef `serve --mode ksef-demo`),
+    # the stand-in the `invoices` CLI submits against. Loopback only and
+    # offline by construction; its state is a sandbox, never truth
+    # (modules/nixos/services/ksef-sandbox.nix). MIT.
+    ksef-sandbox = {
+      url = "github:LarsArtmann/ksef-sandbox?ref=refs/heads/master";
+    };
+
     quotaboard = {
       # LOCK REVERTED 2026-11-06 (0161f384 → 61801b11, unproven-float
       # rollback per the float doctrine): the peer-daemon float to
@@ -2109,6 +2155,25 @@
     stargazer-log.inputs.nixpkgs.follows = "nixpkgs";
     stargazer-log.inputs.go-nix-helpers.follows = "go-nix-helpers";
     stargazer-log.inputs.flake-parts.follows = "flake-parts";
+
+    # The four services of 2026-12-31 (GmbH, german-business-contract-
+    # automation, legal-graph-ai-system, ksef-sandbox): the lines the audit
+    # printed at their locking, twelve in all. Each one's own lock holds the
+    # root nixpkgs, flake-parts and treefmt-nix revs (all four build on the
+    # nixpkgs the running system is built from), so every line is an identity
+    # merge: the packages are built by the nixpkgs they were made with.
+    GmbH.inputs.nixpkgs.follows = "nixpkgs";
+    GmbH.inputs.flake-parts.follows = "flake-parts";
+    GmbH.inputs.treefmt-nix.follows = "treefmt-nix";
+    german-business-contract-automation.inputs.nixpkgs.follows = "nixpkgs";
+    german-business-contract-automation.inputs.flake-parts.follows = "flake-parts";
+    german-business-contract-automation.inputs.treefmt-nix.follows = "treefmt-nix";
+    legal-graph-ai-system.inputs.nixpkgs.follows = "nixpkgs";
+    legal-graph-ai-system.inputs.flake-parts.follows = "flake-parts";
+    legal-graph-ai-system.inputs.treefmt-nix.follows = "treefmt-nix";
+    ksef-sandbox.inputs.nixpkgs.follows = "nixpkgs";
+    ksef-sandbox.inputs.flake-parts.follows = "flake-parts";
+    ksef-sandbox.inputs.treefmt-nix.follows = "treefmt-nix";
   };
 
   outputs =

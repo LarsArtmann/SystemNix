@@ -149,6 +149,108 @@ rec {
   # pool-fmt must complete BEFORE mnt-pool.mount starts (its by-label device
   # unit only exists once mkfs has run) — a sibling under local-fs.target
   # with no ordering races the mount.
+
+  # gatusPatternCheck — the pinned gatus's own body matcher (pattern.Match,
+  # the function behind pat()) over a list of
+  #   { name, pattern, body, want }
+  # cases: a derivation that builds while every case holds and names the ones
+  # that do not. gatus matches through filepath.Match with the separators
+  # stripped from both sides (a bare `[` opens a character class), so a body
+  # pattern is proven by the real package, never by reading it. The matcher's
+  # own suite runs beside the cases as the control. The bodies are canned
+  # from the service's own encoders; a VM test proves the real answers carry
+  # the same fragments. Consumers: test-gmbhg.nix,
+  # test-contract-automation.nix.
+  gatusPatternCheck =
+    pkgs: name: cases:
+    let
+      goBool = b: if b then "true" else "false";
+      line =
+        c:
+        "    { ${builtins.toJSON c.name}, ${builtins.toJSON c.pattern}, ${builtins.toJSON c.body}, ${goBool c.want} },";
+      probe = pkgs.writeText "${name}_probe_test.go" ''
+        package pattern
+
+        import "testing"
+
+        func TestServicePatterns(t *testing.T) {
+        	cases := []struct {
+        		name    string
+        		pattern string
+        		body    string
+        		want    bool
+        	}{
+        ${lib.concatStringsSep "\n" (map line cases)}
+        	}
+        	for _, c := range cases {
+        		if got := Match(c.pattern, c.body); got != c.want {
+        			t.Errorf("%s: Match(%q, body) = %v, want %v", c.name, c.pattern, got, c.want)
+        		}
+        	}
+        }
+      '';
+    in
+    pkgs.runCommand "${name}-gatus-patterns"
+      {
+        nativeBuildInputs = [ pkgs.go ];
+        inherit probe;
+      }
+      ''
+        export HOME="$(mktemp -d)"
+        cp -r ${pkgs.gatus.src} src
+        chmod -R u+w src
+        cp "$probe" src/pattern/service_probe_test.go
+        cd src
+        export GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local
+        # The whole output, never a tail: the probe's verdict lines are the
+        # ones a tail cuts.
+        go test ./pattern/ -run 'TestMatch|TestServicePatterns' -count=1 -v
+        go test ./pattern/ -run 'TestServicePatterns' -count=1
+        touch "$out"
+      '';
+
+  # gatusConditionsHold — a derivation that builds while the gatus YAML of a
+  # host carries, for every endpoint name in `expected`, exactly that
+  # `conditions` list. It pins the layer between a module's check and the
+  # binary: the rendered file (render it with the nixpkgs gatus module's own
+  # generator, `pkgs.formats.yaml { }` over `services.gatus.settings`).
+  gatusConditionsHold =
+    pkgs: name: expected: yamlFile:
+    let
+      expectedJson = pkgs.writeText "${name}-conditions.json" (builtins.toJSON expected);
+      probe =
+        pkgs.writers.writePython3Bin "conditions-probe"
+          {
+            libraries = [ pkgs.python3Packages.pyyaml ];
+            flakeIgnore = [ "E501" ];
+          }
+          ''
+            import json
+            import sys
+
+            import yaml
+
+            cfg = yaml.safe_load(open(sys.argv[1]))
+            want = json.load(open(sys.argv[2]))
+            by_name = {e["name"]: e for e in cfg["endpoints"]}
+            for name, conditions in want.items():
+                if name not in by_name:
+                    sys.exit(f"{name}: the rendered gatus YAML has no endpoint of that name")
+                got = by_name[name]["conditions"]
+                if got != conditions:
+                    sys.exit(f"{name}: the rendered gatus YAML carries {got!r}, the module says {conditions!r}")
+            print(f"the rendered gatus YAML carries the {len(want)} checks' conditions unchanged")
+          '';
+    in
+    pkgs.runCommand "${name}-gatus-conditions"
+      {
+        inherit probe expectedJson yamlFile;
+      }
+      ''
+        "$probe/bin/conditions-probe" "$yamlFile" "$expectedJson"
+        touch "$out"
+      '';
+
   poolDiskFixture =
     { pkgs, ... }:
     {

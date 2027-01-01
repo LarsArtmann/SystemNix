@@ -1,0 +1,78 @@
+# Probe input of the SystemNix checks: two placeholder companies, EUR only
+# (no exchange-rate fetch), one loan each way.
+metadata:
+  version: "1.0"
+  description: "Probe input of the contract-automation checks"
+  created_date: "2026-01-02"
+  calculation_date: "2026-01-02"
+  base_currency: "EUR"
+
+entities:
+  - id: alpha
+    type: company
+    name: "Example Alpha GmbH"
+    address: "Beispielweg 1, 20095 Hamburg, Deutschland"
+    hrb: "HRB 000000"
+    share_capital: "25000.00"
+  - id: beta
+    type: company
+    name: "Example Beta GmbH"
+    address: "Beispielweg 2, 20095 Hamburg, Deutschland"
+    hrb: "HRB 000000"
+    share_capital: "25000.00"
+
+ownership:
+  - owner: alpha
+    owned: beta
+    percentage: "100.0"
+
+loans:
+  - id: loan-a
+    from: alpha
+    to: beta
+    principal: "10000.00"
+    currency: EUR
+    date: "2025-01-15"
+    interest_rate: "3.5"
+    interest_accrued: "300.00"
+    interest_method: "actual/365"
+  - id: loan-b
+    from: beta
+    to: alpha
+    principal: "4000.00"
+    currency: EUR
+    date: "2025-02-20"
+    interest_rate: "3.5"
+    interest_accrued: "100.00"
+    interest_method: "actual/365"
+
+target_structure:
+  method: "combined"
+  net_positions:
+    - entity_id: alpha
+      net_amount: "6400.00"
+      currency: EUR
+      is_creditor: true
+      description: "Alpha lends the net amount"
+    - entity_id: beta
+      net_amount: "-6400.00"
+      currency: EUR
+      is_creditor: false
+      description: "Beta owes the net amount"
+  eliminations:
+    - loan_id: loan-a
+      method: "netting"
+      description: "Eliminated through netting"
+    - loan_id: loan-b
+      method: "netting"
+      description: "Eliminated through netting"
+  new_loans:
+    - id: loan-net
+      from: alpha
+      to: beta
+      principal: "6400.00"
+      currency: EUR
+      date: "2026-01-02"
+      interest_rate: "3.0"
+      interest_accrued: "0.00"
+      interest_method: "actual/365"

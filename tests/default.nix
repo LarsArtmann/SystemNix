@@ -232,6 +232,86 @@ in
     }/bin/stargazer-log version | grep -x 'stargazer-log .*'
     touch "$out"
   '';
+  # gmbhg (the HGB annual-statements engine): the resolved config of a
+  # minimal host, the module's own assertions tripped once each.
+  gmbhg = import ./test-gmbhg.nix { inherit pkgs inputs system; };
+  # The engine under its real unit, behind the real sops activation: the key
+  # that reaches the process, loopback only, the open door, the copy of a
+  # running store, a clean stop, a start that never answers ending failed.
+  gmbhg-vm = makeTest (import ./test-gmbhg-vm.nix { inherit pkgs inputs; });
+  # Realises the engine through the locked input's own pins, so a lock float
+  # that re-stales a vendorHash fails `nix flake check` here instead of the
+  # deploy. It runs the binary once.
+  gmbhg-bin = pkgs.runCommand "gmbhg-bin-check" { } ''
+    ${inputs.GmbH.packages.${system}.default}/bin/hgb-engine version | grep -x 'hgb-engine .*'
+    touch "$out"
+  '';
+  # contract-automation (GBCA): the resolved config of a minimal host, the
+  # module's own assertions tripped once each, the two gatus legs.
+  contract-automation = import ./test-contract-automation.nix { inherit pkgs inputs system; };
+  # The server under its real unit, behind a firewall that trusts the LAN as
+  # evo-x2 does: the port refused from a second machine, the page, the
+  # documents, an invalid input's answer.
+  contract-automation-vm = makeTest (
+    import ./test-contract-automation-vm.nix { inherit pkgs inputs; }
+  );
+  # Realises the server through the locked input's own pins and runs the
+  # binary once.
+  contract-automation-bin = pkgs.runCommand "contract-automation-bin-check" { } ''
+    ${
+      inputs.german-business-contract-automation.packages.${system}.default
+    }/bin/business-contract-automation version | grep -x 'business-contract-automation version .*'
+    touch "$out"
+  '';
+  # legal-graph: the resolved config of a minimal host, the module's own
+  # assertions tripped once each, the three gatus legs.
+  legal-graph = import ./test-legal-graph.nix { inherit pkgs inputs system; };
+  # Realises the server through the locked input's own pins (its go-modules
+  # vendorHash and toolchain) and runs the binary once: it has no -version,
+  # its usage names -config (Go's flag package ends -h with 0).
+  legal-graph-bin = pkgs.runCommand "legal-graph-bin-check" { } ''
+    usage=$(${inputs.legal-graph-ai-system.packages.${system}.default}/bin/server -h 2>&1)
+    echo "$usage" | grep -q -- '-config'
+    touch "$out"
+  '';
+  # The server under its real unit in a VM: a corpus on the host's disk,
+  # bound read-only; ready after the prewarm; a search with hits; loopback
+  # only; a corpus change with a restart; a corpus it cannot read, refused
+  # before the server starts.
+  legal-graph-vm = makeTest (import ./test-legal-graph-vm.nix { inherit pkgs inputs; });
+
+  # ksef-sandbox: the resolved shape of a minimal host, the registry fan-out
+  # as a monitored-only tile, the two body patterns of its checks through the
+  # pinned gatus's own matcher, beside the YAML layer, and the module's own
+  # assertions tripped once each.
+  ksef-sandbox = import ./test-ksef-sandbox.nix { inherit pkgs inputs system; };
+
+  # Its binary through the lock: the version line names its revision, serve
+  # names the three flags the unit passes — and no host flag. The day one
+  # appears this leg fails on purpose: bind loopback then, and the filter
+  # stops being the only thing between the LAN and the listener.
+  ksef-sandbox-bin = pkgs.runCommand "ksef-sandbox-bin-check" { } ''
+    ksef() { "${inputs.ksef-sandbox.packages.${system}.default}/bin/ksef" "$@"; }
+    version=$(ksef version 2>&1)
+    echo "$version" | grep -q '^ksef v[0-9a-f]\{7,\}' || { echo "version line: $version" >&2; exit 1; }
+    # --help exits 2 (Go's flag package): under the builder's errexit the
+    # assignment would end the script without a word.
+    usage=$(ksef serve --help 2>&1 || true)
+    echo "$usage" | grep -q -- '-mode string'
+    echo "$usage" | grep -q -- '-port string'
+    echo "$usage" | grep -q -- '-store string'
+    if echo "$usage" | grep -q -- '-host'; then
+      echo "ksef serve has a host flag now: bind 127.0.0.1 in modules/nixos/services/ksef-sandbox.nix and revisit its filter paragraph" >&2
+      exit 1
+    fi
+    touch "$out"
+  '';
+
+  # The emulator under its real unit in a VM: ready answered under its own
+  # user with its state directory; a challenge; the wildcard listener
+  # unreachable from the wire while a twin on the same wire answers; the
+  # store written after a first session; a start that never answers.
+  ksef-sandbox-vm = makeTest (import ./test-ksef-sandbox-vm.nix { inherit pkgs inputs; });
   # Realises dotgen through the locked input's own pins (its go-modules
   # vendorHash and toolchain), so a lock float that re-stales the vendorHash
   # fails `nix flake check` here instead of the deploy. It runs the binary

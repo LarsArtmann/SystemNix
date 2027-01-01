@@ -1,5 +1,32 @@
 {
   "nodes": {
+    "GmbH": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798680040,
+        "narHash": "sha256-RDSBS3t86TljwETN41Rf0bVP7b2GVKSA5T3HeEOJD7I=",
+        "owner": "LarsArtmann",
+        "repo": "GmbH",
+        "rev": "c512bbc82a8ef4e6ce3153eee3cd2dac7c1a4f3f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "GmbH",
+        "type": "github"
+      }
+    },
     "ai-meter": {
       "inputs": {
         "nixpkgs": [
@@ -1748,6 +1775,33 @@
       "original": {
         "owner": "numtide",
         "repo": "flake-utils",
+        "type": "github"
+      }
+    },
+    "german-business-contract-automation": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798748742,
+        "narHash": "sha256-gQDJQwZZCfVvxAiziw06QEud6v1EobB9YCWGz4CRb0U=",
+        "owner": "LarsArtmann",
+        "repo": "german-business-contract-automation",
+        "rev": "da772ed5c7c07d569480b33d6669113b815478cd",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "german-business-contract-automation",
         "type": "github"
       }
     },
@@ -6507,6 +6561,33 @@
         "url": "ssh://git@github.com/LarsArtmann/knowledge-graph"
       }
     },
+    "ksef-sandbox": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798675648,
+        "narHash": "sha256-m4iOywjMtF1kemD52kM4925G0w/odIkQ22gcg4R4vTE=",
+        "owner": "LarsArtmann",
+        "repo": "ksef-sandbox",
+        "rev": "fe338dfe13fbd4bc28e3da63bf0109dfe486d43c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "ksef-sandbox",
+        "type": "github"
+      }
+    },
     "lead-engine": {
       "inputs": {
         "buildflow": [
@@ -6534,6 +6615,33 @@
         "ref": "refs/heads/master",
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/lead-engine"
+      }
+    },
+    "legal-graph-ai-system": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798694317,
+        "narHash": "sha256-FePJ6sAba99YstNncVdZGAmSG22w5azij38F3vtPDqM=",
+        "owner": "LarsArtmann",
+        "repo": "legal-graph-ai-system",
+        "rev": "ce071723da0dc54b928f1d7038e172b3133f59fc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "ref": "refs/heads/master",
+        "repo": "legal-graph-ai-system",
+        "type": "github"
       }
     },
     "library-policy": {
@@ -8538,6 +8646,7 @@
     },
     "root": {
       "inputs": {
+        "GmbH": "GmbH",
         "ai-meter": "ai-meter",
         "art-dupl": "art-dupl",
         "art-dupl-src": "art-dupl-src",
@@ -8567,6 +8676,7 @@
         "flake-compat": "flake-compat",
         "flake-parts": "flake-parts_2",
         "flake-utils": "flake-utils",
+        "german-business-contract-automation": "german-business-contract-automation",
         "git-hooks": "git-hooks_2",
         "go-auto-upgrade": "go-auto-upgrade_2",
         "go-branded-id": "go-branded-id_8",
@@ -8598,7 +8708,9 @@
         "io-surface": "io-surface",
         "journal": "journal",
         "knowledge-graph": "knowledge-graph",
+        "ksef-sandbox": "ksef-sandbox",
         "lead-engine": "lead-engine",
+        "legal-graph-ai-system": "legal-graph-ai-system",
         "library-policy": "library-policy",
         "md-go-validator": "md-go-validator_2",
         "media-atlas": "media-atlas",

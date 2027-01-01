@@ -37,6 +37,26 @@ in
   # the discordsync + media-atlas bespoke provisioners predate this helper.
   mkImmichApiKeyProvision = import ./immich-api-key-provision.nix { inherit lib; };
 
+  # A listener a binary binds on EVERY interface (no host switch in the
+  # binary) is kept to loopback by the firewall. evo-x2 trusts its LAN
+  # interface wholesale, and that accept is appended early in the nixos-fw
+  # chain (nixpkgs firewall-iptables.nix: trusted interfaces, then the
+  # ports, then extraCommands), so an appended reject is never reached: the
+  # reject is INSERTED FIRST, and `! -i lo` lets the reverse proxy through
+  # on loopback. For a service that must still reach the internet the
+  # kernel's address filter is no alternative (IPAddressDeny=any also denies
+  # the unit's own connects). Returns the attributes a module merges into
+  # its config; the module asserts networking.firewall.enable itself,
+  # because without the firewall nothing renders the rule. Consumers:
+  # contract-automation.nix, ksef-sandbox.nix. Pinned by
+  # tests/test-contract-automation-vm.nix (a second machine refused on the
+  # port, the same wire open to an unfiltered twin).
+  loopbackOnlyTcpPort = port: {
+    networking.firewall.extraCommands = ''
+      ip46tables -w -I nixos-fw 1 -p tcp --dport ${toString port} ! -i lo -j REJECT
+    '';
+  };
+
   mkStateDir =
     path: mode: user: group:
     "d ${path} ${mode} ${user} ${group} -";
