@@ -72,8 +72,8 @@ cut several times by its length and resumed. The export is the owner's file
 6. Eighteen Office documents are archived as text renderings, because the
    Office path of Paperless is broken (Tika route 404): the finding of the
    night, queued with the evidence.
-7. Nothing is deployed; the script, its test, the flake app and the runbook
-   are in the tree.
+7. Nothing is deployed; the script, its test, the flake app, the runbook and
+   the dashboard unit's archive access (the addendum) are in the tree.
 
 ## a) Fully done
 
@@ -237,3 +237,56 @@ deliberately not harvested (reason).
 - The one entity tag of the two companies is the only entity name written
   into this repository; the other entity folders of the export appear in
   Paperless as tags and in no file of the tree.
+
+## Addendum (07:50, on `cd92f216b`): the relation was one-sided until the dashboard gets the archive
+
+**Finding (06:53).** The eleven links are complete on the Paperless side, and
+the archive answers the lookup bank-sync sends (`custom_field_query`
+`["bank_sync_receipt","exact","<key>"]`: three documents for the Qonto key,
+two for the Wise one, read 07:05). But the dashboard (`bank-sync.service`,
+build `ab43834f` of 2026-12-31, which contains the read of ADR-032 since
+upstream `938fe158` of 2026-12-19) has no archive configured: its unit carries
+neither `BANK_SYNC_PAPERLESS_URL` nor the token file (its environment file
+holds the provider keys alone), `Configured()` is false, the link routes
+answer 404, and the transaction row listed only the ledger's own document.
+The runbook called this "a template change upstream needs" — that change had
+landed; what was missing was the unit's address and token.
+
+**Change (in tree, live from the next deploy).** `modules/nixos/services/bank-sync.nix`:
+`archiveWired` (the archive enabled and Paperless on) adds to the dashboard
+unit the address from the port registry, `EnvironmentFile =
+["-/run/bank-sync-paperless/env"]` (the leading dash: a failed mint at boot
+leaves the forms hidden, nothing else) and `after`/`wants` on the mint. Two
+legs in `tests/test-bank-sync-paperless.nix` pin it (the unit carries address,
+file and order; with the archive off it carries none): the control builds
+rc=0 on the tree and on a detached worktree, and two mutations (the file
+line removed; `archiveWired = true`) each fail exactly their own leg
+(`~/.cache/business-import/nix/bs-{control,m1,m2}.log`).
+
+**Not proven yet:** the live effect. The proof is the detail row of a
+transaction with a linked receipt listing it under `Linked`, and
+`GET /partials/transactions/documents/search?provider=<provider>&id=<id>`
+answering 200 — both after a deploy. A second dashboard process was not
+started for it: the dashboard syncs banks.
+
+**A second finding of the same hour, in this session's own file.** The tree's
+formatter (`nix fmt`, treefmt's shfmt) had rewritten the hyphenated keys of
+the script's counter array as arithmetic (`${COUNT[skip-junk]:-0}` became
+`${COUNT[skip - junk]:-0}`), so every count of the summary line printed 0;
+the fixture test's summary legs caught it at the next run (06:58), and the
+keys carry underscores since (188 checks green again; a second format pass
+changes nothing). The same audit over every shell file of the tree found two
+older victims: `scripts/update-vendor-hash.sh` (its map of projects, spaced
+since `4691be1ff`, 2026-08-10: every hyphenated project name answered
+"Unknown project" for five months) and `scripts/test-system-health-walk-cache.sh`
+(spaced since `142d6ec5e`, 2026-12-13: it died `ROUTES[$key]: unbound
+variable` at its first route). Both carry quoted keys again; the first lists
+its hyphenated names, the second runs through (24 passed, 21 failed — its
+other pins drifted from the module since it was written; no check runs it).
+The rule is in `AGENTS.md`.
+
+**Harvest of the addendum.** One row (`TODO_LIST.md` and
+`docs/todo/pipeline.md`: a gate that refuses an unquoted hyphenated key in
+shell files). Deliberately not harvested: the 21 drifted pins of
+`scripts/test-system-health-walk-cache.sh` — whether that test lives is the
+owner's call (no check runs it; row if it should).

@@ -131,3 +131,14 @@ The inbound hub API key and its root provisioner were retired on 2026-12-04 (Sys
 ## Backup
 
 The hub's SQLite journal lives in `StateDirectory /var/lib/media-atlas` (pool QLC root). Backup policy rides the pool's existing snapshot cadence; a dedicated freshness check lands with the v0.1 follow-up (journal is rebuildable from Immich — it is a derived store, RPO = re-pull).
+
+## The write-ahead log trim (`hub.walTrim`, 2027-01-01)
+
+`media-atlas-wal-trim.timer` fires every 15 minutes (`*:0/15`). While `atlas.db-wal` is over `thresholdBytes` (256 MiB) the unit runs one truncating checkpoint of `atlas.db` as the hub's own user; under the threshold, or with no log file (the hub is down), it prints one line and ends.
+
+- **Why it exists.** The log reached 8.76 GiB on 2026-12-24 and 8.59 GiB on 2027-01-01, four hours after a hub start. A walker (`media-atlas-lane-join`, `media-atlas-poll-embeddings`) reads for up to its 40-minute timeout while the hub writes, no checkpoint finishes under it, and when it ends SQLite writes the log again from its first frame without shrinking the file: the hub's DSN sets no `journal_size_limit`. The file then stands at its largest size until the hub's next clean close, and every snapshot of the root holds those bytes.
+- **What it costs the hub.** `PRAGMA wal_checkpoint(TRUNCATE)` waits up to `busyTimeoutMs` (5 s) for a moment with no writer and every reader on the database file. While it waits it holds no lock, so the hub writes on. A walker inside the wait makes it answer `1|-1|-1`: nothing was truncated and the unit ends 0 with `busy, nothing truncated` in its line.
+- **Read it.** `journalctl -u media-atlas-wal-trim.service` and `ls -l /var/lib/media-atlas/atlas.db-wal` (root). A log that stays over the threshold for hours means a reader never lets go: read the walkers' units next.
+- **By hand.** `sudo -u media_atlas sqlite3 /var/lib/media-atlas/atlas.db 'PRAGMA busy_timeout=15000; PRAGMA wal_checkpoint(TRUNCATE);'` answers `busy|log|checkpointed`; `0|0|0` is done. On 2027-01-01 the third attempt with a 15 s wait returned the log from 8.59 GiB to 0 bytes, and 8.59 GiB of the root with it (the snapshots held 0.00 to 0.07 GiB of that file).
+- **The root fix is in the hub**: a `journal_size_limit` among the DSN pragmas of `internal/cqrsstore/compose.go` makes SQLite truncate the log itself at every reset, and shorter walker reads keep it small in between. The trim is the house's guard until then.
+- **Body and test.** `scripts/media-atlas-wal-trim.sh`; `scripts/test-media-atlas-wal-trim.sh` as `checks.<system>.media-atlas-wal-trim-selftest`.
