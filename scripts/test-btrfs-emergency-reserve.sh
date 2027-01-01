@@ -86,7 +86,7 @@ suite() {
   out=$(RESERVE_FILE="$file" RESERVE_BYTES=$size "$script" 2>&1)
   rc=$?
   check "$label: spent (rc 0)" [ "$rc" -eq 0 ]
-  check "$label: spent (line)" grep -q '^btrfs-emergency-reserve: spent (0 MiB left of 64 MiB), making it whole' <<<"$out"
+  check "$label: spent (line)" grep -q '^btrfs-emergency-reserve: spent (0 GiB left of 64 MiB), making it whole' <<<"$out"
   check "$label: spent (whole again)" [ "$(bytes_of "$file")" -eq "$size" ]
 
   # 4. Not enough room beside it: refused, rc 1, nothing made.
@@ -110,7 +110,8 @@ suite "$script" "$work" real
 
 # Planted defect 1: any file counts as present (the shape before 2027-01-01
 # said "already exists" of a spent file and left it empty).
-m1="$work/mutant-present"
+mkdir -p "$work/mutants"
+m1="$work/mutants/m1"
 sed 's/-ge "\$RESERVE_BYTES"/-ge 0/' "$script" > "$m1"
 chmod +x "$m1"
 check_not "mutant 1 was made" cmp -s "$script" "$m1"
@@ -119,7 +120,7 @@ suite "$m1" "$work" mutant-present
 check "mutant 1 (a spent file reads as present) fails the suite" [ "$failed" -gt "$before" ]
 
 # Planted defect 2: no headroom check (exit 0 where the script must refuse).
-m2="$work/mutant-no-room"
+m2="$work/mutants/m2"
 sed 's/^        exit 1$/        exit 0/' "$script" > "$m2"
 chmod +x "$m2"
 check_not "mutant 2 was made" cmp -s "$script" "$m2"
