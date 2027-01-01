@@ -37,8 +37,12 @@ were finished here).
   names journal `b53c9b3e`: the binary on the host predates every line of this
   session. Three deploys of other sessions between 00:19 and 00:46 did not
   switch (one blocked by a failing battery, two refused by the entry gates).
-- journal `master` is 23 commits ahead of `origin/master`; nothing was pushed
-  from this session.
+- journal `master` is 7 commits ahead of `origin/master` at 01-15 (another
+  session pushed up to `cf7adbce` at 00:57, which carries every line of this
+  session except the Bilanz test alignment of section c.6); nothing was
+  pushed from this session.
+- `GOEXPERIMENT=jsonv2 go test ./cmd/journal/ -count=1` → `ok` at 01:14, after
+  the alignment of section c.6.
 
 ## a. What the pasted page said, and what was done
 
@@ -78,10 +82,16 @@ tool failure); no finding names a file of this session.
 
 ## c. Open, and whose
 
-1. **Push and deploy.** journal `master` holds the fixes unpushed; the lock
-   of this repository names `33c05c92` (21:28, before the fixes) and the host
-   runs `b53c9b3e`. After the push: `nix flake update journal` in a detached
-   worktree, a deploy when the gates allow, then read the Status page.
+1. **Push, lock and deploy.** Every line of this session is on origin up to
+   `cf7adbce` (pushed by another session at 00:57) except the Bilanz test
+   alignment of item 6; the lock of this repository names `33c05c92` (21:28,
+   before the fixes) and the host runs `b53c9b3e`. The lock must not float
+   before that commit (`14778e7e`) is on origin: the journal package runs
+   `go test` on `cmd/journal` in its nix build (`enableCheck` of
+   go-nix-helpers, true by default), and at `cf7adbce` that test is red. A
+   float to `cf7adbce` was done once in a detached worktree and dropped again
+   for that reason. Then: `nix flake update journal` in a detached worktree,
+   a deploy when the gates allow, and read the Status page.
 2. **Declare the 19.** The live `~/books/journal.yaml` must not carry
    `out_of_scope` before the deploy (the running parser refuses the key).
    Whether all 19 belong there is the owner's ruling: six belong to the
@@ -96,9 +106,16 @@ tool failure); no finding names a file of this session.
    pinned before bank-sync filled `transfer_id` in; every money field is
    identical. A design decision in the journal repository (re-pin path, or
    the field leaves the content hash).
-6. **A red test that is not this session's:** `TestBilanzCompositeWritesArtifactsAndExitsTwoOnTheStandin`
-   passes at `b0d9ab54` and fails from `4a70db09` (23:43, another session's
-   fiscal carry and roll work); its own packages are green.
+6. **A red test, aligned here.** `TestBilanzCompositeWritesArtifactsAndExitsTwoOnTheStandin`
+   passed at `b0d9ab54` and failed from `4a70db09` (23:43), where another
+   session's fiscal equity law landed (journal `AGENTS.md`: the A.V is
+   synthesized from the descriptor the chart tree carries, `STRUCT.NO_EQUITY`
+   fires only without one); a probe showed the stand-in books exiting 0 with
+   no findings. The test now pins that outcome and refuses a
+   `STRUCT.NO_EQUITY` on a sheet with a descriptor
+   (`TestBilanzCompositeWritesArtifactsOnTheStandin`, `14778e7e`); the first
+   bisect of the evening was misjudged because its predicate counted a build
+   failure as a test failure.
 
 ## d. This repository
 
