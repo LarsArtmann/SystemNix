@@ -4506,6 +4506,35 @@
               touch $out
             '';
 
+        # 2027-01-01: the emergency reserve is made in /var/tmp, a nested
+        # subvolume that no snapshot of @ holds. Until generation 1108 the
+        # file lay at /btrfs-emergency-reserve, inside @: every daily
+        # snapshot pinned it, and truncated at 06:39 with the root at 1.00
+        # MiB unallocated it returned nothing. The unit's own script, built
+        # (the build runs shellcheck on it): it makes the file, reports one
+        # that is present, makes a spent one (truncated to 0 bytes, which is
+        # how it is spent) whole again and refuses without the headroom it
+        # asks; two planted defects must fail those legs.
+        btrfs-emergency-reserve-selftest =
+          let
+            script = inputs.self.nixosConfigurations.evo-x2.config.systemd.services.btrfs-emergency-reserve.serviceConfig.ExecStart;
+          in
+          pkgs.runCommand "btrfs-emergency-reserve-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnused
+                pkgs.util-linux
+              ];
+              inherit script;
+            }
+            ''
+              scratch=$(mktemp -d)
+              cp ${root}/scripts/test-btrfs-emergency-reserve.sh "$scratch/"
+              ${pkgs.bash}/bin/bash "$scratch/test-btrfs-emergency-reserve.sh" "$script" "$scratch/work"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
