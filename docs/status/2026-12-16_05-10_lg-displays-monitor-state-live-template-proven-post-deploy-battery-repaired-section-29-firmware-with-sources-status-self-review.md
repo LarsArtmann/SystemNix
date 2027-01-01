@@ -69,7 +69,7 @@ Nothing of the task. Three things wait on the owner (section g).
 ## e) WHAT WE SHOULD IMPROVE
 
 1. A battery that dies silently should be impossible: `post-deploy-check.sh` can trap `ERR` and print the line and the section it died in. The fixture test now pins the journal class; the trap would name every other class.
-2. `deploy.sh` prints "Some smoke checks failed, review above" and exits 0 when the battery dies midway; a battery that did not reach its summary is a different outcome from one that found a failure.
+2. `deploy.sh` prints "Some smoke checks failed, review above" and exits 0 when the battery dies midway; a battery that did not reach its summary is a different outcome from one that found a failure. **Fixed in tree 2026-12-31:** the full battery writes a verdict receipt only when it reaches an intentional exit. Deploy requires the receipt to agree with the exit status; incomplete verification exits 70 after the boot-anchor checks. The deploy exit-record and standing-failure fixtures cover both sides of the contract.
 3. The scratch-instance proof of Home Assistant templates as a repeatable derivation.
 
 ## f) Next
