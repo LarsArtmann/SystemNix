@@ -2542,13 +2542,16 @@ in
       # Crush Daily — AI-powered development insights from Crush databases
       crush-daily = {
         enable = true;
-        # Consumer-side vendorHash shim (attrset form, 2026-10-14 doctrine):
-        # upstream's bake (vendorHash.nix at the locked rev 7d7e81ae) is stale
-        # (specified 4ARBfwLD, measured got NxeVJQ — §11 FOD evidence). The
-        # measured repair sits STAGED in ~/projects/crush-daily (their
-        # pre-commit hook refuses hand commits on pre-existing repo findings);
-        # once it lands on origin and the input floats past it, DROP this
-        # override together with its docs/todo/upstream.md row.
+        # Consumer-side vendorHash shim (attrset form, 2026-10-14 doctrine),
+        # FOLLOWERS class per the wave4 ruling (docs/todo/upstream.md):
+        # crush-daily.inputs.nixpkgs.follows = root nixpkgs, so the module
+        # tree resolves under ROOT's go toolchain (0a961f2) while upstream's
+        # own bake (vendorHash.nix, their lock c5553051) can never match —
+        # pushing our hash upstream would break their build. Stale again at
+        # locked rev 7d7e81ae (specified 4ARBfwLD, measured got NxeVJQ, §11
+        # FOD evidence 2027-01-01). Drop when the un-follow [decision] lands
+        # or upstream aligns its lock with the root graph; re-measure at
+        # dispatch, never paste from the todo row.
         package = pkgs.crush-daily.overrideAttrs {
           vendorHash = "sha256-NxeVJQ2QV+uGk+873fXjEd/CtVIyS1Sy+KLMZe25llM=";
         };
