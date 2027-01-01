@@ -651,9 +651,36 @@ value (HTTP 400), so a failing upload names its field in the error line.
 Correspondents and tags are created on demand (`--create-correspondents`);
 titles are cut to 128 characters.
 
+**Office documents and saved mails (read 2027-01-01).** The Office consume
+path of this instance is broken: `tika.service` runs Tika 4.3.0, which
+answers 200 on `PUT /tika` and `PUT /tika/text` and 404 on
+`/tika/form/text`, the route the consume task of paperless 3.6.2 calls
+(tika-client 1.0.0; `paperless-task-queue` journal: `Client error '404 Not
+Found' for url 'http://127.0.0.1:9998/tika/form/text'`), so a `.docx` or
+`.xlsx` is uploaded and then fails its task. A `.txt` that starts with mail
+headers is read as a mail and stops at "Missing 'from'". Until the route is
+repaired ([docs/todo/services.md](../todo/services.md)) the staging step
+renders Office documents as plain text (paragraphs and table cells; one line
+per sheet row) and copies a saved mail with one first line added, marks the
+originals `kind` `skip`, and archives the text files; a drawing-only document
+(no `w:t` in its body) has no text to render and stays unarchived.
+
 **Journal.** A document that evidences a journal entry is linked with
 `journal documents link --entry <id> --document <id>` in `~/books`
 ([journal.md](./journal.md)); the opening balance sheets of the two companies
 and the invoices behind the accrual entries of December 2025 are linked
 (2026-12-31). The link is the whole relation: the entry keeps its bank-sync
 source, the document keeps its receipts.
+
+**The run of 2027-01-01** (the Drive export of the `business` folder,
+staged on the pool with its nested archive expanded): 827 files planned, 644
+documents (550 distinct; a byte-identical file is one document with every
+path in its `source_path`), 159 uploaded, 432 patched by `--tag-existing`
+and 212 already converged, 11 receipts linked (5 by reference number, 6 by
+amount and date), 91 receipts left `bank-sync-unmatched` (65 without a
+candidate transaction, 26 without an amount), 5 statement rows in bank-sync's
+`paperless_uploads`; 183 files skipped (87 assets, 30 media, 21 web pages, 20
+by a `skip` row, 15 bank exports, 5 secrets, 2 containers, 2 other, 1 junk).
+Three passes were needed (a deploy of another session stopped Paperless
+under the second; the third resumed by checksum). Evidence:
+[report](../status/2027-01-01_06-25_drive-business-export-reconciled-into-paperless-159-uploads-11-receipt-links-5-ledger-rows-journal-evidence-linked-office-consume-path-found-broken-full-status-a-to-g-self-review.md).
