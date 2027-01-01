@@ -575,7 +575,7 @@ declare -A COUNT=()
 # (2027-01-01; the fixture test's summary legs pin it).
 bump() {
   local key=${1//-/_}
-  COUNT[${key}]=$(( ${COUNT[${key}]:-0} + 1 ))
+  COUNT[${key}]=$((${COUNT[${key}]:-0} + 1))
 }
 
 # check_date <YYYY-MM-DD>: DATE_OK gets 1 for a real calendar date, else 0.
@@ -1832,11 +1832,13 @@ SUMMARY_LINE+=" unreadable=${COUNT[skip_unreadable]:-0} skipped=${COUNT[skip_ski
 printf '%s\n' "${SUMMARY_LINE}"
 SUMMARY_LINE="# links: linked=${COUNT[linked]:-0}"
 for how in reference reference+amount anchored-id amount+date amount+date+name; do
-  SUMMARY_LINE+=" ${how}=${COUNT[how_${how}]:-0}"
+  key="how-${how}"
+  SUMMARY_LINE+=" ${how}=${COUNT[${key//-/_}]:-0}"
 done
 SUMMARY_LINE+=" already-linked=${COUNT[already_linked]:-0} unmatched=${COUNT[unmatched]:-0}"
 for why in no-amount no-date no-candidate ambiguous; do
-  SUMMARY_LINE+=" ${why}=${COUNT[why_${why}]:-0}"
+  key="why-${why}"
+  SUMMARY_LINE+=" ${why}=${COUNT[${key//-/_}]:-0}"
 done
 printf '%s\n' "${SUMMARY_LINE}"
 printf '# ledger: rows=%s missing=%s\n' "${COUNT[ledger]:-0}" "${COUNT[ledger_missing]:-0}"
