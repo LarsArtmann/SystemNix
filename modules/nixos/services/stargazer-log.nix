@@ -66,7 +66,17 @@
       unit = "stargazer-log";
       subdomain = "stargazer-log";
       publicHost = "${subdomain}.${config.networking.domain}";
-      pkg = inputs.stargazer-log.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      # Consumer-side vendorHash shim (toolchain-drift class): upstream's
+      # own vendorHash.nix was keyed to an older nixpkgs go toolchain, so
+      # the go-modules FOD went stale at the SAME source rev (fe0158ef) —
+      # the hash tracks the toolchain, not the sources. Drop this override
+      # once upstream's vendorHash.nix carries the current value (the
+      # upstream edit + our lock float heal it for every consumer).
+      pkg =
+        inputs.stargazer-log.packages.${pkgs.stdenv.hostPlatform.system}.default.override
+          {
+            vendorHash = "sha256-prYyQfQHBLX7rSlZfLBDcQiJsuKEJpoS1uXONJrGJ2k=";
+          };
       listen = "127.0.0.1:${toString cfg.port}";
 
       # Exports the token only when the credential file holds one, then
