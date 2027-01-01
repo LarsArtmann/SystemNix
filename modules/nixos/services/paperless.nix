@@ -54,6 +54,9 @@ _: {
       # 2026-11-05 (no FastFlowLM AI on this host), so every native AI call
       # failed at the connection.
       llamaChatPort = config.services.llama-chat.port or ports.llama-chat;
+      # The Tika server paperless-ngx reads Office and e-mail files through;
+      # the assertion below and the unit name the same derivation.
+      tikaPackage = config.services.tika.package;
       llamaChatAlias = config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored";
       llmEndpoint =
         if aiMeterEnabled then
@@ -700,6 +703,27 @@ _: {
               message = "services.paperless-dashboard.enable requires services.paperless.enable = true";
             }
             {
+              # paperless-ngx reads every Office and e-mail file through the
+              # multipart route /tika/form/text of tika-client 1.0.0. Tika 4.x
+              # (nixpkgs' default) answers 404 there, so from 2026-12-31 every
+              # such consume failed its task while every unit read active. The
+              # paired server is the 3.x release paperless-ngx's own compose
+              # files name (pkgs/tika-server-standard.nix).
+              assertion =
+                !cfg.enable
+                || (
+                  lib.versionAtLeast (tikaPackage.version or "") "3"
+                  && lib.versionOlder (tikaPackage.version or "") "4"
+                );
+              message = ''
+                services.paperless: services.tika.package is Tika ${tikaPackage.version or "(no version)"}.
+                paperless-ngx ${cfg.package.version} reads each Office and e-mail file through the multipart
+                routes of the 3.x server (POST /tika/form/text), which Tika 4 answers with 404. Keep the
+                pairing of pkgs/tika-server-standard.nix, or move paperless-ngx to a release whose client
+                suits Tika 4; checks.x86_64-linux.paperless-tika-routes proves the routes on the paired server.
+              '';
+            }
+            {
               assertion =
                 (builtins.length dcfg.savedViews)
                 == (builtins.length (lib.unique (map (v: v.name) dcfg.savedViews)));
@@ -946,6 +970,9 @@ _: {
             };
           };
 
+          # The Tika paired with paperless-ngx (the assertion above says why it
+          # is the 3.x server and not nixpkgs' default).
+          services.tika.package = pkgs.callPackage ../../../pkgs/tika-server-standard.nix { };
           services.tika.port = ports.tika;
           services.gotenberg.port = ports.gotenberg;
 

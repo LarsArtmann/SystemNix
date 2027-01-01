@@ -326,6 +326,7 @@ logs a round that runs out of time.
 - UI-saved values override env (`app_config.x or settings.X`) — settings-UI writes beat deploys
 - v3 filename format needs double-curly; trash dir via tmpfiles
 - VM test: `nix build .#checks.x86_64-linux.paperless --no-link --print-out-paths`
+- Word, Excel and e-mail files are read through a Tika server of the 3.x line; the 4.x server of nixpkgs answers 404 on the route and every such consume fails — [The Tika pairing](#the-tika-pairing-office-and-e-mail-consume-2027-01-01)
 
 ---
 
@@ -571,6 +572,61 @@ Both statements date from the CPU build. The captioner was removed on
 2026-12-13 ([visionreviewd.md](./visionreviewd.md)), and on the iGPU build
 with `--parallel 1` the e4b vision path answers in 14.4 s
 ([llama-rag.md](./llama-rag.md)).
+
+## The Tika pairing: Office and e-mail consume (2027-01-01)
+
+Paperless does not read Office and e-mail files itself: the consumer hands each
+one to the Tika server on this host (`services.tika`, loopback, the port of
+`ports.tika`) and keeps what Tika returns. The client that makes those calls is
+`tika-client` 1.0.0, part of the pinned paperless-ngx: it reads a file with
+`POST /tika/form/text` and `POST /meta/form`, and a buffer with `PUT /tika/text`.
+
+**What was wrong.** nixpkgs' Tika is 4.3.0, and Tika 4 no longer has the
+multipart routes: `/tika/form/text` answered 404 from the day that version
+reached this host (2026-12-31). Every Word, Excel and e-mail consume failed
+its task from then on (`consume_file` in `journalctl -u paperless-consumer`),
+the task named no document, and the unit read `active` throughout: the
+post-deploy battery asked only whether Tika was running. The 18 Office files of
+the Drive export of 2026-12-30 were archived as text renderings for that
+reason.
+
+**The pairing.** `services.tika.package` is `pkgs/tika-server-standard.nix`:
+the runnable jar of Tika 3.3.1 from the Apache archive (its published SHA-512
+was compared before the hash was written down), wrapped the way nixpkgs wraps
+its own build (the same JRE modules and `--add-opens` flags, `tesseract` on the
+PATH while OCR is on). 3.3.1 is the release paperless-ngx's own compose files
+pair it with (`docker/compose/docker-compose.ci-test.yml` at v3.6.2). Three
+things keep the pairing honest:
+
+1. an assertion of the module fails every evaluation of a host whose Tika is
+   not of the 3.x line, naming both versions;
+2. `nix build .#checks.x86_64-linux.paperless-tika-routes` starts the paired
+   server inside the build and reads a marker word out of a Word file, an
+   Excel file and a buffer through the three routes (shown red on Tika 4.3.0
+   on exactly the two text routes, green on 3.3.1);
+3. the post-deploy battery reads the route on the server the generation runs
+   ("Tika reads a file through `/tika/form/text`").
+
+**For the person at the browser.** Until the generation that carries this is
+live, a Word, Excel or e-mail file dropped into the consume folder is not
+archived: its task fails and the file leaves the consume folder. Keep the
+original elsewhere until the document shows in the archive, or upload a PDF.
+From that generation on such files are consumed again.
+
+**Lift the pin** the day nixpkgs' paperless-ngx pairs with a Tika that serves
+its client's routes again (or its client stopped calling the multipart routes):
+set `services.tika.package` back to the default, delete
+`pkgs/tika-server-standard.nix` and the assertion, and build the check first;
+it says whether the new pairing holds.
+
+**The read that tells the two apart** is one call, and it prints 200 on a
+paired server and 404 on Tika 4:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}' -X POST -F file=@/etc/hostname http://127.0.0.1:9998/tika/form/text
+```
+
+---
 
 ## Incoming: Google Drive bulk import (2026-10-19, dormant)
 

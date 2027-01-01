@@ -2347,6 +2347,7 @@
         ./flake/parts/checks/cv-relogin-guards.nix
         ./flake/parts/checks/ai-meter-guards.nix
         ./flake/parts/checks/paperless-facts-guards.nix
+        ./flake/parts/checks/paperless-guards.nix
         ./flake/parts/checks/ciview-guards.nix
         ./flake/parts/checks/touchbase-guards.nix
         ./flake/parts/checks/bank-sync-guards.nix

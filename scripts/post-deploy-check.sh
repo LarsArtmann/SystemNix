@@ -1572,6 +1572,17 @@ if $paperless_enabled; then
     else
       report_fail "Paperless - tika.service NOT active (attachment OCR dead)"
     fi
+    # Active is not serving: from 2026-12-31 Tika 4.3.0 answered 404 on the
+    # route paperless-ngx reads each Office and e-mail file with (POST
+    # /tika/form/text), every such consume failed, and the line above passed.
+    # The pairing (pkgs/tika-server-standard.nix) is proven by the flake check
+    # paperless-tika-routes; this reads the server the generation runs.
+    tika_route=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X POST -F "file=@/etc/hostname;type=text/plain" "http://127.0.0.1:9998/tika/form/text" || true)
+    if [ "$tika_route" = 200 ]; then
+      report_pass "Paperless - Tika reads a file through /tika/form/text (the route of Office and e-mail consume)"
+    else
+      report_fail "Paperless - Tika answers '$tika_route' on POST /tika/form/text: every Office and e-mail consume fails (the pairing of services.tika.package is broken; docs/services/paperless.md, 'The Tika pairing')"
+    fi
     if curl -s --compressed --max-time 10 "http://127.0.0.1:3199/health" 2>/dev/null | grep -q .; then
       report_pass "Paperless - Gotenberg health endpoint answers"
     else
@@ -3956,7 +3967,7 @@ fi
 
 write_smoke_verdict() {
   if [[ -n ${SYSTEMNIX_SMOKE_RECEIPT:-} ]]; then
-    printf '%s\n' "$1" > "$SYSTEMNIX_SMOKE_RECEIPT"
+    printf '%s\n' "$1" >"$SYSTEMNIX_SMOKE_RECEIPT"
   fi
 }
 

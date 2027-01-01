@@ -129,8 +129,8 @@ uniqueness of the twin does not suggest.
     by mesh. Price: two truths for one row forever, and the deep QIF
     history (the store holds 2,584 rows for the main account against the
     949 facts of 12-30) still has to be exported by hand.
-  Until D1 is answered, no journal session should book Wise fees against
-  either law.
+    Until D1 is answered, no journal session should book Wise fees against
+    either law.
 - **D2, the books today** (follows from D1): reverse today's 414 entries
   (B, B2) or the 303 older twins (A); waive the facts the unchosen law
   leaves; a backup of `journal.db` before the first write. The pre-link
