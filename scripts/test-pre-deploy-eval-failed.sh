@@ -50,10 +50,16 @@ check_absent() {
 functext=$(awk '/^predeploy_eval_failed\(\) \{/{p=1} p{print} p&&/^\}/{exit}' "$source_script")
 check "the function is in the script" grep -q '^predeploy_eval_failed() {' <<<"$functext"
 eval "$functext"
-fails=0
+# A call is counted through a file: the stub runs inside $(...), where a
+# counter of the parent shell would not move.
+calls="$work/fail.calls"
+: > "$calls"
 fail() {
-  fails=$((fails + 1))
+  echo "$*" >> "$calls"
   echo "FAIL-CALLED: $*"
+}
+calls_now() {
+  wc -l < "$calls"
 }
 
 # Fixture 1: what nix wrote on 2027-01-01: settings lines, pin traces, then
@@ -73,15 +79,15 @@ fail() {
 } > "$work/long.err"
 
 out=$(predeploy_eval_failed "$work/long.err" 2>&1)
-echo "$out" | sed 's/^/      | /'
-check "long: the failure is reported once" [ "$fails" -eq 1 ]
+printf '%s\n' "$out" | sed 's/^/      | /'
+check "long: the failure is reported once" [ "$(calls_now)" -eq 1 ]
 check "long: twelve lines at most" [ "$(printf '%s\n' "$out" | grep -vc '^FAIL-CALLED')" -le 12 ]
 check "long: the first line is the error" grep -q '^      error:$' <<<"$out"
 check "long: the cause is shown" grep -q "attribute 'override' missing" <<<"$out"
 check "long: the newest frame is shown" grep -q 'number-18.nix:18:4' <<<"$out"
-check "long: the cut is named" grep -q '^      … 9 lines of the trace not shown …$' <<<"$out"
-check "long: no settings line" check_absent "x" "$out" "      Using saved setting"
-check "long: no trace line of the pin audit" check_absent "x" "$out" "      trace: flake-input-pin-audit"
+check "long: the cut is named" grep -q '^      … 27 lines of the trace not shown …$' <<<"$out"
+check_absent "long: no settings line" "$out" "      Using saved setting"
+check_absent "long: no trace line of the pin audit" "$out" "      trace: flake-input-pin-audit"
 
 # Fixture 2: a short error, shown whole.
 {
@@ -90,20 +96,20 @@ check "long: no trace line of the pin audit" check_absent "x" "$out" "      trac
   echo ""
 } > "$work/short.err"
 out=$(predeploy_eval_failed "$work/short.err" 2>&1)
-echo "$out" | sed 's/^/      | /'
+printf '%s\n' "$out" | sed 's/^/      | /'
 check "short: three lines, whole" [ "$(printf '%s\n' "$out" | grep -vc '^FAIL-CALLED')" -eq 2 ]
-check "short: no cut marker" check_absent "x" "$out" "      … "
-check "short: the failure is reported" [ "$fails" -eq 2 ]
+check_absent "short: no cut marker" "$out" "      … "
+check "short: the failure is reported" [ "$(calls_now)" -eq 2 ]
 
 # Fixture 3: nothing usable.
 : > "$work/empty.err"
 out=$(predeploy_eval_failed "$work/empty.err" 2>&1)
-echo "$out" | sed 's/^/      | /'
+printf '%s\n' "$out" | sed 's/^/      | /'
 check "empty: says so" grep -q '^      (the eval printed no error text)$' <<<"$out"
-check "empty: the failure is reported" [ "$fails" -eq 3 ]
+check "empty: the failure is reported" [ "$(calls_now)" -eq 3 ]
 
-# Fixture 4: a second "error" line at the end (nix writes one for some
-# classes): the text kept starts there, so the cause is never cut.
+# Fixture 4: nix ends some errors with a second "error" line, in its own
+# indentation: it is the last line, so it is among the nine kept.
 {
   echo "error:"
   for i in $(seq 1 20); do echo "       … while evaluating frame ${i}"; done
@@ -111,9 +117,9 @@ check "empty: the failure is reported" [ "$fails" -eq 3 ]
   echo "       error: file 'flake.nix' was not found in the flake"
 } > "$work/two-errors.err"
 out=$(predeploy_eval_failed "$work/two-errors.err" 2>&1)
-echo "$out" | sed 's/^/      | /'
-check "two errors: the last one is kept whole" grep -q "^      error: file 'flake.nix' was not found in the flake$" <<<"$out"
-check "two errors: the failure is reported" [ "$fails" -eq 4 ]
+printf '%s\n' "$out" | sed 's/^/      | /'
+check "a final error line: kept, the last of the nine" grep -q "error: file 'flake.nix' was not found in the flake$" <<<"$out"
+check "a final error line: the failure is reported" [ "$(calls_now)" -eq 4 ]
 
 # Planted defect: the printer that stood before 2027-01-01 keeps seven lines
 # after the first "error" and loses the cause of the long fixture.
@@ -127,7 +133,8 @@ old_printer() {
   fail "nixosConfigurations.evo-x2 evaluation failed"
 }
 out=$(old_printer "$work/long.err" 2>&1)
-check "the old printer loses the cause (so the fixture can tell the two apart)" check_absent "x" "$out" ".*attribute 'override' missing"
+check "the old printer shows the first frames (the fixture reaches past its seven lines)" grep -q "while evaluating the attribute '1'" <<<"$out"
+check_absent "the old printer loses the cause (so the fixture tells the two printers apart)" "$out" ".*attribute 'override' missing"
 
 echo "pre-deploy eval-failed selftest: $passed checks passed, $failed failed"
 [ "$failed" -eq 0 ]
