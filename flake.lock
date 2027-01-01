@@ -6469,11 +6469,11 @@
         "templ-components": "templ-components_6"
       },
       "locked": {
-        "lastModified": 1798766436,
-        "narHash": "sha256-aOpuwsfz3ozLmRrbiwMS2xzXktDzA5EMxgcsJNZhUVE=",
+        "lastModified": 1798780790,
+        "narHash": "sha256-raTa75iUmpcBuT/u06puuj9fIwVeeAvII8oCmWgcUJY=",
         "ref": "refs/heads/master",
-        "rev": "f4c86e6ff078cb904bc24001fe49ab16cf5649bc",
-        "revCount": 2616,
+        "rev": "3e303e7857c745f2e91999b8af84a76b2cf5a295",
+        "revCount": 2637,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/journal"
       },
