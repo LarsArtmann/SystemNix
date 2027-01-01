@@ -25,6 +25,13 @@
 #   7. (2026-12-30) Mercury transaction attachments: a second oneshot on
 #      the SAME weekly timer, ordered after the Wise run, requiring only
 #      the token mint; absent whenever the Wise units are absent.
+#   8. (2027-01-01) The dashboard reads the archive for the documents an
+#     owner linked to a transaction (bank-sync ADR-032): its unit carries
+#     the archive's API address (from the port registry), the public vHost
+#     for the page's anchors, and the minted token file (a missing file
+#     never stops it), ordered after the mint, and none of that while the
+#     archive is off. A host that names no domain (the null default)
+#     gets no public address and keeps the API one (a third leg).
 {
   pkgs,
   inputs,
@@ -124,6 +131,9 @@ let
       # so the package is evaluated, not realized.
       services.paperless.enable = true;
       services.paperless.package = pkgs.paperless-ngx;
+      # The dashboard's anchors name the public vHost of the archive, which
+      # the module spells from the host's domain (null in nixpkgs' default).
+      networking.domain = "home.lan";
     }
   ];
 
@@ -142,6 +152,12 @@ let
     }
   ];
   archivalOff = eval [ { } ];
+  archivalNoDomain = eval [
+    {
+      networking.domain = lib.mkForce null;
+      services.bank-sync.paperlessArchive.enable = true;
+    }
+  ];
   serviceOff = eval [ { services.bank-sync.enable = lib.mkForce false; } ];
   archivalPaperlessOff = eval [
     {
@@ -345,6 +361,9 @@ let
         && builtins.elem "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892" (
           unit.serviceConfig.Environment or [ ]
         )
+        && builtins.elem "BANK_SYNC_PAPERLESS_PUBLIC_URL=https://paperless.home.lan" (
+          unit.serviceConfig.Environment or [ ]
+        )
         && builtins.elem "bank-sync-paperless-token.service" unit.after
         && builtins.elem "bank-sync-paperless-token.service" unit.wants;
     }
@@ -360,7 +379,26 @@ let
         && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_URL=" e) (
           unit.serviceConfig.Environment or [ ]
         ))
+        && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_PUBLIC_URL=" e) (
+          unit.serviceConfig.Environment or [ ]
+        ))
         && !(builtins.elem "bank-sync-paperless-token.service" unit.after);
+    }
+    {
+      # A host that names no domain (nixpkgs' default, null) gets no public
+      # address and keeps the API one: the module reads the default without
+      # coercing it.
+      name = "dashboard-without-a-domain-keeps-the-api-address-alone";
+      pass =
+        let
+          unit = archivalNoDomain.systemd.services.bank-sync;
+        in
+        builtins.elem "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892" (
+          unit.serviceConfig.Environment or [ ]
+        )
+        && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_PUBLIC_URL=" e) (
+          unit.serviceConfig.Environment or [ ]
+        ));
     }
   ];
 
