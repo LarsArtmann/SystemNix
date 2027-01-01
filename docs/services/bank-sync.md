@@ -324,3 +324,110 @@ four keys, none for the interval). The sentinel arithmetic above (4 cycles
 are not. Which interval is wanted is an owner decision (the module's own
 comment defers it to its ROADMAP Q16): 5m means three times the API calls
 and SCA exposure.
+
+## Wise statement archive (one-off import 2027-01-01: camt.053 and QIF into 11 balances)
+
+Wise's statement download is one ZIP per profile; each holds, per account
+and currency, files in several encodings whose periods differ (camt.053 XML,
+MT940, QIF, CSV, PDF). The daemon's live sync reads the API's
+`statement.json`, which an approval-blocked profile cannot serve (the SCA
+bullets under Gotchas), and until 2027-01-01 the importer read the CSV
+export alone. bank-sync `9b9dd6e8` (the rev the SystemNix lock carries since
+01-01 03:36; live from the next deploy, generation 1108 still runs
+`ab43834f`) reads QIF and camt.053 under one id law, stores a leg of a
+multi-balance transaction as `<id>@<balance id>` instead of dropping it,
+guards the coverage watermark against `statement_coverage` itself (a
+completing statement now lands on an approval-blocked profile), and refuses
+a Wise balance on `import camt053` (`camt.wise_statement`). MT940 and PDF
+are refused by name: every MT940 set of the download has a camt twin, and
+the PDF is a print of it. The upstream runbook is
+`docs/runbooks/wise-statements.md` in the bank-sync checkout.
+
+### What ran on 2027-01-01, as the `bank-sync` user against the live store
+
+| Step  | What                                                                                                     | Result                                                                                                                                                           |
+| ----- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 06:06 | online backup: `sqlite3 data.db ".backup data.db.pre-wise-statement-import.20270101-060616.bak"` (232 s) | integrity ok, 1,853 rows, schema 17; 813 MB beside the store                                                                                                     |
+| 06:12 | dry run of the plan: 14 files, `import wise-statement --dry-run`                                         | 14 × rc 0, would import 5,125 facts, nothing written                                                                                                             |
+| 06:16 | the import of the same 14 files without `--dry-run`, finished 06:19                                      | 14 × rc 0; 5,125 new facts (372 legs); Wise rows 153 → 5,278                                                                                                     |
+| 06:20 | the 135 files of the download copied to the pool                                                         | `/mnt/pool/services/bank-sync/wise-statements/20261231T200035Z-1-001/` (16 directories, `bank-sync`, mode 700)                                                   |
+| 06:21 | the daemon's next cycles (seven by 07:08)                                                                | 0 errors; the row count of every imported balance unchanged (the first cycle re-served the transfer ledger of three balances, 17, 4 and 9 facts already present) |
+
+The balances (ids only: no profile name, account number or payee belongs in
+this tree):
+
+| Balance   | Currency | Files                                   | Rows before | Rows after | Legs | Coverage after (UTC) |
+| --------- | -------- | --------------------------------------- | ----------- | ---------- | ---- | -------------------- |
+| 12708707  | EUR      | camt, 2020-05-27 to 2026-12-30          | 0           | 175        | 0    | 2026-12-30 23:00     |
+| 12708708  | USD      | camt, same                              | 0           | 68         | 8    | 2026-12-30 23:00     |
+| 56671268  | PLN      | camt, same                              | 0           | 54         | 8    | 2026-12-30 23:00     |
+| 82704788  | CHF      | camt, same                              | 0           | 3          | 0    | 2026-12-30 23:00     |
+| 108989341 | EUR      | camt, 2024-12-25 to 2026-12-30          | 10          | 204        | 36   | 2026-12-30 23:00     |
+| 108989474 | PLN      | camt, same                              | 2           | 24         | 7    | 2026-12-30 23:00     |
+| 108989445 | USD      | camt, same                              | 0           | 12         | 2    | 2026-12-30 23:00     |
+| 50739256  | EUR      | camt 2026, QIF 2023-02-20 to 2026-12-30 | 19          | 2584       | 73   | 2026-12-30 23:00     |
+| 50739434  | PLN      | camt 2026, QIF, same                    | 6           | 957        | 95   | 2026-12-30 23:00     |
+| 57978904  | USD      | camt 2026, QIF, same                    | 0           | 1063       | 137  | 2026-12-30 23:00     |
+| 118084224 | NZD      | QIF, same                               | 0           | 18         | 6    | 2025-05-10 00:00     |
+
+The three QIF-extended balances deduplicated exactly: the QIF history
+reported its camt twin's entry count as already present (1562, 321, 208),
+because one Wise fact carries one id in every encoding. 35 fallback rows of
+the old sync are superseded from the statement end (the read rule hides
+them); 2 stay visible because they are dated after the statements' end. Not
+imported: the two QIF-only accounts of one profile (108 records, no balance
+in the store) and the two profiles whose downloads are not in this ZIP set
+(the decision rows in `docs/todo/services.md`).
+
+### The recipe for the next archive
+
+The one-off lives in no unit. Every line runs as the service user from a
+scratch directory outside both repositories, and the order is the point:
+
+1. **Map, never name.** One directory per ZIP; per file
+   `<currency>_<from>_<to>.<ext>` the balance id of that profile and
+   currency, read from `sync_states` (`balance_id` of the rows with
+   `provider = 'wise'`; the query is under the recipe). The importer takes
+   the balance id per call and never mints one.
+2. **Build the CLI of the rev the daemon runs**, or newer on the same
+   schema: the import reads the daemon's encrypted snapshots. Prove which
+   rev a built binary is through `git log` in the checkout, not through the
+   file name.
+3. **Back up first**: the `.backup` line above, then read
+   `PRAGMA integrity_check` and the row count of the copy back.
+4. **Dry-run every file.** It proves the decoders and the map and writes
+   nothing; it does not prove the write (next point).
+5. **The key**: the import needs `BANK_SYNC_SECURITY_ENCRYPTION_KEY` from
+   `/run/secrets/rendered/bank-sync-env`. Load it by name in the shell of
+   the run (`set -a; . /run/secrets/rendered/bank-sync-env; set +a`) and
+   print nothing of it. Without it every file fails with `decode snapshot:
+   unexpected EOF` or `cbor: … extraneous data` while the dry run passes,
+   because the dry run reads no snapshot.
+6. **Import between two sync cycles**: the cadence read 7 to 16 minutes on
+   2027-01-01 and `journalctl -u bank-sync` names the last `running
+   scheduled sync`. A colliding cycle waits on the store's busy timeout, and
+   the rehearsal saw `SQLITE_BUSY` failures in read-model handlers of a
+   concurrent one-off sync: avoid the collision, do not rely on it.
+7. **Read the result back** with the queries below, per balance, and
+   compare with the dry run's numbers before the next cycle runs.
+
+```sql
+SELECT balance_id, amount_currency, count(*) FROM transactions
+ WHERE provider = 'wise' GROUP BY 1, 2 ORDER BY cast(balance_id AS INTEGER);
+SELECT balance_id, statement_coverage, last_sync_at FROM sync_states
+ WHERE provider = 'wise' AND statement_coverage != '' ORDER BY cast(balance_id AS INTEGER);
+```
+
+### Where the copies are
+
+- The store and the statements archive: `/mnt/pool/services/bank-sync`, a
+  subvolume of the pool's snapshot set (`platforms/nixos/system/snapshots.nix`).
+  No offsite set carries it: the Borg job's path list
+  (`services.offsite-borg.paths`) names immich, paperless and grimmory, and
+  no job copies it under `/mnt/pool/backups`. The store is a projection of
+  Wise, the Qonto corpus and the archive; whether it joins the offsite set
+  is an open owner question (`docs/todo/services.md`).
+- The owner's download itself stays under `/home/lars/Downloads` (which the
+  offsite job backs up).
+- The pre-import backup `data.db.pre-wise-statement-import.20270101-060616.bak`
+  (813 MB) sits beside the store until the owner trashes it.
