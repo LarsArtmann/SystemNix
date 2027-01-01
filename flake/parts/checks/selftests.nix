@@ -4984,25 +4984,24 @@
             line = name: sys.config.systemd.services.${name}.serviceConfig.ExecStartPre;
             execLines = x: if lib.isList x then lib.concatStringsSep "\n" x else toString x;
             storeFs = if sys.config.fileSystems ? "/nix" then "/nix" else "/";
-            passesStoreFs =
-              name:
-              assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard " (execLines (line name));
-              assert lib.hasSuffix " ${storeFs}" (execLines (line name));
-              true;
-            keepsRoot =
-              name:
-              assert lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name));
-              assert !(lib.hasSuffix " ${storeFs}" (execLines (line name)));
-              true;
             mustHold = condition: message: lib.throwIfNot condition message true;
+            # The unit runs the guard and hands it the given filesystem.
+            guardReads = name: fs:
+              mustHold (lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name)))
+                "btrfs-gc-guard-target-render: ${name} does not run btrfs-gc-guard: ${execLines (line name)}"
+              && mustHold (lib.hasSuffix " ${fs}" (execLines (line name)))
+                "btrfs-gc-guard-target-render: ${name} hands btrfs-gc-guard ${lastWord (execLines (line name))}, not ${fs}: ${execLines (line name)}";
+            lastWord = text: lib.last (lib.splitString " " (lib.strings.trim (lib.last (lib.splitString "\n" text))));
             guards = [
               (mustHold (
                 storeFs == "/nix"
               ) "btrfs-gc-guard-target-render: /nix is no filesystem of its own on evo-x2, read ${storeFs}")
-              (mustHold (passesStoreFs "nix-gc") "btrfs-gc-guard-target-render: nix-gc does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-gc")}")
-              (mustHold (passesStoreFs "nix-build-cleanup") "btrfs-gc-guard-target-render: nix-build-cleanup does not pass ${storeFs} to btrfs-gc-guard: ${execLines (line "nix-build-cleanup")}")
-              (mustHold (keepsRoot "btrfs-balance-metadata") "btrfs-gc-guard-target-render: the metadata balance balances the root but reads ${storeFs}: ${execLines (line "btrfs-balance-metadata")}")
-              (mustHold (keepsRoot "btrfs-balance-data") "btrfs-gc-guard-target-render: the data balance balances the root but reads ${storeFs}: ${execLines (line "btrfs-balance-data")}")
+              (guardReads "nix-gc" storeFs)
+              (guardReads "nix-build-cleanup" storeFs)
+              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-metadata")))))
+                "btrfs-gc-guard-target-render: the metadata balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-metadata")}")
+              (mustHold (lib.hasSuffix "/btrfs-gc-guard" (lib.last (lib.splitString "\n" (execLines (line "btrfs-balance-data")))))
+                "btrfs-gc-guard-target-render: the data balance balances the root but reads another filesystem: ${execLines (line "btrfs-balance-data")}")
             ];
           in
           builtins.deepSeq guards (
