@@ -1,3 +1,9 @@
+## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, eighth pass: every landing green at HEAD, the host still on generation 1110, the loop's fifteenth claim after the pool's fourth death, and a report whose name the done preflight's fourth signal reads
+
+Report: [./2027-01-01_19-54_re-verification-eighth-pass-done-prompt-five-task-window-20261224-20261230-landings-rechecked-at-head-fifteenth-claim-report-named-for-the-done-preflight-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-01_19-54_re-verification-eighth-pass-done-prompt-five-task-window-20261224-20261230-landings-rechecked-at-head-fifteenth-claim-report-named-for-the-done-preflight-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)
+
+Written at 19-54 CET (skeleton `1d0561f1d`) and filled in place by the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its fifteenth claim. Sections a) to c) by citation of the seven earlier reports; the landings re-grepped at HEAD, the kernel's two kills of 19:40 and 19:43 read, band drift none recorded. The file name carries `_task-<id>` so the pool's claim-time done preflight finds it; whether it does is the claim to check at the next claim. No row appended, no tick.
+
 ## The data-mesh intake, second report: four services landed on master (the lock, four modules, their tests, runbooks and registry rows), the pre-commit walk repaired twice on the way, both upstream fixes exist as local commits, and the deploy waits for a calm window
 
 Report: [./2027-01-01_19-49_data-mesh-intake-second-report-four-services-landed-hook-walk-repaired-twice-upstream-fixes-as-local-commits-deploy-waits-for-a-calm-window-full-status-a-to-g-self-review.md](./2027-01-01_19-49_data-mesh-intake-second-report-four-services-landed-hook-walk-repaired-twice-upstream-fixes-as-local-commits-deploy-waits-for-a-calm-window-full-status-a-to-g-self-review.md)
