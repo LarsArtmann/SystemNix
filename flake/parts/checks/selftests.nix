@@ -4987,7 +4987,7 @@
             mustHold = condition: message: lib.throwIfNot condition message true;
             # The unit runs the guard and hands it the given filesystem.
             guardReads = name: fs:
-              mustHold (lib.hasInfix "/btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name)))
+              mustHold (lib.hasInfix "-btrfs-gc-guard/bin/btrfs-gc-guard" (execLines (line name)))
                 "btrfs-gc-guard-target-render: ${name} does not run btrfs-gc-guard: ${execLines (line name)}"
               && mustHold (lib.hasSuffix " ${fs}" (execLines (line name)))
                 "btrfs-gc-guard-target-render: ${name} hands btrfs-gc-guard ${lastWord (execLines (line name))}, not ${fs}: ${execLines (line name)}";
