@@ -367,5 +367,16 @@ public address dropped (leg 1); a third leg gives the stub no domain and
 expects the API address alone. `networking.domain` is null in nixpkgs' default:
 the first form of the line coerced it and failed the control, so the module
 reads it through `lib.optionalString` now. Logs
-`~/.cache/business-import/nix/bs-{control,wt-control,m1,m2,m3}.log`. Runbook:
+`~/.cache/business-import/nix/bs-{control,wt-control,m1,m2,m3}.log`.
+
+**Read at 16:08.** Another session's deploy switched generation 1110 at 15:49
+(tree `efe993436`, pinned at its start at 15:38, boot entry anchored); the
+public address landed in the tree at 15:41, after that pin, so the live
+dashboard still names the loopback in its anchors (same process since 12:05)
+and the address waits for the next deploy. That battery's six failures are
+none of this work's: five standing (the embeddings and reranker servers,
+stopped by hand on 2026-12-30; the cvagent scan) and one new (the agent
+pool's CPU under a load of 485). The evo-x2 toplevel of the tree at
+`1cd734232` evaluates (`67qn1064…`, 15:36) and its dashboard unit renders
+`BANK_SYNC_PAPERLESS_PUBLIC_URL=https://paperless.home.lan`. Runbook:
 [bank-sync.md](../services/bank-sync.md) "Bidirectional linkage".
