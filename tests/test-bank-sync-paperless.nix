@@ -339,10 +339,13 @@ let
       pass =
         let
           unit = archivalOn.systemd.services.bank-sync;
-          files = unit.serviceConfig.EnvironmentFile;
+          files = unit.serviceConfig.EnvironmentFile or [ ];
         in
         builtins.elem "-/run/bank-sync-paperless/env" files
-        && builtins.elem "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString archivalOn.services.paperless.port}" unit.serviceConfig.Environment
+        &&
+          builtins.elem
+            "BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:${toString archivalOn.services.paperless.port}"
+            (unit.serviceConfig.Environment or [ ])
         && builtins.elem "bank-sync-paperless-token.service" unit.after
         && builtins.elem "bank-sync-paperless-token.service" unit.wants;
     }
@@ -352,8 +355,12 @@ let
         let
           unit = archivalOff.systemd.services.bank-sync;
         in
-        !(builtins.any (f: lib.removePrefix "-" f == "/run/bank-sync-paperless/env") unit.serviceConfig.EnvironmentFile)
-        && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_URL=" e) unit.serviceConfig.Environment)
+        !(builtins.any (f: lib.removePrefix "-" f == "/run/bank-sync-paperless/env") (
+          unit.serviceConfig.EnvironmentFile or [ ]
+        ))
+        && !(builtins.any (e: lib.hasPrefix "BANK_SYNC_PAPERLESS_URL=" e) (
+          unit.serviceConfig.Environment or [ ]
+        ))
         && !(builtins.elem "bank-sync-paperless-token.service" unit.after);
     }
   ];
