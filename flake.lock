@@ -1067,11 +1067,11 @@
         "templ-components": "templ-components_3"
       },
       "locked": {
-        "lastModified": 1798735358,
-        "narHash": "sha256-0sqTrFAH1e4JuyFvg9Jqz0YExJQeteqJIH5iDtxqPUw=",
+        "lastModified": 1798825111,
+        "narHash": "sha256-Ho3/KwBrkvkp2OatZrzjcQ/yuEiSvpc/zKeAIqpMeSc=",
         "ref": "refs/heads/master",
-        "rev": "7d7e81ae9ccd6eabe9439317437ab3e2d1a2331e",
-        "revCount": 1314,
+        "rev": "2904cc73dc9e7ec150e2ad1a3d7f80792613c5c8",
+        "revCount": 1315,
         "type": "git",
         "url": "ssh://git@github.com/LarsArtmann/crush-daily"
       },
