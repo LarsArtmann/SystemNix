@@ -2542,6 +2542,16 @@ in
       # Crush Daily — AI-powered development insights from Crush databases
       crush-daily = {
         enable = true;
+        # Consumer-side vendorHash shim (attrset form, 2026-10-14 doctrine):
+        # upstream's bake (vendorHash.nix at the locked rev 7d7e81ae) is stale
+        # (specified 4ARBfwLD, measured got NxeVJQ — §11 FOD evidence). The
+        # measured repair sits STAGED in ~/projects/crush-daily (their
+        # pre-commit hook refuses hand commits on pre-existing repo findings);
+        # once it lands on origin and the input floats past it, DROP this
+        # override together with its docs/todo/upstream.md row.
+        package = pkgs.crush-daily.overrideAttrs {
+          vendorHash = "sha256-NxeVJQ2QV+uGk+873fXjEd/CtVIyS1Sy+KLMZe25llM=";
+        };
         environmentFile = config.sops.templates."crush-daily-env".path;
         # Run as the primary user so the collector can read per-user crush state
         # from /home/${primaryUser}/.local/share/crush/. The default upstream
