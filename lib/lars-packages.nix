@@ -180,7 +180,7 @@ lib.filterAttrs (_: v: v != null) {
   # vendorHash for both module defaults — the two lines move together.
   journal =
     flakePkgShim inputs.journal "default"
-      "sha256-CqNeWEdHePM1jWGiUnQpcueD5XQKIC4Pp3FLK1hmoOk=";
+      "sha256-b2XeqzvJ4ZRf8vVnLWPCMEwkNmFZFKda49ygsXOmxqo=";
   library-policy =
     flakePkgShim inputs.library-policy "default"
       "sha256-t0QEFq2HEwC0v/U2OtiJD2Hi+zYLVR/SQEXJqeJmVGo=";
