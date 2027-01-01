@@ -23,6 +23,7 @@
 #   3. btrfs-balance-metadata.timer — weekly metadata chunk consolidation
 #   4. btrfs-balance-data.timer — weekly bounded data chunk consolidation
 #   5. btrfs-emergency-reserve.service — 10 GiB fallocated recovery reserve
+#      in /var/tmp (a nested subvolume, so spending it frees at once)
 #
 # See docs/crash-analysis-2026-06-26.md for full forensic analysis.
 {
@@ -69,6 +70,16 @@ let
       "/"
     else
       builtins.head (lib.sort (a: b: builtins.stringLength b < builtins.stringLength a) prefixes);
+
+  # The emergency reserve's home: a nested subvolume that no snapshot of @
+  # holds, on the filesystem the reserve is for. From its birth (2026-10-26)
+  # to 2027-01-01 the file lay at /btrfs-emergency-reserve, inside @, and
+  # every daily snapshot held its extents: truncated to 0 bytes at 06:39 on
+  # 2027-01-01 with the root at 1.00 MiB unallocated, it returned nothing.
+  # /var/tmp is a subvolume of its own (empty in every snapshot of @).
+  # systemd-tmpfiles ages /var/tmp after 30 days: the x rule below keeps the
+  # file, and the two units that touch it see the real /var/tmp.
+  emergencyReservePath = "/var/tmp/btrfs-emergency-reserve";
 
   # ── Shared parser: btrfs filesystem usage → KEY=VALUE pairs on stdout ──────
   # Used by both the metrics collector and the GC guard.
@@ -201,7 +212,7 @@ let
       if [ "$UNALLOC_BYTES" -lt ${toString gcMinUnallocBytes} ]; then
         echo "BTRFS GUARD: ABORT — device-unallocated at ''${UNALLOC_BYTES} bytes (''${UNALLOC_PCT}%) on ''${MOUNT}, below the ${toString gcMinUnallocBytes}-byte floor. GC metadata churn risks ENOSPC." >&2
         echo "Chunk-headroom recovery runbook for that filesystem (in order):" >&2
-        echo "  1. Free extents on it: on the root rm /btrfs-emergency-reserve (instant 10 GiB); on the store let old generations go; let old btrbk snapshots expire" >&2
+        echo "  1. Free extents on it: on the root truncate -s 0 ${emergencyReservePath} (instant 10 GiB: no snapshot of @ holds /var/tmp); on the store let old generations go; let old btrbk snapshots expire" >&2
         echo "  2. Wait for QUIET: zram <80% AND low IO pressure. Balance during pressure FROZE the machine (2026-08-24)" >&2
         echo "  3. One bounded balance at idle IO: sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 ''${MOUNT}" >&2
         echo "  4. Re-provision the reserve: sudo systemctl start btrfs-emergency-reserve" >&2
@@ -570,9 +581,9 @@ let
         echo "# TYPE btrfs_emergency_reserve_present gauge"
         echo "# HELP btrfs_emergency_reserve_bytes Size of emergency reserve file"
         echo "# TYPE btrfs_emergency_reserve_bytes gauge"
-        if [ -f /btrfs-emergency-reserve ]; then
+        if [ -f ${emergencyReservePath} ]; then
           echo "btrfs_emergency_reserve_present 1"
-          echo "btrfs_emergency_reserve_bytes $(stat -c %s /btrfs-emergency-reserve 2>/dev/null || echo 0)"
+          echo "btrfs_emergency_reserve_bytes $(stat -c %s ${emergencyReservePath} 2>/dev/null || echo 0)"
         else
           echo "btrfs_emergency_reserve_present 0"
           echo "btrfs_emergency_reserve_bytes 0"
@@ -669,7 +680,7 @@ let
       : "''${META_PCT:=0}"
       if [ "$UNALLOC_BYTES" -lt 5368709120 ]; then
         echo "btrfs-balance-metadata: insufficient unallocated ($((UNALLOC_BYTES / 1073741824)) GiB < 5 GiB), skipping"
-        echo "If chunk headroom is needed: rm /btrfs-emergency-reserve first (frees extents), then on a QUIET system run 'sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 /'. NEVER balance while IO pressure is high or zram >=80% (2026-08-24 freeze)"
+        echo "If chunk headroom is needed: truncate -s 0 ${emergencyReservePath} first (frees its extents at once: no snapshot of @ holds /var/tmp), then on a QUIET system run 'sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 /'. NEVER balance while IO pressure is high or zram >=80% (2026-08-24 freeze)"
         exit 0
       fi
 
@@ -724,7 +735,7 @@ let
       : "''${UNALLOC_BYTES:=0}"
       if [ "$UNALLOC_BYTES" -lt 10737418240 ]; then
         echo "btrfs-balance-data: insufficient unallocated ($((UNALLOC_BYTES / 1073741824)) GiB < 10 GiB), skipping"
-        echo "If chunk headroom is needed: rm /btrfs-emergency-reserve first (frees extents), then on a QUIET system run 'sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 /'. NEVER balance while IO pressure is high or zram >=80% (2026-08-24 freeze)"
+        echo "If chunk headroom is needed: truncate -s 0 ${emergencyReservePath} first (frees its extents at once: no snapshot of @ holds /var/tmp), then on a QUIET system run 'sudo ionice -c 3 btrfs balance start -dusage=5 -dlimit=2 /'. NEVER balance while IO pressure is high or zram >=80% (2026-08-24 freeze)"
         exit 0
       fi
 
@@ -736,9 +747,10 @@ let
   };
 
   # ── Emergency reserve: pre-allocated space for BTRFS recovery ──────────────
-  # A fallocated file at /btrfs-emergency-reserve. Delete it for instant free
-  # space when you need to run balance, repair, or survive metadata ENOSPC.
-  # The file is NOT recreated automatically after deletion. Re-provision with:
+  # A fallocated file in /var/tmp (a nested subvolume: no snapshot of @ holds
+  # it). Truncate it to 0 bytes for its space at once when you need to run
+  # balance, repair, or survive metadata ENOSPC. The file is NOT recreated
+  # automatically after that. Re-provision with:
   #   sudo systemctl start btrfs-emergency-reserve
   btrfsEmergencyReserve = pkgs.writeShellApplication {
     name = "btrfs-emergency-reserve";
@@ -749,7 +761,7 @@ let
     ];
     text = ''
       set -uo pipefail
-      RESERVE_FILE="/btrfs-emergency-reserve"
+      RESERVE_FILE="${emergencyReservePath}"
       RESERVE_SIZE="10G"
       RESERVE_BYTES=$((10 * 1024 * 1024 * 1024))
 
@@ -771,7 +783,7 @@ let
       fallocate -l "$RESERVE_SIZE" "$RESERVE_FILE"
       chmod 644 "$RESERVE_FILE"
       echo "btrfs-emergency-reserve: created at $RESERVE_FILE"
-      echo "  To free emergency space: rm $RESERVE_FILE"
+      echo "  To free emergency space: truncate -s 0 $RESERVE_FILE"
       echo "  To re-provision after use: sudo systemctl start btrfs-emergency-reserve"
     '';
   };
@@ -820,6 +832,8 @@ in
     # ── State directories ────────────────────────────────────────────────────
     tmpfiles.rules = [
       (mkStateDir stateDir "0755" "root" "root")
+      # /var/tmp is aged after 30 days (tmp.conf); the reserve stays.
+      "x ${emergencyReservePath}"
     ];
 
     services = {
@@ -841,6 +855,8 @@ in
               textfileDir
               stateDir
             ];
+            # The reserve's size is read from /var/tmp (2027-01-01).
+            PrivateTmp = false;
           })
           {
             Type = "oneshot";
@@ -981,9 +997,10 @@ in
       };
 
       # ── Emergency reserve: pre-allocated space for recovery ──────────────────
-      # Creates a 10 GiB fallocated file at /btrfs-emergency-reserve on boot.
-      # Delete it for instant free space when you need to run balance, repair,
-      # or survive metadata ENOSPC. Re-provision: systemctl start btrfs-emergency-reserve
+      # Creates a 10 GiB fallocated file in /var/tmp on boot (a nested
+      # subvolume: no snapshot of @ holds it). Truncate it for instant free
+      # space when you need to run balance, repair, or survive metadata
+      # ENOSPC. Re-provision: systemctl start btrfs-emergency-reserve
       btrfs-emergency-reserve = {
         description = "BTRFS emergency space reserve (10 GiB fallocated file)";
         wantedBy = [ "multi-user.target" ];
@@ -991,7 +1008,11 @@ in
           (serviceOneshotDefaults { })
           (harden {
             MemoryMax = "64M";
-            ProtectSystem = false;
+            # The file is written to the real /var/tmp (2027-01-01): a private
+            # one would lose it when the unit ends, and the health unit reads it.
+            PrivateTmp = false;
+            ProtectSystem = "strict";
+            ReadWritePaths = [ "/var/tmp" ];
           })
           {
             Type = "oneshot";
@@ -1050,4 +1071,17 @@ in
       };
     };
   };
+
+  assertions = [
+    {
+      assertion =
+        config.systemd.services.btrfs-health.serviceConfig.PrivateTmp == false
+        && config.systemd.services.btrfs-emergency-reserve.serviceConfig.PrivateTmp == false;
+      message = "btrfs-health: the emergency reserve lives in ${emergencyReservePath}; the unit that creates it and the unit that reads its size must see the real /var/tmp (PrivateTmp = false on both)";
+    }
+    {
+      assertion = builtins.any (rule: rule == "x ${emergencyReservePath}") config.systemd.tmpfiles.rules;
+      message = ''btrfs-health: systemd-tmpfiles ages /var/tmp after 30 days; the rule "x ${emergencyReservePath}" keeps the reserve'';
+    }
+  ];
 }
