@@ -346,8 +346,8 @@ MT940, QIF, CSV, PDF). The daemon's live sync reads the API's
 `statement.json`, which an approval-blocked profile cannot serve (the SCA
 bullets under Gotchas), and until 2027-01-01 the importer read the CSV
 export alone. bank-sync `9b9dd6e8` (the rev the SystemNix lock carries since
-01-01 03:36; live from the next deploy, generation 1108 still runs
-`ab43834f`) reads QIF and camt.053 under one id law, stores a leg of a
+01-01 03:36; live since generation 1109, switched 2027-01-01 12:05 with
+bank-sync `eb59f8dd`) reads QIF and camt.053 under one id law, stores a leg of a
 multi-balance transaction as `<id>@<balance id>` instead of dropping it,
 guards the coverage watermark against `statement_coverage` itself (a
 completing statement now lands on an approval-blocked profile), and refuses

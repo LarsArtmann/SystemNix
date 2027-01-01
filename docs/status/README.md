@@ -1,3 +1,9 @@
+## Wise statement archive import, the second done prompt: the code is live since generation 1109 and holds; what was forgotten since the morning, the mistakes of landing the first report, thirty-seven next steps and three questions — full status a to g and self-review
+
+Report: [./2027-01-01_15-24_wise-statement-archive-second-done-prompt-code-live-since-generation-1109-what-was-forgotten-since-the-morning-full-status-a-to-g-self-review.md](./2027-01-01_15-24_wise-statement-archive-second-done-prompt-code-live-since-generation-1109-what-was-forgotten-since-the-morning-full-status-a-to-g-self-review.md)
+
+Written at 15-24 CET on `efe993436`. The second pass over the Wise statement archive session, five hours and fifty minutes after the first: bank-sync `eb59f8dd` (the decoders, the leg law, the coverage guard) is live since generation 1109 and holds over 22 cycles; four dashboard lookups of one transfer id in three spellings read in full; what the first report missed (a report written before its lease, a deadman armed late, two sentences gone stale at the deploy, the daemon unread for six hours); the improvements; thirty-seven next steps with their harvest state; the three owner questions.
+
 ## Re-verification of the done prompt for the five-task window of 2026-12-23 to 2026-12-31: the landings of the report of 2026-12-31 07-46 rechecked at HEAD and on the host, the outage of the 31st is over and ai-meter with Paperless is live again — a to h
 
 Report: [./2027-01-01_14-45_re-verification-done-prompt-five-task-window-20261224-20261230-same-window-second-pass-landings-rechecked-at-head-outage-of-2026-12-31-over-ai-meter-and-paperless-live-again-a-to-h.md](./2027-01-01_14-45_re-verification-done-prompt-five-task-window-20261224-20261230-same-window-second-pass-landings-rechecked-at-head-outage-of-2026-12-31-over-ai-meter-and-paperless-live-again-a-to-h.md)
