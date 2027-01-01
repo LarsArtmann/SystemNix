@@ -4465,6 +4465,35 @@
               touch $out
             '';
 
+        # The write-ahead log trim of the media-atlas hub
+        # (scripts/media-atlas-wal-trim.sh, the body of
+        # media-atlas-wal-trim.service): atlas.db-wal reached 8.76 GiB on
+        # 2026-12-24 and 8.59 GiB on 2027-01-01, and nothing shrank it
+        # between two hub starts. The legs answer sqlite3 and stat from
+        # stubs (no log, under the threshold, truncated, busy, a database
+        # that cannot be opened, a caller's threshold and timeout), pin the
+        # module's wiring and fail on three planted defects. The module is
+        # copied for the wiring leg alone.
+        media-atlas-wal-trim-selftest =
+          pkgs.runCommand "media-atlas-wal-trim-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.coreutils
+                pkgs.gnugrep
+                pkgs.gnused
+                pkgs.diffutils
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts" "$scratch/modules/nixos/services"
+              cp ${root}/scripts/test-media-atlas-wal-trim.sh "$scratch/scripts/"
+              cp ${root}/scripts/media-atlas-wal-trim.sh "$scratch/scripts/"
+              cp ${root}/modules/nixos/services/media-atlas.nix "$scratch/modules/nixos/services/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-media-atlas-wal-trim.sh"
+              touch $out
+            '';
+
         # The polkit agent verdict of the collector, deploy.sh's heal and the
         # post-deploy battery: the session-bus name probe it replaced could
         # not pass (libpolkit-agent takes no session-bus name: 19 FAIL, 3 SKIP,
