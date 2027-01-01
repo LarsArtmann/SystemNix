@@ -125,4 +125,13 @@ Nothing I did broke production — every mutation I made is in tree, verified, a
 
 This report's direct follow-ups (deploy the watch → f.6/f.7/f.8; work consent → f.2; ladder verification → f.25; day-six renewal → f.4) are recorded in `docs/services/pim-sync.md` State 2026-12-31 — deliberately NOT minted into TODO_LIST because each is `[watch]`/`[blocked:user]`/`[blocked:deploy]` shaped, which the queue deliberately does not harvest. The README-row deferral (c.5) and the CHANGELOG deferral (f.18) are race-driven and named above.
 
-— Waiting for instructions. The two owner steps (ladder, work sign-in) are the only path to green; say the word on either and I verify.
+## CORRECTION 2027-01-01 01:30 CET — the report aged in one hour; the ladder is DONE and the personal legs are GREEN
+
+Written 2026-12-31 20:42 CET, corrected after re-pinning live state at 2027-01-01 01:24 to 01:30 CET (the session was interrupted for hours). Two claims below are stale, corrected here and in `docs/services/pim-sync.md` (State banner rewritten):
+
+1. **c) "NOT STARTED: the Stalwart ladder" is WRONG.** The ladder was EXECUTED 2026-12-31 18:13 to 18:45 UTC — one hour BEFORE this report was written — by the evening's mail session over ssh under the owner's direct FIX order (read from the pbx runbook's EXECUTED banner, then re-proven by a fresh read-only review: stalwart ACTIVE on the 1.4.0 binary since 18:46:42 UTC, provision `Result=success` / `Done: 50 updated, 1 created`, live `Delivery completed` journal lines, migration marker present, premigrate tar 15 MB on disk, migration numbers `run 1: ok`, verify `6 accounts checked, 0 mismatches`). The pbx's only failed unit left is the `pbx-fetcher-stall` canary.
+2. **The verdict "the sync is NOT green" narrows to the two WORK legs.** Since the 2027-01-01 01:17 CET timer run (re-proven by the 01:25 hand run): personal contacts-in and contacts-out complete LIVE with `errors=0`, fresh `pimsync_leg_last_success_unix` (01:25:35), no error lines on the personal legs; the unit exits 1 only on the two work legs' expected `invalid_grant`.
+
+What remains of the whole fix is ONE owner step: open Helium, sign in to Google as `lars@helpless.ai` once (browser stays open), then the narrowed round `LAUNCHER_ARGS="--no-browser --account work"` + `--from-sops` + one hand run — all four legs green. The g) questions stand except Q1's urgency: the burn already happened and the recovery is done; only the guard design (e.6) and the intent question remain.
+
+— Waiting for instructions. The work sign-in is the only path to all-green; say the word and I run the narrowed round and verify.
