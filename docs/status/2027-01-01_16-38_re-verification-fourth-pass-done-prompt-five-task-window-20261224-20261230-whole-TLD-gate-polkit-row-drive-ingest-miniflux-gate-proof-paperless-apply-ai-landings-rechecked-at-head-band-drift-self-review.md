@@ -133,3 +133,7 @@ Ordered by value. "Row" means the row exists in `TODO_LIST.md`; "queued" means a
 - **What this run would do differently:** nothing of substance; it kept its reads to three batches and started its fill commit at minute 18 of its claim.
 
 _Attribution:_ written by the status reporter of the done prompt (task `000001a2c98ba4554b7befc489b700000000`), one session, 2027-01-01 16:33 to about 16:58 CET.
+
+## Addendum (2027-01-01 17:36 CET, written by the fifth pass)
+
+The open sentence of d) #1 (which of the gate or the close loses the completion) has an answer in the records, read by the fifth pass: the kernel's memcg OOM killer ended two `nix` evaluations inside `/system.slice/tq-agent-pool.service` at 17:00:50 and 17:04:05 (anon-rss 6,803,724 kB and 6,296,984 kB), the verify log's last write is 17:00:54, the pool unit died `oom-kill` at 17:04:18 and started again at 17:11:00, and this report's own claim was released on lease expiry at 17:11:02.142, 16 min 20 s after its fill commit `70a71d850`, then re-claimed in the same millisecond. The live pool passes `--verify-wrapper`, and the walk was inside the pool's cgroup all the same. Evidence, and what the inference does not cover: [the fifth pass](./2027-01-01_17-17_re-verification-fifth-pass-done-prompt-five-task-window-20261224-20261230-whole-TLD-gate-polkit-row-drive-ingest-miniflux-gate-proof-paperless-apply-ai-landings-rechecked-at-head-band-drift-self-review.md), d) #1.
