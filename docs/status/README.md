@@ -1,3 +1,9 @@
+## Wise statement archive import, done prompt: the archive is in bank-sync (14 files, 11 balances, 5,125 facts) and everything but the browser is verified; what was forgotten, what went wrong, thirty-two next steps and three questions — full status a to g and self-review
+
+Report: [./2027-01-01_09-30_wise-statement-archive-import-done-prompt-full-status-a-to-g-what-was-forgotten-next-steps-three-questions-self-review.md](./2027-01-01_09-30_wise-statement-archive-import-done-prompt-full-status-a-to-g-what-was-forgotten-next-steps-three-questions-self-review.md)
+
+Written at 09-30 CET on `2d8ec7414`. Covers the whole session behind the Wise statement archive import (the decoders, the rehearsal on a copy of the store, the production import of 2027-01-01 06:16, the archive on the pool, the documents in both repositories, the cleanup), what was forgotten or went wrong (a foreign paragraph swept into a commit, two silent `trash-rm` no-ops, a rehearsal copy without an expiry, the browser never opened), the improvements, thirty-two next steps with their harvest state, and the three owner questions.
+
 ## The Wise statement archive is in bank-sync: 14 camt.053 and QIF files into 11 balances, 5,125 facts, the two approval-blocked profiles completed; the decoders, the leg law and the coverage guard landed upstream — full status a to g and self-review
 
 Report: [./2027-01-01_07-21_wise-statement-archive-imported-into-bank-sync-camt053-qif-decoders-every-leg-kept-coverage-guard-11-balances-5125-facts-full-status-a-to-g-self-review.md](./2027-01-01_07-21_wise-statement-archive-imported-into-bank-sync-camt053-qif-decoders-every-leg-kept-coverage-guard-11-balances-5125-facts-full-status-a-to-g-self-review.md)
