@@ -120,9 +120,15 @@ cut several times by its length and resumed. The export is the owner's file
   with one first line added: Paperless reads such a `.txt` as a mail and
   stops at "Missing 'from'".
 - **The receipt link** reaches eleven receipts; the other ninety-one are
-  tagged and listed, not linked. Receipts of the American Express card have
-  no account in bank-sync to match against (they carry `amex`); the rest
-  name no transaction that bank-sync holds, or no amount.
+  tagged and listed, not linked (`~/.cache/business-import/unmatched.tsv`,
+  the reason per receipt). Grouped at 09:25: 86 lie in folders that name no
+  bank (50 in the accounting receipt folders, the rest in the period folders
+  of Wise exports), four in Wise folders, one in a Qonto folder; by year 50
+  of 2024, 27 of 2025, twelve of 2022, one of 2026, one without a date. The
+  transaction dump bank-sync holds names none of them (its statements of the
+  Wise balances are paused pending an approval in the Wise app, its journal
+  says), and 26 carry no amount to match by; receipts of the American Express
+  card have no account in bank-sync at all (they carry `amex`).
 
 ## c) Not started
 
@@ -290,3 +296,18 @@ The rule is in `AGENTS.md`.
 shell files). Deliberately not harvested: the 21 drifted pins of
 `scripts/test-system-health-walk-cache.sh` — whether that test lives is the
 owner's call (no check runs it; row if it should).
+
+**Read at 09:30 (task queue, `GET /api/tasks/?ordering=-date_created`).**
+Every one of the 159 uploaded documents has a `consume_file` task that ended
+`success` (159 of 159), so each is full-text searchable; the eight failed
+consume tasks since 23:10 of 2026-12-31 name no document (the Office
+originals whose documents were deleted again, and the one in flight when the
+deploy of 01:30 stopped Paperless). Paperless's semantic index is not
+updated for them: its nightly `llm_index` (03:30) and a `bulk_update`
+(03:56) failed with `connection refused` on `127.0.0.1:8848`, because
+`llama-embeddings.service` and `llama-reranker.service` are inactive since
+2026-12-30 14:09 (stopped by hand, not by this session; the standing llama-rag
+work of the stability library). The tree-wide `deadnix` check is red on three
+files of other sessions (`modules/nixos/services/integration.nix`,
+`pkgs/television.nix`, `tests/test-storbi.nix`); the other five checks built
+rc=0 (`~/.cache/business-import/nix/final.rc`).
