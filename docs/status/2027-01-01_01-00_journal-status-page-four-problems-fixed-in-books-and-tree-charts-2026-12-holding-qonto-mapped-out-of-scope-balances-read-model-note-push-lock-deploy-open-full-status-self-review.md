@@ -195,7 +195,12 @@ section b. Nothing in section b is "open" any more.
   PSI some 46 to 63 %, load 28 to 50), which the entry gates refuse. Whether
   the 11:58 deploy passed §11 with the crossed hash is not explained: its log
   reads "153 go-modules FOD(s) … 104 by prior receipt", and the module path
-  of that derivation is not valid in the store now.
+  of that derivation is not valid in the store now. At 21:10 the toplevel
+  evaluates again (`58ab5f26b`, rc 0 after one rc 102 on tree churn) and the
+  §11 leg alone passes on it: "158 go-modules FOD(s) of the closure verified
+  (53 by deriver identity, 1 re-verified by check-mode rebuild, 104 by prior
+  receipt)". What is left is the window: a guard trip at 20:49 and `sda` at
+  97 % busy refuse the entry gates. The next deploy of anyone carries it.
 - **The subagent for the link enrichment died on the first generation**
   (`Usage limit reached for 5 hour`, reset 04:06 CET; no provider switch was
   made, none dispatched since). It had left four half-edited files in its
