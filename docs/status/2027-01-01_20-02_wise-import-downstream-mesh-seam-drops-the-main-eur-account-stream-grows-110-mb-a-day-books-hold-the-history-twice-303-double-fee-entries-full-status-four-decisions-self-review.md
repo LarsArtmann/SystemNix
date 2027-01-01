@@ -214,3 +214,26 @@ each for D1/D2 and D4, one `[watch]` for the disk) and one queue row.
   for a green bank-sync master and the lock ritual; the battery row, the
   stream bound and the metric stay open in the `[ready]` row. The live
   seam still read `published=19 failed=1` at 20:53:59.
+
+## i. After section h (21:45)
+
+- bank-sync master `20106449` (21:40, this session): the stream is
+  bounded to 1 GiB, about two retention windows of the ordinary footprint
+  (about 3 MB a day), and the sync host puts that ceiling on a stream made
+  without it. nats-server 2.15.4's create is create-only (read in its
+  `jsStreamCreateRequest`), so the live stream would have kept "no
+  ceiling" for as long as it existed; `ensureStream` now reads the
+  configuration and sends an update when the ceiling differs, the server's
+  own configuration with the one field changed. Proven on a scratch server
+  of the same version: the update moved nothing else, a ceiling lowered
+  under the stored bytes was accepted and dropped the oldest at once, and
+  a second start sent no update. The server reports a stream made without
+  a ceiling as `-1`, which the first scratch run showed.
+- The whole package's tests are green again at that master (the template
+  of `camt.balance_mismatch` is there now); `checks.format` is red on
+  another session's `internal/server/feed_pages*.go`, while the changed
+  Go files are formatter-clean.
+- The float now also waits for a push of bank-sync master: the local
+  master is 84 commits ahead of origin (`76cc3a00`, pushed at 18:16) and
+  the SystemNix input fetches GitHub, so a float today would lock a rev
+  without either commit. Nothing is pushed by this session.

@@ -502,7 +502,12 @@ for a balance of 2,584 rows. Three findings, each measured:
   lock) ends the republish: a balance goes out only when its rows or
   coverage changed, or on a new UTC day, and the failure line names
   the envelope's bytes and the server's `max_payload`; live here from
-  the first deploy that floats it.
+  the first deploy that floats it. `20106449` (the same master, 21:40)
+  bounds the stream to 1 GiB and puts that ceiling on the live stream
+  at the same first start: nats-server's create is create-only, so a
+  stream that exists gets a limit only through an update, which the
+  sync host now sends when the ceiling differs (a refusal is a
+  warning; the oldest message goes when the ceiling is reached).
 - **Two paths, two laws.** The books had received the same statement history
   on 2026-12-30 through bank-sync's OTHER statement command: `export
   wise-statement` turns a file into facts directly and qualifies every id by
