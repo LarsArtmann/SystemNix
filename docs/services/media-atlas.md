@@ -134,7 +134,7 @@ The hub's SQLite journal lives in `StateDirectory /var/lib/media-atlas` (the roo
 
 ## The write-ahead log trim (`hub.walTrim`, 2027-01-01)
 
-`media-atlas-wal-trim.timer` fires every 15 minutes (`*:0/15`). While `atlas.db-wal` is over `thresholdBytes` (256 MiB) the unit runs one truncating checkpoint of `atlas.db` as the hub's own user; under the threshold, or with no log file (the hub is down), it prints one line and ends.
+`media-atlas-wal-trim.timer`, live since generation 1109 (2027-01-01 12:18), fires every 15 minutes (`*:0/15`). While `atlas.db-wal` is over `thresholdBytes` (256 MiB) the unit runs one truncating checkpoint of `atlas.db` as the hub's own user; under the threshold, or with no log file (the hub is down), it prints one line and ends.
 
 - **Why it exists.** The log reached 8.76 GiB on 2026-12-24 and 8.59 GiB on 2027-01-01, four hours after a hub start. A walker (`media-atlas-lane-join`, `media-atlas-poll-embeddings`) reads for up to its 40-minute timeout while the hub writes, no checkpoint finishes under it, and when it ends SQLite writes the log again from its first frame without shrinking the file: the hub's DSN sets no `journal_size_limit`. The file then stands at its largest size until the hub's next clean close, and every snapshot of the root holds those bytes.
 - **What it costs the hub.** `PRAGMA wal_checkpoint(TRUNCATE)` waits up to `busyTimeoutMs` (5 s) for a moment with no writer and every reader on the database file. While it waits it holds no lock, so the hub writes on. A walker inside the wait makes it answer `1|-1|-1`: nothing was truncated and the unit ends 0 with `busy, nothing truncated` in its line.
