@@ -72,8 +72,10 @@ cut several times by its length and resumed. The export is the owner's file
 6. Eighteen Office documents are archived as text renderings, because the
    Office path of Paperless is broken (Tika route 404): the finding of the
    night, queued with the evidence.
-7. Nothing is deployed; the script, its test, the flake app, the runbook and
-   the dashboard unit's archive access (the addendum) are in the tree.
+7. The dashboard unit's archive access is live since generation 1109 (12:05,
+   another session's deploy) and proven: a transaction row lists its linked
+   receipts; the public archive address for the page's anchors is in tree,
+   live from the next deploy.
 
 ## a) Fully done
 
@@ -219,6 +221,13 @@ deliberately not harvested (reason).
    owner's to trash.
 4. Not harvested: paperless-facts reads the rest by itself (verify in a day:
    facts for the ids above 1007332).
+5. Harvested (15:50) — `docs/todo/services.md`, one `[blocked:deploy]` row
+   (no queue row: the pool harvests ready rows only): prove the dashboard's
+   archive anchors after the deploy that carries the public archive address
+   (addendum 2, limit 1).
+6. Not harvested: whether a Wise statement row (`TRANSFER-<id>`) should also
+   resolve its transfer id when it looks up documents is upstream
+   bank-sync's call (addendum 2, limit 2); the fact is in the runbook.
 
 ## g) Questions I cannot answer myself
 
@@ -311,3 +320,52 @@ work of the stability library). The tree-wide `deadnix` check is red on three
 files of other sessions (`modules/nixos/services/integration.nix`,
 `pkgs/television.nix`, `tests/test-storbi.nix`); the other five checks built
 rc=0 (`~/.cache/business-import/nix/final.rc`).
+
+## Addendum 2 (15:40): the relation is two-sided now
+
+**Live since generation 1109** (switched 12:05 by another session, its
+revision `2928ddaec`, which contains `2bee9efc4`; read 15:12): the dashboard
+unit carries `/run/bank-sync-paperless/env` (missing file ignored), its
+process holds `BANK_SYNC_PAPERLESS_URL=http://127.0.0.1:2892` and the token,
+and it is ordered after the mint. This session deployed nothing: at 10:55 the
+hour without a guard trip had come, and by the time the session resumed at
+15:10 the tree held another session's pending edits and eight trips an hour.
+
+**Proven live (15:15).** `GET /partials/transactions/documents/search?provider=qonto&id=<transaction id>`
+answers 200 (404 at 06:53). The row of the Qonto transaction behind document
+1007301 lists three documents — the bank's own attachment and two `linked`
+ones from the archive, each with an anchor into Paperless and an unlink form
+— where it listed one at 06:53.
+
+**Two limits found by that read.**
+
+1. The anchors named the archive's loopback address
+   (`http://127.0.0.1:2892/documents/<id>/details`), which opens on this host
+   alone. bank-sync takes the anchor's base from `paperless.public_url`
+   (ADR-032 D9, defaulting to the API address). In tree since 15:20:
+   `BANK_SYNC_PAPERLESS_PUBLIC_URL=https://paperless.<domain>` on the same
+   unit, both legs of the check extended (the unit carries it; with the
+   archive off it does not); live from the next deploy, then the proof is
+   an anchor of the row naming `https://paperless.<domain>`.
+2. A Wise statement row looks up documents by its row id alone. The receipt
+   of the Wise transfer behind document 1007364 is linked in the archive
+   with `wise/receipt/<transfer id>` — the form bank-sync's own Wise
+   archival writes (Paperless answers the exact key with that document and
+   bank-sync's own 1006867) — but the row `TRANSFER-<id>` of the statements
+   ledger resolves no transfer id (upstream's `TransferIDFromRowID` matches
+   the lower-case ids of the transfer ledger on purpose), and the transfer
+   ledger holds no row for it (`transfer-<id>` answers 400, "not in the
+   ledger"; nine transfer rows tonight). So that receipt stays invisible in
+   the row until the Wise statements are approved and the transfer ledger
+   fills — a bank-sync matter, not this tree's; whether a statement row
+   should also resolve its transfer id is upstream's call.
+
+**Checks after the second edit (15:32):** the control builds rc=0 on the
+tree and on a detached worktree; three mutations each fail exactly their
+leg — the env file line removed (leg 1), `archiveWired = true` (leg 2), the
+public address dropped (leg 1); a third leg gives the stub no domain and
+expects the API address alone. `networking.domain` is null in nixpkgs' default:
+the first form of the line coerced it and failed the control, so the module
+reads it through `lib.optionalString` now. Logs
+`~/.cache/business-import/nix/bs-{control,wt-control,m1,m2,m3}.log`. Runbook:
+[bank-sync.md](../services/bank-sync.md) "Bidirectional linkage".
