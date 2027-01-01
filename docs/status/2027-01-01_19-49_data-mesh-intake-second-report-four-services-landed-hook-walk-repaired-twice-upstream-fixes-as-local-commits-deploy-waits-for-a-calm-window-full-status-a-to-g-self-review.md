@@ -37,7 +37,7 @@ The task: `~/projects/GmbH`, `~/projects/german-business-contract-automation`, `
 
 ## e) WHAT WE SHOULD IMPROVE
 
-- **A pre-walk, one command**: pinned statix and deadnix on the staged `.nix` files, the subject's length, the nullglob audit, `nix-import-lint -staged`, shellcheck on the staged scripts — before a walk of twenty minutes. Four of this segment's eight walks were lost to things that cost under a minute to read.
+- **A pre-walk, one command**: pinned statix and deadnix on the staged `.nix` files, the subject's length, the nullglob audit, `nix-import-lint -staged`, shellcheck on the staged scripts — before a walk of twenty minutes. Five of this segment's nine walks were lost to things that cost under a minute to read.
 - **The hook's banners lie in both directions**: the old statix leg printed `[ERROR] Statix found issues` for nix's notice and failed the walk; the first walk of the segment printed the same banner for real findings and went on. One verdict per leg, and a leg that fails should say what it found.
 - **A red all-systems walk on master blocks every hand commit of every session** with an eval-relevant diff, and nothing names it: the darwin leg of `nix flake check` belongs in the nightly workflow's visible verdict, or the hook's refusal should say "this is red on master too; here is the proof command".
 - **The evidence of a walk should outlive the next walk**: the script overwrote `eval/commit.out` at every start; the output now goes to a file per commit.
