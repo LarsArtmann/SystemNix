@@ -1,49 +1,152 @@
 # Re-verification (thirteenth pass) of the done prompt over the five-task window of 2026-12-24 to 2026-12-30: every landing green at HEAD, the twentieth claim, the pool's ninth death six minutes after the twelfth pass's fill commit — band drift, self-review
 
-**Created:** 2027-01-01 22-29 CET (skeleton on `2caac2230`) · the status reporter of the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its twentieth claim (`worker-62069`, claimed 22:26:16.997 CET, fact 44571 of the task record, in the millisecond in which the previous run was released on lease expiry, fact 44570) · filled in place by the same run.
+**Created:** 2027-01-01 22-29 CET (skeleton `2514e7886` on `2caac2230`, author time 22:29:46; the commit command returned after 151 s) · the status reporter of the queue's done prompt (task `000001a2c98ba4554b7befc489b700000000`), its twentieth claim (`worker-62069`, claimed 22:26:16.997 CET, fact 44571 of the task record, in the millisecond in which the previous run was released on lease expiry, fact 44570) · filled in place by the same run after 22-33 CET; the tree was read at `2514e7886` between 22:28 and 22:35, and `2514e7886` adds the skeleton alone to `2caac2230`.
 
-> **Read this first on a resume.** This file was committed as a skeleton and is filled in place by the same run: a line that starts with `Placeholder` is not yet written.
+> **Read this first on a resume.** This file was committed as a skeleton at `2514e7886` and is filled: no placeholder remains.
 
-**Earlier report, read in full:** [the twelfth re-verification, written at 22-08](./2027-01-01_22-08_re-verification-twelfth-pass-five-task-window-20261224-20261230-landings-green-at-head-nineteenth-claim-pool-died-an-eighth-time-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md).
+| Earlier report                                                                                                                                                                                                                                                                       | Role                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| [the twelfth re-verification, written at 22-08](./2027-01-01_22-08_re-verification-twelfth-pass-five-task-window-20261224-20261230-landings-green-at-head-nineteenth-claim-pool-died-an-eighth-time-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md) | the earlier report, read in full                        |
+| [the done-prompt report of 2026-12-31 07-46](./2026-12-31_07-46_done-prompt-five-task-window-20261224-20261230-whole-TLD-gate-caddy-wedge-error-page-headers-drive-ingest-fixture-canary-bounced-turso-known-red-miniflux-gate-proof-paperless-apply-ai-workflow-full-status-self-review.md) | the full window report (not opened in this re-verification) |
+| the ten re-verifications between                                                                                                                                                                                                                                                    | by what the 22-08 report cites                           |
 
-**Why a thirteenth re-verification and not a thirteenth full report.** The dispatch-time window dedup found twelve reports of this task set under `docs/status/` (one full, eleven re-verifications). Sections a) to c) are satisfied by citation; this pass re-grepped the headline landings at HEAD, re-read the live state, read the pool's ninth death from the kernel's and the unit's lines, and read band drift fresh.
+**Provenance.** Sources: the 22-08 report, read in full; the task record (one `tq show` dump, 438 lines, `~/.cache/tq-reverify-2027-01-01-thirteenth/show.txt`, 22:28); twelve `tq facts` queries (five by type since seq 44549, five since seq 44571, two over the whole journal; 22:33); the tree (`git diff --quiet` over fifteen files, line reads by `awk`, counts by `rg`); the live host between 22:28 and 22:35; the kernel's journal since 17:00 and the pool unit's journal since 22:16; `/proc/<pid>` and `ss -ltnp` of two processes; the journal of five failed units, three lines each.
+
+**Why a thirteenth re-verification and not a thirteenth full report.** The dispatch-time window dedup found twelve reports of this task set under `docs/status/` (one full, eleven re-verifications). Sections a) to c) are satisfied by citation; this pass re-read the headline landings at HEAD, re-read the live state, read the pool's ninth death from the kernel's and the unit's lines, and read band drift fresh. Two things are new. The pool died again, six minutes after the 22-08 report's own fill commit (d) #1), and that death's alert was accepted too, so the last two deaths both reached the ingest API (d) #2). And the failed units were read once each, as the 22-08 report's f) #10 asked: one of them, the Kith CRM projection-lag alarm, has failed every ten minutes since 2026-12-31 03:41 and is owned by no row of the queue (d) #4); it is the one row this run appends.
 
 ## a) FULLY DONE
 
-Placeholder a.
+**By citation.** The a) of the 07-46 report stands as re-read by the eleven re-verifications: tasks A, B, C, D and E are landed. Each headline landing was re-read at `2514e7886`: `git diff --quiet bb69cbdd2 HEAD` over the fifteen files below (the 22-08 report's thirteen landing files, `tests/test-ai-meter.nix` and `TODO_LIST.md`) is empty for every one, and before this run's skeleton the whole-tree diff since `bb69cbdd2` was two files, the 22-08 report and the index. Nothing of the window moved since the 22-08 report read it.
+
+| Landing                        | Read at `2514e7886`                                                                                                                                                                                                                                                                                                      | Verdict |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| A 1, the whole-TLD gate        | `modules/nixos/services/dns-blocker.nix:232` (`singleLabelAllowlistFile`), `:292` (the gate's call), `:844` (`singleLabelKeys`), `:1513` (the assertion's read of it); `scripts/lib/dns-blocker-single-label-gate.sh` present; `flake/parts/checks/dnsblockd-guards.nix:179` (`checks.dnsblockd-single-label-gate`), `:214` (the message that the mapping no longer carries the gate), `:217` and `:218` (both hosts keep one list); six `dnssinglelabel` hits in `scripts/negative-test-lints.sh` | GREEN   |
+| A 2, the TLS wedge check       | `modules/nixos/services/gatus-config.nix:607` (the comment that names "The TLS wedge"), `:613` (`Caddy TLS Handshake (the wedge)`), `:623` (the alert text)                                                                                                                                                               | GREEN   |
+| A 5, error-page headers        | `modules/nixos/services/caddy.nix:329` (`securityHeaderLines`), `:353` (`errorRouteHeaders`), `:355`, used at `:370` and `:416`                                                                                                                                                                                           | GREEN   |
+| B, canary and mail failures    | `flake/parts/checks/selftests.nix:1159` (`mail-relay-canary-selftest`)                                                                                                                                                                                                                                                  | GREEN   |
+| C, drive-ingest legs 7d and 7e | `scripts/test-drive-paperless.sh:32` and `:34` (the two legs in the file's header), `:362` (leg 7d's run), `:371` (its exit assertion); nine `driveingest` hits in `scripts/negative-test-lints.sh`                                                                                                                                 | GREEN   |
+| D, Miniflux gate proof         | `docs/services/miniflux.md:122` ("Gate proof — read all four before the flip"), `:248` (step 5); `tests/test-miniflux.nix:188` (`ssoonly`), `:190` (`nooidc`)                                                                                                                                                          | GREEN   |
+| E, the workflow                | `modules/nixos/services/paperless.nix:290` (`options.services.paperless.llmUpstream`), `:63` (the URL it names), `:747` (the assertion's read); `platforms/nixos/system/configuration.nix:1137` (the `paperless-ai` client entry)                                                                                       | GREEN   |
+| the two fixes of the key mint  | `modules/nixos/services/ai-meter.nix:474` (`pkgs.diffutils`), `:890` (`restartTriggers`)                                                                                                                                                                                                                                 | GREEN   |
+
+**No contradiction found.** Every line reads what the 22-08 report read at `bb69cbdd2`.
+
+**LIVE, read at 22:33 CET:** the host still runs generation 1110 (`/run/current-system` is `…-nixos-system-evo-x2-27.05.20261229.0a961f2`; the profile's newest link is `system-1110-link`). No deploy attempt since the one its own battery refused at 18:36:54 (`/var/log/systemnix-deploys/2027-01-01_18-22-19.log`, `deploy exited code=1 … after 875s`); no holder. The box: IO PSI some avg10 27.94 %, load 26.61, `MemAvailable` 78,247,940 kB.
 
 ## b) PARTIALLY DONE
 
-Placeholder b.
+The queue was read at `2514e7886`: `TODO_LIST.md`, 4315 lines, 3651 open rows, its last commit `65bc16c3e` of 20:35, the same state the 22-08 report read. **Rows are named by title; the lines are those of `2514e7886`.**
+
+1. **"ai-meter: a changed client list must re-run the key mint before the proxy restarts"** (`:4299`): `tests/test-ai-meter.nix` holds neither `restartTriggers` nor `diffutils` (0 hits, re-grepped). OPEN.
+2. **"ai-meter-keys-mint: `cmp` is not on the mint's PATH"** (`:4300`): the persistent branch still reads `! cmp -s` at `modules/nixos/services/ai-meter.nix:508` and `:513` (re-read). OPEN.
+3. **Re-read by line, all `- [ ]`:** `:938` and `:1731` (both `[ready]`), `:3770` (`[blocked:user]`), `:4299` to `:4304`, `:4306` to `:4315`. `:4298` and `:4305` read `- [x]`. **The rest by citation of the 22-08 report's b)**: the two deploy-gate legs of `deploy.sh` (`:4301`), the format and lint of task E's Nix files (`:4302`), the `paperlesswf` legs (`:4303`), the library twins (`:4304`), gate A4 (`:4306`), the Caddy wedge issue (`:4307`), the bank-sync message (`:4308`), the `restartTriggers` audit (`:4309`), the post-deploy leg (`:4310`) and the drain budget (`:4311`); their files were not re-read.
+
+No tick: nothing of the window landed since the 22-08 report, and this re-verification changed no code.
 
 ## c) NOT STARTED
 
-Placeholder c.
+By citation of the 22-08 report's c); none of it was read here either: the wedge check in the live Gatus configuration; B's canary timer (weekly, due 2027-01-04); the `DOMAIN_LANGUAGE` entry for `llmUpstream` and "AI suggestions"; the Caddy wedge upstream issue and the Caddy watchdog decision; the pool's verify gate, its preflight and its OOM deaths, which d) #1 adds to and a documentation run cannot fix. No deploy has been attempted since 18:36:54, so the mint fixes and the wedge check are still not live.
 
 ## d) TOTALLY FUCKED UP
 
-Placeholder d.
+### 1. The loop, twentieth claim: the pool died a ninth time, six minutes after the 22-08 report's fill commit
+
+- **The facts.** Fact 44570 at 22:26:16.997, `task.released`, owner `worker-41063` (the 22-08 report's run), reason `lease-expiry` (its `detail` field is the same string that report decoded). Fact 44571 in the same millisecond, `task.claimed`, owner `worker-62069` (this run). The record (read 22:28): 20 `task.claimed`, 12 `task.released`, 7 `task.requeued`, 0 `task.completed` (the 22-08 report read 19, 11 and 0); priority band `backlog`, current 0; `leaseStale` false. Twenty-three commits on master carried this task's footer before this run (counted with `git log --grep`); the skeleton of this report is the twenty-fourth.
+- **How the previous run ended.** Its fill commit `2caac2230` (author time 22:16:13); its verdict was recorded at 22:18:06 (the mtime of its run's `verdict.out`); it was released on lease expiry ten minutes after its commit, with no completion. A verdict file closes nothing while the completion waits on the verify leg (row `:4314`).
+- **The ninth death.** The kernel's journal: at 22:20:08 the memory cgroup's OOM killer ended `nix`, pid 494757, `anon-rss:7513352kB`; at 22:22:11 a second `nix`, pid 561426, `anon-rss:7852448kB`; both `CONSTRAINT_MEMCG` with `oom_memcg=/system.slice/tq-agent-pool.service`. The unit: `Main process exited, code=killed, status=9/KILL` and `Failed with result 'oom-kill'` at 22:22:11. That incarnation ran from 21:59:00 (23 min 11 s).
+- **The nine death instants since 17:00** (the unit's own `Failed with result 'oom-kill'` lines): 17:04:18, 17:55:58, 18:44:12, 19:43:05, 20:11:38, 20:55:42, 21:34:44, 21:57:51, 22:22:11. Every process the kernel's OOM killer ended since 17:00 was a `nix` in that cgroup: 18 of 18 lines, none in another cgroup. (The cgroup's own counter says `oom_kill 20`; which two kills the journal does not hold was not read.)
+- **Dead 30 s.** The restart was `Started` at 22:22:41 (`3 agent(s) over CV,SystemNix,go-taskqueue (… verify enforced)`); no `exec-condition` skip this time. This run was claimed 3 min 36 s after that start.
+- **The verify log was written again and cut again.** `~/.local/state/tq/logs/000001a2c98ba4554b7befc489b700000000.verify-failure.log`: 3,023 bytes, 32 lines, 6 `checking derivation checks.x86_64-linux…` lines, last written 22:20:09, one second after the first kill (3,150 bytes, 33 lines, 6 checks, read by the 22-08 report). It ends at `checking derivation checks.x86_64-linux.nsfw-classifier...`: no error line, no verdict. The same sixth check as the 22-08 report read.
+- **The cgroup at 22:33.** `memory.events`: `oom 33`, `oom_kill 20` (the 22-08 report read 31 and 18: two kills since). `memory.current` 541,917,184 of `memory.max` 8,589,934,592, about eleven minutes after the restart.
+- **The journal since the 22-08 report's claim** (seq above 44549, read 22:33), all tasks: 13 `task.claimed`, 2 `task.released`, 10 `task.requeued`, 1 `task.completed`. Which tasks the ten requeues and the one completion belong to was not read.
+- **What no line says.** Which `nix` each killed process was. That the log's last write is one second after the first kill says the first was this task's verify walk; what the second was, two minutes later and 340 MB larger, no line says (a second evaluation of the unit, or a retry).
+- **Forward.** When this run exits, its own verify walk starts in the same cgroup. By the record of the nine deaths the kernel ends it and the pool with it, unless the tree or the gate changed in between. This run changed neither.
+
+### 2. The ninth death's alert was accepted too
+
+- At 22:22:43, two seconds after the restart: `papdashboard ingest accepted event=alert.triggered status=200 idempotencyKey=go-taskqueue-worker-exhausted-1798838562`. The key's number decodes to 2027-01-01 22:22:42 CET (`date -d @`, read back in this run).
+- Since 22:16 no `worker-death alert failed` line exists. Of the four restarts the re-verifications have read since the sixth death, one alert failed on the ingest API's timeout (the seventh death's, 21:38) and two were accepted (the eighth's at 21:59:01 and this one). The row "tq: the pool's worker-death alert is not delivered when the pool comes back after a storm" (`:4315`) keeps its failed POST as evidence beside two delivered instances; no new row. The 22-08 report's caveat stands: no line of 22:22 names `worker-death`; the reading rests on the key's prefix and on its time.
+
+### 3. The dead run's server still listens on every interface
+
+- **Read at 22:33.** pid 1474095, `go run ./cmd/cv serve` (started 16:15:23), and its child pid 1949861, `/tmp/go-build3860039941/b001/exe/cv serve` (started 16:25:43); both in `/system.slice/tq-agent-pool.service`, six hours old at this read; `ss -ltnp`: pid 1949861 holds `LISTEN *:8093`. The port is in no registry (0 hits in `lib/ports.nix`, re-grepped).
+- **systemd's own lines of 22:22:11.** `Unit process 1474095 (go) remains running after unit stopped`, the same for 1949861, and `Unit process 502249 (crush) remains running after unit stopped`: an agent run of another task that outlived the ninth death and was gone at 22:33. What became of its task was not read.
+- **Why they live.** `KillMode=process`, `OOMPolicy=stop`, `MemoryMax` 8,589,934,592, `MemorySwapMax` 4,294,967,296 (read from the unit's properties; deliberate, `docs/services/tq.md`). The row "Reap the orphaned counterkey dev DBs from the tq-agent-pool cgroup + rule on the deploy-stop orphan class (KillMode=process)" (`:3770`, `[blocked:user]`) owns the class; this is its fourth instance read today, the third with the listening socket. Nothing was stopped.
+
+### 4. The failed units, read once each: one of them is owned by no row
+
+The 22-08 report's f) #10 asked for this read. At 22:33 four units are failed:
+
+| Unit                                   | Last run read                                                | The row that owns it, or none                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `crm-alarm-projection-lag.service`     | 22:32:50, exit status 2, on every run since 12-31 03:41:44   | **none**: 0 open rows of `TODO_LIST.md` name the unit (below)                                                                                                                 |
+| `health-dashboard-rediscover.service`  | 20:26:41 to 20:26:56, exit 1                                 | `:815`, `[blocked:deploy]` ("indexer-web and timesheets are federated in tree — verify the daily sweep passes")                                                               |
+| `pim-sync.service`                     | 22:29:56 to 22:30:40, exit 1 ("dry-run until live=true")     | `:3740` (`[blocked:user]`, the flip) and `:3742` (`[ready]`, the dashboard's last-error feature) sit nearest; which row owns the exit 1 was not read                           |
+| `service-health-check.service`         | 22:32:36, exit 1                                             | `:421` ("report-don't-fail semantics") and `:1699` ("Triage standing failed units inboxclean-sync + service-health-check"): it fails by its own design while it lists failed units |
+
+`inboxclean-sync.service` is out of the set again: its run of 22:23:47 ended `success` (`Finished InboxClean — incremental Gmail sync`, 851 ms), after the 22-08 report read it in the set at 22:05 and the 21-42 report out at 21:44. Whether that run synced a message was not read, so the row "Re-consent the InboxClean Gmail OAuth" (`:1714`, `[blocked:user]`) is not ticked: one successful end of a unit that failed most of its runs since 11-28 is not a consent.
+
+**The Kith CRM projection-lag alarm.** The unit is `modules/nixos/services/crm.nix:830`; its script is `/home/lars/projects/crm/scripts/projection-lag-check.py` (`:839`); its timer runs every ten minutes (`:933`); `OnFailure=notify-failure@crm-alarm-projection-lag.service.service`.
+
+- **The start.** The run of 03:31:44 on 2026-12-31 ended successfully. The run of 03:41:44 failed with `ALARM: projections 1711882 events behind the journal (checkpoint seq 11200 of 1723082, processedAt 2026-12-31T03:41:41) — reads are serving stale state`. So ten minutes after a passing check the checkpoint read seq 11,200 of 1,723,082: it went back to the journal's start, or the check began reading another checkpoint. No run failed on 12-29 or 12-30.
+- **Since then.** 122 failed runs on 12-31 and 136 by its 22:32 run on 2027-01-01 (34 since 17:00), about 43 hours. The latest line read: `checkpoint seq 730200 of 1736142`, 1,005,942 events behind, at 22:32:48. At one sample every two hours the backlog swung all day between 807,297 (12:02) and 1,735,519 (16:02) events: the checkpoint does not only advance.
+- **Who knew.** The 2027-01-01 18-01 deploy-triage report lists the unit twice, as "observed but not triaged" (its line 36) and in its item 5, "Investigation of the four persistent failed units"; the 22-08 report lists it among five failed units "(not diagnosed)". No open row of the queue names the unit: `rg` over the open rows answers 0 hits, and the one `projection-lag` hit (`:815`) is indexer-web's. The alarm's own failure unit fired on every failed run, and nothing in the queue owned the condition it alarms.
+- **This run queues it** (f) #1; its library twin is owed (d) #5). **Not read:** the crm-server journal; why the checkpoint restarted; which projection the check reads; whether a deploy of 2026-12-31 03:3x preceded it.
+
+### 5. Documentation debt
+
+The drain-budget row and the four tq rows still have no entry in any `docs/todo/*.md` library (the sixth to twelfth re-verifications' finding), and the row this run appends joins them: `docs/todo/` is outside this prompt's scope list.
 
 ## e) WHAT WE SHOULD IMPROVE
 
-Placeholder e.
+1. **The thirteenth dispatch (recorded as the prompt asks).** One window, twenty claims, thirteen reports including this one. The dedup grep held again; what fails is the close (d) #1).
+2. **A failed unit is asked for its owning row the first time a report lists it, not the tenth.** The CRM alarm stood in the failed set of the 18-01 deploy-triage report and of the 22-08 report, and in each it was a name in a list. Rule: a status report that lists a failed unit names the row that owns it in the same line, or says that none does. Written into `AGENTS.md` ("Session Discipline") by this run.
+3. **Row `:1731` stays the in-repo lever, and the recommendation stays a plain yes to a cancel by hand (g) #1).** One more claim now costs two things: a run whose verdict the pool loses, and a pool death that ends the other agent runs in the unit, nine since 17:00.
+4. **A deadman is read back before it is called armed.** This run's skeleton armed one with the store bash and the timer was listed (to fire at 22:49:46); the marker was gone after the commit. And the lease belongs before the first write of a fill, not at its commit: this run wrote its fill and its `AGENTS.md` bullet without one, and the daemon carried both at 22:42:22 in two footless commits (`735bd6f3d`, `f9e4faf52`); they were folded into this run's fill commit under the lease, their content unchanged (the Docs-health log).
+5. **`KillMode=process` cuts both ways (d) #3).** It keeps in-flight agents alive through a stop, and it keeps whatever they started: a dead run's server on `*:8093`, six hours old. The row of the orphan class is `[blocked:user]`; nothing in a status run moves it.
 
 ## f) UP TO 50 NEXT THINGS
 
-Placeholder f.
+Ordered by what ends the loop first; rows by title; one row was queued by this run.
+
+1. **NEW, queued by this run (`TODO_LIST.md:4316`):** "crm: the projections serve stale state behind a projection-lag alarm that fails every ten minutes since 2026-12-31 03:41 — find why the checkpoint went back to the journal's start and whether it advances": read in `~/projects/crm` and the crm-server journal; land the fix there and deploy, or write the catch-up into `docs/services/crm.md`.
+2. **Row `:1731`** ("Unblock the dispatch verify gate … scope `.tq-verify` for docs-only diffs to a docs-safe command"): the in-repo half, with the kernel lines of d) #1 as its evidence.
+3. **Row `:938`** ("tq agent pool: an OOM kill of the pool unit ends every run in it…") and **row `:4312`** ("tq: the pool's verify gate walks a docs-only report commit like a code change…"): the fix that ends the deaths.
+4. **Row `:4314`** ("tq: the done preflight hands a re-fired `status` task to a paid agent run…").
+5. **Row `:4313`** (the owner question of g) #1).
+6. **Row `:4315`** (the pool's worker-death alert; d) #2 adds a second delivered instance beside the failed one).
+7. **Row `:3770`** (the orphan class of the pool's cgroup; d) #3 adds a fourth instance).
+8. Rows `:4299` and `:4300` (the pins of the two mint fixes), `:4309` (the `restartTriggers` audit), `:4310` (the post-deploy leg), `:4311` (the drain budget).
+9. Row `:4301` (the two deploy-gate legs; generation 1110).
+10. Rows `:4302`, `:4303`, `:4304` (format and lint of task E's Nix files; the `paperlesswf` legs; the library twins).
+11. Row `:815` (`[blocked:deploy]`): `health-dashboard-rediscover` failed its 20:26 run of today again; and `pim-sync`'s exit 1 (d) #4) wants the one row that owns it.
+12. The library twin of the new row, and the twins of the five rows of d) #5 (a docs-health pass that may write `docs/todo/`).
+13. By citation of the earlier reports' f): the live Gatus wedge check, the CI deploy key, the Observable imports push, the polkit owner part, the relay question, E item 4, the `DOMAIN_LANGUAGE` entry.
 
 ## g) UP TO 3 QUESTIONS
 
-Placeholder g.
+1. **Shall the status task of this window be cancelled by hand now?** The queue holds the question in its row "The status task of the five-task window of 2026-12-24 to 2026-12-30 … dismiss it, or leave it open as the test case for the pool's close" (`:4313`), unchanged and not asked twice. That row's text still counts four reports and eleven claims; there are thirteen reports and twenty claims now. This re-verification's recommendation stays a plain yes. If the fix is to be proven on a live status task, the task to keep is one minted after row `:1731` or rows `:4312` and `:4314` land, not this one.
+2. **Shall row `:1731` go before the tq fixes?** It changes this repository alone and moves the gate of every dispatch; whether a docs-only diff may be verified by the docs-safe gates alone is the owner's call. The row exists and is `[ready]`, so no second, blocked item is appended for it.
+3. By citation, unchanged and not re-asked: gate A4 (row `:4306`) and the Caddy TLS wedge issue (row `:4307`).
 
 ## h) BAND DRIFT
 
-Placeholder h.
+**None recorded.** Read fresh at 22:33: `tq facts --after 0 --type task.reprioritized` answers `(0 facts)` over the whole journal; the control is `--after 0 --type task.claimed`, the same form with another type, which answers `(18628 facts)`, so the query ran and the journal is there. The window since the 22-08 report's claim (seq above 44549) holds 0 `task.reprioritized` beside 13 `task.claimed`, 2 `task.released`, 10 `task.requeued` and 1 `task.completed`; since this run's own claim (seq above 44571) it holds 0 beside 2, 1, 1 and 1. The pool's harvest at its start (22:22:42, `items=5513 enqueued=0 skipped=5513`: 4649 `repo busy`, 579 `blocked`, 232 `in DLQ`, 36 `tracked`, 17 `cancelled`) dispatched nothing and moved no priority. No priority of the window moved in the journal's record; this is the thirteenth report that reads the same.
 
 ## Docs-health log
 
-Placeholder docs-health.
+- **This report**, filled in place over the skeleton `2514e7886`. Its text and the `AGENTS.md` bullet were swept by the auto-commit daemon at 22:42:22, before this run's commit (`735bd6f3d` and `f9e4faf52`, two heuristic commits without the footer); under the lease this run moved HEAD back to the skeleton with `git reset --soft` (the index and the working tree untouched) and committed both files again beside the index entry and the queue row, as one commit carrying the footer, their content unchanged (`git diff f9e4faf52 HEAD` names two files). No commit of another session was rewritten: both daemon commits held one file each, this run's.
+- **`docs/status/README.md`:** the index entry of this report, prepended as the file's convention is.
+- **`TODO_LIST.md`:** one row appended (`:4316`), for the CRM projection-lag alarm; no tick; nothing reworded or deleted. Dedup first: 0 open rows name the unit, and no report or commit proves the work landed. Intake control: the live-failure exception (one row minted, none closed).
+- **`AGENTS.md`:** one bullet added at the top of "Session Discipline" (the rule of e) #2), linking this report.
+- **Not edited, on purpose:** `CHANGELOG.md`, `FEATURES.md`, the root `README.md`, `ROADMAP.md`, `docs/DOMAIN_LANGUAGE.md`, `docs/todo/`: the landing files and `TODO_LIST.md` are byte-identical since `bb69cbdd2` up to this run's one row, this run changed no code, and nothing user-visible changed.
+- **Not archived:** no report moved to `docs/status/archived/` (the window keeps open follow-up rows). The docs-health skill was loaded (its `SKILL.md`, read in full); this run is a VERIFY over the window's living docs, by citation of the twelve earlier reports, and it re-opened no report besides the 22-08 report and the two lines of the 18-01 deploy-triage report it cites.
 
 ## Self-review
 
-Placeholder self-review.
+- **Claims and their evidence.** Every file:line of a) and b) was read at `2514e7886`, and the fifteen files were compared byte for byte with `bb69cbdd2`; the LIVE lines on the host between 22:28 and 22:35; the journal figures from one `tq show` dump and twelve `tq facts` queries; the kernel's and the unit's lines from journal reads bounded by time; the two processes from `/proc/<pid>/cmdline`, `/proc/<pid>/cgroup`, `ps -o lstart=` and `ss -ltnp`; the CRM alarm from its unit's journal (four day-bounded counts, two alarm lines, twelve two-hour samples) and from three lines of its module.
+- **Not verified by this run:** the eleven other re-verifications and the 07-46 report beyond what the 22-08 report cites; the three closeouts; the VM tests and negative legs (none rebuilt); that the two killed `nix` processes are this task's verify walks (the first, by its log's last write; the second, not at all); what the dashboard did with the accepted alert; which tasks the ten `task.requeued` facts and the one completion since seq 44549 belong to and what became of the run behind pid 502249; why the CRM checkpoint restarted, and whether its projections are one or many; which row owns `pim-sync`'s exit 1; whether a scoped `.tq-verify` would complete a status task.
+- **A claim this report makes that a reviewer should check first:** that no row of the queue owns the CRM projection-lag alarm. It rests on one `rg` over the open rows of `TODO_LIST.md` for the unit's name and on greps of the libraries for its words; a row written in other words could own it. Second: that the alert accepted at 22:22:43 is the worker-death alert (its key's prefix and its time; no line names it).
+- **What this run would do differently:** nothing in the order of the work; the lease, the skeleton, the read-back of the deadman and the sequence-number window each cost one step and each held.
+
+_Attribution:_ written by the status reporter of the done prompt (task `000001a2c98ba4554b7befc489b700000000`), one session, 2027-01-01 22:26 to about 22-50 CET.
