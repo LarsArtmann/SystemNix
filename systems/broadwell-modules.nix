@@ -64,6 +64,10 @@ in
     ../platforms/nixos/broadwell/default.nix
     # The LAN time server's client half (docs/services/time-server.md).
     inputs.self.nixosModules.time-server
+    # Fleet minimum package set (github:LarsArtmann/nix-base). GUI bundle on
+    # the installed desktop profile; helium stays with the desktop module's
+    # own build.
+    inputs.nix-base.nixosModules.default
     # The `hwid` CLI is on every host (owner, 2026-12-19). evo-x2 and darwin
     # take it from lib/lars-packages.nix; this list does not read that set, so
     # the package is named here for the platform above.
@@ -74,6 +78,9 @@ in
       { config, ... }:
       {
         broadwell.desktop.enable = profile == "system";
+        nix-base.enable = true;
+        nix-base.gui.enable = profile == "system";
+        nix-base.gui.helium = false;
         # The client half follows systemd-timesyncd, because the module refuses
         # a client without it and a VM test node runs none (nixpkgs vm-base.nix
         # turns timesyncd off in every test node).

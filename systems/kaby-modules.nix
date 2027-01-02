@@ -51,6 +51,9 @@ in
     ../platforms/nixos/kaby/default.nix
     # The LAN time server's client half (docs/services/time-server.md).
     inputs.self.nixosModules.time-server
+    # Fleet minimum package set (github:LarsArtmann/nix-base); GUI only when
+    # the optional desktop is on.
+    inputs.nix-base.nixosModules.default
     # The `hwid` CLI is on every host (owner, 2026-12-19). evo-x2 and darwin
     # take it from lib/lars-packages.nix; this list does not read that set, so
     # the package is named here for the platform above.
@@ -68,6 +71,8 @@ in
       {
         kaby.staticAddress.enable = !isIso;
         kaby.crush.enable = !isIso;
+        nix-base.enable = true;
+        nix-base.gui.enable = config.kaby.desktop.enable;
         services.time-server.client.enable = !isIso && config.services.timesyncd.enable;
       }
     )
