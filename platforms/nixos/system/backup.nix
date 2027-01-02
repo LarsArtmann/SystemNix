@@ -440,7 +440,10 @@ in
               StateDirectory = "borg-offsite";
               # First run seeds the whole irreplaceable set over WAN.
               TimeoutStartSec = "2d";
-              MemoryMax = "4G";
+              # 2027-01-02: a running create measured VmPeak 15.0 GiB with
+              # 12.2 GiB swapped against this cap — the 4G budget, not
+              # swappiness, pushed the job into zram. 24G leaves headroom.
+              MemoryMax = "24G";
               # writeShellScript yields a SINGLE-FILE derivation: interpolate
               # the file path directly. lib.getExe AND lib.getExe' append
               # /bin/<name> onto a single-file drv and 203/EXEC every start
