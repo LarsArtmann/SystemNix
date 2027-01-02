@@ -446,7 +446,7 @@ fi
 # toplevel eval, so the pristine copy must eval green. Also pulled in by
 # CASES=memory / CASES=inputpin so the audit's group never runs without
 # its control.
-if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]] || [[ ",$FILTER," == *,authlayer,* ]] || [[ ",$FILTER," == *,mediaatlasoidc,* ]] || [[ ",$FILTER," == *,rootredirect,* ]]; then
+if [ -z "$FILTER" ] || [[ ",$FILTER," == *,controls,* ]] || [[ ",$FILTER," == *,memory,* ]] || [[ ",$FILTER," == *,inputpin,* ]] || [[ ",$FILTER," == *,tilecoverage,* ]] || [[ ",$FILTER," == *,iconfile,* ]] || [[ ",$FILTER," == *,vhostregistry,* ]] || [[ ",$FILTER," == *,caddy,* ]] || [[ ",$FILTER," == *,usertmpguard,* ]] || [[ ",$FILTER," == *,tcpcheck,* ]] || [[ ",$FILTER," == *,authlayer,* ]] || [[ ",$FILTER," == *,mediaatlasoidc,* ]] || [[ ",$FILTER," == *,rootredirect,* ]] || [[ ",$FILTER," == *,meshmaxpayload,* ]] || [[ ",$FILTER," == *,meshmaxpayload-control,* ]]; then
   dir=$(make_copy "pristine-toplevel-eval")
   out=$(eval_toplevel "$dir") || status=$? || true
   status=${status:-0}
@@ -2603,6 +2603,21 @@ eval_case grimmorydump bare-find fail 'grimmory-backup: name every command by it
   'sed:modules/nixos/services/grimmory.nix:s#\${pkgs.findutils}/bin/find \${backupDir}#find \${backupDir}#'
 eval_case grimmorydump-control comment-control pass '' \
   'sed:modules/nixos/services/grimmory.nix:s|^      # The nightly dump as text\. Every command is a store path: the PATH of$|      # The nightly dump as text (control). Every command is a store path: the PATH of|'
+
+# ── journal-mesh NATS max_payload seam (2027-01-01) ──
+# Both producers declare 16 MiB (bank-sync meshMaxMsgSize and journal
+# defaultMaxMsgSize), while the server default is 1 MiB (refusing one
+# balance's envelope on every sync cycle from 2027-01-01). Leg 1 removes
+# settings.max_payload (falling back to the 1 MiB default); leg 2 sets it
+# to 1048576 (1 MiB). The module's own assertion must throw both.
+# Run meshmaxpayload-control first: a fail leg passes on any eval failure
+# that carries its marker.
+eval_case meshmaxpayload-control comment-control pass '' \
+  'sed:modules/nixos/services/journal-mesh.nix:1s|^# Runbook: docs/services/journal.md$|# Runbook: docs/services/journal.md (control)|'
+eval_case meshmaxpayload setting-removed fail 'mesh seam max_payload' \
+  'sed:modules/nixos/services/journal-mesh.nix:/^              settings\.max_payload = minMaxPayload;$/d'
+eval_case meshmaxpayload setting-1mib fail 'mesh seam max_payload' \
+  'sed:modules/nixos/services/journal-mesh.nix:s|^              settings\.max_payload = minMaxPayload;$|              settings.max_payload = 1048576;|'
 
 say "=== negative-test-lints: $passed passed, $failed failed (case log: $LOG) ==="
 [ "$failed" -eq 0 ]
