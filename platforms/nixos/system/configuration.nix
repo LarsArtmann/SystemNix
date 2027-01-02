@@ -48,6 +48,9 @@ in
     ../../common/packages/base.nix
     ../../common/packages/fonts.nix
     ../../common/locale.nix
+    # Fleet minimum package set (github:LarsArtmann/nix-base). GUI bundle off
+    # helium because SystemNix wraps helium itself in common/packages/base.nix.
+    inputs.nix-base.nixosModules.default
     # Shared cross-platform environment variables. Darwin has imported this
     # file since the platform split; NixOS never did, so every value in it
     # (DO_NOT_TRACK=1 above all) was declared but never deployed — proven
@@ -93,6 +96,12 @@ in
 
   # Wrap all configuration in config attribute
   config = {
+    nix-base = {
+      enable = true;
+      gui.enable = true;
+      gui.helium = false;
+    };
+
     # ── nixpkgs tarball regression: ROOT CAUSE FIX ──────────────────────────
     #
     # The global flake registry at channels.nixos.org contains `exact: true`
@@ -820,6 +829,13 @@ in
         # creation (20:54 the same day, 8h + sync_on_commit); phase 5
         # stays idempotent.
         "mail-facts"
+        # Native-since-inception (2027-01-02): the fleet minimum package
+        # set (github:LarsArtmann/nix-base). Created on Forgejo via
+        # push-to-create then set PUBLIC via the API; GitHub twin created
+        # PUBLIC and pushed by hand. `.forgejo/workflows/check.yml` is the
+        # CI (native runner), no .github/workflows, so the repo-scoped sync
+        # PAT suffices. Phase 5 attaches the push mirror on the next deploy.
+        "nix-base"
       ];
       immich = {
         enable = true;

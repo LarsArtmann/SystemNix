@@ -307,14 +307,11 @@ in
         # Diagnose the machine: load, the NIC, temperatures, the PCIe and USB
         # inventory, the disks' health, what fills them, the boot entries, and
         # sessions that survive a lost SSH connection.
+        # btop, dig, lm_sensors, pciutils, usbutils, smartmontools, git,
+        # ripgrep, jq, curl, rsync, unzip, zip, tree and file come from
+        # nix-base; the rest of this box's toolset stays explicit.
         [
-          pkgs.btop
-          pkgs.dig
           pkgs.ethtool
-          pkgs.lm_sensors
-          pkgs.pciutils
-          pkgs.usbutils
-          pkgs.smartmontools
           pkgs.efibootmgr
           pkgs.ncdu
           pkgs.tmux
@@ -322,17 +319,8 @@ in
         # Work on it: edit, search, move and unpack data, talk to HTTPS and
         # sockets, and to GitHub.
         ++ [
-          pkgs.git
           pkgs.neovim
-          pkgs.ripgrep
           pkgs.fd
-          pkgs.jq
-          pkgs.curl
-          pkgs.rsync
-          pkgs.unzip
-          pkgs.zip
-          pkgs.tree
-          pkgs.file
           pkgs.socat
           pkgs.gh
         ];

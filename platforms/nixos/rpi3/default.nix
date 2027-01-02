@@ -70,7 +70,10 @@ in
     ../system/local-network.nix
     ../system/primary-user.nix
     ./desktop.nix
+    inputs.nix-base.nixosModules.default
   ];
+
+  nix-base.enable = true;
 
   system.stateVersion = "25.11";
 
@@ -380,12 +383,10 @@ in
     };
   };
 
+  # btop, dig and tree come from nix-base; glow and crush stay explicit here.
   environment.systemPackages = [
-    pkgs.btop
-    pkgs.dig
     pkgs.glow
     pkgs.nur.repos.charmbracelet.crush
-    pkgs.tree
   ];
 
   # The evo-x2 shortcut `t` (platforms/common/programs/shell-aliases.nix)

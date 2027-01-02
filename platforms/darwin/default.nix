@@ -1,4 +1,5 @@
 {
+  inputs,
   pkgs,
   ...
 }:
@@ -18,10 +19,18 @@
     ./programs/chrome.nix # Chrome policy configuration for extension management
     ../common/packages/base.nix
     ../common/packages/fonts.nix
+    # Fleet minimum package set (github:LarsArtmann/nix-base). GUI bundle off
+    # helium because SystemNix wraps helium itself in common/packages/base.nix.
+    inputs.nix-base.darwinModules.default
   ];
 
   # Wrap all configuration in config attribute
   config = {
+    nix-base = {
+      enable = true;
+      gui.enable = true;
+      gui.helium = false;
+    };
     # Build-time validation: Ensure critical packages exist in nixpkgs
     # These assertions fail fast if packages are unavailable
     assertions = [

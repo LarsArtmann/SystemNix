@@ -136,7 +136,7 @@ let
   # Essential CLI tools that work across platforms
   essentialPackages = [
     # Version control
-    pkgs.git
+    # git comes from nix-base (the fleet minimum set, nix-base.enable = true).
     pkgs.gh # GitHub CLI
     pkgs.git-town # High-level Git workflow management
     pkgs.git-filter-repo # Rewrite git history
@@ -152,21 +152,17 @@ let
     pkgs.alacritty-graphics
 
     # Shells and prompts
-    pkgs.fish
+    # fish comes from nix-base.
     pkgs.carapace
 
     # File operations and browsing
-    pkgs.curl
-    pkgs.wget
-    pkgs.tree
-    pkgs.ripgrep
+    # curl, wget, tree, ripgrep and bat come from nix-base.
     pkgs.fd
     pkgs.eza
-    pkgs.bat
     pkgs.trash-cli
 
     # Data manipulation
-    pkgs.jq
+    # jq comes from nix-base.
     pkgs.yq-go
     pkgs.duckdb # In-process analytical SQL database (used by monitor365)
     pkgs.sqlite # sqlite3 CLI for inspecting service sqlite DBs
@@ -176,29 +172,23 @@ let
 
     # Security tools
     pkgs.gitleaks
-    pkgs.gnupg
     pkgs.pre-commit
-    pkgs.openssh
     pkgs.ssh-to-age
-    # Secrets-workflow CLIs (the sops-secret-management skill runs these).
-    # GLOBAL operator tools — they must never ride a service module's
-    # conditional systemPackages: services.forgejo-repos going enable=false
-    # on 2026-10-03 silently dropped both from the system closure and
-    # broke every `sops`/`age` invocation on the host until this restore.
-    pkgs.sops
-    pkgs.age
+    # gnupg, openssh, sops and age come from nix-base (GLOBAL operator tools
+    # that must never ride a service module's conditional systemPackages:
+    # services.forgejo-repos going enable=false on 2026-10-03 silently dropped
+    # sops/age from the system closure until the restore — nix-base keeps them
+    # unconditional on every host).
 
     # Modern CLI productivity tools
     pkgs.glow # Render markdown on the CLI, with pizzazz
 
     # System monitoring
-    pkgs.btop
+    # btop and fastfetch come from nix-base.
     pkgs.bottom
-    pkgs.fastfetch
 
     # Archive tools
-    pkgs.unzip
-    pkgs.zip
+    # unzip and zip come from nix-base.
 
     # File utilities
     pkgs.sd # Modern find and replace
@@ -236,12 +226,8 @@ let
     pkgs.tailwindcss_4 # Tailwind CSS v4 CLI, 4.3.4 (BuildFlow codegen step; ex imperative profile 2026-11-14)
 
     # Go development
-    # go_1_27: pinned ahead of the nixpkgs default (1.26.7). The ecosystem
-    # go.mod floor is 1.27.1; the shell's `go` must satisfy it natively.
-    # Shells run with GOTOOLCHAIN unset (2026-09-29 removal), so the
-    # built-in auto mode never downloads a toolchain for floor-satisfied
-    # repos.
-    pkgs.go_1_27
+    # go comes from nix-base (pkgs.go, 1.27.5 on the root pin — satisfies the
+    # 1.27.1 floor with GOTOOLCHAIN unset, same version go_1_27 resolved to).
     pkgs.golines # Go line-shortener (moved from stray ~/go/bin 2026-10-01, fifty-todos #45; nixpkgs 0.16.0 verified)
     pkgs.gosec # Go security checker (nixpkgs 2.29.0)
     pkgs.govulncheck # Go vulnerability scanner against the Go vuln DB (nixpkgs 1.9.0)
