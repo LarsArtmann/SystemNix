@@ -184,12 +184,23 @@ _: {
           # refused every new login ("a niri session is already running",
           # live 2026-12-11: four logins bounced in ten minutes). The daemon
           # now waits for the socket and exits 0 when no compositor arrives.
+          # Also bound directly to niri.service via partOf/wantedBy (safe
+          # without wants: niri starts/stops this unit, never vice versa)
+          # after the 2026-12-31 display-manager restart left
+          # graphical-session.target active while stopping its dependents,
+          # so niri restarting at 07:24 did not restart this unit.
           after = [
             "graphical-session.target"
             "niri.service"
           ];
-          partOf = [ "graphical-session.target" ];
-          wantedBy = [ "graphical-session.target" ];
+          partOf = [
+            "graphical-session.target"
+            "niri.service"
+          ];
+          wantedBy = [
+            "graphical-session.target"
+            "niri.service"
+          ];
 
           path = [ config.programs.niri.package ];
 
