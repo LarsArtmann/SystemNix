@@ -8,11 +8,10 @@
 #   2  WARN — no cycle published and none failed since the switch
 #   3  FAIL — at least one `mesh publish failed` line since the switch
 #
-# Exit codes match post-deploy-check.sh (0 PASS, 1 advisory FAIL, 3 regression
-# FAIL), with 2 for WARN so a caller can tell WARN from FAIL without parsing
-# the line. Uses coreutils, grep, sed, awk only; dual sourced/executed so
-# post-deploy-check.sh sources the section function while standalone callers
-# and fixture tests pipe journal text straight into this file.
+# Exit codes mirror post-deploy-check.sh (0 PASS, 1/3 FAIL, 2 WARN).
+# Coreutils, grep, sed, awk only; dual sourced/executed so post-deploy-check.sh
+# sources the section function while standalone callers and fixture tests pipe
+# journal text straight into this file.
 
 bank_sync_switch_time() {
   local epoch=""
@@ -24,7 +23,7 @@ bank_sync_switch_time() {
 }
 
 bank_sync_mesh_seam_verdict() {
-  local parsed total_fail cycles pub_total fail_cycles skipped_cycles bal_failures
+  local parsed total_fail cycles pub_total fail_cycles skipped_cycles last_skipped bal_failures
   parsed="$(awk '
     BEGIN {
       total_fail = 0
@@ -32,7 +31,6 @@ bank_sync_mesh_seam_verdict() {
       pub_total = 0
       fail_cycles = 0
       skipped_cycles = 0
-      has_skipped = 0
       last_skipped = 0
       nb = 0
     }
@@ -76,14 +74,14 @@ bank_sync_mesh_seam_verdict() {
         if (p ~ /^[0-9]+$/) pub_total += p + 0
         if (f ~ /^[0-9]+$/ && f + 0 > 0) fail_cycles += f + 0
         if (s != "") {
-          has_skipped = 1
+          skipped_cycles = 1
           if (s ~ /^[0-9]+$/) last_skipped = s + 0
         }
         next
       }
     }
     END {
-      summary = total_fail " " cycles " " pub_total " " fail_cycles " " has_skipped " " last_skipped
+      summary = total_fail " " cycles " " pub_total " " fail_cycles " " skipped_cycles " " last_skipped
       bal = ""
       for (i = 1; i <= nb; i++) {
         id = b_order[i]
@@ -132,18 +130,19 @@ bank_sync_mesh_seam_verdict() {
 }
 
 bank_sync_mesh_seam_section() {
-  local since="" journal_text="" verdict="" rc=0
+  local since="${BANK_SYNC_MESH_SINCE:-}" journal_text="" verdict="" rc=0
   if [ -n "${BANK_SYNC_MESH_JOURNAL_FILE:-}" ]; then
     journal_text="$(cat "$BANK_SYNC_MESH_JOURNAL_FILE" 2>/dev/null || true)"
-    since="${BANK_SYNC_MESH_SINCE:-the fixture journal}"
-    verdict="$(printf '%s\n' "$journal_text" | bank_sync_mesh_seam_verdict)" || rc=$?
-  elif [ -n "${BANK_SYNC_MESH_CURRENT_SYSTEM:-}" ]; then
-    since="$(bank_sync_switch_time)"
-    journal_text="$(journalctl -u bank-sync.service --no-pager -q -o cat --since "$since" 2>/dev/null || true)"
+    since="${since:-the fixture journal}"
     verdict="$(printf '%s\n' "$journal_text" | bank_sync_mesh_seam_verdict)" || rc=$?
     verdict="${verdict} (since ${since})"
   else
-    verdict="$(journalctl -u bank-sync.service --no-pager -q -o cat --since '-2 hours' 2>/dev/null | bank_sync_mesh_seam_verdict)" || rc=$?
+    if [ -z "$since" ]; then
+      since="$(bank_sync_switch_time)"
+    fi
+    journal_text="$(journalctl -u bank-sync.service --no-pager -q -o cat --since "$since" 2>/dev/null || true)"
+    verdict="$(printf '%s\n' "$journal_text" | bank_sync_mesh_seam_verdict)" || rc=$?
+    verdict="${verdict} (since ${since})"
   fi
 
   case "$rc" in
