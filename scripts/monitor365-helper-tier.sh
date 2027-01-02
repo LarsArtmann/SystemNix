@@ -29,7 +29,7 @@ die() {
 usage() {
   cat <<'EOF'
 monitor365-helper-tier: Usage: monitor365-helper-tier [--dry-run] [--source DIR] [--archive DIR]
-monitor365-helper-tier: Environment defaults: HELPER_SOURCE, HELPER_ARCHIVE, MIN_AGE_MINUTES=120, ZSTD_THREADS=4
+monitor365-helper-tier: Environment defaults: HELPER_SOURCE, HELPER_ARCHIVE, MIN_AGE_MINUTES=120
 EOF
 }
 
@@ -105,12 +105,8 @@ validate_config() {
   fi
 
   MIN_AGE_MINUTES="${MIN_AGE_MINUTES:-120}"
-  ZSTD_THREADS="${ZSTD_THREADS:-4}"
   if [[ ! "${MIN_AGE_MINUTES}" =~ ^[0-9]+$ ]]; then
     die "MIN_AGE_MINUTES must match ^[0-9]+$, got: ${MIN_AGE_MINUTES}" 2
-  fi
-  if [[ ! "${ZSTD_THREADS}" =~ ^[0-9]+$ ]]; then
-    die "ZSTD_THREADS must match ^[0-9]+$, got: ${ZSTD_THREADS}" 2
   fi
 
   if [[ ! -d "${SOURCE}" ]]; then
@@ -281,7 +277,7 @@ main() {
     # spans hundreds of frames for ~20x deduplication vs ~2x without, while level 10
     # keeps daily CPU time modest.
     if ! (cd -- "${SOURCE:?}" && tar -cf - --verbatim-files-from -T "${sorted_list:?}") \
-      | zstd -q "-T${ZSTD_THREADS:?}" -10 --long=27 -c > "${tmp_file:?}"; then
+      | zstd -q -10 --long=27 -c > "${tmp_file:?}"; then
       rm -f -- "${tmp_file:?}"
       die "packing failed for ${archive_name}: loose files kept" 1
     fi
