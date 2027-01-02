@@ -1060,7 +1060,6 @@
                   "HELPER_SOURCE=${helperStoragePath}/screenshots"
                   "HELPER_ARCHIVE=${helperStoragePath}/archive"
                   "MIN_AGE_MINUTES=120"
-                  "ZSTD_THREADS=4"
                 ];
                 ReadWritePaths = [ helperStoragePath ];
                 MemoryMax = "4G";
