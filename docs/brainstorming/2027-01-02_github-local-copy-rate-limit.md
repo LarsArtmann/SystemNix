@@ -58,9 +58,10 @@ Ranked by what each one is worth:
    stargazers read again. One cycle becomes the list pages plus one request per
    changed repository.
 5. **Stable page walks.** GitHub: "If you page through a list, use a stable sort
-   order", because a reordering list "stops updates to existing items from
-   reordering the list" no longer. Stargazers read oldest first grow at the end,
-   so the earlier pages keep their ETags.
+   order", because a reordering list no longer lets updates "reorder the list".
+   A list that grows at its end keeps the ETags of its earlier pages; the
+   stargazer endpoint promises no order (below), so the stars log must not
+   depend on one.
 6. **A cache that fits.** The kit's ETag cache holds 256 entries and evicts the
    oldest. A sweep that touches more resources than that, in the same order every
    time, never meets an entry it stored: past 256 pages every request is a `200`
@@ -68,8 +69,10 @@ Ranked by what each one is worth:
 
 ## Recommended shape (staged)
 
-**Stage 1, the token (owner, today).** The runbook's steps. It is the only change
-that makes the page green, and every later stage still needs it.
+**Stage 1, the token (owner, today).** The runbook's steps, with the token minted
+on the owner's own account (an admin of the repositories listed; see the access
+restriction below). It is the only change that makes the page green, and every
+later stage still needs it.
 
 **Stage 2, the stars log keeps its census and sweeps incrementally (the first
 slice of the local copy), in its own repository:**
@@ -83,9 +86,9 @@ slice of the local copy), in its own repository:**
   The page's write timeout against a sweep (a row of the upstream library) goes
   away with it.
 - Incremental reads: list the repositories (stable sort, one ETag per page); read
-  stargazers only where the star count moved, oldest first from the page the
-  stored count ends on; read all pages when the count fell, because GitHub reports
-  an unstar by no other means.
+  stargazers only where the star count moved, every page of that repository, so
+  the unchanged pages answer `304` wherever the new stars sit; read all pages
+  too when the count fell, because GitHub reports an unstar by no other means.
 - The ETag cache sized to the fleet (`MaxEntries`), its entries kept in the state
   file so a restart starts warm.
 - In SystemNix: a `StateDirectory` for the unit (it writes nothing today), the VM
@@ -112,10 +115,22 @@ mirror loses nothing by not starting there.
 
 ## Gaps and risks to settle first
 
-- **The order of the stargazer pages.** The incremental read needs a list ordered
-  by star time. GraphQL has it (`STARRED_AT`); the parameters of the REST
-  endpoint were not read at authoring (the docs page did not load twice), and the
-  kit is REST-shaped.
+- **The order of the stargazer pages is not promised.** The REST endpoint
+  documents `per_page` and `page` and no sort parameter. Stage 2 therefore reads
+  every page of a repository whose count moved and leans on per-page ETags;
+  stopping after the page where the known stars end needs GraphQL's `STARRED_AT`
+  ordering (an opt-in layer the kit does not carry) or a check that the pages
+  read run in one direction.
+- **GitHub is restricting who may list stargazers.** Its docs carry the note:
+  "In July 2026, to ensure responsible use of this data and to protect users from
+  misuse, we are introducing new access restrictions to the endpoints related to
+  starring. Access to the stargazers listing endpoints will be limited to admins
+  and collaborators." The token must therefore be the owner's own, and an
+  organization's repositories answer only where the owner is an admin or a
+  collaborator. What an anonymous call answers today was not read here: the live
+  sweep dies on the budget before it reaches a stargazer page. This is a second
+  reason for the local copy: a history that may not be readable later is kept as
+  it happens.
 - **Stale by design.** A local copy is as fresh as its loop. The stars log's
   "Sweep again" button asks the loop and the page states the age of the census.
 - **Unstars and renames.** A login that was renamed keeps its star under its new
