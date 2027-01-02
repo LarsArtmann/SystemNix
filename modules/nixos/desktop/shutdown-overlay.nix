@@ -29,9 +29,19 @@ _: {
       config = lib.mkIf cfg.enable {
         systemd.user.services.shutdown-overlay = {
           description = "Fullscreen shutdown countdown overlay on all monitors";
-          after = [ "graphical-session.target" ];
-          partOf = [ "graphical-session.target" ];
-          wantedBy = [ "graphical-session.target" ];
+          # Bind to niri.service after 2026-12-31 display-manager restart left graphical-session.target active
+          after = [
+            "graphical-session.target"
+            "niri.service"
+          ];
+          partOf = [
+            "graphical-session.target"
+            "niri.service"
+          ];
+          wantedBy = [
+            "graphical-session.target"
+            "niri.service"
+          ];
 
           environment = {
             SHUTDOWN_OVERLAY_THRESHOLD = toString cfg.thresholdSeconds;
