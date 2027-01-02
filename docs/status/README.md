@@ -1,3 +1,9 @@
+## Disk space, the execution day of 2027-01-01: the emergency reserve lives in `/var/tmp` and gave 9.96 GiB back on its real file, the WAL trim timer runs every 15 minutes, three checks are green; the reserve script and the evaluation printer of the deploy battery wait for a deploy; the root has about 10 GiB free and the writer of the day's other writes has no name
+
+Report: [./2027-01-02_03-38_disk-space-execution-day-reserve-in-var-tmp-proven-9.96-gib-back-wal-trim-live-reserve-script-and-eval-printer-in-tree-root-10-gib-free-writer-not-named-full-status-a-to-g-self-review.md](./2027-01-02_03-38_disk-space-execution-day-reserve-in-var-tmp-proven-9.96-gib-back-wal-trim-live-reserve-script-and-eval-printer-in-tree-root-10-gib-free-writer-not-named-full-status-a-to-g-self-review.md)
+
+Written at 2027-01-02_03-38 CET on `627a28e62` by the interactive disk-space session on the owner's prompt (a full status with sections a to g, then wait): what became live on 2027-01-01 (the reserve in `/var/tmp`, proven on its real file with 9.96 GiB back; the WAL trim timer), what waits for a deploy (the reserve script, the evaluation printer), the root at about 10 GiB free beside the reserve, the writer of the day's other writes not named, 36 next items with their harvest note, three questions.
+
 ## Re-verification of the done prompt for the five-task window of 2026-12-24 to 2026-12-30, sixteenth pass: a same-window dispatch, SKELETON of — the landings to be re-read at HEAD, band drift — self-review
 
 Report: [./2027-01-02_00-05_re-verification-sixteenth-pass-five-task-window-20261224-20261230-same-window-landings-re-read-at-head-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md](./2027-01-02_00-05_re-verification-sixteenth-pass-five-task-window-20261224-20261230-same-window-landings-re-read-at-head-band-drift-self-review_task-000001a2c98ba4554b7befc489b700000000.md)

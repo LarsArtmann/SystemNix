@@ -22,8 +22,9 @@ reports what this session did and noticed and researches nothing new.
    live since generation 1108 (02:43, the 02:19 deploy), read from the page
    over loopback at 19:12 (200, 21,484 bytes, every marker present, none of
    the old ones).
-2. **Charts version 2026-12 and the holding's Qonto balance mapped** in the
-   live books (`8342493570783497676` → `artmann-holding/de-frankfurt/BANK2-EUR`).
+2. **Charts version 2026-12 and the holding's Qonto balance mapped** in
+   the live books (`8342493570783497676` →
+   `artmann-holding/de-frankfurt/BANK2-EUR`).
 3. **The 19 synced balances outside the two entities are declared out of
    scope** in `~/books/journal.yaml` (19:05, the owner's ruling): 13 Wise and
    6 Qonto account ids, one reason per provider, no profile name. `doctor`
@@ -219,7 +220,7 @@ Order is my recommendation; "owner" marks a decision only the owner can make.
 24. Remove this session's scratch under `~/.cache/journal-review/` once the
     deploy and the first cycle are read (logs, ids, the crush-daily clone).
 25. The stale detached worktrees under `~/.cache` (about 130 listed, many of
-    dead sessions; seven prunable under `/tmp`): owner decides a sweep.
+    dead sessions; seven under `/tmp`): owner decides a sweep.
 26. Keep the declared balances' coverage in `doctor`: it warns the day a
     declared balance stops syncing; name who reads that warning.
 27. The three technologies' Qonto/Wise blind rows on the Status page carry
