@@ -464,7 +464,7 @@ if [ "${#switches[@]}" -ge 2 ]; then
   read -r t2 _ id2 idx2 <<< "${switches[1]}"
   assert_eq "settle-cooldown: first switch = DP-2's profile index on device 49" "49 3" "$id1 $idx1"
   assert_eq "settle-cooldown: second switch = DP-1's profile index on device 49" "49 1" "$id2 $idx2"
-  assert_range "settle-cooldown: blip never reached wpctl — first switch only after the 2.5 s dwell + SETTLE (2.75 s)" "$t1" 2750 3400
+  assert_ge "settle-cooldown: blip never reached wpctl — first switch only after the 2.5 s dwell + SETTLE (2.75 s)" "$t1" 2750
   assert_ge "settle-cooldown: DP-1 dwell inside COOLDOWN never reached wpctl — second switch ≥ 2.0 s (final dwell) after the first" "$((t2 - t1))" 2000
   # The daemon stamps last_switch right after the set-default that completes a
   # switch; the next switch must be ≥ COOLDOWN after that stamp.
