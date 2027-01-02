@@ -150,7 +150,7 @@ flowchart TD
   T20 --> T24
 ```
 
-## Step 3: the fine breakdown (135 steps, at most 12 minutes each)
+## Step 3: the fine breakdown (142 steps, at most 12 minutes each)
 
 Every step names the proof of its own end. A step marked copy runs on a copy of `journal.db` under `~/.cache/`, never on the owner's books; a step marked lease commits under the daemon-pause marker with the deadman armed first (the 03-42 status report's section d lists what each skipped check cost).
 
@@ -240,7 +240,7 @@ Every step names the proof of its own end. A step marked copy runs on a copy of 
 | T15.03 | The numbered section wired into the battery, FAIL with the standing-failure logic | 8 | in the script |
 | T15.04 | `scripts/test-post-deploy-bank-sync-mesh.sh`: a healthy journal, one failure, a silent journal | 12 | three legs |
 | T15.05 | The flake check wired in `flake/parts/checks/selftests.nix` | 6 | `nix build` of it green |
-| T15.06 | `scripts/test-post-deploy-journal-reads.sh`: the capture is guarded (every `journalctl` capture carries `|| true` or sits in an `if`) | 4 | green |
+| T15.06 | `scripts/test-post-deploy-journal-reads.sh`: the capture is guarded (every `journalctl` capture sits in an `if` or is followed by a true-returning fallback) | 4 | green |
 | T15.07 | A runbook line in `docs/services/bank-sync.md` | 6 | in the file |
 | T15.08 | `bash -n` and shellcheck in the sandbox shape (a copy of the script alone, cwd outside the repo) | 6 | clean |
 | T15.09 | Both checks built from the tree | 10 | rc 0 |
@@ -276,9 +276,11 @@ Every step names the proof of its own end. A step marked copy runs on a copy of 
 | --- | --- | --- | --- |
 | T21.01 | The owner's three answers | 5 | written |
 | T21.02 | The 813 MB backup trashed (and purged by its full original path) or kept with a reason | 3 | done as answered |
-| T21.03 | The offsite Borg set: bank-sync's store path declared (`services.offsite-borg`), the mount audit green, one dry run | 30 | a green audit and the dry run's list |
-| T21.04 | The statement PDFs consumed by the documents pipeline into Paperless (or declined with a reason) | 30 | the documents listed, or the reason in the row |
-| T21.05 | Row 1568 ticked or re-worded; commit under the lease | 10 | labeled |
+| T21.03 | The offsite Borg set: bank-sync's store path declared in `services.offsite-borg`, the mount audit green | 10 | the evaluation green |
+| T21.04 | One dry run of the job; its file list read for the store's files | 10 | the list names them |
+| T21.05 | The statement PDFs put where the documents pipeline reads them (or declined with a reason in the row) | 10 | listed |
+| T21.06 | The pipeline's run read; the documents found in Paperless (the API, a count) | 10 | the count |
+| T21.07 | Row 1568 ticked or re-worded; commit under the lease | 10 | labeled |
 | T22.01 | The owner's decision on the two QIF-only accounts | 5 | written |
 | T22.02 | The two missing downloads arrive (the owner's download) | 0 | the two files |
 | T22.03 | `import wise-statement` for what arrived; the store's counts read after | 20 | the counts |
