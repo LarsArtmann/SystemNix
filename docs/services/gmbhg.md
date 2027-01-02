@@ -46,7 +46,7 @@ SOPS_AGE_KEY="$AGEK" sops -d --extract '["gmbhg_jwt_secret"]' platforms/nixos/se
 
 ## Live on evo-x2
 
-**Not live yet (2027-01-01 02:05 CET).** In tree in the worktree of the session, every check green, the switch not made. This section is re-pinned from the running generation after the deploy (`readlink /run/current-system`, `systemctl status gmbhg`, the three checks in gatus), never before.
+**Live since 2027-01-02 03:46 CET**, through a deploy from the tree's revision `627a28e62` (generation `system-1111`, another session's). Read on the host that morning: `gmbhg` active (running) since 03:46:08, `/health` 200 with the version of the probed revision, the company list 200 and empty (a fresh register), the first journal without a warning; `gmbhg-backup` ran at once when its timer was started (exit 0, one copy on the pool) and runs next at its nightly time. Not read: the monitor's own rows for the three checks (its API and database answer a credential only); every path they request answered the demanded body from this box.
 
 Proven on the host before the module existed, in a filtered transient unit of the owner (`IPAddressAllow=localhost`, `IPAddressDeny=any`, `MemoryMax=1G`, port 18132, 2026-12-31): `/health` 200 after 10 s; the company list 200; the law catalog 200 with 43 laws; one full verification 200 in 79 ms (the engine created the company itself, `overall_compliance: NON_COMPLIANT`); the LAN address of the host on that port answered `000` in 0.17 ms (the filter holds, in a user unit too); peak 10.5 MB; no journal line naming the key.
 
