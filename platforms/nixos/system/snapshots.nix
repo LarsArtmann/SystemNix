@@ -789,7 +789,8 @@ in
     # (23:45, after the NVMe instances, before nix-gc at 00:00). Protects
     # against app-level corruption / accidental deletion on the pool:
     # immich media, paperless documents, monitor365
-    # buffer, discordsync attachments (pool-native since the 2026-09-22
+    # buffer, monitor365 helper screenshot originals,
+    # discordsync attachments (pool-native since the 2026-09-22
     # BLOB re-scope of the Own-tools NVMe→pool leg — the discordsync DB
     # stays on NVMe for the Phase-2 hot-db wave). browser-history has NO
     # pool leg: the 2026-09-21 Phase-2 verdicts put its DB on the Samsung
@@ -813,6 +814,12 @@ in
           subvolume."services/discordsync" = { };
           subvolume."services/bank-sync" = { };
           subvolume."services/activitywatch" = { };
+          # monitor365 helper screenshots (subvol created 2027-01-02 by
+          # monitor365-helper-storage-dir): the day's loose originals
+          # (deleted by monitor365-helper-tier each morning, pinned here
+          # until this snapshot's retention expires — about 2 GB/day) and
+          # one zstd archive per day.
+          subvolume."services/monitor365-helper" = { };
           # go-taskqueue journal (services.tq-agent-pool) — task history +
           # watermarks are worth nightly pool snapshots.
           subvolume."services/tq" = { };
