@@ -12,6 +12,7 @@
 #        ./scripts/post-deploy-check.sh --section-30-only   (Hydra: server, queue runner, evaluator, gauges, dump)
 #        ./scripts/post-deploy-check.sh --section-31-only   (every timer the running generation wants is running)
 #        ./scripts/post-deploy-check.sh --section-32-only   (Home Assistant: the dashboards in YAML mode, the Airspace card)
+#        ./scripts/post-deploy-check.sh --section-33-only   (bank-sync NATS JetStream mesh seam publish verdict)
 set -euo pipefail
 
 DOMAIN="${SYSTEMNIX_DOMAIN:-home.lan}"
@@ -657,8 +658,20 @@ case "${1:-}" in
   if [ "$FAIL" -gt 0 ]; then exit 1; fi
   exit 0
   ;;
+--section-33-only)
+  # The probe library is sourced here as well as in the sources block
+  # below: that block sits under the first live probe.
+  # shellcheck source=scripts/lib/bank-sync-mesh-seam.sh disable=SC1091
+  source "$(dirname "${BASH_SOURCE[0]}")/lib/bank-sync-mesh-seam.sh"
+  echo "=== §33 bank-sync mesh seam (section-only run) ==="
+  bank_sync_mesh_seam_section
+  echo ""
+  echo -e "${GREEN}PASS: $PASS${NC}  ${RED}FAIL: $FAIL${NC}  ${YELLOW}SKIP: $SKIP${NC}  WARN: $WARN${NC}"
+  if [ "$FAIL" -gt 0 ]; then exit 1; fi
+  exit 0
+  ;;
 --section-*-only)
-  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only, --section-31-only, --section-32-only)" >&2
+  echo "no section-only runner for '$1' (supported: --section-26-only, --section-29-only, --section-30-only, --section-31-only, --section-32-only, --section-33-only)" >&2
   exit 2
   ;;
 esac
@@ -901,6 +914,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/wanted-timers-probe.sh"
 # the post-deploy-home-assistant-dashboards-selftest flake check).
 # shellcheck source=scripts/lib/home-assistant-dashboards-probe.sh disable=SC1091
 source "$(dirname "${BASH_SOURCE[0]}")/lib/home-assistant-dashboards-probe.sh"
+
+# bank-sync NATS JetStream publish seam (§33; refused publishes stay
+# invisible to /metrics and sync_errors_total; fixture-tested by
+# scripts/test-post-deploy-bank-sync-mesh.sh + the
+# post-deploy-bank-sync-mesh-selftest flake check).
+# shellcheck source=scripts/lib/bank-sync-mesh-seam.sh disable=SC1091
+source "$(dirname "${BASH_SOURCE[0]}")/lib/bank-sync-mesh-seam.sh"
 
 # --- Infrastructure ---
 check_local "Caddy metrics" "2019" "/metrics" "200" "" 2>/dev/null || true
@@ -4070,6 +4090,14 @@ wanted_timers_section
 echo ""
 echo "=== §32 Home Assistant dashboards ==="
 home_assistant_dashboards_section
+
+# --- §33 bank-sync mesh seam (services.bank-sync) ---
+# bank-sync publishes each balance's transactions to NATS JetStream at the end
+# of every sync cycle. Refused publishes do not move /metrics; they appear
+# only in bank-sync's journal (lib/bank-sync-mesh-seam.sh).
+echo ""
+echo "=== §33 bank-sync mesh seam ==="
+bank_sync_mesh_seam_section
 
 # --- Summary ---
 echo ""

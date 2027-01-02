@@ -261,7 +261,7 @@ main() {
       group_bytes=$((group_bytes + fsize))
     done < "${day_rows:?}" > "${list_file:?}"
 
-    archive_name="$(choose_archive_name "${day}")" || die "failed selecting archive name for ${day}" 1
+    archive_name="$(choose_archive_name "${day}")"
 
     if [[ "${DRY_RUN}" -eq 1 ]]; then
       log "would pack ${group_files} files (${group_bytes} bytes) -> ${archive_name}"
