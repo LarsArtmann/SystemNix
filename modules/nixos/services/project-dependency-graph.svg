@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#1e1e2e"/>
+  <g stroke="#9399b2" stroke-width="3" stroke-linecap="round">
+    <line x1="22" y1="27" x2="19" y2="37"/>
+    <line x1="34" y1="19" x2="39" y2="34"/>
+    <line x1="28" y1="46" x2="37" y2="45"/>
+  </g>
+  <g stroke="#1e1e2e" stroke-width="2" stroke-linejoin="round">
+    <rect x="10" y="11" width="24" height="16" rx="3.5" fill="#2563eb"/>
+    <polygon points="45,32 52.8,36.5 52.8,45.5 45,50 37.2,45.5 37.2,36.5" fill="#16a34a"/>
+    <polygon points="19,37.5 27.5,46 19,54.5 10.5,46" fill="#d97706"/>
+  </g>
+  <g fill="none" stroke-width="1.5" stroke-linejoin="round">
+    <rect x="10" y="11" width="24" height="16" rx="3.5" stroke="#93c5fd"/>
+    <polygon points="45,32 52.8,36.5 52.8,45.5 45,50 37.2,45.5 37.2,36.5" stroke="#86efac"/>
+    <polygon points="19,37.5 27.5,46 19,54.5 10.5,46" stroke="#fcd34d"/>
+  </g>
+</svg>

@@ -1376,10 +1376,31 @@
                 # upstream (docs/todo/upstream.md), so the cadence is the
                 # in-tree lever: 30 min fast / 60 min slow cuts the loop's
                 # reads ~6x/4x. ServerConfig validates >=30s fast, >=60s slow.
-                Environment = [
+                # 2027-01-02 second wave: POOL_SIZE 5 is exhausted whenever a
+                # fast/slow/cleanup scan runs — stale_sweep, uploads and
+                # /health (db.ping + verify_event_store, two pool acquires)
+                # got "pool acquire failed: timed out waiting for connection"
+                # for minutes. /health then answers 503 Degraded, both
+                # watchdog probes fail and the server is restarted; each
+                # restart re-runs every loop's first tick immediately (14.07 GB
+                # read in the first 5 min, measured). Live sequence: fast tick
+                # 14:35 -> pool errors 14:57 -> restart 15:01; cleanup+fast
+                # tick 16:02 -> 503 -> restart 16:06. Measured after restart
+                # 16:40:52 with POOL_SIZE=12: the startup scan read 16.62 GB
+                # in ~9 min and took all 12 connections (pool_idle 0);
+                # /health answered 503 after 20.02 s for ~6 min, so pool size
+                # alone does not free /health — the watchdog's consecutive-run
+                # rule (state=failed twice in 15 min) is what keeps a scan
+                # from being restarted. mkAfter is load-bearing: otherwise
+                # this module's Environment list renders BEFORE the upstream
+                # module's list (deployed unit: MEMORY_LIMIT=2GB at line 19,
+                # POOL_SIZE=5 at line 22) and systemd takes the last value
+                # (nix eval 16:52: POOL_SIZE=5 at index 2, =12 last at 29).
+                Environment = lib.mkAfter [
                   "MONITOR365_SERVER__MEMORY_LIMIT=2GB"
                   "MONITOR365_SERVER__ANALYTICS_FAST_INTERVAL_SECS=1800"
                   "MONITOR365_SERVER__ANALYTICS_SLOW_INTERVAL_SECS=3600"
+                  "MONITOR365_SERVER__POOL_SIZE=12"
                 ];
                 MemoryMax = lib.mkForce "4G";
                 MemoryHigh = lib.mkForce "3G";
@@ -1464,6 +1485,28 @@
             script = ''
               SERVER_HEALTH="http://localhost:${toString ports.monitor365-server}/health"
 
+              # State of the previous run, read from this unit's own journal:
+              # a failure restarts nothing until a second run (5 min later)
+              # also fails. Scans hold every DuckDB pool connection for
+              # minutes (live 2027-01-02: 12/12, pool_idle=0 during a fast
+              # tick) and /health's two 10 s pool acquires then answer 503;
+              # restarting mid-scan re-arms every loop's first tick (14-15 GB
+              # re-read) and cannot shorten the scan. A real deadlock persists
+              # across runs.
+              PREV_STATE=$(journalctl -u monitor365-server-watchdog.service --since "15 min ago" --no-pager -o cat --grep "state=" 2>/dev/null | tail -n 1 || true)
+              note_failure() {
+                case "$PREV_STATE" in
+                  *"state=failed"*)
+                    echo "monitor365-server-watchdog: state=restarted $1 — second consecutive failed run, restarting server"
+                    systemctl restart monitor365-server.service || true
+                    ;;
+                  *)
+                    echo "monitor365-server-watchdog: state=failed $1 — first failed run in 15 min, not restarting (a scan may hold the pool)"
+                    ;;
+                esac
+                exit 0
+              }
+
               # 1. Is the server process active?
               if ! systemctl is-active --quiet monitor365-server.service; then
                 echo "monitor365-server-watchdog: server is NOT active — resetting start-limit and starting"
@@ -1508,12 +1551,11 @@
                 sleep 20
                 HTTP_CODE=$(curl -sf -m 30 -o /dev/null -w "%{http_code}" "$SERVER_HEALTH" 2>/dev/null || echo "000")
                 if [ "$HTTP_CODE" != "200" ]; then
-                  echo "monitor365-server-watchdog: health check failed twice (HTTP $HTTP_CODE) — restarting server"
-                  systemctl restart monitor365-server.service || true
-                  exit 0
+                  note_failure "health check failed twice (HTTP $HTTP_CODE)"
                 fi
                 echo "monitor365-server-watchdog: first /health probe failed, confirmation probe returned 200 — not restarting"
               fi
+              PREV_STATE="state=ok"
 
               # 3. DuckDB pool exhaustion detection via journal.
               # The /health endpoint might not require a DB connection, so it
@@ -1530,11 +1572,10 @@
               # every journal entry through a pipe.
               POOL_ERRORS=$(journalctl --grep "pool acquire failed" -u monitor365-server.service --since "5 min ago" -n 21 --no-pager --output cat 2>/dev/null | wc -l)
               if [ "''${POOL_ERRORS:-0}" -ge 21 ]; then
-                echo "monitor365-server-watchdog: >=21 pool acquire failures in last 5 min — DuckDB deadlock, restarting server"
-                systemctl restart monitor365-server.service || true
-                exit 0
+                note_failure ">=21 pool acquire failures in last 5 min"
               fi
 
+              echo "monitor365-server-watchdog: state=ok"
               echo "monitor365-server-watchdog: server healthy (HTTP 200, ''${POOL_ERRORS:-0} pool errors in 5 min)"
             '';
           };
