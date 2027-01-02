@@ -90,6 +90,7 @@ s/^        //
 s/''\${/${/g
 SED
     sed -n "$((start + 1)),$((end - 1))p" "$MODULE" | sed -f "$WORK/unescape.sed" > "$WORK/daemon.raw"
+    # shellcheck disable=SC2016  # the Nix interpolation is compared literally
     assert_eq "extract: first body line is the Nix shebang" '#!${pkgs.python3.interpreter}' "$(head -n1 "$WORK/daemon.raw")"
     sed '1d' "$WORK/daemon.raw" > "$DAEMON"
     if python3 -m py_compile "$DAEMON" 2> "$WORK/pycompile.err"; then
