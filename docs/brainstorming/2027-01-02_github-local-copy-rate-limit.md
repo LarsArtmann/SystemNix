@@ -166,3 +166,6 @@ fixture per source and a test that a second sweep reads only what moved; then th
 SystemNix module and its checks; a status report closes each. The two-way issue
 sync keeps its own row in [the services library](../todo/services.md) and its
 open questions in [the raw idea of 2026-10-16](2026-10-16_two-way-github-forgejo-issue-sync.md).
+
+The Pareto plan of this note, with its 27 tasks, 140 steps, guards and errata:
+[the SUPERB plan of 2027-01-02](../planning/2027-01-02_12-02_SUPERB-github-local-copy-the-stars-log-keeps-its-census-sweeps-off-the-request-path-one-github-budget-for-the-host-pareto-plan.md).
