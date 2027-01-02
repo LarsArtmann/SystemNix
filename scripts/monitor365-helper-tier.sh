@@ -308,6 +308,12 @@ main() {
       die "failed moving ${tmp_file} to ${final_file}: loose files kept" 1
     fi
 
+    # Make the archive durable before any original is unlinked: the originals
+    # are the only other copy, and a power loss must not take the archive's
+    # data while it was still only in the page cache.
+    sync -f -- "${final_file:?}" "${ARCHIVE:?}" \
+      || die "failed flushing ${final_file} to disk: loose files kept" 1
+
     # Re-check every line against the strict basename pattern right before unlink
     # so no glob, path separator, or unrelated file can ever be deleted.
     while IFS= read -r _name; do
