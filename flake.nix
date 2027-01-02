@@ -217,6 +217,15 @@
       url = "github:LarsArtmann/nix-ssh-config";
     };
 
+    # The fleet's minimum base package set (github:LarsArtmann/nix-base):
+    # the packages SystemNix's common base and small hosts share with
+    # pbx-artmann and KanyuNix. The module wiring lives in the host/platform
+    # files; nix-base.gui.helium = false here because SystemNix wraps helium
+    # itself (Widevine, flags, extension).
+    nix-base = {
+      url = "github:LarsArtmann/nix-base";
+    };
+
     # Crush AI Agent Configuration — global AI assistant settings
     # This ensures AGENTS.md and all references are synced across machines
     crush-config = {
@@ -1873,6 +1882,12 @@
     nix-ssh-config.inputs.home-manager.follows = "home-manager";
     nix-ssh-config.inputs.nixpkgs.follows = "nixpkgs";
     nix-ssh-config.inputs.treefmt-nix.follows = "treefmt-nix";
+    nix-base.inputs.flake-parts.follows = "flake-parts";
+    nix-base.inputs.home-manager.follows = "home-manager";
+    nix-base.inputs.nixpkgs.follows = "nixpkgs";
+    nix-base.inputs.treefmt-nix.follows = "treefmt-nix";
+    nix-base.inputs.helium.follows = "helium";
+    nix-base.inputs.nix-darwin.follows = "nix-darwin";
     nixos-hardware.inputs.nixpkgs.follows = "nixpkgs";
     nixos-modules.inputs.nixpkgs.follows = "nixpkgs";
     nixos-modules.inputs.treefmt-nix.follows = "treefmt-nix";

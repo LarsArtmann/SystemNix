@@ -7192,6 +7192,41 @@
         "type": "github"
       }
     },
+    "nix-base": {
+      "inputs": {
+        "flake-parts": [
+          "flake-parts"
+        ],
+        "helium": [
+          "helium"
+        ],
+        "home-manager": [
+          "home-manager"
+        ],
+        "nix-darwin": [
+          "nix-darwin"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "treefmt-nix": [
+          "treefmt-nix"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798893324,
+        "narHash": "sha256-AuXNRHpW/JAXQ/Uo0cB8cU7tg+bmL9iiVZgb4AfWLVM=",
+        "owner": "LarsArtmann",
+        "repo": "nix-base",
+        "rev": "06bc61c3a76e8585dcae302bd7273a286ba2ea5b",
+        "type": "github"
+      },
+      "original": {
+        "owner": "LarsArtmann",
+        "repo": "nix-base",
+        "type": "github"
+      }
+    },
     "nix-darwin": {
       "inputs": {
         "nixpkgs": [
@@ -8742,6 +8777,7 @@
         "niri": "niri",
         "niri-session-manager": "niri-session-manager",
         "nix-amd-npu": "nix-amd-npu",
+        "nix-base": "nix-base",
         "nix-darwin": "nix-darwin",
         "nix-email": "nix-email",
         "nix-homebrew": "nix-homebrew",
