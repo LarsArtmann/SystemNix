@@ -1366,7 +1366,21 @@
                 # cgroup keeps headroom above the 1.86 GiB memory_limit for
                 # process overhead + page cache; MemoryHigh 3G is 75% of
                 # MemoryMax 4G (memory-watermark-audit requires >= 50%).
-                Environment = [ "MONITOR365_SERVER__MEMORY_LIMIT=2GB" ];
+                #
+                # 2027-01-02: analytics cadence (upstream defaults 300s fast /
+                # 900s slow). The 5-min fast loop's app_usage_refresh and its
+                # siblings seq-scan the 15 GB payload column: measured live,
+                # monitor365-server read 242 GB from the root disk in ~4 h
+                # (bursts 20-220 MB/s) while the Lexar NQ790 sat at 100 % util
+                # with 141 ms average write latency. The scan shapes are
+                # upstream (docs/todo/upstream.md), so the cadence is the
+                # in-tree lever: 30 min fast / 60 min slow cuts the loop's
+                # reads ~6x/4x. ServerConfig validates >=30s fast, >=60s slow.
+                Environment = [
+                  "MONITOR365_SERVER__MEMORY_LIMIT=2GB"
+                  "MONITOR365_SERVER__ANALYTICS_FAST_INTERVAL_SECS=1800"
+                  "MONITOR365_SERVER__ANALYTICS_SLOW_INTERVAL_SECS=3600"
+                ];
                 MemoryMax = lib.mkForce "4G";
                 MemoryHigh = lib.mkForce "3G";
               }
@@ -1481,9 +1495,24 @@
                   echo "monitor365-server-watchdog: /health not answering yet (HTTP $HTTP_CODE), server started ''${START_AGE}s ago, inside the ''${STARTUP_GRACE_SECS}s startup grace, not restarting"
                   exit 0
                 fi
-                echo "monitor365-server-watchdog: health check failed (HTTP $HTTP_CODE) — restarting server"
-                systemctl restart monitor365-server.service || true
-                exit 0
+                # One failed 10 s probe is not a wedge: /health pings DuckDB
+                # twice, and the fast/slow analytics loops hold pool
+                # connections for minutes on a slow disk. Live 2027-01-02:
+                # nine watchdog runs restarted a healthy-but-scanning server
+                # (restarts at 12:08/12:18/12:28 and 14:04; each restart
+                # re-armed the immediate first-tick scans and the next probe
+                # failed again — a restart loop, ~14 GB re-read per cycle).
+                # A restart cannot shorten a scan, so confirm with a second
+                # probe before acting (the owner-decision question in
+                # docs/todo/services.md, evidence 2027-01-02).
+                sleep 20
+                HTTP_CODE=$(curl -sf -m 30 -o /dev/null -w "%{http_code}" "$SERVER_HEALTH" 2>/dev/null || echo "000")
+                if [ "$HTTP_CODE" != "200" ]; then
+                  echo "monitor365-server-watchdog: health check failed twice (HTTP $HTTP_CODE) — restarting server"
+                  systemctl restart monitor365-server.service || true
+                  exit 0
+                fi
+                echo "monitor365-server-watchdog: first /health probe failed, confirmation probe returned 200 — not restarting"
               fi
 
               # 3. DuckDB pool exhaustion detection via journal.
