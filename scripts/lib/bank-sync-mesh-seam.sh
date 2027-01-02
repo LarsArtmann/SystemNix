@@ -81,7 +81,6 @@ bank_sync_mesh_seam_verdict() {
       }
     }
     END {
-      summary = total_fail " " cycles " " pub_total " " fail_cycles " " skipped_cycles " " last_skipped
       bal = ""
       for (i = 1; i <= nb; i++) {
         id = b_order[i]
@@ -98,10 +97,12 @@ bank_sync_mesh_seam_verdict() {
         if (bal != "") bal = bal "; "
         bal = bal entry
       }
-      printf "%s\t%s\n", summary, bal
+      if (bal == "") bal = "-"
+      printf "%d %d %d %d %d %d\t%s\n", total_fail, cycles, pub_total, fail_cycles, skipped_cycles, last_skipped, bal
     }
   ')"
-  IFS=$'\t' read -r total_fail cycles pub_total fail_cycles skipped_cycles last_skipped bal_failures <<<"$parsed"
+  IFS=$'\t' read -r summary bal_failures <<<"$parsed"
+  read -r total_fail cycles pub_total fail_cycles skipped_cycles last_skipped <<<"$summary"
 
   if [ "${total_fail:-0}" -gt 0 ]; then
     printf 'FAIL bank-sync mesh seam - %s publish failure(s) across %s cycle(s) since switch (%s)\n' \

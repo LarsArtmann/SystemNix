@@ -281,7 +281,7 @@ main() {
     # spans hundreds of frames for ~20x deduplication vs ~2x without, while level 10
     # keeps daily CPU time modest.
     if ! (cd -- "${SOURCE:?}" && tar -cf - --verbatim-files-from -T "${sorted_list:?}") \
-      | zstd -q -T "${ZSTD_THREADS:?}" -10 --long=27 -c > "${tmp_file:?}"; then
+      | zstd -q "-T${ZSTD_THREADS:?}" -10 --long=27 -c > "${tmp_file:?}"; then
       rm -f -- "${tmp_file:?}"
       die "packing failed for ${archive_name}: loose files kept" 1
     fi
