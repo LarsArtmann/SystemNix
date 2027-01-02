@@ -321,9 +321,9 @@ done
 # ── Daemon runner ────────────────────────────────────────────────────────
 OUTPUTS_JSON='{"DP-1":{"profileName":"output:hdmi-stereo-extra1","sinkName":"alsa_output.{card}.hdmi-stereo-extra1"},"DP-2":{"profileName":"output:hdmi-stereo-extra2","sinkName":"alsa_output.{card}.hdmi-stereo-extra2"}}'
 SETTLE_SEC=0.3
-# Longer than the 2.0 s production default's little brother (0.6) on purpose:
-# the cooldown leg must fit a ≥ SETTLE dwell that ends before the cooldown
-# does, with margin for slow process spawns on either side (see leg c).
+# Longer than the task's illustrative 0.6 on purpose: the cooldown leg must fit
+# a ≥ SETTLE dwell that ends before the cooldown does, with margin for slow
+# process spawns on either side of the window (see leg c).
 COOLDOWN_SEC=1.0
 COOLDOWN_MS=1000
 
@@ -423,30 +423,38 @@ assert_line "late-socket: listens through the late niri.good.sock" "$LEG_DIR/nir
 leg_failures "$LEG_FAILS"
 
 # ── c. settle / cooldown ─────────────────────────────────────────────────
-# Audio starts on DP-1 (profile extra1, focus DP-1). Focus timeline in
-# seconds after the event stream opens; SETTLE 0.3 s, COOLDOWN 0.6 s:
-#   0.50 → DP-2, 0.65 → DP-1   0.15 s blip < SETTLE: settle timer fires with
-#                              focus back on DP-1 → "Not switching", no wpctl
-#   1.50 → DP-2                dwell ≥ SETTLE → switch: set-profile 49 3 no
-#                              earlier than 1.5 + 0.3 (switch itself ≥ 0.3 s)
-#   2.20 → DP-1, 2.60 → DP-2   DP-1 dwell ≥ SETTLE but inside COOLDOWN (which
-#                              ends ≥ 2.7): the timer re-arms, and at cooldown
-#                              end focus is re-confirmed as DP-2 → "Not
-#                              switching"; no set-profile 49 1 before 3.5 s
-#   3.50 → DP-1                dwell ≥ SETTLE, past COOLDOWN → switch back:
-#                              set-profile 49 1, ≥ COOLDOWN after the first
+# Audio starts on DP-1 (profile extra1, focus DP-1). Focus timeline; SETTLE
+# 0.3 s, COOLDOWN 1.0 s; "profile+X" = X s after the daemon's own first
+# set-profile (T1 below), so the leg does not depend on host speed:
+#   1.50 → DP-2, 1.65 → DP-1   0.15 s blip < SETTLE, after the startup
+#                              cooldown: the settle timer fires with focus
+#                              back on DP-1 → "Not switching", no wpctl
+#   2.50 → DP-2                dwell ≥ SETTLE → switch: set-profile 49 3 (T1)
+#                              no earlier than 2.5 + SETTLE
+#   profile+0.3 → DP-1         the daemon finishes the DP-2 switch (≥ 0.3 s)
+#                              and reads this with focus still on DP-1: a
+#                              dwell ≥ SETTLE, but inside COOLDOWN (which
+#                              ends ≥ 0.3 + COOLDOWN after T1)
+#   profile+1.2 → DP-2         back before the cooldown ends: without the
+#                              cooldown the settle timer would have switched
+#                              (≥ T1+0.73); with it the timer re-arms and
+#                              focus is re-confirmed as DP-2 → "Not
+#                              switching", no set-profile 49 1 until 2.0
+#   profile+2.0 → DP-1         past the cooldown: switch back, set-profile
+#                              49 1 (T2) ≥ COOLDOWN after the first switch
+#                              completed (its set-default = last_switch)
 # The stream stays open 1.5 s after the last change so the final switch and
 # its set-default complete before the stub exits (which ends the daemon).
 LEG_FAILS="$FAIL_CNT"
 PROFILE=output:hdmi-stereo-extra1 new_leg settle-cooldown
 add_socket niri.good.sock
-run_daemon '[[0.5,"DP-2"],[0.65,"DP-1"],[1.5,"DP-2"],[2.2,"DP-1"],[2.6,"DP-2"],[3.5,"DP-1"]]' 1.5
+run_daemon '[[1.5,"DP-2"],[1.65,"DP-1"],[2.5,"DP-2"],["profile+0.3","DP-1"],["profile+1.2","DP-2"],["profile+2.0","DP-1"]]' 1.5
 wait_daemon "settle-cooldown"
 assert_has "settle-cooldown: startup kept DP-1's already-active profile" "$LEG_DIR/stdout" "[smart-audio] Profile already output:hdmi-stereo-extra1; keeping the sink"
 assert_has "settle-cooldown: blip (< SETTLE) — focus re-confirmed, not switched" "$LEG_DIR/stdout" "[smart-audio] Not switching to DP-2: focus is now DP-1"
 assert_has "settle-cooldown: dwell (≥ SETTLE) — switched to DP-2" "$LEG_DIR/stdout" "[smart-audio] Switching to DP-2 (device=49 profile=output:hdmi-stereo-extra2)"
 assert_has "settle-cooldown: dwell — routed to the DP-2 sink" "$LEG_DIR/stdout" "[smart-audio] Audio routed to DP-2 (node 97)"
-assert_has "settle-cooldown: re-focus inside COOLDOWN — DP-1 dropped, focus re-confirmed as DP-2" "$LEG_DIR/stdout" "[smart-audio] Not switching to DP-1: focus is now DP-2"
+assert_has "settle-cooldown: DP-1 dwell inside COOLDOWN — dropped, focus re-confirmed as DP-2" "$LEG_DIR/stdout" "[smart-audio] Not switching to DP-1: focus is now DP-2"
 assert_has "settle-cooldown: dwell after COOLDOWN — switched back to DP-1" "$LEG_DIR/stdout" "[smart-audio] Switching to DP-1 (device=49 profile=output:hdmi-stereo-extra1)"
 assert_has "settle-cooldown: routed back to the DP-1 sink" "$LEG_DIR/stdout" "[smart-audio] Audio routed to DP-1 (node 97)"
 mapfile -t switches < <(grep -F ' set-profile ' "$LEG_DIR/wpctl.log")
@@ -456,9 +464,19 @@ if [ "${#switches[@]}" -ge 2 ]; then
   read -r t2 _ id2 idx2 <<< "${switches[1]}"
   assert_eq "settle-cooldown: first switch = DP-2's profile index on device 49" "49 3" "$id1 $idx1"
   assert_eq "settle-cooldown: second switch = DP-1's profile index on device 49" "49 1" "$id2 $idx2"
-  assert_range "settle-cooldown: first switch ≥ 1.5 s dwell + SETTLE (blip never reached wpctl)" "$t1" 1750 3500
-  assert_range "settle-cooldown: second switch only from the final 3.5 s dwell (cooldown re-focus never reached wpctl)" "$t2" 3500 100000
-  assert_range "settle-cooldown: second switch ≥ COOLDOWN after the first" "$((t2 - t1))" 600 100000
+  assert_range "settle-cooldown: blip never reached wpctl — first switch only after the 2.5 s dwell + SETTLE (2.75 s)" "$t1" 2750 3400
+  assert_ge "settle-cooldown: DP-1 dwell inside COOLDOWN never reached wpctl — second switch ≥ 2.0 s (final dwell) after the first" "$((t2 - t1))" 2000
+  # The daemon stamps last_switch right after the set-default that completes a
+  # switch; the next switch must be ≥ COOLDOWN after that stamp.
+  sd1=""
+  while read -r ts cmd _; do
+    [ "$cmd" = "set-default" ] && [ "$ts" -gt "$t1" ] && { sd1="$ts"; break; }
+  done < "$LEG_DIR/wpctl.log"
+  if [ -n "$sd1" ]; then
+    assert_ge "settle-cooldown: second switch ≥ COOLDOWN ($COOLDOWN_MS ms) after the first switch completed" "$((t2 - sd1))" "$COOLDOWN_MS"
+  else
+    bad "settle-cooldown: no set-default after the first switch ($id1 $idx1 at ${t1} ms)"
+  fi
 fi
 assert_eq "settle-cooldown: final profile state is DP-1's" "output:hdmi-stereo-extra1" "$(cat "$LEG_DIR/profile")"
 assert_eq "settle-cooldown: default sink re-pointed 3× (startup + both switches)" 3 "$(count ' set-default 97' "$LEG_DIR/wpctl.log")"
