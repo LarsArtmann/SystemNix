@@ -2761,6 +2761,29 @@ for entry in "${AUTH_VHOSTS[@]}"; do
     esac
     SKIP=$((SKIP + 1))
     ;;
+  3*)
+    # The backend answered through the gateway with a redirect of its own
+    # (legal-graph: 307 from / to /legal-graph). The verdict compares it
+    # with the backend's own port: scripts/lib/auth-gateway-verdict.sh
+    # (fixture-tested by scripts/test-auth-gateway-verdict.sh).
+    direct=""
+    if [ "$port" != "-" ] && [ -n "$port" ]; then
+      direct=$(curl -s -o /dev/null -w "%{http_code} %{redirect_url}" --max-time "$VHOST_PROBE_TIMEOUT" "http://127.0.0.1:$port/" 2>/dev/null) || direct=""
+    fi
+    direct_status="${direct%% *}"
+    direct_path=""
+    case "$direct" in
+    *" "*) direct_path="${direct#*://*/}" && direct_path="/$direct_path" ;;
+    esac
+    IFS="$(printf '\t')" read -r auth_verdict auth_message <<<"$(auth_gateway_3xx_line "$vhost" "$status" "$port" "$direct_status" "$direct_path")"
+    if [ "$auth_verdict" = "PASS" ]; then
+      echo -e "${GREEN}PASS${NC} $auth_message"
+      PASS=$((PASS + 1))
+    else
+      echo -e "${YELLOW}WARN${NC} $auth_message"
+      SKIP=$((SKIP + 1))
+    fi
+    ;;
   4*)
     # The backend answered through the gateway with a refusal of its own
     # (401: its own login, 404: no root route). The verdict compares it

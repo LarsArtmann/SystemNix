@@ -31,6 +31,9 @@ source "$LIB"
 line_of() {
   auth_gateway_4xx_line "$@"
 }
+line3_of() {
+  auth_gateway_3xx_line "$@"
+}
 
 # 1. pimsync: 401 through the gateway, 401 on its own port.
 line="$(line_of "pimsync.home.lan" 401 8111 401)"
@@ -99,4 +102,48 @@ out="$(bash "$scratch/split.sh" 2>&1)"
 [ "$out" = "split-ok" ] || abort "the battery's split failed (got: $out)"
 ok "the battery's two-field read under set -Eeuo pipefail"
 
-echo "auth-gateway-verdict selftest: ${#PASS[@]} of 7 checks passed"
+# 8. legal-graph: 307 through the gateway, its own 307 to /legal-graph.
+line="$(auth_gateway_3xx_line "legal-graph.home.lan" 307 8134 307 "/legal-graph")"
+case "$line" in
+"PASS$(printf '\t')legal-graph.home.lan → 307 (auth gateway healthy"*) ;;
+*) abort "the legal-graph 307 must PASS (got: $line)" ;;
+esac
+ok "a 307 the backend gives too: PASS"
+
+# 9. 302 through the gateway, the backend's own 302.
+line="$(auth_gateway_3xx_line "redirector.home.lan" 302 8200 302 "/login")"
+case "$line" in
+"PASS$(printf '\t')redirector.home.lan → 302 (auth gateway healthy"*) ;;
+*) abort "a matching 302 must PASS (got: $line)" ;;
+esac
+ok "a 302 the backend gives too: PASS"
+
+# 10. a 307 the backend does not give: it answers 200 on the port.
+line="$(auth_gateway_3xx_line "legal-graph.home.lan" 307 8134 200 "")"
+case "$line" in
+"WARN$(printf '\t')legal-graph.home.lan → 307 through the gateway but 200 on the backend's own port :8134"*) ;;
+*) abort "a differing 3xx must WARN (got: $line)" ;;
+esac
+ok "a 3xx differing between the gateway and the port: WARN"
+
+# 11. a silent backend: no answer is not the same status.
+line="$(auth_gateway_3xx_line "legal-graph.home.lan" 307 8134 "" "")"
+case "$line" in
+"WARN$(printf '\t')legal-graph.home.lan → 307 through the gateway but no answer on the backend's own port :8134"*) ;;
+*) abort "a silent backend must WARN (got: $line)" ;;
+esac
+ok "a 3xx with a backend that does not answer its own port: WARN"
+
+# 12. exactly two fields, the first PASS or WARN: the battery splits them.
+for shape3 in "a.home.lan 307 8134 307 /legal-graph" "b.home.lan 302 8200 200 /login"; do
+  # shellcheck disable=SC2086
+  mapfile -t fields3 < <(auth_gateway_3xx_line $shape3 | tr '\t' '\n')
+  [ "${#fields3[@]}" -eq 2 ] || abort "expected two fields for [$shape3], got ${#fields3[@]}"
+  case "${fields3[0]}" in
+  PASS | WARN) ;;
+  *) abort "the first field must be PASS or WARN for [$shape3] (got: ${fields3[0]})" ;;
+  esac
+done
+ok "every 3xx line is a verdict and a message, two fields"
+
+echo "auth-gateway-verdict selftest: ${#PASS[@]} of 12 checks passed"
