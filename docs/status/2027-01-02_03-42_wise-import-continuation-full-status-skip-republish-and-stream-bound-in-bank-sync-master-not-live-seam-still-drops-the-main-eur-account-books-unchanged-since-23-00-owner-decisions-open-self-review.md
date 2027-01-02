@@ -1,7 +1,7 @@
-# Wise statement import, the continuation after 21:00: two repairs in bank-sync master (a balance is published only when it changed; the stream is bounded to 1 GiB), nothing live, the seam still drops the books' main EUR account, the books unchanged since 23:00, the decisions still open — full status a to g and a self-review
+# Wise statement import, the continuation after 21:00: two repairs in bank-sync master (a balance is published only when it changed; the stream is bounded to 1 GiB), nothing live, the seam still drops the books' main EUR account, the books unchanged since 23:00, the decisions still open — full status a to h and a self-review
 
 **Scope line.** Written at 03-42 on 2027-01-02 on `d5737c778` on the owner's
-prompt (a full status with sections a to g, then wait). It covers the
+prompt (a full status with sections a to h, then wait). It covers the
 continuation pass of 2027-01-01 21:03 to 21:52 (resumed after a context
 cut; its predecessor is the report of 20-02) and the five hours and a
 half after it, during which this session was idle and others worked: the
@@ -180,8 +180,8 @@ went wrong on the way.
   transient unit with a runtime limit, a build-tagged test that is never
   committed). It found the `-1`.
 - **The battery must read the seam.** A drop that repeats on every cycle
-  for eighteen hours was visible in one `journalctl` line and in nothing
-  else.
+  since 06:16 (twelve hours when it was read, twenty-one by this report)
+  was visible in one `journalctl` line and in nothing else.
 - **The docs of this task are three reports deep** (15-24, 20-02, this
   one) and the decisions sit in a library row 1,574 lines down. The
   owner's three answers are the only thing that moves the rest; a
@@ -250,7 +250,7 @@ went wrong on the way.
     the broker's setting, one envelope above 1 MiB, `published=20
     failed=0`.
 29. The queue: 3,651 open rows against a ratchet of 3,555 (WARN state,
-    before this task); this report harvests nothing new (below).
+    read before this pass); this report harvests nothing new (below).
 30. Archive cadence: this is the third live report of the task; the 20-02
     report's sections h and i are its addenda, the 15-24 report's follow-ups
     are its section f.
@@ -263,7 +263,21 @@ three `[blocked:user]` rows, items 13 and 18 are rows of report 2, and
 items 16, 17, 19 to 21 would be new rows against the intake rule of three
 a session on a queue above its ratchet.
 
-## g. Self-review
+## g. Questions only the owner can answer
+
+1. **D1, the id law of the books:** A (the store is the only source; the
+   12-30 and 12-31 file facts and their 833 entries are retired, the 533
+   evidence links relinked), B (the file law everywhere; today's 2,070 raw
+   facts and 414 entries reversed), or B2 (split by origin)? My
+   recommendation is A.
+2. **D2, the books before anything else books against them:** on a fresh
+   `journal.db` backup, may the 303 older twins (under A) be reversed now,
+   or do you hold the books untouched until you have looked yourself?
+3. **Making the two repairs live:** bank-sync master is on origin now. Do
+   I float it in SystemNix and deploy (the deploy carries everything on
+   master, `c50f7fdf` included, and not D4's line), or do you deploy?
+
+## h. Self-review
 
 - Every claim above was read in this session or is cited to the 20-02
   report: the commits by `git log`, the seam by `journalctl -u bank-sync`,
