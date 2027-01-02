@@ -53,17 +53,36 @@ _: {
             print(f"[smart-audio] {msg}", flush=True)
 
 
+        def niri_socket_answers(sock):
+            r = subprocess.run(
+                ["niri", "msg", "--json", "workspaces"],
+                capture_output=True,
+                text=True,
+                env={**os.environ, "NIRI_SOCKET": sock},
+            )
+            return r.returncode == 0
+
+
         def find_niri_socket():
             sock = os.environ.get("NIRI_SOCKET", "")
             if sock and os.path.exists(sock):
                 return sock
             runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
             try:
-                for f in os.listdir(runtime):
-                    if f.startswith("niri.") and f.endswith(".sock"):
-                        return os.path.join(runtime, f)
+                candidates = [
+                    os.path.join(runtime, f)
+                    for f in os.listdir(runtime)
+                    if f.startswith("niri.") and f.endswith(".sock")
+                ]
             except OSError:
-                pass
+                return None
+            # A compositor that died uncleanly can leave its socket file behind;
+            # test the newest first and never return one that does not answer.
+            candidates = [c for c in candidates if os.path.exists(c)]
+            candidates.sort(key=os.path.getmtime, reverse=True)
+            for candidate in candidates:
+                if niri_socket_answers(candidate):
+                    return candidate
             return None
 
 
@@ -303,13 +322,17 @@ _: {
         def main():
             global device_id, profile_map, device_name, card_token
 
+            deadline = time.time() + DEVICE_WAIT_SEC
             sock = find_niri_socket()
-            if not sock:
-                log("FATAL: niri socket not found — is niri running?")
-                sys.exit(1)
+            while not sock:
+                if time.time() >= deadline:
+                    log("FATAL: niri socket not found — is niri running?")
+                    sys.exit(1)
+                log("waiting for the niri IPC socket...")
+                time.sleep(1)
+                sock = find_niri_socket()
             os.environ["NIRI_SOCKET"] = sock
 
-            deadline = time.time() + DEVICE_WAIT_SEC
             while True:
                 device_id, profile_map, device_name = init_device()
                 if device_id is not None:
@@ -481,15 +504,24 @@ _: {
       };
 
       config = lib.mkIf cfg.enable {
+        # Bound to the compositor's unit, not graphical-session.target: a
+        # display-manager restart / re-login on 2026-12-31 07:24 left
+        # graphical-session.target active in systemd's view while its
+        # PartOf=graphical-session.target units were stopped with the old
+        # session, so smart-audio stayed dead and audio stayed on HDMI 2
+        # (DP-1, monitor) while focus was on the TV (DP-2). niri.service is
+        # started by every real login (niri-session waits for it) and
+        # restarted by niri-drm-healthcheck, so following it starts the router
+        # with the compositor and reconnects after every compositor restart.
         systemd.user.services.smart-audio = {
           description = "Smart audio routing based on niri window focus";
           after = [
-            "graphical-session.target"
+            "niri.service"
             "pipewire.service"
             "wireplumber.service"
           ];
-          partOf = [ "graphical-session.target" ];
-          wantedBy = [ "graphical-session.target" ];
+          partOf = [ "niri.service" ];
+          wantedBy = [ "niri.service" ];
 
           path = [
             pkgs.wireplumber
