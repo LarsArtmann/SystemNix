@@ -1,3 +1,15 @@
+## Journal status work: full status — live since generation 1108, the 19 balances declared out of scope, crush-daily's crossed hash fixed upstream, the link enrichment in journal master unpushed, the deploy waiting for a calm box
+
+Report: [./2027-01-02_03-35_journal-status-work-full-status-live-since-generation-1108-19-balances-declared-crush-daily-hash-fixed-upstream-link-enrichment-in-master-unpushed-deploy-waits-for-a-calm-box-what-was-forgotten-next-40-self-review.md]
+
+Written at 2027-01-02_03:35 CET on `9bedfda29` by the interactive journal-status session on the owner's prompt (a full status with sections a to g, then wait): what the session did from 2026-12-31 22:00 to 2027-01-02 03:35 with two idle gaps — the Status page fixes live since generation 1108 (02:43), the 19 balances declared in the live books at 19:05, the crossed crush-daily vendorHash fixed upstream and floated, the link enrichment (`ingest.transaction_linked`) built and tested in journal master — what it forgot (two close-out items, two facts written from inference, 2 h 28 min of CPU burned on a foreign hanging spec), 40 next things and three questions for the owner.
+
+## Journal: the Status page's four problems fixed in the books and the journal tree — charts at 2026-12, the holding's Qonto balance mapped, 19 balances declarable out of scope, a read-model note in place of the lag figure; push, lock and deploy open at writing
+
+Report: [./2027-01-01_01-00_journal-status-page-four-problems-fixed-in-books-and-tree-charts-2026-12-holding-qonto-mapped-out-of-scope-balances-read-model-note-push-lock-deploy-open-full-status-self-review.md]
+
+Written at 2027-01-01_01-00 CET on `aced8d15` of the journal repository and `ecda823e4` of this one by the interactive journal-status session on the owner's request ("review and fix all journal problems!" with a paste of the Hauptbuch Status page): four page problems fixed and pushed in journal, the holding's Qonto balance mapped in the live books, section g (added 2027-01-01 18:40 to 21:10, corrected 2027-01-02 03:35) recording what went live, the 19 declared, and the §11 blocker fixed upstream.
+
 ## Disk space, the execution day of 2027-01-01: the emergency reserve lives in `/var/tmp` and gave 9.96 GiB back on its real file, the WAL trim timer runs every 15 minutes, three checks are green; the reserve script and the evaluation printer of the deploy battery wait for a deploy; the root has about 10 GiB free and the writer of the day's other writes has no name
 
 Report: [./2027-01-02_03-38_disk-space-execution-day-reserve-in-var-tmp-proven-9.96-gib-back-wal-trim-live-reserve-script-and-eval-printer-in-tree-root-10-gib-free-writer-not-named-full-status-a-to-g-self-review.md](./2027-01-02_03-38_disk-space-execution-day-reserve-in-var-tmp-proven-9.96-gib-back-wal-trim-live-reserve-script-and-eval-printer-in-tree-root-10-gib-free-writer-not-named-full-status-a-to-g-self-review.md)

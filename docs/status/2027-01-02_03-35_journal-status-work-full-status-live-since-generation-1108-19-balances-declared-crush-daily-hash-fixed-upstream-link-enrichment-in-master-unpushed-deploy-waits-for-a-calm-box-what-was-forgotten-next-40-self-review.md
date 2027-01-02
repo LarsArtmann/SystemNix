@@ -56,7 +56,8 @@ reports what this session did and noticed and researches nothing new.
 7. **SystemNix records**: the 01-00 report with its section g (corrected at
    03:35), the runbook `docs/services/journal.md`, three rows closed and the
    decision row closed in `docs/todo/services.md`, one CHANGELOG entry
-   (03:33). Doc gates green at 03:36 (links, TODO gate, dprint on the files).
+   (03:33), both reports in the `docs/status/README.md` index (03:41). Doc
+   gates green at 03:41 (links, TODO gate, dprint on the files).
 
 ## b. Partially done
 
@@ -118,9 +119,10 @@ restart, and read back. The mistakes were mine and cost time, not state.
    named the property, not the spec text; one run of 4 minutes wasted.
 5. **I printed 130 lines of `git worktree list`** without a filter, in a
    session that had just been cut for length.
-6. **I forgot two close-out items at 21:14**: the SystemNix `[decision]` row
-   for the enrichment stayed open, and the SystemNix CHANGELOG had no entry
-   for the day. Both done at 03:30.
+6. **I forgot three close-out items at 21:14**: the SystemNix `[decision]` row
+   for the enrichment stayed open, the SystemNix CHANGELOG had no entry for
+   the day, and neither report stood in the `docs/status/README.md` index
+   (the 01-00 one not since the night before). All three done by 03:41.
 7. **I wrote two facts from inference that the filesystem states plainly**,
    and they stood for six hours in three files: "generation 1108 at 12:18"
    (1108 was written at 02:43 by the 02:19 deploy; the 11:58 deploy wrote
