@@ -119,6 +119,13 @@
       vacuumIntervalSeconds = 604800; # 7 days
       vacuumHeadroomBytes = 5368709120; # 5 GiB free required on top of DB size
 
+      # Graphical helper screenshot storage on the HDD pool: the helper
+      # persists every full-res original and never deletes them (51 GB in
+      # 34 days on the NVMe root under /home, inside the offsite-Borg path).
+      # Lives on its own pool subvolume; loose originals are packed daily by
+      # monitor365-helper-tier into per-day zstd archives.
+      helperStoragePath = "/mnt/pool/services/monitor365-helper";
+
       systemAgentCfg = config.services.monitor365;
       serverCfg = config.services.monitor365-server;
 
@@ -298,6 +305,25 @@
         # the 03:00 window runs — eval cannot see interpolation or logic
         # bugs in unattended-window scripts.
         text = builtins.readFile ../../../scripts/monitor365-retention.sh;
+      };
+
+      monitor365HelperTierScript = pkgs.writeShellApplication {
+        name = "monitor365-helper-tier";
+        runtimeInputs = [
+          pkgs.coreutils
+          pkgs.findutils
+          pkgs.gnugrep
+          pkgs.gnused
+          pkgs.diffutils
+          pkgs.gnutar
+          pkgs.zstd
+          pkgs.util-linux
+        ];
+        # Standalone + repo-file-backed so the fixture
+        # (checks.monitor365-helper-tier-selftest) executes the SAME text
+        # the 04:47 window runs — eval cannot see interpolation or logic
+        # bugs in unattended-window scripts.
+        text = builtins.readFile ../../../scripts/monitor365-helper-tier.sh;
       };
 
       monitor365BackupScript = pkgs.writeShellApplication {
@@ -560,6 +586,16 @@
           # A helper CRASH (not a clean agent-requested exit) also killed
           # collection until the next socket churn — restart it on failure.
           systemd.user.services.monitor365-graphical-helper.serviceConfig.Restart = "on-failure";
+          # Redirect screenshot originals to the HDD pool subvolume and drop
+          # the upstream NVMe StateDirectory so systemd stops creating the
+          # root-disk dir. ConditionPathIsMountPoint keeps the helper from
+          # capturing into an unmounted pool's shadow dir (the revive path
+          # unit restarts it when the agent socket reappears).
+          systemd.user.services.monitor365-graphical-helper = {
+            environment.MONITOR365_HELPER_STORAGE = "${helperStoragePath}/screenshots";
+            serviceConfig.StateDirectory = lib.mkForce null;
+            unitConfig.ConditionPathIsMountPoint = [ "/mnt/pool" ];
+          };
         })
 
         # ── Server defaults ────────────────────────────────────────
@@ -951,6 +987,105 @@
               directory = poolBackupDir;
               filePattern = "*.backup_*.db";
               maxAgeHours = 25;
+            };
+          };
+        })
+
+        # ── Graphical helper screenshot storage + daily tiering ───────
+        # The graphical helper captures full-res originals every 30s and never
+        # prunes them. Own pool subvolume keeps them off the NVMe root and out
+        # of the offsite-Borg /home path; the daily tier job packs loose
+        # originals into one zstd archive per mtime-day because consecutive
+        # frames are byte-near-identical (measured 90%+ smaller). 04:47 clears
+        # the 03:00-03:35 monitor365 backup/copy window.
+        (lib.mkIf systemAgentCfg.enable {
+          # Idempotent pool subvolume bootstrap (opencloud-storage-dir pattern):
+          # ensures the subvolume and screenshots/archive subdirs exist with
+          # primaryUser ownership before the agent or tiering job runs.
+          systemd.services.monitor365-helper-storage-dir = {
+            description = "Create the monitor365 helper screenshot subvolume on the HDD pool";
+            wantedBy = [ "multi-user.target" ];
+            before = [ "monitor365.service" ];
+            unitConfig.RequiresMountsFor = [ helperStoragePath ];
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = "root";
+                RemainAfterExit = true;
+              }
+              (harden {
+                MemoryMax = "256M";
+                CapabilityBoundingSet = "CAP_SYS_ADMIN CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE";
+                ReadWritePaths = [ "/mnt/pool/services" ];
+              })
+              (serviceOneshotDefaults { })
+              ioTier.background
+            ];
+            script = ''
+              dir=${helperStoragePath}
+              if [ ! -e "$dir" ]; then
+                if ! ${pkgs.btrfs-progs}/bin/btrfs subvolume create "$dir"; then
+                  mkdir -p "$dir"
+                fi
+              else
+                mkdir -p "$dir"
+              fi
+              chown ${primaryUser}:users "$dir"
+              chmod 0700 "$dir"
+              for sub in screenshots archive; do
+                mkdir -p "$dir/$sub"
+                chown ${primaryUser}:users "$dir/$sub"
+                chmod 0700 "$dir/$sub"
+              done
+            '';
+          };
+
+          # Daily tiering job: the helper never prunes loose screenshots, so
+          # pack completed frames into one zstd archive per mtime-day —
+          # consecutive frames are byte-near-identical (measured 90%+ smaller).
+          # 04:47 clears the 03:00-03:35 monitor365 backup/copy window.
+          systemd.services.monitor365-helper-tier = {
+            description = "Pack monitor365 helper loose screenshots into daily zstd archives on the HDD pool";
+            requires = [ "monitor365-helper-storage-dir.service" ];
+            after = [ "monitor365-helper-storage-dir.service" ];
+            unitConfig.RequiresMountsFor = [ helperStoragePath ];
+            serviceConfig = lib.mkMerge [
+              {
+                Type = "oneshot";
+                User = primaryUser;
+                Group = "users";
+                UMask = "0077";
+                ExecStart = lib.getExe monitor365HelperTierScript;
+                Environment = [
+                  "HELPER_SOURCE=${helperStoragePath}/screenshots"
+                  "HELPER_ARCHIVE=${helperStoragePath}/archive"
+                  "MIN_AGE_MINUTES=120"
+                  "ZSTD_THREADS=4"
+                ];
+                ReadWritePaths = [ helperStoragePath ];
+                MemoryMax = "4G";
+                CPUQuota = "300%";
+                TimeoutStartSec = "2h";
+              }
+              (harden {
+                MemoryMax = "4G";
+                CPUQuota = "300%";
+                ReadWritePaths = [ helperStoragePath ];
+              })
+              (serviceOneshotDefaults { })
+              ioTier.background
+            ];
+          };
+
+          # 04:47 daily schedule clears the 03:00-03:35 monitor365
+          # backup/copy window while running before morning desktop activity.
+          systemd.timers.monitor365-helper-tier = {
+            description = "Daily monitor365 helper screenshot tiering to zstd archives";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = "*-*-* 04:47:00";
+              Persistent = true;
+              RandomizedDelaySec = "15m";
             };
           };
         })
