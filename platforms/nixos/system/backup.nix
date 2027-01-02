@@ -131,6 +131,11 @@ in
         "/home/lars/go"
         "/home/lars/immich-temp"
         "/home/lars/.local/share/Trash"
+        # monitor365 helper screenshot originals (2027-01-02): full-res screen
+        # captures, 51 GB in 34 days on the NVMe root; the helper writes to the
+        # pool subvolume /mnt/pool/services/monitor365-helper now (outside
+        # backed-up paths) — guards the default path against a 2 GB/day fallback.
+        "/home/lars/.local/state/monitor365-helper"
         # Mount points under the home path. Borg crosses filesystem
         # boundaries inside a backed-up path, so a mount there joins the
         # archive unless this list covers it (the mount audit below holds
