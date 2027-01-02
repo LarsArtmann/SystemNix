@@ -517,6 +517,12 @@
         # proxies inventory.<domain> to it.
         google-cloud-inventory = 8136;
 
+        # project-dependency-graph: the webUI of the Go monorepo's
+        # dependency graph (`depgraph serve`; the upstream CLI's default
+        # port is 8080), loopback-only; Caddy proxies depgraph.<domain> to
+        # it (services.project-dependency-graph).
+        project-dependency-graph = 8139;
+
         # mysql: the local MariaDB database of services.grimmory, its
         # nixpkgs default port, loopback-only.
         mysql = 3306;
