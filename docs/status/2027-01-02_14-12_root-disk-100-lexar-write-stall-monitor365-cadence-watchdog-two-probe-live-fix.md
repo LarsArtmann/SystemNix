@@ -359,3 +359,81 @@ the largest:
   `/run/systemd/system/monitor365-server.service.d/10-analytics-cadence.conf`,
   `/run/systemd/system/monitor365-server-watchdog.service.d/10-two-probe.conf`,
   `/run/monitor365-watchdog-2probe.sh`.
+
+## Addendum 16:55 CET — second wave (live measurements, new fixes)
+
+- **The hourly restarts are pool exhaustion, not a wedge.** The fast tick at
+  14:35 ran ~26 min; from 14:57 `stale_sweep`, uploads and `/health` logged
+  `pool acquire failed: timed out waiting for connection`. `/health` runs
+  `db.ping()` (`SELECT 1`) and `verify_event_store()` (`SELECT 1 FROM events
+  LIMIT 1`), two 10 s pool acquires → **HTTP 503 after 13.5 s**, both watchdog
+  probes failed, restart 15:01:51. The same after the hourly
+  `materialized_view_refresh` + fast tick at 16:02 → 503 → restart 16:06:45.
+  Each restart re-runs every loop's first tick at once: the 16:07:27 process
+  read 14.07 GB in its first 5 min (14.97 GB in 23 min).
+- **Measured fast tick cost:** the 16:07:27 process read **15.0 → 24.5 GB in
+  ~3 min** from 16:37:29 (100-200 MB/s bursts), `/health` 200 0.02 s, disk at
+  100 % util, average write latency swinging 4-254 ms. The 16:40:56 process's
+  startup scan read **16.62 GB in ~9 min** and `/health` was 503 for ~6 min of
+  it (see next).
+- **POOL_SIZE 5 → 12 is not sufficient alone.** Live drop-in now carries
+  `MONITOR365_SERVER__POOL_SIZE=12` (in tree behind `lib.mkAfter`, ordering
+  load-bearing), verified effective (`systemctl show` + `/proc/environ`; the
+  `/health` body reports `pool_size: 12`). During the 16:40:56 startup scan
+  `pool_idle` reached 0 — all 12 connections checked out — and `/health`
+  answered **503 after 20.02 s** (two 10 s pool-acquire timeouts) from 16:45:29
+  to 16:49:47. So a scan takes the whole pool at any size tried.
+- **Watchdog consecutive-run rule (new, live + in tree).** Two-probe alone still
+  restarted during a 6-9 min scan (both probes failed). The watchdog now logs
+  `state=ok` or `state=failed <reason>` to its own journal (`--grep state=`)
+  and restarts only when a second run inside 15 min also fails (`note_failure`
+  in `modules/nixos/services/monitor365.nix`; live wrapper
+  `/run/monitor365-watchdog-2probe.sh` replaced 16:47). At 16:46 the timer and
+  the in-flight probe were stopped by hand so the scan could finish (same pid
+  356255 kept; health 200, `pool_idle` 12 at 16:49:47); timer restarted 16:50,
+  first run logged `state=ok / server healthy (5 pool errors in 5 min)`.
+  Sampler `m365-postfix-sample2` (16:50-18:00, log
+  `~/.cache/m365-postfix-sample2.log`) will record the 17:10:56 fast tick and
+  17:40:56 slow tick. The in-tree watchdog script renders through `nix eval`
+  (4918 bytes, `bash -n` OK) and an isolated stub run proved the two-run
+  branch: run 1 logs `state=failed … not restarting`, run 2 logs
+  `state=restarted … restarting server`; the rendered unit `Environment` has
+  `POOL_SIZE=5` at index 2 and `POOL_SIZE=12` last at index 29 (`nix eval`
+  16:52).
+- **Borg job failed its 06:30 fire at 15:11:11 after 8 h 41 m** (414.1 GB
+  read, 309.7 GB written, 12.9 GB swap peak, exit 1). Journal:
+  `/home/lars/.local/share/crm/ledger.db`, `ledger.db-wal` and
+  `.file-renamer/logs/watcher.log`: "file changed while we backed it up".
+  nixpkgs defaults `failOnWarnings = true`, so `borg create` returned 1 and the
+  script exited before rename, prune and compact — archive stayed
+  `evo-x2-…failed`, `.last_success` untouched, OnFailure fired. In tree:
+  `failOnWarnings = false` in `platforms/nixos/system/backup.nix`; row in
+  `docs/todo/storage.md`. (Another session's 13:35 report covers the borg
+  MemoryMax 4G→24G swap change; the live unit still shows 4G.)
+- **media-atlas is the largest steady writer now**: projection worker crashes
+  at 15:08:34 (`restart=2`) and 16:16:20 (`restart=3`) with
+  `metaengine.vector_dimension_mismatch` ("collection clip_vectors: embedding
+  dim 1152 differs from established dim 512"), checkpoint at seq 122,400 of
+  983,293 at 16:31 (lag 860,893; it was 524,100 / 459,193 at 14:06 → a
+  replay-crash loop of about an hour per cycle), a 6 s cgroup sample at 16:36
+  showed `media-atlas.service` writing **13.5 MB/s** (vs crm-server 4.93,
+  bank-sync 1.46, journald 1.17, gatus 0.6). Row in `docs/todo/upstream.md`.
+  At the same sample `user.slice/session-2943.scope` (another session's
+  process) was reading 68 MB/s from the disk — a foreign read burst.
+- **Root space, read-only peek**: `/tmp` 24.2 GB (`cv-go-build` 7.8 G,
+  `go-build-bank-sync` 5.6 G, `pap-gocache` 5.5 G, `go-build2251519224` 1.1 G,
+  `pnpm-store` 0.4 G), `/var/tmp` 11.5 GB (`.Trash-1000` 0.27 G, `ts-scan`
+  0.4 G), `/mnt/btrfs-root/@cache-home` has 126,782 entries (unsnapshotted
+  cache subvol; likely the bulk of the 684 GB root used), `/home/lars` 180 GB
+  (`.local` 83 G, `go` 23 G, `evidence` 16 G, `.config` 15 G),
+  `/var/lib/monitor365-server` 82.5 GB (76.8 GiB, includes the live DuckDB and
+  reflinked backups; unreadable to lars, measured with sudo earlier). Nothing
+  deleted (other sessions' trees).
+- **TODO rows minted** (`docs/todo/services.md` monitor365 deploy+drop-ins row
+  and watchdog decision-row update; `docs/todo/upstream.md` media-atlas
+  crash-loop row; `docs/todo/storage.md` borg failOnWarnings row). TODO gate:
+  `OK: TODO queue/library structure clean`; doc links OK; Nix parse OK.
+- Still open: deploy from a clean tree (in-tree edits of monitor365.nix and
+  backup.nix are working-tree only; daemon commit pending at 16:55), verify
+  the 17:10:56 fast tick at the sampler log, remove `/run` drop-ins after
+  deploy, owner answers to the three questions in §g.

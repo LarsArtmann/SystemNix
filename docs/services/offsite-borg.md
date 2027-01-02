@@ -266,6 +266,7 @@ root; run ad-hoc borg under `sudo -E` with the env above.)
   1.4.5 refuses on an existing repository ("A repository already exists"):
   a failed fire, not a damaged one. After a crash, wait, or run
   `borg break-lock` as above, before you start the job by hand.
+- **Warnings fail the job before rename/prune/compact unless `failOnWarnings = false` (2027-01-02):** the 06:30 fire ran 8 h 41 m (414.1 GB read, 309.7 GB written, 12.9 GB swap peak) and `borg create` exited 1 on three `file changed while we backed it up` warnings (crm `ledger.db` + `-wal`, `.file-renamer/logs/watcher.log`). nixpkgs' borgbackup module defaults `failOnWarnings = true`, so the script stopped after create: the archive stayed `evo-x2-…failed`, `prune`/`compact` never ran and `.last_success` stayed old (OnFailure alerted). `platforms/nixos/system/backup.nix` now sets `failOnWarnings = false` (in tree 2027-01-02, deploy pending); after the next deploy a fire with a changed-file warning logs `ignoring warning return value 1`, renames the archive and runs prune/compact. A `.failed` archive is never the night's good archive; check `rename`/`prune` in the unit journal.
 - **The older `borg-repository` (2025-05-03) on the same StorageBox is not
   ours and stays.** KEEP (owner 2026-11-04, said again 2026-12-10). Its
   writer is unknown; `pihole/` and `pvc-*` were kept in the same ruling.
