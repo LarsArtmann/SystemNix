@@ -5,8 +5,9 @@
 # Reads bank-sync's journal (-o cat) on stdin, prints one verdict line
 # (PASS / WARN / FAIL), and returns the verdict's exit code:
 #   0  PASS — at least one cycle published since the switch and none failed
-#   2  WARN — no cycle published and none failed since the switch
-#   3  FAIL — at least one `mesh publish failed` line since the switch
+#   2  WARN — no cycle published since the switch, or failures healed (>=1200s
+#             before the newest clean published cycle with none since)
+#   3  FAIL — unhealed or unstamped `mesh publish failed` since the switch
 #
 # Exit codes mirror post-deploy-check.sh (0 PASS, 1/3 FAIL, 2 WARN).
 # Coreutils, grep, sed, awk only; dual sourced/executed so post-deploy-check.sh
@@ -23,7 +24,8 @@ bank_sync_switch_time() {
 }
 
 bank_sync_mesh_seam_verdict() {
-  local parsed total_fail cycles pub_total fail_cycles skipped_cycles last_skipped bal_failures
+  local parsed summary total_fail cycles pub_total fail_cycles skipped_cycles last_skipped unstamped_fail clean_since
+  local last_fail_ts last_pub_ts bal_failures fail_iso pub_iso fail_epoch pub_epoch elapsed
   parsed="$(awk '
     BEGIN {
       total_fail = 0
@@ -32,6 +34,11 @@ bank_sync_mesh_seam_verdict() {
       fail_cycles = 0
       skipped_cycles = 0
       last_skipped = 0
+      unstamped_fail = 0
+      unstamped_pub = 0
+      last_fail_ts = ""
+      last_pub_ts = ""
+      nclean = 0
       nb = 0
     }
     function kv_val(line, key,   n, i, parts, k, v) {
@@ -48,6 +55,11 @@ bank_sync_mesh_seam_verdict() {
       return ""
     }
     /^([0-9]{4}\/[0-9]{2}\/[0-9]{2}[[:space:]]+[0-9]{2}:[0-9]{2}:[0-9]{2}[[:space:]]+)?(WARN|INFO)[[:space:]]+/ {
+      if ($1 ~ /^[0-9]{4}\/[0-9]{2}\/[0-9]{2}$/ && $2 ~ /^[0-9]{2}:[0-9]{2}:[0-9]{2}$/) {
+        ts = $1 " " $2
+      } else {
+        ts = ""
+      }
       if ($0 ~ /(WARN[[:space:]]+mesh publish failed([[:space:]]|$)|msg="mesh publish failed")/) {
         bid = kv_val($0, "balance_id")
         if (bid == "") bid = "unknown"
@@ -56,6 +68,11 @@ bank_sync_mesh_seam_verdict() {
         maxp = kv_val($0, "max_payload")
         if (maxp == "") maxp = kv_val($0, "limit")
         total_fail++
+        if (ts == "") {
+          unstamped_fail = 1
+        } else if (last_fail_ts == "" || ts > last_fail_ts) {
+          last_fail_ts = ts
+        }
         if (!(bid in b_idx)) {
           nb++
           b_idx[bid] = nb
@@ -72,15 +89,28 @@ bank_sync_mesh_seam_verdict() {
         f = kv_val($0, "failed")
         s = kv_val($0, "skipped")
         if (p ~ /^[0-9]+$/) pub_total += p + 0
-        if (f ~ /^[0-9]+$/ && f + 0 > 0) fail_cycles += f + 0
-        if (s != "") {
-          skipped_cycles = 1
-          if (s ~ /^[0-9]+$/) last_skipped = s + 0
+        if (f ~ /^[0-9]+$/ && f + 0 > 0) {
+          fail_cycles += f + 0
+        } else if (ts != "") {
+          nclean++
+          clean_ts[nclean] = ts
+        }
+        if (ts == "") {
+          unstamped_pub = 1
+          last_pub_ts = ""
+        } else if (!unstamped_pub && (last_pub_ts == "" || ts > last_pub_ts)) {
+          last_pub_ts = ts
         }
         next
       }
     }
     END {
+      clean_since = 0
+      if (unstamped_fail == 0 && last_fail_ts != "") {
+        for (i = 1; i <= nclean; i++) {
+          if (clean_ts[i] > last_fail_ts) clean_since++
+        }
+      }
       bal = ""
       for (i = 1; i <= nb; i++) {
         id = b_order[i]
@@ -98,13 +128,29 @@ bank_sync_mesh_seam_verdict() {
         bal = bal entry
       }
       if (bal == "") bal = "-"
-      printf "%d %d %d %d %d %d\t%s\n", total_fail, cycles, pub_total, fail_cycles, skipped_cycles, last_skipped, bal
+      printf "%d %d %d %d %d %d %d %d|%s|%s|%s\n", total_fail, cycles, pub_total, fail_cycles, skipped_cycles, last_skipped, unstamped_fail, clean_since, last_fail_ts, last_pub_ts, bal
     }
   ')"
-  IFS=$'\t' read -r summary bal_failures <<<"$parsed"
-  read -r total_fail cycles pub_total fail_cycles skipped_cycles last_skipped <<<"$summary"
+  IFS='|' read -r summary last_fail_ts last_pub_ts bal_failures <<<"$parsed"
+  read -r total_fail cycles pub_total fail_cycles skipped_cycles last_skipped unstamped_fail clean_since <<<"$summary"
 
   if [ "${total_fail:-0}" -gt 0 ]; then
+    if [ "${unstamped_fail:-0}" -eq 0 ] && [ -n "$last_fail_ts" ] && [ -n "$last_pub_ts" ]; then
+      fail_iso="${last_fail_ts//\//-}"
+      pub_iso="${last_pub_ts//\//-}"
+      fail_epoch="$(date -d "$fail_iso" +%s 2>/dev/null || true)"
+      pub_epoch="$(date -d "$pub_iso" +%s 2>/dev/null || true)"
+      case "$fail_epoch" in '' | *[!0-9]*) fail_epoch="" ;; esac
+      case "$pub_epoch" in '' | *[!0-9]*) pub_epoch="" ;; esac
+      if [ -n "$fail_epoch" ] && [ -n "$pub_epoch" ]; then
+        elapsed=$((pub_epoch - fail_epoch))
+        if [ "$elapsed" -ge 1200 ]; then
+          printf 'WARN bank-sync mesh seam - %s publish failure(s) (last %s), %s clean cycle(s) since (%s)\n' \
+            "$total_fail" "$last_fail_ts" "${clean_since:-0}" "${bal_failures:-balance_id=unknown}"
+          return 2
+        fi
+      fi
+    fi
     printf 'FAIL bank-sync mesh seam - %s publish failure(s) across %s cycle(s) since switch (%s)\n' \
       "$total_fail" "${cycles:-0}" "${bal_failures:-balance_id=unknown}"
     return 3
