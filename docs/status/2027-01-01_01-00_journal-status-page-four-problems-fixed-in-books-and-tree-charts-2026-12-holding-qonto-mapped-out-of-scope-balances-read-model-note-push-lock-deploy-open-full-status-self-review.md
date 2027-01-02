@@ -153,10 +153,12 @@ tool failure); no finding names a file of this session.
 ## g. Eighteen hours later (2027-01-01 18:40 to 21:10): live, declared, and the blocker fixed upstream
 
 The session sat idle from 02:24 to 18:36 after the owner's answer, and the box
-moved under it: 14 deploys were attempted in between, one of them at 11:58
-(generation 1108, switched 12:18, journal `3e303e78`), and the generation of
-15:49 (`system-1110`, journal `7d2c6775`, 09:30) carries every commit of
-section b. Nothing in section b is "open" any more.
+moved under it: 12 deploys were attempted in between; the 02:19 one (exit 3)
+wrote generation 1108 at 02:43 with journal `44387972`, the first generation
+to carry section b, the 11:58 one wrote 1109 at 12:06 (journal `3e303e78`),
+and the generation of 15:49 (`system-1110`, journal `7d2c6775`, 09:30)
+carries every commit of section b (corrected 2027-01-02 03:35: this said 14
+attempts and named 1108 as the 11:58 generation). Nothing in section b is "open" any more.
 
 - **Live, read from the running system at 18:52.** `journal status` prints
   `read models : settled (1 projection workers)` and no lag figure; the page
