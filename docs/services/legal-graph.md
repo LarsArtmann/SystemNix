@@ -1,6 +1,6 @@
 # legal-graph (the search API and graph page over the legal-cases corpus)
 
-**In tree since 2027-01-01, not deployed at authoring: live on evo-x2 from the first deploy that carries it.** The service form of legal-graph-ai-system (`github:LarsArtmann/legal-graph-ai-system`): a hybrid search (lexical and vector) and a graph page over a corpus of legal documents. It reads the corpus; it keeps nothing.
+**Live on evo-x2 since 2027-01-02 03:46 CET (generation 1111, built from revision `627a28e62`).** The service form of legal-graph-ai-system (`github:LarsArtmann/legal-graph-ai-system`): a hybrid search (lexical and vector) and a graph page over a corpus of legal documents. It reads the corpus; it keeps nothing.
 
 ## How it works
 

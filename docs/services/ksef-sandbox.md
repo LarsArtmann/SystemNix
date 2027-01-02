@@ -1,6 +1,6 @@
 # ksef-sandbox (the stand-in for Poland's KSeF)
 
-**In tree since 2027-01-01, not deployed at authoring: live on evo-x2 from the first deploy that carries it.** The service form of ksef-sandbox (`github:LarsArtmann/ksef-sandbox`): the emulator of KSeF v2, Poland's national e-invoice system — its authentication ladder, online sessions and invoice endpoints — that the invoice tools of this host talk to instead of the real one. It is a counterpart for other programs: it has no page, no sign-in and no name on the LAN.
+**Live on evo-x2 since 2027-01-02 03:46 CET (generation 1111, built from revision `627a28e62`).** The service form of ksef-sandbox (`github:LarsArtmann/ksef-sandbox`): the emulator of KSeF v2, Poland's national e-invoice system — its authentication ladder, online sessions and invoice endpoints — that the invoice tools of this host talk to instead of the real one. It is a counterpart for other programs: it has no page, no sign-in and no name on the LAN.
 
 ## How it works
 
