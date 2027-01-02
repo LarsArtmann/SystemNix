@@ -2858,6 +2858,16 @@ in
         enable = true;
       };
 
+      # Google Cloud Inventory: metadata-only GCP inventory scanner + web
+      # dashboard (upstream github:LarsArtmann/Google-Cloud-Inventory). The
+      # dashboard serves on loopback 8136 behind the protected registry vHost
+      # inventory.home.lan; the daily scan timer runs as the primary user with
+      # its gcloud credentials. Runbook:
+      # docs/services/google-cloud-inventory.md.
+      google-cloud-inventory = {
+        enable = true;
+      };
+
       # bn web dashboard (business-networking): the read-only page over
       # the owner's contacts and prospects CSVs in ~/projects/business-
       # networking, loopback behind the protected registry vHost bn.<domain>,

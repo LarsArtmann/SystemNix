@@ -789,6 +789,16 @@
       url = "git+ssh://git@github.com/LarsArtmann/invoices?ref=refs/heads/master";
     };
 
+    # google-cloud-inventory — metadata-only GCP inventory scanner + web
+    # dashboard (github:LarsArtmann/Google-Cloud-Inventory). Consumed for
+    # nixosModules.google-cloud-inventory (dashboard unit, daily scan
+    # oneshot/timer, package); SystemNix layers the protected vHost, Gatus
+    # checks and dashboard tile in
+    # modules/nixos/services/google-cloud-inventory.nix.
+    google-cloud-inventory = {
+      url = "git+ssh://git@github.com/LarsArtmann/Google-Cloud-Inventory?ref=refs/heads/master";
+    };
+
     # index — project documentation indexer; the docs-archive-stats
     # home-manager timer records the dated-docs history TSV (which lives in
     # the index repo and rides its auto-commit) daily at 06:15.
@@ -1781,6 +1791,7 @@
     brandid-lint.inputs.flake-parts.follows = "flake-parts";
     brandid-lint.inputs.nixpkgs.follows = "nixpkgs";
     brandid-lint.inputs.treefmt-nix.follows = "treefmt-nix";
+    google-cloud-inventory.inputs.nixpkgs.follows = "nixpkgs";
     go-health-dashboard.inputs.flake-parts.follows = "flake-parts";
     go-health-dashboard.inputs.nixpkgs.follows = "nixpkgs";
     go-health-dashboard.inputs.treefmt-nix.follows = "treefmt-nix";

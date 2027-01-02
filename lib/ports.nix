@@ -512,6 +512,11 @@
         # tested against (services.ksef-sandbox); no vHost.
         ksef-sandbox = 8135;
 
+        # google-cloud-inventory: metadata-only GCP inventory dashboard +
+        # daily scan (services.google-cloud-inventory), loopback-only; Caddy
+        # proxies inventory.<domain> to it.
+        google-cloud-inventory = 8136;
+
         # mysql: the local MariaDB database of services.grimmory, its
         # nixpkgs default port, loopback-only.
         mysql = 3306;
