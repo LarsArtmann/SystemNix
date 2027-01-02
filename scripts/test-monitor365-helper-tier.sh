@@ -41,8 +41,11 @@ end_leg() {
 }
 
 SCRIPT="$(dirname "$0")/monitor365-helper-tier.sh"
-CACHE_BASE="${HOME}/.cache/monitor365-screens"
-mkdir -p -- "${CACHE_BASE}"
+CACHE_BASE="${TIER_TEST_ROOT:-${HOME}/.cache/monitor365-screens}"
+if ! mkdir -p -- "${CACHE_BASE}"; then
+  printf 'FAIL: cannot create scratch root: %s\n' "${CACHE_BASE}" >&2
+  exit 2
+fi
 export TMPDIR="${CACHE_BASE}"
 ROOT="$(mktemp -d "${CACHE_BASE}/t-XXXXXX")"
 
@@ -62,7 +65,7 @@ cleanup() {
   if [[ -n "${LOCK_PID}" ]]; then
     stop_lock_holder ""
   fi
-  if [[ -n "${ROOT}" && -d "${ROOT}" && "${ROOT}" == "${HOME}/.cache/monitor365-screens/t-"* ]]; then
+  if [[ -n "${ROOT}" && -d "${ROOT}" && "${ROOT}" == "${CACHE_BASE}/t-"* ]]; then
     find "${ROOT}" -mindepth 1 -delete && rmdir "${ROOT}"
     ROOT=""
   fi
