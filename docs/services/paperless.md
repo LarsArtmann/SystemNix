@@ -326,7 +326,7 @@ logs a round that runs out of time.
 - UI-saved values override env (`app_config.x or settings.X`) — settings-UI writes beat deploys
 - v3 filename format needs double-curly; trash dir via tmpfiles
 - VM test: `nix build .#checks.x86_64-linux.paperless --no-link --print-out-paths`
-- Word, Excel and e-mail files are read through a Tika server of the 3.x line; the 4.x server of nixpkgs answers 404 on the route and every such consume fails — [The Tika pairing](#the-tika-pairing-office-and-e-mail-consume-2027-01-01)
+- Word, Excel and e-mail files need two sidecars in step: the Tika server must be of the 3.x line (the 4.x server of nixpkgs answers 404 on the route), and under Gotenberg 9 or newer the output type must be `pdf` (it refuses the `pdfa` field) — otherwise every such consume fails — [The Tika pairing](#the-tika-pairing-office-and-e-mail-consume-2027-01-01)
 
 ---
 
@@ -607,11 +607,12 @@ things keep the pairing honest:
 3. the post-deploy battery reads the route on the server the generation runs
    ("Tika reads a file through `/tika/form/text`").
 
-**For the person at the browser.** Until the generation that carries this is
-live, a Word, Excel or e-mail file dropped into the consume folder is not
-archived: its task fails and the file leaves the consume folder. Keep the
-original elsewhere until the document shows in the archive, or upload a PDF.
-From that generation on such files are consumed again.
+**For the person at the browser.** Until the generation that carries both
+halves (the route and the rendition below) is live, a Word, Excel or e-mail
+file dropped into the consume folder is not archived: its task fails and the
+file leaves the consume folder. Keep the original elsewhere until the document
+shows in the archive, or upload a PDF. From that generation on such files are
+consumed again.
 
 **Lift the pin** the day nixpkgs' paperless-ngx pairs with a Tika that serves
 its client's routes again (or its client stopped calling the multipart routes):
@@ -625,6 +626,38 @@ paired server and 404 on Tika 4:
 ```bash
 curl -s -o /dev/null -w '%{http_code}' -X POST -F file=@/etc/hostname http://127.0.0.1:9998/tika/form/text
 ```
+
+**The second half: the rendition (Gotenberg 9, 2027-01-02).** With the route
+answered, the next 18 Office uploads of the same export failed again, at the
+other call. After Tika, paperless-ngx asks Gotenberg for the archive rendition
+of every Office and e-mail file (`parsers/tika.py`, `_convert_to_pdf`; the mail
+parser's merge route), and it sends the form field `pdfa` whenever the output
+type is a pdfa one, which is its default (`PAPERLESS_OCR_OUTPUT_TYPE=pdfa`).
+nixpkgs' Gotenberg is 9.16.0 since the same lock wave, and Gotenberg 9 refuses
+that field with HTTP 400 (its answer names the field and its new name,
+`nativePdfA`). paperless-ngx 3.6.x does not support Gotenberg 9
+(paperless-ngx#14839, closed as not a bug), so the module asks for plain PDF:
+`PAPERLESS_OCR_OUTPUT_TYPE = "pdf"`. The original stays the archive's source
+of truth; only the rendition changes, from PDF/A-2b to a plain PDF.
+
+Four things hold it:
+
+1. an assertion of the module fails every evaluation of a host whose Gotenberg
+   is 9 or newer while the output type is a pdfa one;
+2. the post-deploy battery reads the task queue's environment (the output type
+   is `pdf`);
+3. the battery then starts paperless-ngx's own client through the package's
+   launcher and converts a small Word file through the running Gotenberg with
+   the fields that output type implies (shown red under `pdfa` with
+   Gotenberg's own answer, green under `pdf`);
+4. the setting is a fallback: a value stored in the application configuration
+   of the instance (the web UI's settings, API `/api/config/`, field
+   `output_type`) overrides it, and the instance stored none on 2027-01-02. A
+   `pdfa` chosen there brings the failure back while every leg but the third
+   stays green.
+
+**Lift the second pin** the day paperless-ngx ships a client for Gotenberg 9
+(its release notes would say so): drop the setting and the assertion together.
 
 ---
 

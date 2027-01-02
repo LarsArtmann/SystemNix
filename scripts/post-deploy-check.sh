@@ -1588,6 +1588,107 @@ if $paperless_enabled; then
     else
       report_fail "Paperless - :3199/health unreachable (Office conversion dead)"
     fi
+    # Healthy is not usable: Gotenberg 9 (the lock wave of 2026-12-31) refuses
+    # the `pdfa` form field paperless-ngx sends under its default output type
+    # (HTTP 400, "Gotenberg 9 renamed it 'nativePdfA'"), so from then every
+    # Office and e-mail consume failed at its archive rendition while both
+    # lines above passed. Two reads: the task queue asks for plain PDF, and
+    # paperless-ngx's own client converts a document through the running
+    # Gotenberg with exactly the fields that output type implies. The coupling
+    # of the two packages is an eval-time assertion in the module.
+    pl_unit_env="$(systemctl show -p Environment --value paperless-task-queue.service 2>/dev/null || true)"
+    if grep -qE 'PAPERLESS_OCR_OUTPUT_TYPE=pdf( |$)' <<<"$pl_unit_env"; then
+      report_pass "Paperless - Office and e-mail renditions are plain PDF (Gotenberg 9 refuses the pdfa field)"
+    else
+      report_fail "Paperless - the task queue does not set PAPERLESS_OCR_OUTPUT_TYPE=pdf: Gotenberg answers 400 to every Office and e-mail rendition (docs/services/paperless.md, 'The Tika pairing')"
+    fi
+    # The package's own launcher (its bin/celery exports the PYTHONPATH of
+    # every dependency, gotenberg-client among them) starts the replica in
+    # place of celery.
+    pl_celery="$(systemctl show -p ExecStart --value paperless-task-queue.service 2>/dev/null | grep -o 'path=[^ ;]*' | head -1 | cut -d= -f2)"
+    pl_real="$(grep -o '^exec "[^"]*"' "$pl_celery" 2>/dev/null | head -1 | cut -d'"' -f2)"
+    pl_python="$(sed -n '1s|^#!||p' "$(dirname "$pl_real")/.celery-wrapped" 2>/dev/null)"
+    pl_gotenberg="$(tr ' ' '\n' <<<"$pl_unit_env" | sed -n 's/^PAPERLESS_TIKA_GOTENBERG_ENDPOINT=//p')"
+    pl_output="$(tr ' ' '\n' <<<"$pl_unit_env" | sed -n 's/^PAPERLESS_OCR_OUTPUT_TYPE=//p')"
+    pl_driver="$PROBE_DIR/pd-gotenberg-driver.py"
+    pl_launch="$PROBE_DIR/pd-gotenberg-launch.sh"
+    if [ -x "$pl_python" ] && [ -f "$pl_real" ] && [ -n "$pl_gotenberg" ] && [ -n "$pl_output" ]; then
+      sed 's/^        //' <<'PD_DRIVER' >"$pl_driver"
+        # The call of paperless-ngx's Tika parser (parsers/tika.py,
+        # _convert_to_pdf): the LibreOffice route, updateIndexes off, and the
+        # PDF/A format when the output type is a pdfa one. No document and no
+        # database row: the proof is the rendition Gotenberg returns.
+        import pathlib
+        import sys
+        import tempfile
+        import zipfile
+
+        from gotenberg_client import GotenbergClient
+        from gotenberg_client.options import PdfAFormat
+
+        host, output = sys.argv[1], sys.argv[2]
+        work = pathlib.Path(tempfile.mkdtemp(prefix="pd-gotenberg-"))
+        document = work / "probe.docx"
+        with zipfile.ZipFile(document, "w") as archive:
+            archive.writestr(
+                "[Content_Types].xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+                '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+                '<Default Extension="xml" ContentType="application/xml"/>'
+                '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+                "</Types>",
+            )
+            archive.writestr(
+                "_rels/.rels",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+                "</Relationships>",
+            )
+            archive.writestr(
+                "word/document.xml",
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                "<w:body><w:p><w:r><w:t>Deploy probe</w:t></w:r></w:p></w:body></w:document>",
+            )
+        try:
+            with GotenbergClient(host=host, timeout=180) as client, client.libre_office.to_pdf() as route:
+                route.update_indexes(update_indexes=False)
+                if output.startswith("pdfa"):
+                    route.pdf_format(PdfAFormat.A2b)
+                response = route.convert(document).run()
+            body = response.content
+            if response.status_code == 200 and body[:5] == b"%PDF-" and len(body) > 1000:
+                print("OK %d bytes" % len(body))
+                sys.exit(0)
+            print("status %s, %d bytes, head %r" % (response.status_code, len(body), body[:20]))
+            sys.exit(1)
+        except Exception as err:
+            # gotenberg-client wraps the transport's error; the answer is on
+            # its response.
+            response = getattr(err, "response", None)
+            if response is not None:
+                answer = getattr(response, "text", None)
+                if answer is None:
+                    answer = (getattr(response, "content", None) or b"")[:200]
+                    if isinstance(answer, bytes):
+                        answer = answer.decode("utf-8", "replace")
+                print("HTTP %s: %s" % (response.status_code, answer))
+            else:
+                print("%s: %s" % (type(err).__name__, str(err)[:200]))
+            sys.exit(1)
+PD_DRIVER
+      sed "s|^exec .*|exec \"$pl_python\" \"$pl_driver\" \"$pl_gotenberg\" \"$pl_output\" \"\$@\"|" "$pl_celery" >"$pl_launch"
+      pl_verdict="$(timeout 240 bash "$pl_launch" 2>&1 | tail -n 3 | tr '\n' ' ' | cut -c1-240)"
+      if [ "${pl_verdict%% *}" = OK ]; then
+        report_pass "Paperless - its own client converts a document through Gotenberg as '$pl_output' (${pl_verdict#OK })"
+      else
+        report_fail "Paperless - Gotenberg refuses the conversion paperless-ngx asks for (output '$pl_output'): ${pl_verdict:-no answer in 240s} (docs/services/paperless.md, 'The Tika pairing')"
+      fi
+    else
+      report_fail "Paperless - cannot run the Gotenberg replica (python '${pl_python:-none}', launcher '${pl_real:-none}', endpoint '${pl_gotenberg:-none}', output type '${pl_output:-none}')"
+    fi
   fi
 else
   report_skip "Paperless - service disabled (units absent from systemd)"

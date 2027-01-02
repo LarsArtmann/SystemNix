@@ -57,6 +57,7 @@ _: {
       # The Tika server paperless-ngx reads Office and e-mail files through;
       # the assertion below and the unit name the same derivation.
       tikaPackage = config.services.tika.package;
+      gotenbergPackage = config.services.gotenberg.package;
       llamaChatAlias = config.services.llama-chat.alias or "qwen4-35b-a3b-uncensored";
       llmEndpoint =
         if aiMeterEnabled then
@@ -724,6 +725,30 @@ _: {
               '';
             }
             {
+              # The second half of the Office and e-mail consume is the archive
+              # rendition: paperless-ngx sends Gotenberg the form field `pdfa`
+              # whenever the output type is pdfa, and Gotenberg 9 refuses it
+              # ("form field 'pdfa' is unknown to this route; Gotenberg 9 renamed
+              # it 'nativePdfA'", HTTP 400). From the lock wave of 2026-12-31 every
+              # such consume failed there, on 2027-01-02 again behind a Tika that
+              # answered. paperless-ngx does not support Gotenberg 9
+              # (paperless-ngx#14839); `pdf` sends no such field.
+              assertion =
+                !cfg.enable
+                || !cfg.configureTika
+                || lib.versionOlder (gotenbergPackage.version or "9") "9"
+                || (cfg.settings.PAPERLESS_OCR_OUTPUT_TYPE or "pdfa") == "pdf";
+              message = ''
+                services.paperless: Gotenberg ${gotenbergPackage.version or "(no version)"} refuses the form field `pdfa` that
+                paperless-ngx ${cfg.package.version} sends for PAPERLESS_OCR_OUTPUT_TYPE=pdfa (renamed nativePdfA in
+                Gotenberg 9; paperless-ngx does not support Gotenberg 9, paperless-ngx#14839): every Office and
+                e-mail consume fails at its archive rendition. Keep
+                services.paperless.settings.PAPERLESS_OCR_OUTPUT_TYPE = "pdf", or move paperless-ngx to a release
+                that supports Gotenberg 9 (that day this pin is lifted). The database-stored application
+                configuration (API /api/config/, output_type) overrides the setting when it is not null.
+              '';
+            }
+            {
               assertion =
                 (builtins.length dcfg.savedViews)
                 == (builtins.length (lib.unique (map (v: v.name) dcfg.savedViews)));
@@ -839,6 +864,14 @@ _: {
               # Polish correspondence) and deu+eng silently drops every
               # diacritic, so search and LLM extraction ran on mangled text.
               PAPERLESS_OCR_LANGUAGE = "deu+eng+pol";
+
+              # Plain PDF renditions of Office and e-mail files: Gotenberg 9
+              # refuses the `pdfa` form field paperless-ngx sends under its
+              # default output type (see the assertion above). The original
+              # stays the archive's source of truth; only the rendition changes.
+              # A value stored in the application configuration of the instance
+              # (Settings in the web UI, API /api/config/) overrides this.
+              PAPERLESS_OCR_OUTPUT_TYPE = "pdf";
 
               # v3 defaults already sane: OCR_MODE=auto (OCR only when the
               # original has no text layer), ARCHIVE_FILE_GENERATION=auto,
