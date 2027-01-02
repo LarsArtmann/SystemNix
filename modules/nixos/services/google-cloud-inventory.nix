@@ -84,10 +84,6 @@
               # ~/.config/gcloud; the upstream module already adds that path
               # to ReadWritePaths (a /home read-only hole).
               ProtectHome = "read-only";
-              ReadWritePaths = [
-                stateDir
-                "/home/${primaryUser}/.config/gcloud"
-              ];
             })
             (serviceOneshotDefaults { })
             ioTier.background
