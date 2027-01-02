@@ -36,6 +36,8 @@ _: {
         ioTier
         ;
       primaryUser = config.users.primaryUser;
+      minMaxPayload = 16777216;
+      maxPayload = config.services.nats.settings.max_payload or null;
     in
     {
       options.services.journal-mesh = {
@@ -151,6 +153,10 @@ _: {
               # broker is single-host transport, so loopback ONLY (matching
               # the journal-serve posture — no vHost, no external client).
               settings.host = "127.0.0.1";
+              # Both producers declare 16 MiB (bank-sync meshMaxMsgSize and
+              # journal defaultMaxMsgSize); the 1 MiB server default refused
+              # one balance's envelope on every cycle from 2027-01-01.
+              settings.max_payload = minMaxPayload;
             };
 
             # nixpkgs-rendered unit: overlay the IO tier here (the audit's
@@ -162,6 +168,17 @@ _: {
           })
 
           {
+            assertions = lib.optionals cfg.broker.enable [
+              {
+                assertion = builtins.isInt maxPayload && maxPayload >= minMaxPayload;
+                message = ''
+                  journal-mesh: mesh seam max_payload must be an integer of at least ${toString minMaxPayload} (16 MiB).
+                  Both producers declare 16 MiB: bank-sync's meshMaxMsgSize and the journal's defaultMaxMsgSize.
+                  Keep services.nats.settings.max_payload >= 16777216 so the broker does not refuse envelopes above the 1 MiB default.
+                '';
+              }
+            ];
+
             systemd.services.journal-mesh = {
               description = "journal mesh consumer: real-time x.v1 ingest + reconcile (NATS JetStream)";
               inherit onFailure;
