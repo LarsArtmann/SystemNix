@@ -61,7 +61,7 @@ assert_range() { # assert_range <desc> <actual> <min-inclusive> <max-exclusive> 
 assert_ge() { # assert_ge <desc> <actual> <min-inclusive> (integers, ms)
   assert_range "$1" "$2" "$3" 1000000000
 }
-count() { count=$(grep -cF -- "$1" "$2"); echo "$count"; } # count <fixed substring> <file>
+count() { grep -cF -- "$1" "$2" || true; } # count <fixed substring> <file>
 
 WORK="$(mktemp -d)"
 DAEMON_PID=""
@@ -321,9 +321,9 @@ done
 # ── Daemon runner ────────────────────────────────────────────────────────
 OUTPUTS_JSON='{"DP-1":{"profileName":"output:hdmi-stereo-extra1","sinkName":"alsa_output.{card}.hdmi-stereo-extra1"},"DP-2":{"profileName":"output:hdmi-stereo-extra2","sinkName":"alsa_output.{card}.hdmi-stereo-extra2"}}'
 SETTLE_SEC=0.3
-# Longer than the task's illustrative 0.6 on purpose: the cooldown leg must fit
-# a ≥ SETTLE dwell that ends before the cooldown does, with margin for slow
-# process spawns on either side of the window (see leg c).
+# COOLDOWN_SEC is deliberately a full second rather than a few tenths: the
+# cooldown leg must fit a ≥ SETTLE dwell that ends before the cooldown does,
+# with margin for slow process spawns on either side of the window (leg c).
 COOLDOWN_SEC=1.0
 COOLDOWN_MS=1000
 
