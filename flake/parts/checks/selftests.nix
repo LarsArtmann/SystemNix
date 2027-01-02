@@ -2404,6 +2404,28 @@
               touch $out
             '';
 
+        # monitor365-helper-tier (2027-01-02): the nightly job that packs the
+        # graphical helper's loose screenshot originals into one zstd archive
+        # per day and removes them only after `zstd -t` and an exact
+        # tar-listing comparison pass. Executes the SAME repo files the
+        # monitor365HelperTierScript derivation wraps (services/monitor365.nix),
+        # against scratch dirs: dry-run purity, pack + verified delete, part-N
+        # stragglers, a failed verification keeping the loose files, refusals,
+        # the flock, stale-tmp cleanup.
+        monitor365-helper-tier-selftest =
+          pkgs.runCommand "monitor365-helper-tier-selftest"
+            { }
+            ''
+              export PATH="${pkgs.zstd}/bin:${pkgs.gnutar}/bin:${pkgs.coreutils}/bin:${pkgs.findutils}/bin:${pkgs.gnugrep}/bin:${pkgs.diffutils}/bin:${pkgs.util-linux}/bin:${pkgs.bash}/bin"
+              # The test's default scratch root lives under $HOME, which is not
+              # writable in the sandbox: hand it one.
+              export TIER_TEST_ROOT=$(mktemp -d)
+              cp ${root}/scripts/monitor365-helper-tier.sh "$TIER_TEST_ROOT/monitor365-helper-tier.sh"
+              cp ${root}/scripts/test-monitor365-helper-tier.sh "$TIER_TEST_ROOT/test-monitor365-helper-tier.sh"
+              bash "$TIER_TEST_ROOT/test-monitor365-helper-tier.sh"
+              touch $out
+            '';
+
         # monitor365 SSO identity heal (ExecStartPre): the classifier that
         # decides whether create-admin succeeded, found the identity, or
         # failed. It has taken the control plane down twice by not
