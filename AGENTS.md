@@ -72,6 +72,9 @@ modules/nixos/         # flake-parts NixOS modules, auto-discovered by filename
 pkgs/                  # Custom packages (buildGoModule, dms-plugins/)
 overlays/              # shared.nix (callPackage + activitywatch + d2 Darwin stub), linux.nix (flake-input overlays)
 platforms/common/      # Shared (~80%): home-base.nix, programs/, packages/, theme.nix, locale.nix
+                       #   Minimum packages (btop, yazi, nano, tree, git, go, …) come from the
+                       #   nix-base flake input (github:LarsArtmann/nix-base); every host imports
+                       #   its module — do not re-list those packages in base.nix or the small hosts
 platforms/darwin/      # macOS (nix-darwin) — user: larsartmann
 platforms/nixos/       # NixOS — user: lars
   desktop/quickshell.nix # Quickshell HM module (DankMaterialShell)
