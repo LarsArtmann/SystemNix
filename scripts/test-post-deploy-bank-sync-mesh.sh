@@ -117,7 +117,6 @@ case "$out" in
 esac
 count_mentions="$(printf '%s\n' "$out" | grep -o 'balance_id=50739256' | wc -l)"
 [ "$count_mentions" -eq 1 ] || fail "dedup check: expected balance_id=50739256 listed once, saw $count_mentions in: $out"
-legs=$((legs + 1))
 
 # ── Leg 5: transient refusal 30 min before newest clean cycle warns ────
 cat >"$scratch/healed-30m.log" <<'LOG'

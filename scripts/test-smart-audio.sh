@@ -18,17 +18,18 @@
 #                      listen through niri.good.sock without a wait round.
 #   b. late-socket     XDG_RUNTIME_DIR starts EMPTY; niri.good.sock appears
 #                      ~1 s later: one "waiting" round, no FATAL, listening.
-#   c. settle-cooldown focus timeline on DP-2 (SETTLE 0.3 s, COOLDOWN 0.6 s):
+#   c. settle-cooldown focus timeline on DP-2 (SETTLE 0.3 s, COOLDOWN 1.0 s):
 #                      a 0.15 s blip → no switch; a dwell ≥ SETTLE → switch
 #                      (set-profile 49 3); focus flipping to DP-1 and back
-#                      inside COOLDOWN → no switch; a later dwell → switch
-#                      back (set-profile 49 1) ≥ COOLDOWN after the first.
+#                      inside COOLDOWN (anchored on the daemon's own switch)
+#                      → no switch; a later dwell → switch back
+#                      (set-profile 49 1) ≥ COOLDOWN after the first.
 #   d. profile-already active profile already matches the focused output:
 #                      "Profile already … keeping the sink", zero set-profile.
 #
 # Run: bash scripts/test-smart-audio.sh
 # Needs bash, python3 and coreutils only — no nix, no root, no network.
-# Every daemon run is under `timeout 20`; the whole script takes ~10 s.
+# Every daemon run is under `timeout 20`; the whole script takes ~12 s.
 set -uo pipefail
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -56,6 +57,9 @@ assert_eq() { # assert_eq <desc> <expected> <actual>
 assert_range() { # assert_range <desc> <actual> <min-inclusive> <max-exclusive> (integers, ms)
   case "$2" in '' | *[!0-9-]*) bad "$1: '$2' is not an integer"; return ;; esac
   if [ "$2" -ge "$3" ] && [ "$2" -lt "$4" ]; then ok "$1"; else bad "$1: expected $3 <= value < $4, got '$2'"; fi
+}
+assert_ge() { # assert_ge <desc> <actual> <min-inclusive> (integers, ms)
+  assert_range "$1" "$2" "$3" 1000000000
 }
 count() { count=$(grep -cF -- "$1" "$2"); echo "$count"; } # count <fixed substring> <file>
 
@@ -123,12 +127,15 @@ cat > "$STUB/stub.py" <<'PY'
 """Test double for niri, pw-dump and wpctl (argv[1] names the tool).
 
 niri     answers rc 0 only when NIRI_SOCKET ends in niri.good.sock (rc 1
-         otherwise: a compositor socket file left behind by a crash).
-         `msg --json workspaces` / `focused-window` derive from the focus
-         file; `msg --json event-stream` emits WorkspacesChanged events on
-         the STUB_TIMELINE clock ([[seconds, "DP-x"], ...] from stream
-         start), keeps the stream open STUB_TAIL seconds, then exits 0.
-pw-dump  one alsa_card.pci-0000_c6_00.1 device (id 49; EnumProfile 1 =
+                  otherwise: a compositor socket file left behind by a crash).
+                  `msg --json workspaces` / `focused-window` derive from the focus
+                  file; `msg --json event-stream` emits WorkspacesChanged events on
+                  the STUB_TIMELINE clock, keeps the stream open STUB_TAIL seconds,
+                  then exits 0. A timeline entry is [anchor, "DP-x"] where anchor is
+                  seconds since the stream opened (number) or "profile+X": X seconds
+                  after the daemon's FIRST `wpctl set-profile` (so a leg can provoke
+                  focus changes inside the daemon's cooldown however slow the host).
+  pw-dump  one alsa_card.pci-0000_c6_00.1 device (id 49; EnumProfile 1 =
          output:hdmi-stereo-extra1, 3 = output:hdmi-stereo-extra2; active
          Profile read from the profile file) and its sink Node (id 97),
          named alsa_output.pci-0000_c6_00.1.<profile suffix>.
@@ -188,6 +195,28 @@ def ms_since_stream():
     return int((time.time() - t0) * 1000)
 
 
+def first_set_profile_ms():
+    """Stream-clock ms of the daemon's first `wpctl set-profile`, waiting for it."""
+    deadline = time.monotonic() + 15.0
+    while time.monotonic() < deadline:
+        for line in read("wpctl.log", "").splitlines():
+            parts = line.split()
+            if len(parts) >= 2 and parts[1] == "set-profile":
+                return int(parts[0])
+        time.sleep(0.01)
+    return None
+
+
+def target_ms(anchor):
+    """Timeline anchor → stream-clock ms (None = anchor never happened)."""
+    if isinstance(anchor, str) and anchor.startswith("profile+"):
+        base = first_set_profile_ms()
+        if base is None:
+            return None
+        return base + float(anchor[len("profile+"):]) * 1000
+    return float(anchor) * 1000
+
+
 def workspaces():
     focus = read("focus", "DP-1")
     return [
@@ -218,10 +247,12 @@ def niri(args):
         write("t0", str(time.time()))
         started = time.monotonic()
         print(workspaces_changed(), flush=True)
-        for at, output in TIMELINE:
-            delay = float(at) - (time.monotonic() - started)
-            if delay > 0:
-                time.sleep(delay)
+        for anchor, output in TIMELINE:
+            ms = target_ms(anchor)
+            if ms is not None:
+                delay = ms / 1000 - (time.monotonic() - started)
+                if delay > 0:
+                    time.sleep(delay)
             write("focus", output)
             print(workspaces_changed(), flush=True)
         time.sleep(TAIL_SEC)
@@ -290,7 +321,11 @@ done
 # ── Daemon runner ────────────────────────────────────────────────────────
 OUTPUTS_JSON='{"DP-1":{"profileName":"output:hdmi-stereo-extra1","sinkName":"alsa_output.{card}.hdmi-stereo-extra1"},"DP-2":{"profileName":"output:hdmi-stereo-extra2","sinkName":"alsa_output.{card}.hdmi-stereo-extra2"}}'
 SETTLE_SEC=0.3
-COOLDOWN_SEC=0.6
+# Longer than the 2.0 s production default's little brother (0.6) on purpose:
+# the cooldown leg must fit a ≥ SETTLE dwell that ends before the cooldown
+# does, with margin for slow process spawns on either side (see leg c).
+COOLDOWN_SEC=1.0
+COOLDOWN_MS=1000
 
 PROFILE="output:hdmi-stereo-extra1" # active profile a leg starts with (set before new_leg)
 LEG=""
