@@ -554,6 +554,10 @@ fi
 # plain check silently omits it on Linux, which let darwin-only eval breaks
 # (Linux-only runtimeInputs, quickshell devShell) ship while every gate was
 # green. Costs ~1s (pure eval).
+if [ "$all_passed" = false ]; then
+    log_error "A check above failed. Stopping here, before the Nix flake check and the lock-build gate (15 to 25 minutes): they have NOT run. Fix what the lines above name, then commit again."
+    exit 1
+fi
 log_info "Running Nix flake check (eval-only, all systems, no builds)..."
 
 # Eval-relevance fast path (docs-only 2026-09-28; widened 2026-11-03, S-048 /
