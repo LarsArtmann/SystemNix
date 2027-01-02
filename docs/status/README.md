@@ -1,3 +1,9 @@
+## Wise statement import, the continuation after 21:00: two repairs in bank-sync master (a balance is published only when it changed; the stream is bounded to 1 GiB), nothing live, the seam still drops the books' main EUR account, the books unchanged since 23:00, the decisions still open
+
+Report: [./{name}](./{name})
+
+Written at 2027-01-02_03-42 CET on `d5737c778` by the Wise import session on the owner's prompt (a full status with sections a to h, then wait): what the continuation pass of 2027-01-01 21:03 to 21:52 repaired in bank-sync master (`1af9a337`, `20106449`, both on origin now) and wrote into SystemNix (`0cfefbce8`, with `668c8f1db` carried by the daemon); what is partially done, not started and what went wrong (one labeled commit lost to a 73-character subject, a launch under a held lease, the wrong blocker named for 45 minutes, the forgotten timer check); thirty next things in order; and three questions only the owner can answer (the id law D1, the books D2, who floats and deploys). The live state was read again at 03:40: generation 1110 with bank-sync `eb59f8dd`, the seam `published=19 failed=1`, 640 MB under `/var/lib/nats`, no entry in the books since 23:00.
+
 ## Journal status work: full status — live since generation 1108, the 19 balances declared out of scope, crush-daily's crossed hash fixed upstream, the link enrichment in journal master unpushed, the deploy waiting for a calm box
 
 Report: [./2027-01-02_03-35_journal-status-work-full-status-live-since-generation-1108-19-balances-declared-crush-daily-hash-fixed-upstream-link-enrichment-in-master-unpushed-deploy-waits-for-a-calm-box-what-was-forgotten-next-40-self-review.md]
