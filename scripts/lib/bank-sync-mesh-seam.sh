@@ -95,6 +95,10 @@ bank_sync_mesh_seam_verdict() {
           nclean++
           clean_ts[nclean] = ts
         }
+        if (s != "") {
+          skipped_cycles = 1
+          if (s ~ /^[0-9]+$/) last_skipped = s + 0
+        }
         if (ts == "") {
           unstamped_pub = 1
           last_pub_ts = ""
