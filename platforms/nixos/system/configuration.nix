@@ -1240,6 +1240,12 @@ in
       # kept to loopback by the unit's address filter. No page, no vHost.
       # Runbook: docs/services/ksef-sandbox.md.
       ksef-sandbox.enable = true;
+      # project-dependency-graph: the dependency graph webUI of the Go
+      # projects (`depgraph serve`) at depgraph.<domain>, discovered through
+      # project-discovery-daemon and kept to loopback by the unit's address
+      # filter. It reads the checkouts and writes nothing.
+      # Runbook: docs/services/project-dependency-graph.md.
+      project-dependency-graph.enable = true;
       # Explicit, not auto: auto mode requires exactly ONE Pocket ID user and
       # one miniflux user; prod Pocket ID's user count is not guaranteed to
       # stay 1. 'lars' matches both the Pocket ID username and the break-glass
