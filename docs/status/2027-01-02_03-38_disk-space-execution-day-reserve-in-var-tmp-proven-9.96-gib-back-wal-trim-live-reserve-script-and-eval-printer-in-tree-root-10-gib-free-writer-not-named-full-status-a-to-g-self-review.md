@@ -165,3 +165,14 @@ The list is a brainstorm beyond its first ten items, as the status-report skill 
 3. **The foreign scratch on the same filesystem.** Which of these may be purged: `hwid-m365-wt` (15.74 GiB, trashed at 00:13 on 2027-01-01 by another session), `extract` (1.98 GiB) and `~/.cache/journal-gates` (13.9 GiB, a live session's), and the legacy database copy on the pool? Tried: the trash times and the sizes; nothing on disk says whether a session still needs them, and they are not mine to delete.
 
 Then: waiting for instructions.
+Then: waiting for instructions.
+
+## Appendix (2027-01-02 04:30): six of the unverified items, read after the report
+
+- The evo-x2 toplevel evaluates on the tree as it stood at `95aa68115`: `nix eval --raw .#nixosConfigurations.evo-x2.config.system.build.toplevel.drvPath` ended at 04:26 with the derivation `c8sa0p64…` and three warnings of the tree (a catalog list, a deprecation of pipewire's jack option, one ghost subdomain). The port literal audit over `scripts/*.sh` is part of that evaluation. Log: `~/.cache/disk-space/verify2-0419.log`.
+- The deploy of 01:12:47 ended inside the battery's evaluation of evo-x2 with `error: interrupted by the user` while it unpacked an input into the Git cache: its client was cut, the tree was not the failure.
+- `btrbk-root` ran at 01:15 on 2027-01-02, received `@.20270102T0115` and `@home-hermes.20270102T0115` incrementally to the pool and finished at 01:21:59; the hourly runs since are skipped by the freshness gate (02:15, 03:15, 04:15). Which snapshots that run pruned was not read; the snapshot list of 03:30 names what is gone.
+- `nix-build-cleanup` was refused again at 03:59:07 (`IO PSI some avg10=82.01%`), the fifth refusal read. No run of either collector has passed the admission gate since the guard fix.
+- The Gatus check "Root FS Early Warning (93%)" is UNHEALTHY since 2026-12-31 23:13:46 UTC and has not changed since (three events since 2026-12-31: two UNHEALTHY, one HEALTHY). Whether its alert repeats while it stays unhealthy was not read.
+- Write-ahead logs over 100 MiB under `/var/lib` and `~/.local/share` at 04:19: the hub's at 247,640,872 bytes (under the trim threshold of 268,435,456 at that minute) and the CRM ledger's at 197,722,952 bytes (`/home/lars/.local/share/crm/ledger.db-wal`), where nothing trims. The other two databases named in c7 have none over 100 MiB within four levels.
+- The box was in a storm at the time of these reads: load 163 at 04:27, IO PSI `some avg10` between 28 and 82. A walk over two snapshots was therefore not started.
