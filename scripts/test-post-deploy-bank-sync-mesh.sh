@@ -130,20 +130,28 @@ if [ -r "$BATTERY" ]; then
   grep -q '=== §33 bank-sync mesh seam ===' "$BATTERY" || fail "wiring: $BATTERY prints no §33 header"
 
   section_out="$(
-    PASS=0 FAIL=0 SKIP=0 WARN=0
-    RED='' GREEN='' YELLOW='' NC=''
+    PASS=0 FAIL=0 WARN=0
+    # shellcheck disable=SC2329
     report_pass() { printf 'PASS %s\n' "$1"; PASS=$((PASS + 1)); }
+    # shellcheck disable=SC2329
     report_warn() { printf 'WARN %s\n' "$1"; WARN=$((WARN + 1)); }
+    # shellcheck disable=SC2329
     report_fail() { printf 'FAIL %s\n' "$1"; FAIL=$((FAIL + 1)); }
     # shellcheck source=/dev/null disable=SC1091
     source "$LIB"
+    BANK_SYNC_MESH_JOURNAL_FILE="$scratch/clean.log" BANK_SYNC_MESH_SINCE="2027-01-02 10:00:00" bank_sync_mesh_seam_section
+    BANK_SYNC_MESH_JOURNAL_FILE="$scratch/empty.log" BANK_SYNC_MESH_SINCE="2027-01-02 10:00:00" bank_sync_mesh_seam_section
     BANK_SYNC_MESH_JOURNAL_FILE="$scratch/newer-shape.log" BANK_SYNC_MESH_SINCE="2027-01-02 11:00:00" bank_sync_mesh_seam_section
     printf 'COUNTS PASS=%s WARN=%s FAIL=%s\n' "$PASS" "$WARN" "$FAIL"
   )"
+  printf '%s\n' "$section_out" | grep -q '^PASS bank-sync mesh seam - .*published=20.*failed=0' ||
+    fail "section runner integration (clean): unexpected output: $section_out"
+  printf '%s\n' "$section_out" | grep -q '^WARN bank-sync mesh seam - ' ||
+    fail "section runner integration (warn): unexpected output: $section_out"
   printf '%s\n' "$section_out" | grep -q '^FAIL bank-sync mesh seam - .*balance_id=50739256.*bytes=1048577.*max_payload=1048576' ||
-    fail "section runner integration: unexpected output: $section_out"
-  printf '%s\n' "$section_out" | grep -q '^COUNTS PASS=0 WARN=0 FAIL=1$' ||
-    fail "section runner integration: expected FAIL=1, got: $section_out"
+    fail "section runner integration (fail): unexpected output: $section_out"
+  printf '%s\n' "$section_out" | grep -q '^COUNTS PASS=1 WARN=1 FAIL=1$' ||
+    fail "section runner integration: expected PASS=1 WARN=1 FAIL=1, got: $section_out"
 fi
 
 [ "$legs" -eq 4 ] || fail "expected 4 fixture legs, ran $legs"
