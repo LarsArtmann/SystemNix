@@ -69,6 +69,7 @@
     "contracts"
     "legal-graph"
     "inventory"
+    "depgraph"
   ];
 
   # Public hosts living UNDER the split-horizon cloud zone. dnsblockd is

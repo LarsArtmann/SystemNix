@@ -378,6 +378,15 @@ in
           compression = "auto,zstd,9";
           archiveBaseName = "evo-x2";
           persistentTimer = true;
+          # 2027-01-02: the 06:30 fire backed up 414 GB over 8 h 41 m and then
+          # `borg create` returned 1 for three "file changed while we backed
+          # it up" warnings (crm ledger.db + -wal, .file-renamer/watcher.log).
+          # nixpkgs defaults failOnWarnings = true, so the script stopped
+          # before rename, prune and compact: the archive stayed *.failed and
+          # retention never ran (.last_success untouched, OnFailure notified).
+          # Warnings are expected on a live home directory; keep the archive
+          # and let prune/compact run.
+          failOnWarnings = false;
           # The cache/config dir must exist before the unit's mount namespace
           # is built (226/NAMESPACE class) — created by borg-offsite-dir below.
           readWritePaths = [
