@@ -4607,6 +4607,33 @@
               touch $out
             '';
 
+        # §33 bank-sync mesh seam fixture selftest (2027-01-02): refused NATS
+        # JetStream publishes are logged only in bank-sync's journal and never
+        # surface in /metrics. Runs the SAME scripts/lib/bank-sync-mesh-seam.sh
+        # post-deploy-check.sh sources across four fixed journal shapes (clean
+        # cycle, single publish failure, empty journal WARN, newer shape with
+        # skipped=/bytes=/max_payload=) plus deduplication and battery wiring.
+        post-deploy-bank-sync-mesh-selftest =
+          pkgs.runCommand "post-deploy-bank-sync-mesh-selftest"
+            {
+              nativeBuildInputs = [
+                pkgs.bash
+                pkgs.coreutils
+                pkgs.gawk
+                pkgs.gnugrep
+                pkgs.gnused
+              ];
+            }
+            ''
+              scratch=$(mktemp -d)
+              mkdir -p "$scratch/scripts/lib"
+              cp ${root}/scripts/test-post-deploy-bank-sync-mesh.sh "$scratch/scripts/"
+              cp ${root}/scripts/post-deploy-check.sh "$scratch/scripts/"
+              cp ${root}/scripts/lib/bank-sync-mesh-seam.sh "$scratch/scripts/lib/"
+              ${pkgs.bash}/bin/bash "$scratch/scripts/test-post-deploy-bank-sync-mesh.sh"
+              touch $out
+            '';
+
         # archive-corpus-tree fixture selftest (2026-12-31): the REAL corpus
         # reconciler against a stub curl on a fixture tree. Pins the dry run
         # (plan lines, no writes), the upload form and token secrecy, the
